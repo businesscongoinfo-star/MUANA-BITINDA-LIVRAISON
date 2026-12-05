@@ -44,6 +44,32 @@ Un échec de migration **interrompt le déploiement** : l'API ne peut pas être
 publiée en pointant vers une base non migrée. Il suffit donc d'ajouter la
 variable d'environnement sur le projet Vercel `api` et de redéployer.
 
+### Activer la base réelle sur Vercel (2 minutes)
+
+1. Dans Supabase, copier la chaîne **Session pooler** de la base :
+   `postgresql://postgres.<ref>:<mot-de-passe>@aws-0-<région>.pooler.supabase.com:5432/postgres`
+2. L'ajouter sur le projet Vercel `muana-bitinda-livraison-api`
+   (Settings → Environment Variables), nom `DATABASE_URL`,
+   environnements *Production*, *Preview*, *Development*.
+3. Redéployer (Deployments → Redeploy). Le build applique alors les migrations
+   et le seed automatiquement.
+
+L'API bascule seule du mode démonstration au mode base réelle dès que la
+variable est présente : les créations (colis, clients, agences, membres)
+deviennent persistantes entre les redémarrages et les réponses ne contiennent
+plus `"demo": true`.
+
+#### Si Supabase refuse la création d'un projet
+
+Le plan gratuit limite à **2 projets** par compte — un projet simplement mis en
+pause compte dedans. Message type :
+
+> maximum limits for the number of active free projects … (2 project limit)
+
+Il faut donc supprimer ou passer en Pro un projet existant avant d'en créer un
+nouveau. Aucune manipulation côté application ne permet de contourner cette
+limite.
+
 
 Schéma Prisma : `apps/api/prisma/schema.prisma` (PostgreSQL).
 Modèles : `Agency`, `User`, `Customer`, `Shipment`, `TrackingEvent`, `TrackingCounter`.
