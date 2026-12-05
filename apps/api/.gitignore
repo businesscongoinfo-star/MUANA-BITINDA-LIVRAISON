@@ -2,4 +2,4 @@
 # NestJS Observe key pair
 .env
 
-/generated/prisma
+/src/generated
