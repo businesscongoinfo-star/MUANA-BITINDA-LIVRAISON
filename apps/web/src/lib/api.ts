@@ -58,6 +58,8 @@ export type PublicTracking = {
   destinationAgency: { name: string; city: string } | null;
   recipient: { fullName: string; city: string | null };
   events: TrackingEvent[];
+  /** true quand l'API sert le jeu de données de démonstration. */
+  demo?: boolean;
 };
 
 export type Shipment = {
@@ -84,6 +86,8 @@ export type Shipment = {
 export type Paginated<T> = {
   data: T[];
   meta: { total: number; page: number; pageSize: number; totalPages: number };
+  /** true quand l'API sert le jeu de données de démonstration. */
+  demo?: boolean;
 };
 
 /** Erreur API normalisée : le message NestJS est extrait quand il existe. */

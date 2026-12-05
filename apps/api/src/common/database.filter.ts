@@ -2,6 +2,7 @@ import {
   ArgumentsHost,
   Catch,
   ExceptionFilter,
+  HttpException,
   HttpStatus,
   Logger,
 } from '@nestjs/common';
@@ -40,6 +41,21 @@ export class DatabaseExceptionFilter implements ExceptionFilter {
 
   catch(exception: unknown, host: ArgumentsHost) {
     const response = host.switchToHttp().getResponse<Response>();
+
+    // Les erreurs HTTP volontaires (404, 400, 409, 503 applicatif…) passent
+    // telles quelles : seules les erreurs inattendues sont traduites.
+    if (exception instanceof HttpException) {
+      const status = exception.getStatus();
+      const body = exception.getResponse();
+      response
+        .status(status)
+        .json(
+          typeof body === 'string'
+            ? { statusCode: status, message: body }
+            : body,
+        );
+      return;
+    }
 
     if (isConnectionError(exception)) {
       this.logger.error('Base de données injoignable');

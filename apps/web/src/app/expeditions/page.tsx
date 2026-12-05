@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { DemoBanner, SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { StatusBadge } from "@/components/status-badge";
 import {
   ApiError,
@@ -53,6 +53,7 @@ export default async function ExpeditionsPage({
   return (
     <>
       <SiteHeader active="expeditions" />
+      {result?.demo && <DemoBanner />}
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
