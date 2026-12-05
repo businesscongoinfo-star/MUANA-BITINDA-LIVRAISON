@@ -33,6 +33,18 @@ npm run dev               # http://localhost:3000
 
 ## Base de données
 
+### Provisionnement automatique (Vercel)
+
+`apps/api/scripts/prepare-db.mjs` est exécuté par `npm run build` :
+
+- **sans** `DATABASE_URL` → rien ne change, le mode démonstration reste actif ;
+- **avec** `DATABASE_URL` → `prisma migrate deploy` puis `prisma/seed.ts`.
+
+Un échec de migration **interrompt le déploiement** : l'API ne peut pas être
+publiée en pointant vers une base non migrée. Il suffit donc d'ajouter la
+variable d'environnement sur le projet Vercel `api` et de redéployer.
+
+
 Schéma Prisma : `apps/api/prisma/schema.prisma` (PostgreSQL).
 Modèles : `Agency`, `User`, `Customer`, `Shipment`, `TrackingEvent`, `TrackingCounter`.
 
