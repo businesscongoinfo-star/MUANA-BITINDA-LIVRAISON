@@ -9,6 +9,13 @@ import { ShipmentStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { decimal, paginated, parsePagination } from '../common/utils.js';
 import {
+  DEMO_SHIPMENTS,
+  DEMO_AGENCIES,
+  DEMO_EVENTS,
+  isDemoMode,
+  type DemoShipment,
+} from '../common/demo-data.js';
+import {
   CreateShipmentDto,
   ListShipmentsQueryDto,
   UpdateShipmentDto,
@@ -84,6 +91,8 @@ export class ShipmentsService {
   }
 
   async findAll(query: ListShipmentsQueryDto) {
+    if (isDemoMode()) return this.demoFindAll(query);
+
     const { page, pageSize, skip, take } = parsePagination(
       query.page?.toString(),
       query.pageSize?.toString(),
@@ -128,6 +137,12 @@ export class ShipmentsService {
   }
 
   async findOne(id: string) {
+    if (isDemoMode()) {
+      const demo = DEMO_SHIPMENTS.find((s) => s.id === id);
+      if (!demo) throw new NotFoundException(`Expédition ${id} introuvable`);
+      return { ...demo, events: DEMO_EVENTS[id] ?? [] };
+    }
+
     const shipment = await this.prisma.shipment.findUnique({
       where: { id },
       include: {
@@ -151,6 +166,8 @@ export class ShipmentsService {
    * Aucun prix, aucun détail client complet.
    */
   async track(trackingNumber: string) {
+    if (isDemoMode()) return this.demoTrack(trackingNumber);
+
     const shipment = await this.prisma.shipment.findUnique({
       where: { trackingNumber: trackingNumber.trim().toUpperCase() },
       select: {
@@ -247,6 +264,83 @@ export class ShipmentsService {
     });
 
     return this.serialize(updated);
+  }
+
+  // -------------------------------------------------------------------------
+  // Mode démonstration (aucune DATABASE_URL configurée)
+  // -------------------------------------------------------------------------
+
+  private demoFindAll(query: ListShipmentsQueryDto) {
+    const { page, pageSize } = parsePagination(
+      query.page?.toString(),
+      query.pageSize?.toString(),
+    );
+
+    let items: DemoShipment[] = [...DEMO_SHIPMENTS];
+
+    if (query.status) items = items.filter((s) => s.status === query.status);
+    if (query.priority) items = items.filter((s) => s.priority === query.priority);
+    if (query.senderId) items = items.filter((s) => s.sender.id === query.senderId);
+    if (query.recipientId) {
+      items = items.filter((s) => s.recipient.id === query.recipientId);
+    }
+    if (query.agencyId) {
+      items = items.filter(
+        (s) =>
+          s.originAgency?.id === query.agencyId ||
+          s.destinationAgency?.id === query.agencyId,
+      );
+    }
+    if (query.search) {
+      const needle = query.search.toLowerCase();
+      items = items.filter(
+        (s) =>
+          s.trackingNumber.toLowerCase().includes(needle) ||
+          (s.description ?? '').toLowerCase().includes(needle),
+      );
+    }
+
+    items.sort((a, b) =>
+      query.order === 'asc'
+        ? a.createdAt.getTime() - b.createdAt.getTime()
+        : b.createdAt.getTime() - a.createdAt.getTime(),
+    );
+
+    const total = items.length;
+    const start = (page - 1) * pageSize;
+
+    return {
+      ...paginated(items.slice(start, start + pageSize), total, page, pageSize),
+      demo: true,
+    };
+  }
+
+  private demoTrack(trackingNumber: string) {
+    const needle = trackingNumber.trim().toUpperCase();
+    const match = DEMO_SHIPMENTS.find((s) => s.trackingNumber === needle);
+    if (!match) {
+      throw new NotFoundException(`Aucune expédition avec le numéro ${trackingNumber}`);
+    }
+
+    return {
+      trackingNumber: match.trackingNumber,
+      status: match.status,
+      priority: match.priority,
+      description: match.description,
+      expectedAt: match.expectedAt,
+      deliveredAt: match.deliveredAt,
+      createdAt: match.createdAt,
+      originAgency: match.originAgency,
+      destinationAgency: match.destinationAgency,
+      recipient: { fullName: match.recipient.fullName, city: match.recipient.city },
+      events: DEMO_EVENTS[match.id] ?? [],
+      demo: true,
+    };
+  }
+
+  /** Liste des agences (utilisée en mode démo par le module agences). */
+  demoAgencies() {
+    return DEMO_AGENCIES;
   }
 
   // -------------------------------------------------------------------------

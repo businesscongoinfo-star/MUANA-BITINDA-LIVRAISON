@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { paginated, parsePagination } from '../common/utils.js';
+import { DEMO_AGENCIES, isDemoMode } from '../common/demo-data.js';
 import { CreateAgencyDto, ListAgenciesQueryDto, UpdateAgencyDto } from './agency.dto.js';
 
 @Injectable()
@@ -17,6 +18,17 @@ export class AgenciesService {
   }
 
   async findAll(query: ListAgenciesQueryDto) {
+    if (isDemoMode()) {
+      const { page, pageSize } = parsePagination(
+        query.page?.toString(),
+        query.pageSize?.toString(),
+      );
+      const items = DEMO_AGENCIES.filter(
+        (a) => !query.city || a.city.toLowerCase() === query.city.toLowerCase(),
+      );
+      return { ...paginated(items, items.length, page, pageSize), demo: true };
+    }
+
     const { page, pageSize, skip, take } = parsePagination(
       query.page?.toString(),
       query.pageSize?.toString(),
