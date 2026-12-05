@@ -1,0 +1,165 @@
+# API Muana Bitinda Livraison
+
+Base : `http://localhost:3001/api` (port réglable via `PORT`).
+
+Toutes les routes sont préfixées par `/api`. Les erreurs suivent le format NestJS
+(`{ statusCode, message, error }`). La validation est stricte : les champs inconnus
+sont rejetés (400).
+
+---
+
+## Agences — `/api/agencies`
+
+| Méthode | Route | Description |
+|---|---|---|
+| `POST` | `/agencies` | Créer une agence |
+| `GET` | `/agencies?city=&page=&pageSize=` | Lister (paginé) |
+| `GET` | `/agencies/:id` | Détail + membres + compteurs d'expéditions |
+| `PATCH` | `/agencies/:id` | Mettre à jour |
+| `DELETE` | `/agencies/:id` | Désactiver (suppression logique) |
+
+```json
+POST /api/agencies
+{ "code": "KIN", "name": "Agence Kinshasa", "city": "Kinshasa", "phone": "+243810000001" }
+```
+
+`code` est unique → 409 si réutilisé.
+
+---
+
+## Clients — `/api/customers`
+
+| Méthode | Route | Description |
+|---|---|---|
+| `POST` | `/customers` | Créer un client |
+| `GET` | `/customers?search=&type=&page=&pageSize=` | Lister / rechercher |
+| `GET` | `/customers/:id` | Détail + 10 dernières expéditions envoyées/reçues |
+| `PATCH` | `/customers/:id` | Mettre à jour |
+| `DELETE` | `/customers/:id` | Désactiver (`isActive: false`) |
+
+```json
+POST /api/customers
+{
+  "fullName": "Sarah Ilunga",
+  "phone": "+243810000021",
+  "city": "Lubumbashi",
+  "type": "INDIVIDUAL"
+}
+```
+
+`type` : `INDIVIDUAL` (défaut) | `COMPANY`.
+`search` porte sur le nom, le téléphone et l'email.
+
+---
+
+## Expéditions — `/api/shipments`
+
+| Méthode | Route | Description |
+|---|---|---|
+| `POST` | `/shipments` | Créer une expédition (génère le numéro de suivi) |
+| `GET` | `/shipments` | Lister avec filtres |
+| `GET` | `/shipments/:id` | Détail complet + historique des événements |
+| `GET` | `/shipments/track/:trackingNumber` | **Suivi public** (sans prix ni données sensibles) |
+| `PATCH` | `/shipments/:id` | Modifier les informations |
+| `PATCH` | `/shipments/:id/status` | Changer le statut (transitions contrôlées) |
+
+### Filtres de liste
+
+`status`, `priority`, `senderId`, `recipientId`, `courierId`, `agencyId`
+(origine ou destination), `search` (numéro de suivi / description),
+`order` (`asc` | `desc`), `page`, `pageSize` (max 100).
+
+Réponse paginée :
+
+```json
+{
+  "data": [ /* ... */ ],
+  "meta": { "total": 42, "page": 1, "pageSize": 20, "totalPages": 3 }
+}
+```
+
+### Création
+
+```json
+POST /api/shipments
+{
+  "senderId": "uuid",
+  "recipientId": "uuid",
+  "originAgencyId": "uuid",
+  "destinationAgencyId": "uuid",
+  "courierId": "uuid",
+  "priority": "EXPRESS",
+  "description": "2 cartons de pièces détachées",
+  "quantity": 2,
+  "weightKg": 12.5,
+  "price": 85,
+  "currency": "USD"
+}
+```
+
+Numéro de suivi généré : `MB-<année>-<séquence 6 chiffres>`, ex. `MB-2026-000001`.
+Un premier événement `PENDING` est créé automatiquement.
+
+### Changement de statut
+
+```json
+PATCH /api/shipments/:id/status
+{ "status": "IN_TRANSIT", "location": "Kinshasa", "note": "Départ du hub" }
+```
+
+Transitions autorisées :
+
+```
+PENDING          → CONFIRMED, CANCELLED
+CONFIRMED        → PICKED_UP, CANCELLED
+PICKED_UP        → IN_TRANSIT, RETURNED, CANCELLED
+IN_TRANSIT       → OUT_FOR_DELIVERY, RETURNED
+OUT_FOR_DELIVERY → DELIVERED, RETURNED
+DELIVERED        → RETURNED
+RETURNED         → (terminal)
+CANCELLED        → (terminal)
+```
+
+- Transition invalide → `400`
+- Statut identique au statut courant → `409`
+- `pickedUpAt`, `deliveredAt`, `cancelledAt` sont renseignés automatiquement
+- Chaque changement crée un `TrackingEvent`
+
+### Suivi public
+
+`GET /api/shipments/track/MB-2026-000001` — retourne le statut, les agences
+d'origine/destination, le destinataire (nom + ville) et la chronologie.
+**Aucun prix, aucune donnée de l'expéditeur.**
+
+---
+
+## Enums
+
+| Enum | Valeurs |
+|---|---|
+| `Role` | `ADMIN`, `MANAGER`, `AGENT`, `COURIER` |
+| `CustomerType` | `INDIVIDUAL`, `COMPANY` |
+| `ShipmentStatus` | `PENDING`, `CONFIRMED`, `PICKED_UP`, `IN_TRANSIT`, `OUT_FOR_DELIVERY`, `DELIVERED`, `RETURNED`, `CANCELLED` |
+| `ShipmentPriority` | `STANDARD`, `EXPRESS`, `SAME_DAY` |
+| `PaymentStatus` | `UNPAID`, `PARTIALLY_PAID`, `PAID`, `REFUNDED` |
+| `PaymentMethod` | `CASH`, `MOBILE_MONEY`, `BANK_TRANSFER`, `CARD` |
+| `Currency` | `USD`, `CDF` |
+
+---
+
+## Modèle de données
+
+```
+Agency ──┬── User (personnel, rôle)
+         └── Shipment (origine / destination)
+
+Customer ──┬── Shipment (expéditeur)
+           └── Shipment (destinataire)
+
+Shipment ──┬── TrackingEvent (chronologie, cascade)
+           ├── User (livreur assigné)
+           └── TrackingCounter (séquence annuelle)
+```
+
+Tables : `agencies`, `users`, `customers`, `shipments`, `tracking_events`,
+`tracking_counters`. Schéma complet : `apps/api/prisma/schema.prisma`.

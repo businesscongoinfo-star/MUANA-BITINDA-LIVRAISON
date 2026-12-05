@@ -1,0 +1,6 @@
+
+# NestJS Observe key pair
+.env
+
+# Prisma client généré (recréé par `prisma generate` au build)
+/src/generated
