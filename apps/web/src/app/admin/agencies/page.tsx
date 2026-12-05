@@ -33,12 +33,20 @@ export default async function AdminAgencies() {
       <div className="mt-6 grid gap-5 lg:grid-cols-[1.4fr_0.9fr]">
         <div className="space-y-3">
           {agencies.data.map((agency) => {
-            const outgoing = items.filter(
+            const outbound = items.filter(
               (s) => s.originAgency?.id === agency.id,
-            ).length;
-            const incoming = items.filter(
+            );
+            const inbound = items.filter(
               (s) => s.destinationAgency?.id === agency.id,
-            ).length;
+            );
+            const outgoing = outbound.length;
+            const incoming = inbound.length;
+            // Un colis interne (même agence au départ et à l'arrivée) ne
+            // compte qu'une fois dans le volume total.
+            const total = new Set([
+              ...outbound.map((s) => s.id),
+              ...inbound.map((s) => s.id),
+            ]).size;
 
             return (
               <div
@@ -88,7 +96,7 @@ export default async function AdminAgencies() {
                   </div>
                   <div>
                     <p className="text-lg font-semibold tabular-nums">
-                      {outgoing + incoming}
+                      {total}
                     </p>
                     <p className="text-[11px] uppercase tracking-wide text-muted">
                       Total
