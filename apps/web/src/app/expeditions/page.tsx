@@ -27,6 +27,9 @@ const FILTERS: { value: string; label: string }[] = [
   ).map((status) => ({ value: status, label: STATUS_LABELS[status] })),
 ];
 
+// Page de données : rendu à la requête (pas de pré-rendu statique).
+export const instant = false;
+
 export default async function ExpeditionsPage({
   searchParams,
 }: PageProps<"/expeditions">) {

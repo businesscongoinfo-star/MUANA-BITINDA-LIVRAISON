@@ -46,7 +46,7 @@ export function SiteFooter() {
   return (
     <footer className="mt-auto border-t border-line bg-surface">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-1 px-5 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
-        <span>© {new Date().getFullYear()} Muana Bitinda Livraison</span>
+        <span>© Muana Bitinda Livraison</span>
         <span>Suivi de colis · Expéditions · Agences</span>
       </div>
     </footer>

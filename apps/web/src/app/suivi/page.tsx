@@ -10,6 +10,9 @@ import {
   type PublicTracking,
 } from "@/lib/api";
 
+// Page de données : rendu à la requête (pas de pré-rendu statique).
+export const instant = false;
+
 export default async function TrackingPage({
   searchParams,
 }: PageProps<"/suivi">) {
