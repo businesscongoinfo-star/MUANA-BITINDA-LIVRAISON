@@ -163,3 +163,38 @@ Shipment ──┬── TrackingEvent (chronologie, cascade)
 
 Tables : `agencies`, `users`, `customers`, `shipments`, `tracking_events`,
 `tracking_counters`. Schéma complet : `apps/api/prisma/schema.prisma`.
+
+---
+
+## Tableau de bord — `/api/shipments/stats`
+
+```json
+GET /api/shipments/stats
+{
+  "total": 5, "active": 4, "delivered": 1, "cancelled": 0,
+  "revenue": 190, "customers": 4, "agencies": 2,
+  "byStatus": { "PENDING": 1, "CONFIRMED": 1, "PICKED_UP": 0, "IN_TRANSIT": 1,
+                "OUT_FOR_DELIVERY": 1, "DELIVERED": 1, "RETURNED": 0, "CANCELLED": 0 }
+}
+```
+
+`revenue` exclut les expéditions annulées (`_sum` Prisma, `null` si aucune).
+
+## Livreurs — `/api/shipments/couriers`
+
+Liste les utilisateurs `role = COURIER` actifs, pour l'affectation d'une
+expédition (`courierId`).
+
+## Filtres de liste
+
+`GET /api/shipments` accepte en plus : `priority`, `senderId`, `recipientId`,
+`courierId`, `agencyId`, `customerId` (expéditeur **ou** destinataire),
+`search` (numéro, contenu, nom d'expéditeur/destinataire), `order`, `page`,
+`pageSize` (max 100).
+
+## Mode démonstration
+
+Sans `DATABASE_URL`, toutes les routes répondent sur un jeu d'exemple en
+mémoire (`"demo": true` dans le corps) et acceptent les écritures : création
+d'expédition, transitions de statut, clients, agences. Les données sont
+réinitialisées à froid de la fonction serverless.

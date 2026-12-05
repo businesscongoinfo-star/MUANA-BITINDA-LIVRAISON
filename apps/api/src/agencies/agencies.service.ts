@@ -3,6 +3,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { paginated, parsePagination } from '../common/utils.js';
 import { DEMO_AGENCIES, isDemoMode } from '../common/demo-data.js';
+import { demoDb, newId, type DemoAgency } from '../common/demo-store.js';
 import { CreateAgencyDto, ListAgenciesQueryDto, UpdateAgencyDto } from './agency.dto.js';
 
 @Injectable()
@@ -10,6 +11,27 @@ export class AgenciesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(dto: CreateAgencyDto) {
+    if (isDemoMode()) {
+      const db = demoDb();
+      if (db.agencies.some((a) => a.code.toUpperCase() === dto.code.toUpperCase())) {
+        throw new ConflictException(`Le code agence « ${dto.code} » est déjà utilisé`);
+      }
+      const now = new Date();
+      const agency: DemoAgency = {
+        id: newId(),
+        code: dto.code.toUpperCase(),
+        name: dto.name,
+        city: dto.city,
+        address: dto.address ?? null,
+        phone: dto.phone ?? null,
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.agencies.push(agency);
+      return agency;
+    }
+
     const existing = await this.prisma.agency.count({ where: { code: dto.code } });
     if (existing > 0) {
       throw new ConflictException(`Le code agence « ${dto.code} » est déjà utilisé`);
@@ -23,9 +45,17 @@ export class AgenciesService {
         query.page?.toString(),
         query.pageSize?.toString(),
       );
-      const items = DEMO_AGENCIES.filter(
-        (a) => !query.city || a.city.toLowerCase() === query.city.toLowerCase(),
-      );
+      const db = demoDb();
+      const items = db.agencies
+        .filter((a) => !query.city || a.city.toLowerCase() === query.city.toLowerCase())
+        .map((a) => ({
+          ...a,
+          counts: {
+            shipments: db.shipments.filter(
+              (s) => s.originAgencyId === a.id || s.destinationAgencyId === a.id,
+            ).length,
+          },
+        }));
       return { ...paginated(items, items.length, page, pageSize), demo: true };
     }
 
@@ -47,6 +77,22 @@ export class AgenciesService {
   }
 
   async findOne(id: string) {
+    if (isDemoMode()) {
+      const db = demoDb();
+      const agency = db.agencies.find((a) => a.id === id);
+      if (!agency) throw new NotFoundException(`Agence ${id} introuvable`);
+      return {
+        ...agency,
+        users: db.users.filter((u) => u.agencyId === id),
+        _count: {
+          originShipments: db.shipments.filter((s) => s.originAgencyId === id).length,
+          targetShipments: db.shipments.filter((s) => s.destinationAgencyId === id)
+            .length,
+        },
+        demo: true,
+      };
+    }
+
     const agency = await this.prisma.agency.findUnique({
       where: { id },
       include: {
@@ -63,6 +109,14 @@ export class AgenciesService {
   }
 
   async update(id: string, dto: UpdateAgencyDto) {
+    if (isDemoMode()) {
+      const db = demoDb();
+      const agency = db.agencies.find((a) => a.id === id);
+      if (!agency) throw new NotFoundException(`Agence ${id} introuvable`);
+      Object.assign(agency, dto, { updatedAt: new Date() });
+      return agency;
+    }
+
     await this.ensureExists(id);
 
     if (dto.code) {
@@ -78,6 +132,14 @@ export class AgenciesService {
   }
 
   async remove(id: string) {
+    if (isDemoMode()) {
+      const agency = demoDb().agencies.find((a) => a.id === id);
+      if (!agency) throw new NotFoundException(`Agence ${id} introuvable`);
+      agency.isActive = false;
+      agency.updatedAt = new Date();
+      return;
+    }
+
     await this.ensureExists(id);
     return this.prisma.agency.update({ where: { id }, data: { isActive: false } });
   }

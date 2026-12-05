@@ -46,6 +46,27 @@ npm run db:studio          # explorateur de données
 > Prisma est configuré avec `engine: "js"` + `@prisma/adapter-pg` : aucune
 > compilation de binaire moteur n'est nécessaire (utile en CI / sandbox).
 
+## Interface web
+
+| Page | Rôle |
+|---|---|
+| `/` | Accueil : suivi rapide + indicateurs + accès aux deux espaces |
+| `/suivi?numero=MB-2026-000003` | Suivi public d'un colis (progression + historique) |
+| `/client` | **Espace client** : rechercher ses colis par téléphone, historique |
+| `/client/recu/:id` | **Reçu imprimable** d'une expédition |
+| `/admin` | **Tableau de bord** : indicateurs, répartition par statut, dernières expéditions |
+| `/admin/shipments` | Liste filtrable, recherche, pagination |
+| `/admin/shipments/new` | Création d'expédition (client, trajet, colis, paiement) |
+| `/admin/shipments/:id` | Fiche expédition : changement de statut, historique, clients |
+| `/admin/customers` (+ `/:id`) | Fichier clients, fiche client avec ses expéditions |
+| `/admin/agencies` | Réseau d'agences, volumes départ / arrivée, création |
+
+> **Mode démonstration** : si `DATABASE_URL` n'est pas définie, l'API sert un
+> jeu d'exemple en mémoire et accepte les écritures (création d'expédition,
+> changements de statut, clients, agences). Un bandeau orange l'indique sur
+> le site. Les données sont remises à zéro au redémarrage de la fonction.
+> Numéros de téléphone de démonstration : `+243 810 000 020` à `… 023`.
+
 ## Endpoints principaux
 
 | Méthode | Route | Description |
@@ -55,6 +76,9 @@ npm run db:studio          # explorateur de données
 | `POST` | `/api/shipments` | Créer une expédition (numéro `MB-AAAA-000123`) |
 | `PATCH` | `/api/shipments/:id/status` | Changer le statut (transitions contrôlées) |
 | `GET` | `/api/shipments/track/:numéro` | Suivi public d'un colis |
+| `GET` | `/api/shipments/stats` | Indicateurs du tableau de bord |
+| `GET` | `/api/shipments/couriers` | Livreurs disponibles |
+| `GET` | `/api/shipments?customerId=…` | Expéditions d'un client (envoyées ou reçues) |
 
 Documentation complète : [`docs/api.md`](docs/api.md).
 

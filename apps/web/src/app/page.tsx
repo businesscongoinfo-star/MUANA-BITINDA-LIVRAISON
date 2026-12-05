@@ -1,12 +1,31 @@
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { getStats } from "@/lib/api";
 
-export default function Home() {
+export const instant = false;
+
+export default async function Home() {
+  let stats: Awaited<ReturnType<typeof getStats>> | null = null;
+  try {
+    stats = await getStats();
+  } catch {
+    stats = null;
+  }
+
+  const kpis = stats
+    ? [
+        { label: "Expéditions suivies", value: stats.total },
+        { label: "En cours", value: stats.active },
+        { label: "Livrées", value: stats.delivered },
+        { label: "Clients", value: stats.customers },
+      ]
+    : [];
+
   return (
     <>
-      <SiteHeader active="suivi" />
+      <SiteHeader />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-12">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-5 py-12">
         <section className="rise grid gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-brand/10 px-3 py-1 text-xs font-medium text-brand-dark">
@@ -50,15 +69,31 @@ export default function Home() {
             <p className="mt-3 text-xs text-muted">
               Exemple de démonstration :{" "}
               <code className="rounded bg-black/[0.05] px-1.5 py-0.5 font-mono">
-                MB-2026-000001
+                MB-2026-000003
               </code>
             </p>
+
+            <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {kpis.map((kpi) => (
+                <div
+                  key={kpi.label}
+                  className="rounded-xl border border-line bg-surface px-4 py-3"
+                >
+                  <p className="text-xl font-semibold tabular-nums">
+                    {kpi.value}
+                  </p>
+                  <p className="mt-0.5 text-[11px] uppercase tracking-wide text-muted">
+                    {kpi.label}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="rounded-2xl border border-line bg-surface p-6 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="font-mono text-sm font-semibold tracking-wide">
-                MB-2026-000001
+                MB-2026-000003
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-200">
                 <span className="size-1.5 rounded-full bg-current" aria-hidden />
@@ -70,7 +105,11 @@ export default function Home() {
               {[
                 { label: "Expédition enregistrée", place: "Kinshasa", done: true },
                 { label: "Colis pris en charge", place: "Kinshasa", done: true },
-                { label: "Départ du hub", place: "Kinshasa → Lubumbashi", done: true },
+                {
+                  label: "Départ du hub",
+                  place: "Kinshasa → Lubumbashi",
+                  done: true,
+                },
                 { label: "Arrivée à destination", place: "Lubumbashi", done: false },
                 { label: "Livré au destinataire", place: "Lubumbashi", done: false },
               ].map((step, index, all) => (
@@ -113,7 +152,64 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="mt-16 grid gap-4 sm:grid-cols-3">
+        <section className="mt-14">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+            Deux espaces, une même plateforme
+          </h2>
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            <Link
+              href="/client"
+              className="group rounded-2xl border border-line bg-surface p-6 transition-shadow hover:shadow-md"
+            >
+              <div className="flex items-center gap-3">
+                <span className="grid size-10 place-items-center rounded-xl bg-brand/10 text-lg">
+                  📦
+                </span>
+                <div>
+                  <h3 className="text-base font-semibold">Espace client</h3>
+                  <p className="text-xs text-muted">
+                    Suivi par téléphone, historique et reçus
+                  </p>
+                </div>
+              </div>
+              <ul className="mt-4 space-y-1.5 text-sm text-muted">
+                <li>• Retrouvez vos colis avec votre numéro de téléphone</li>
+                <li>• Statut et historique étape par étape</li>
+                <li>• Reçu imprimable pour chaque expédition</li>
+              </ul>
+              <span className="mt-4 inline-block text-sm font-semibold text-brand group-hover:text-brand-dark">
+                Ouvrir l&apos;espace client →
+              </span>
+            </Link>
+
+            <Link
+              href="/admin"
+              className="group rounded-2xl border border-line bg-brand p-6 text-white transition-shadow hover:shadow-md"
+            >
+              <div className="flex items-center gap-3">
+                <span className="grid size-10 place-items-center rounded-xl bg-white/15 text-lg">
+                  🗂️
+                </span>
+                <div>
+                  <h3 className="text-base font-semibold">Espace admin</h3>
+                  <p className="text-xs text-white/70">
+                    Tableau de bord, expéditions, clients, agences
+                  </p>
+                </div>
+              </div>
+              <ul className="mt-4 space-y-1.5 text-sm text-white/85">
+                <li>• Créer une expédition et obtenir son numéro de suivi</li>
+                <li>• Faire avancer le statut, affecter un livreur</li>
+                <li>• Gérer les clients et le réseau d&apos;agences</li>
+              </ul>
+              <span className="mt-4 inline-block text-sm font-semibold text-white">
+                Ouvrir le tableau de bord →
+              </span>
+            </Link>
+          </div>
+        </section>
+
+        <section className="mt-10 grid gap-4 sm:grid-cols-3">
           {[
             {
               title: "Suivi en temps réel",
@@ -138,21 +234,6 @@ export default function Home() {
               </p>
             </div>
           ))}
-        </section>
-
-        <section className="mt-10 flex flex-col items-start justify-between gap-4 rounded-2xl bg-brand px-6 py-6 text-white sm:flex-row sm:items-center">
-          <div>
-            <h2 className="text-base font-semibold">Espace gestionnaire</h2>
-            <p className="text-sm text-white/80">
-              Consultez toutes les expéditions et faites avancer leur statut.
-            </p>
-          </div>
-          <Link
-            href="/expeditions"
-            className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-brand-dark transition-colors hover:bg-white/90"
-          >
-            Ouvrir les expéditions
-          </Link>
         </section>
       </main>
 

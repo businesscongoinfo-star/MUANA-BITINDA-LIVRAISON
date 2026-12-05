@@ -1,0 +1,75 @@
+"use client";
+
+import { useActionState } from "react";
+import { submitCustomer, type FormState } from "./actions";
+
+const initial: FormState = { error: null, ok: null };
+const inputClass =
+  "mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
+
+export function CustomerForm() {
+  const [state, action, pending] = useActionState(submitCustomer, initial);
+
+  return (
+    <form
+      action={action}
+      className="rounded-xl border border-line bg-surface p-5"
+    >
+      <h2 className="text-sm font-semibold">Ajouter un client</h2>
+
+      {state.error && (
+        <p className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">
+          {state.error}
+        </p>
+      )}
+      {state.ok && (
+        <p className="mt-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">
+          {state.ok}
+        </p>
+      )}
+
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="text-xs font-medium text-muted sm:col-span-2">
+          Nom complet *
+          <input name="fullName" required className={inputClass} />
+        </label>
+        <label className="text-xs font-medium text-muted">
+          Téléphone *
+          <input
+            name="phone"
+            required
+            placeholder="+243 8xx xxx xxx"
+            className={inputClass}
+          />
+        </label>
+        <label className="text-xs font-medium text-muted">
+          Type
+          <select name="type" className={inputClass} defaultValue="INDIVIDUAL">
+            <option value="INDIVIDUAL">Particulier</option>
+            <option value="COMPANY">Entreprise</option>
+          </select>
+        </label>
+        <label className="text-xs font-medium text-muted">
+          Ville
+          <input name="city" className={inputClass} />
+        </label>
+        <label className="text-xs font-medium text-muted">
+          Email
+          <input name="email" type="email" className={inputClass} />
+        </label>
+        <label className="text-xs font-medium text-muted sm:col-span-2">
+          Adresse
+          <input name="address" className={inputClass} />
+        </label>
+      </div>
+
+      <button
+        type="submit"
+        disabled={pending}
+        className="mt-4 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-50"
+      >
+        {pending ? "Enregistrement…" : "Enregistrer le client"}
+      </button>
+    </form>
+  );
+}

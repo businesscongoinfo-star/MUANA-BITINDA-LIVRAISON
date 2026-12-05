@@ -1,0 +1,279 @@
+import Link from "next/link";
+import { StatusBadge, PriorityBadge, PaymentBadge } from "@/components/status-badge";
+import {
+  ApiError,
+  formatDate,
+  formatMoney,
+  listShipments,
+  STATUS_LABELS,
+  type ShipmentStatus,
+} from "@/lib/api";
+
+export const instant = false;
+
+const FILTERS: { value: string; label: string }[] = [
+  { value: "", label: "Toutes" },
+  ...(
+    [
+      "PENDING",
+      "CONFIRMED",
+      "PICKED_UP",
+      "IN_TRANSIT",
+      "OUT_FOR_DELIVERY",
+      "DELIVERED",
+      "RETURNED",
+      "CANCELLED",
+    ] as ShipmentStatus[]
+  ).map((status) => ({ value: status, label: STATUS_LABELS[status] })),
+];
+
+export default async function AdminShipments({
+  searchParams,
+}: PageProps<"/admin/shipments">) {
+  const params = await searchParams;
+  const status = first(params.status) ?? "";
+  const search = first(params.search) ?? "";
+  const agency = first(params.agency) ?? "";
+  const page = Number.parseInt(first(params.page) ?? "1", 10) || 1;
+
+  let result: Awaited<ReturnType<typeof listShipments>> | null = null;
+  let error: string | null = null;
+
+  try {
+    result = await listShipments({
+      status,
+      search,
+      agencyId: agency || undefined,
+      page,
+      pageSize: 15,
+    });
+  } catch (cause) {
+    error =
+      cause instanceof ApiError
+        ? `L'API a répondu ${cause.status} : ${cause.message}`
+        : "Impossible de joindre l'API.";
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Expéditions</h1>
+          <p className="mt-1 text-sm text-muted">
+            Créez, recherchez et faites avancer les colis.
+          </p>
+        </div>
+        <Link
+          href="/admin/shipments/new"
+          className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
+        >
+          + Nouvelle expédition
+        </Link>
+      </div>
+
+      <form
+        action="/admin/shipments"
+        className="mt-5 flex flex-col gap-3 sm:flex-row"
+      >
+        <input
+          name="search"
+          defaultValue={search}
+          placeholder="Numéro, contenu, expéditeur ou destinataire…"
+          className="h-11 flex-1 rounded-xl border border-line bg-surface px-4 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+        />
+        {status && <input type="hidden" name="status" value={status} />}
+        {agency && <input type="hidden" name="agency" value={agency} />}
+        <button
+          type="submit"
+          className="h-11 rounded-xl bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark"
+        >
+          Rechercher
+        </button>
+        {(search || status || agency) && (
+          <Link
+            href="/admin/shipments"
+            className="grid h-11 place-items-center rounded-xl border border-line bg-surface px-4 text-sm"
+          >
+            Réinitialiser
+          </Link>
+        )}
+      </form>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        {FILTERS.map((filter) => {
+          const active = filter.value === status;
+          const query = new URLSearchParams();
+          if (filter.value) query.set("status", filter.value);
+          if (search) query.set("search", search);
+          return (
+            <Link
+              key={filter.value || "all"}
+              href={`/admin/shipments${query.size ? `?${query}` : ""}`}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                active
+                  ? "bg-brand text-white"
+                  : "border border-line bg-surface text-muted hover:border-brand hover:text-brand-dark"
+              }`}
+            >
+              {filter.label}
+            </Link>
+          );
+        })}
+      </div>
+
+      {error && (
+        <div className="mt-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+          {error}
+        </div>
+      )}
+
+      {result && (
+        <>
+          <p className="mt-5 flex flex-wrap items-center gap-2 text-xs text-muted">
+            {result.meta.total} expédition{result.meta.total > 1 ? "s" : ""}
+            {agency && (
+              <span className="rounded-full bg-brand/10 px-2 py-0.5 font-medium text-brand-dark">
+                Filtre agence actif
+              </span>
+            )}
+          </p>
+
+          {result.data.length === 0 ? (
+            <div className="mt-3 rounded-xl border border-dashed border-line bg-surface p-10 text-center text-sm text-muted">
+              Aucune expédition ne correspond à ces critères.
+            </div>
+          ) : (
+            <div className="mt-3 overflow-x-auto rounded-xl border border-line bg-surface">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-line text-xs uppercase tracking-wider text-muted">
+                  <tr>
+                    <th className="px-4 py-2.5 font-medium">Numéro</th>
+                    <th className="px-3 py-2.5 font-medium">Trajet</th>
+                    <th className="px-3 py-2.5 font-medium">Expéditeur</th>
+                    <th className="px-3 py-2.5 font-medium">Destinataire</th>
+                    <th className="px-3 py-2.5 font-medium">Statut</th>
+                    <th className="px-3 py-2.5 font-medium">Paiement</th>
+                    <th className="px-3 py-2.5 font-medium">Prix</th>
+                    <th className="px-3 py-2.5 font-medium">Créée</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {result.data.map((shipment) => (
+                    <tr key={shipment.id} className="hover:bg-black/[0.015]">
+                      <td className="px-4 py-3">
+                        <Link
+                          href={`/admin/shipments/${shipment.id}`}
+                          className="font-mono text-xs font-semibold text-brand hover:underline"
+                        >
+                          {shipment.trackingNumber}
+                        </Link>
+                        <div className="mt-0.5 flex items-center gap-1.5">
+                          <PriorityBadge priority={shipment.priority} />
+                          <span className="truncate text-[11px] text-muted">
+                            {shipment.description ?? "—"}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-xs">
+                        {route(shipment)}
+                      </td>
+                      <td className="px-3 py-3 text-xs">
+                        {shipment.sender.fullName}
+                      </td>
+                      <td className="px-3 py-3 text-xs">
+                        <p>{shipment.recipient.fullName}</p>
+                        <p className="text-muted">{shipment.recipient.phone}</p>
+                      </td>
+                      <td className="px-3 py-3">
+                        <StatusBadge status={shipment.status} />
+                      </td>
+                      <td className="px-3 py-3">
+                        <PaymentBadge status={shipment.paymentStatus} />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-xs">
+                        {formatMoney(shipment.price, shipment.currency)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-xs text-muted">
+                        {formatDate(shipment.createdAt)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {result.meta.totalPages > 1 && (
+            <div className="mt-4 flex items-center justify-between text-sm">
+              <span className="text-muted">
+                Page {result.meta.page} sur {result.meta.totalPages}
+              </span>
+              <div className="flex gap-2">
+                <PageLink
+                  page={result.meta.page - 1}
+                  disabled={result.meta.page <= 1}
+                  status={status}
+                  search={search}
+                />
+                <PageLink
+                  page={result.meta.page + 1}
+                  disabled={result.meta.page >= result.meta.totalPages}
+                  status={status}
+                  search={search}
+                />
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+function PageLink({
+  page,
+  disabled,
+  status,
+  search,
+}: {
+  page: number;
+  disabled: boolean;
+  status: string;
+  search: string;
+}) {
+  const query = new URLSearchParams();
+  if (status) query.set("status", status);
+  if (search) query.set("search", search);
+  query.set("page", String(page));
+
+  if (disabled) {
+    return (
+      <span className="rounded-lg border border-line px-3 py-1.5 text-muted/50">
+        Page {page}
+      </span>
+    );
+  }
+
+  return (
+    <Link
+      href={`/admin/shipments?${query}`}
+      className="rounded-lg border border-line bg-surface px-3 py-1.5 transition-colors hover:border-brand hover:text-brand-dark"
+    >
+      Page {page}
+    </Link>
+  );
+}
+
+function route(shipment: {
+  originAgency: { city: string } | null;
+  destinationAgency: { city: string } | null;
+}): string {
+  const from = shipment.originAgency?.city;
+  const to = shipment.destinationAgency?.city;
+  if (from && to) return `${from} → ${to}`;
+  return from ?? to ?? "—";
+}
+
+function first(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
