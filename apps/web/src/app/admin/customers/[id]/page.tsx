@@ -38,7 +38,7 @@ export default async function CustomerDetail({
       <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
               {customer.fullName}
             </h1>
             <span
@@ -65,7 +65,7 @@ export default async function CustomerDetail({
         </Link>
       </div>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-4">
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: "Expéditions envoyées", value: sent.length },
           { label: "Colis reçus", value: received.length },

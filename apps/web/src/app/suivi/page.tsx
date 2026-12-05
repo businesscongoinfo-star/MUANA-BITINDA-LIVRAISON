@@ -42,7 +42,7 @@ export default async function TrackingPage({
       <SiteHeader active="suivi" />
       {shipment?.demo && <DemoBanner />}
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-10">
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
         <Link
           href="/"
           className="text-sm text-muted transition-colors hover:text-foreground"
@@ -50,7 +50,10 @@ export default async function TrackingPage({
           ← Retour à l&apos;accueil
         </Link>
 
-        <form action="/suivi" className="mt-5 flex flex-col gap-3 sm:flex-row">
+        <form
+          action="/suivi"
+          className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center"
+        >
           <input
             name="numero"
             defaultValue={numero}
@@ -85,6 +88,30 @@ export default async function TrackingPage({
         )}
 
         {shipment && <TrackingResult shipment={shipment} />}
+
+        {!numero && (
+          <div className="mt-8">
+            <p className="text-xs uppercase tracking-wider text-muted">
+              Exemples à essayer
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {[
+                "MB-2026-000001",
+                "MB-2026-000002",
+                "MB-2026-000003",
+                "MB-2026-000005",
+              ].map((number) => (
+                <Link
+                  key={number}
+                  href={`/suivi?numero=${number}`}
+                  className="rounded-full border border-line bg-surface px-3 py-1.5 font-mono text-[11px] transition hover:border-brand hover:text-brand-dark"
+                >
+                  {number}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
       </main>
 
       <SiteFooter />
@@ -98,8 +125,8 @@ function TrackingResult({ shipment }: { shipment: PublicTracking }) {
     shipment.status === "CANCELLED" || shipment.status === "RETURNED";
 
   return (
-    <div className="rise mt-8 space-y-5">
-      <section className="rounded-2xl border border-line bg-surface p-6">
+    <div className="rise mt-7 space-y-4 sm:mt-8 sm:space-y-5">
+      <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs uppercase tracking-wider text-muted">
@@ -141,9 +168,9 @@ function TrackingResult({ shipment }: { shipment: PublicTracking }) {
       </section>
 
       {!terminalIssue && (
-        <section className="rounded-2xl border border-line bg-surface p-6">
+        <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <h2 className="text-sm font-semibold">Progression</h2>
-          <ol className="mt-5 grid gap-3 sm:grid-cols-6">
+          <ol className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-6">
             {STATUS_FLOW.map((step, index) => {
               const done = index <= currentIndex;
               return (
@@ -167,7 +194,7 @@ function TrackingResult({ shipment }: { shipment: PublicTracking }) {
         </section>
       )}
 
-      <section className="rounded-2xl border border-line bg-surface p-6">
+      <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
         <h2 className="text-sm font-semibold">Historique</h2>
         <ol className="mt-4 space-y-4">
           {[...shipment.events].reverse().map((event, index) => (

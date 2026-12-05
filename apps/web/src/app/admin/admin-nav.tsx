@@ -1,0 +1,106 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  IconChart,
+  IconGrid,
+  IconPackage,
+  IconUsers,
+  IconWarehouse,
+} from "@/components/icons";
+
+const LINKS = [
+  { href: "/admin", label: "Tableau de bord", icon: IconChart, exact: true },
+  { href: "/admin/shipments", label: "Expéditions", icon: IconPackage },
+  { href: "/admin/customers", label: "Clients", icon: IconUsers },
+  { href: "/admin/agencies", label: "Agences", icon: IconWarehouse },
+];
+
+export function AdminNav() {
+  const pathname = usePathname() ?? "/admin";
+
+  const isActive = (href: string, exact?: boolean) =>
+    exact ? pathname === href : pathname.startsWith(href);
+
+  return (
+    <>
+      {/* Ordinateur : barre latérale */}
+      <aside className="hidden w-56 shrink-0 lg:block">
+        <div className="sticky top-24">
+          <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+            Administration
+          </p>
+          <nav className="mt-2 space-y-1">
+            {LINKS.map((link) => {
+              const active = isActive(link.href, link.exact);
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    active
+                      ? "bg-brand text-white shadow-sm"
+                      : "text-muted hover:bg-black/[0.04] hover:text-foreground"
+                  }`}
+                >
+                  <link.icon className="size-4 shrink-0" />
+                  {link.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <Link
+            href="/admin/shipments/new"
+            className="mt-4 flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-brand/40 bg-brand/5 px-3 py-2.5 text-sm font-semibold text-brand-dark transition-colors hover:bg-brand/10"
+          >
+            + Nouvelle expédition
+          </Link>
+
+          <div className="mt-4 rounded-lg border border-line bg-surface p-3">
+            <div className="flex items-center gap-2 text-[11px] font-medium text-muted">
+              <IconGrid className="size-3.5" />
+              Raccourcis
+            </div>
+            <Link
+              href="/client"
+              className="mt-2 block text-xs font-medium text-brand hover:underline"
+            >
+              Espace client ↗
+            </Link>
+            <Link
+              href="/suivi"
+              className="mt-1 block text-xs font-medium text-brand hover:underline"
+            >
+              Suivi public ↗
+            </Link>
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile / tablette : onglets défilants */}
+      <div className="-mx-4 overflow-x-auto px-4 lg:hidden">
+        <nav className="flex w-max items-center gap-1.5 rounded-xl border border-line bg-surface p-1">
+          {LINKS.map((link) => {
+            const active = isActive(link.href, link.exact);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
+                  active
+                    ? "bg-brand text-white"
+                    : "text-muted hover:text-foreground"
+                }`}
+              >
+                <link.icon className="size-4" />
+                {link.label}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+    </>
+  );
+}

@@ -1,35 +1,49 @@
 import Link from "next/link";
+import { MobileNav } from "./mobile-nav";
+import { IconArrowRight, IconPhone } from "./icons";
 
-type Section = "suivi" | "client" | "admin";
+export type Section = "suivi" | "client" | "admin";
 
-const NAV: { href: string; label: string; key: Section }[] = [
-  { href: "/suivi", label: "Suivre un colis", key: "suivi" },
-  { href: "/client", label: "Espace client", key: "client" },
-  { href: "/admin", label: "Espace admin", key: "admin" },
+const NAV: { href: string; label: string; key: Section; hint: string }[] = [
+  { href: "/suivi", label: "Suivre un colis", key: "suivi", hint: "Numéro MB-…" },
+  {
+    href: "/client",
+    label: "Espace client",
+    key: "client",
+    hint: "Mes colis et reçus",
+  },
+  {
+    href: "/admin",
+    label: "Espace admin",
+    key: "admin",
+    hint: "Gestion des expéditions",
+  },
 ];
 
 export function SiteHeader({ active }: { active?: Section }) {
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-surface/85 backdrop-blur">
-      <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-4 px-5">
+    <header className="sticky top-0 z-30 border-b border-line/80 bg-surface/85 backdrop-blur-md">
+      <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2.5">
-          <span className="grid size-9 place-items-center rounded-xl bg-brand text-sm font-bold text-white">
+          <span className="grid size-9 place-items-center rounded-xl bg-brand text-sm font-bold text-white shadow-sm">
             MB
           </span>
-          <span className="hidden flex-col leading-tight sm:flex">
-            <span className="text-sm font-semibold">Muana Bitinda</span>
-            <span className="text-[11px] uppercase tracking-wider text-muted">
+          <span className="flex flex-col leading-tight">
+            <span className="text-sm font-semibold tracking-tight">
+              Muana Bitinda
+            </span>
+            <span className="text-[10px] uppercase tracking-[0.14em] text-muted">
               Livraison
             </span>
           </span>
         </Link>
 
-        <nav className="ml-1 flex flex-1 items-center gap-1 overflow-x-auto">
+        <nav className="ml-3 hidden flex-1 items-center gap-1 md:flex">
           {NAV.map((item) => (
             <Link
               key={item.key}
               href={item.href}
-              className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+              className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                 active === item.key
                   ? "bg-brand/10 text-brand-dark"
                   : "text-muted hover:bg-black/[0.04] hover:text-foreground"
@@ -40,9 +54,23 @@ export function SiteHeader({ active }: { active?: Section }) {
           ))}
         </nav>
 
-        <span className="hidden text-xs text-muted lg:block">
-          Kinshasa · Lubumbashi
-        </span>
+        <div className="ml-auto flex items-center gap-2">
+          <a
+            href="tel:+243810000001"
+            className="hidden items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium text-muted transition-colors hover:border-brand hover:text-brand-dark lg:flex"
+          >
+            <IconPhone className="size-4" />
+            +243 810 000 001
+          </a>
+          <Link
+            href="/suivi"
+            className="hidden items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-dark sm:flex"
+          >
+            Suivre un colis
+            <IconArrowRight className="size-4" />
+          </Link>
+          <MobileNav items={NAV} active={active} />
+        </div>
       </div>
     </header>
   );
@@ -51,12 +79,12 @@ export function SiteHeader({ active }: { active?: Section }) {
 export function DemoBanner({ scope }: { scope?: string }) {
   return (
     <div className="border-b border-amber-200 bg-amber-50">
-      <div className="mx-auto w-full max-w-7xl px-5 py-2 text-xs text-amber-800">
+      <div className="mx-auto w-full max-w-7xl px-4 py-2 text-[11px] leading-relaxed text-amber-900 sm:px-6 sm:text-xs">
         <span className="mr-1.5 inline-flex items-center rounded-full bg-amber-200/70 px-2 py-0.5 font-semibold uppercase tracking-wide">
           Démo
         </span>
-        Données d&apos;exemple — la base de données n&apos;est pas encore
-        connectée (variable <code className="font-mono">DATABASE_URL</code>).
+        Données d&apos;exemple — la base n&apos;est pas encore connectée (
+        <code className="font-mono">DATABASE_URL</code>).
         {scope ? ` ${scope}` : ""}
       </div>
     </div>
@@ -66,19 +94,68 @@ export function DemoBanner({ scope }: { scope?: string }) {
 export function SiteFooter() {
   return (
     <footer className="mt-auto border-t border-line bg-surface">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-5 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
-        <span>© Muana Bitinda Livraison</span>
-        <span className="flex gap-4">
-          <Link href="/suivi" className="hover:text-foreground">
-            Suivi
-          </Link>
-          <Link href="/client" className="hover:text-foreground">
-            Espace client
-          </Link>
-          <Link href="/admin" className="hover:text-foreground">
-            Espace admin
-          </Link>
-        </span>
+      <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.3fr_1fr_1fr]">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <span className="grid size-9 place-items-center rounded-xl bg-brand text-sm font-bold text-white">
+              MB
+            </span>
+            <span className="flex flex-col leading-tight">
+              <span className="text-sm font-semibold">Muana Bitinda</span>
+              <span className="text-[10px] uppercase tracking-[0.14em] text-muted">
+                Livraison
+              </span>
+            </span>
+          </div>
+          <p className="mt-3 max-w-xs text-xs leading-relaxed text-muted">
+            Transport et livraison de colis en République Démocratique du
+            Congo. Kinshasa · Lubumbashi, et bientôt d&apos;autres villes.
+          </p>
+        </div>
+
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+            Services
+          </p>
+          <ul className="mt-3 space-y-2 text-sm">
+            <li>
+              <Link href="/suivi" className="text-muted hover:text-foreground">
+                Suivre un colis
+              </Link>
+            </li>
+            <li>
+              <Link href="/client" className="text-muted hover:text-foreground">
+                Espace client
+              </Link>
+            </li>
+            <li>
+              <Link href="/admin" className="text-muted hover:text-foreground">
+                Espace administration
+              </Link>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+            Contact
+          </p>
+          <ul className="mt-3 space-y-2 text-sm text-muted">
+            <li>Kinshasa · Avenue du Commerce, Gombe</li>
+            <li>Lubumbashi · Avenue Mobutu, Centre-ville</li>
+            <li>
+              <a href="tel:+243810000001" className="hover:text-foreground">
+                +243 810 000 001
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div className="border-t border-line">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-1 px-4 py-4 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <span>© Muana Bitinda Livraison</span>
+          <span>Kinshasa · Lubumbashi — RDC</span>
+        </div>
       </div>
     </footer>
   );

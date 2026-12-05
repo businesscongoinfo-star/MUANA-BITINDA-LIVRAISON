@@ -14,9 +14,11 @@ export default async function AdminAgencies() {
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Agences</h1>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            Agences
+          </h1>
           <p className="mt-1 text-sm text-muted">
             Réseau de dépôts et volume traité par ville.
           </p>
@@ -30,7 +32,7 @@ export default async function AdminAgencies() {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-[1.4fr_0.9fr]">
+      <div className="mt-6 grid gap-5 xl:grid-cols-[1.4fr_0.9fr]">
         <div className="space-y-3">
           {agencies.data.map((agency) => {
             const outbound = items.filter(
@@ -51,7 +53,7 @@ export default async function AdminAgencies() {
             return (
               <div
                 key={agency.id}
-                className="rounded-xl border border-line bg-surface p-5"
+                className="rounded-xl border border-line bg-surface p-4 sm:p-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
