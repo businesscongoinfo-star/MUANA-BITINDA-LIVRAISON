@@ -1,0 +1,228 @@
+import Link from "next/link";
+import { StatusBadge } from "@/components/status-badge";
+import {
+  ApiError,
+  formatDate,
+  formatMoney,
+  getStats,
+  listShipments,
+  STATUS_LABELS,
+  type ShipmentStatus,
+  type Stats,
+} from "@/lib/api";
+
+export const instant = false;
+
+const PIPELINE: ShipmentStatus[] = [
+  "PENDING",
+  "CONFIRMED",
+  "PICKED_UP",
+  "IN_TRANSIT",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+];
+
+export default async function AdminDashboard() {
+  let stats: Stats | null = null;
+  let recent: Awaited<ReturnType<typeof listShipments>> | null = null;
+  let error: string | null = null;
+
+  try {
+    [stats, recent] = await Promise.all([
+      getStats(),
+      listShipments({ pageSize: 8 }),
+    ]);
+  } catch (cause) {
+    error =
+      cause instanceof ApiError
+        ? `L'API a répondu ${cause.status} : ${cause.message}`
+        : "Impossible de joindre l'API.";
+  }
+
+  const cards = stats
+    ? [
+        { label: "Expéditions", value: String(stats.total), hint: "au total" },
+        { label: "En cours", value: String(stats.active), hint: "à traiter" },
+        {
+          label: "Livrées",
+          value: String(stats.delivered),
+          hint: "terminées",
+        },
+        {
+          label: "Recettes",
+          value: formatMoney(stats.revenue),
+          hint: "hors annulées",
+        },
+      ]
+    : [];
+
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Tableau de bord
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            Vue d&apos;ensemble des opérations et accès rapides.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Link
+            href="/admin/shipments/new"
+            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
+          >
+            + Nouvelle expédition
+          </Link>
+          <Link
+            href="/admin/shipments"
+            className="rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold transition-colors hover:border-brand"
+          >
+            Toutes les expéditions
+          </Link>
+        </div>
+      </div>
+
+      {error && (
+        <div className="mt-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+          {error}
+        </div>
+      )}
+
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {cards.map((card) => (
+          <div
+            key={card.label}
+            className="rounded-xl border border-line bg-surface p-5"
+          >
+            <p className="text-xs uppercase tracking-wider text-muted">
+              {card.label}
+            </p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums">
+              {card.value}
+            </p>
+            <p className="text-xs text-muted">{card.hint}</p>
+          </div>
+        ))}
+      </div>
+
+      {stats && (
+        <section className="mt-6 grid gap-4 lg:grid-cols-[1.35fr_0.65fr]">
+          <div className="rounded-xl border border-line bg-surface p-5">
+            <h2 className="text-sm font-semibold">Répartition par statut</h2>
+            <div className="mt-4 space-y-2.5">
+              {PIPELINE.concat(["RETURNED", "CANCELLED"]).map((status) => {
+                const count = stats.byStatus[status] ?? 0;
+                const percent = stats.total
+                  ? Math.round((count / stats.total) * 100)
+                  : 0;
+                return (
+                  <div key={status} className="flex items-center gap-3">
+                    <span className="w-32 shrink-0 text-xs text-muted">
+                      {STATUS_LABELS[status]}
+                    </span>
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-black/[0.06]">
+                      <div
+                        className="h-full rounded-full bg-brand"
+                        style={{ width: `${percent}%` }}
+                      />
+                    </div>
+                    <span className="w-16 shrink-0 text-right text-xs tabular-nums text-muted">
+                      {count} · {percent}%
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <Link
+              href="/admin/customers"
+              className="block rounded-xl border border-line bg-surface p-5 transition-shadow hover:shadow-sm"
+            >
+              <p className="text-xs uppercase tracking-wider text-muted">
+                Clients
+              </p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">
+                {stats.customers}
+              </p>
+              <p className="text-xs text-brand">Gérer les clients →</p>
+            </Link>
+            <Link
+              href="/admin/agencies"
+              className="block rounded-xl border border-line bg-surface p-5 transition-shadow hover:shadow-sm"
+            >
+              <p className="text-xs uppercase tracking-wider text-muted">
+                Agences
+              </p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">
+                {stats.agencies}
+              </p>
+              <p className="text-xs text-brand">Voir le réseau →</p>
+            </Link>
+          </div>
+        </section>
+      )}
+
+      {recent && (
+        <section className="mt-6 rounded-xl border border-line bg-surface">
+          <div className="flex items-center justify-between border-b border-line px-5 py-3">
+            <h2 className="text-sm font-semibold">Dernières expéditions</h2>
+            <Link
+              href="/admin/shipments"
+              className="text-xs font-semibold text-brand hover:text-brand-dark"
+            >
+              Tout voir →
+            </Link>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-xs uppercase tracking-wider text-muted">
+                <tr>
+                  <th className="px-5 py-2 font-medium">Numéro</th>
+                  <th className="px-3 py-2 font-medium">Destinataire</th>
+                  <th className="px-3 py-2 font-medium">Statut</th>
+                  <th className="px-3 py-2 font-medium">Prix</th>
+                  <th className="px-3 py-2 font-medium">Créée</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {recent.data.map((shipment) => (
+                  <tr key={shipment.id} className="hover:bg-black/[0.015]">
+                    <td className="px-5 py-3">
+                      <Link
+                        href={`/admin/shipments/${shipment.id}`}
+                        className="font-mono text-xs font-semibold text-brand hover:underline"
+                      >
+                        {shipment.trackingNumber}
+                      </Link>
+                      <p className="text-xs text-muted">
+                        {shipment.description ?? "—"}
+                      </p>
+                    </td>
+                    <td className="px-3 py-3">
+                      <p className="text-sm">{shipment.recipient.fullName}</p>
+                      <p className="text-xs text-muted">
+                        {shipment.recipient.phone}
+                      </p>
+                    </td>
+                    <td className="px-3 py-3">
+                      <StatusBadge status={shipment.status} />
+                    </td>
+                    <td className="px-3 py-3 text-xs">
+                      {formatMoney(shipment.price, shipment.currency)}
+                    </td>
+                    <td className="px-3 py-3 text-xs text-muted">
+                      {formatDate(shipment.createdAt)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}

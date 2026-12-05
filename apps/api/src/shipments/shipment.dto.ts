@@ -222,6 +222,11 @@ export class ListShipmentsQueryDto {
   @IsUUID()
   courierId?: string;
 
+  /** Expéditions où le client est expéditeur *ou* destinataire. */
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
+
   @IsOptional()
   @IsUUID()
   agencyId?: string;

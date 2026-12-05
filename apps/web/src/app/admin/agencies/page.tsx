@@ -1,0 +1,119 @@
+import Link from "next/link";
+import { listAgencies, listShipments } from "@/lib/api";
+import { AgencyForm } from "./agency-form";
+
+export const instant = false;
+
+export default async function AdminAgencies() {
+  const [agencies, shipments] = await Promise.all([
+    listAgencies(),
+    listShipments({ pageSize: 100 }).catch(() => null),
+  ]);
+
+  const items = shipments?.data ?? [];
+
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Agences</h1>
+          <p className="mt-1 text-sm text-muted">
+            Réseau de dépôts et volume traité par ville.
+          </p>
+        </div>
+        <div className="rounded-xl border border-line bg-surface px-4 py-2 text-sm">
+          <span className="text-muted">Total </span>
+          <span className="font-semibold tabular-nums">
+            {agencies.meta.total}
+          </span>
+          <span className="text-muted"> agences</span>
+        </div>
+      </div>
+
+      <div className="mt-6 grid gap-5 lg:grid-cols-[1.4fr_0.9fr]">
+        <div className="space-y-3">
+          {agencies.data.map((agency) => {
+            const outgoing = items.filter(
+              (s) => s.originAgency?.id === agency.id,
+            ).length;
+            const incoming = items.filter(
+              (s) => s.destinationAgency?.id === agency.id,
+            ).length;
+
+            return (
+              <div
+                key={agency.id}
+                className="rounded-xl border border-line bg-surface p-5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="grid size-10 place-items-center rounded-xl bg-brand/10 font-mono text-sm font-bold text-brand-dark">
+                      {agency.code}
+                    </span>
+                    <div>
+                      <p className="text-sm font-semibold">{agency.name}</p>
+                      <p className="text-xs text-muted">
+                        {agency.city}
+                        {agency.address ? ` · ${agency.address}` : ""}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                      agency.isActive
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    {agency.isActive ? "Ouverte" : "Fermée"}
+                  </span>
+                </div>
+
+                <div className="mt-4 grid grid-cols-3 gap-3 border-t border-line pt-3 text-center">
+                  <div>
+                    <p className="text-lg font-semibold tabular-nums">
+                      {outgoing}
+                    </p>
+                    <p className="text-[11px] uppercase tracking-wide text-muted">
+                      Départs
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-lg font-semibold tabular-nums">
+                      {incoming}
+                    </p>
+                    <p className="text-[11px] uppercase tracking-wide text-muted">
+                      Arrivées
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-lg font-semibold tabular-nums">
+                      {outgoing + incoming}
+                    </p>
+                    <p className="text-[11px] uppercase tracking-wide text-muted">
+                      Total
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex gap-3 text-xs">
+                  {agency.phone && (
+                    <span className="text-muted">{agency.phone}</span>
+                  )}
+                  <Link
+                    href={`/admin/shipments?agency=${agency.id}`}
+                    className="ml-auto font-medium text-brand hover:underline"
+                  >
+                    Voir les expéditions →
+                  </Link>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <AgencyForm />
+      </div>
+    </>
+  );
+}

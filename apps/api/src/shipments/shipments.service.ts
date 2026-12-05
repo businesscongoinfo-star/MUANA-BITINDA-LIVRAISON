@@ -16,6 +16,15 @@ import {
   type DemoShipment,
 } from '../common/demo-data.js';
 import {
+  demoDb,
+  nextTrackingNumber,
+  newId,
+  presentShipment,
+  presentShipmentDetail,
+  sortDemoShipments,
+  type DemoRecord,
+} from '../common/demo-store.js';
+import {
   CreateShipmentDto,
   ListShipmentsQueryDto,
   UpdateShipmentDto,
@@ -47,6 +56,8 @@ export class ShipmentsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(dto: CreateShipmentDto) {
+    if (isDemoMode()) return this.demoCreate(dto);
+
     await this.assertCustomersExist(dto.senderId, dto.recipientId);
     if (dto.courierId) await this.assertCourierExists(dto.courierId);
     await this.assertAgenciesExist(dto.originAgencyId, dto.destinationAgencyId);
@@ -138,9 +149,9 @@ export class ShipmentsService {
 
   async findOne(id: string) {
     if (isDemoMode()) {
-      const demo = DEMO_SHIPMENTS.find((s) => s.id === id);
+      const demo = demoDb().shipments.find((s) => s.id === id);
       if (!demo) throw new NotFoundException(`Expédition ${id} introuvable`);
-      return { ...demo, events: DEMO_EVENTS[id] ?? [] };
+      return presentShipmentDetail(demo);
     }
 
     const shipment = await this.prisma.shipment.findUnique({
@@ -196,6 +207,8 @@ export class ShipmentsService {
   }
 
   async update(id: string, dto: UpdateShipmentDto) {
+    if (isDemoMode()) return this.demoUpdate(id, dto);
+
     await this.ensureExists(id);
     if (dto.courierId) await this.assertCourierExists(dto.courierId);
     await this.assertAgenciesExist(dto.originAgencyId, dto.destinationAgencyId);
@@ -213,6 +226,8 @@ export class ShipmentsService {
   }
 
   async updateStatus(id: string, dto: UpdateShipmentStatusDto) {
+    if (isDemoMode()) return this.demoUpdateStatus(id, dto);
+
     const shipment = await this.prisma.shipment.findUnique({
       where: { id },
       select: { id: true, status: true },
@@ -266,6 +281,66 @@ export class ShipmentsService {
     return this.serialize(updated);
   }
 
+  /** Statistiques agrégées pour le tableau de bord d'administration. */
+  async stats() {
+    if (isDemoMode()) return this.demoStats();
+
+    const [total, grouped, delivered, cancelled, customers, agencies, revenue] =
+      await this.prisma.$transaction([
+        this.prisma.shipment.count(),
+        this.prisma.shipment.groupBy({
+          by: ['status'],
+          _count: { _all: true },
+        }),
+        this.prisma.shipment.count({ where: { status: ShipmentStatus.DELIVERED } }),
+        this.prisma.shipment.count({ where: { status: ShipmentStatus.CANCELLED } }),
+        this.prisma.customer.count(),
+        this.prisma.agency.count(),
+        this.prisma.shipment.aggregate({
+          _sum: { price: true },
+          where: { status: { not: ShipmentStatus.CANCELLED } },
+        }),
+      ]);
+
+    const terminal = new Set<ShipmentStatus>([
+      ShipmentStatus.DELIVERED,
+      ShipmentStatus.RETURNED,
+      ShipmentStatus.CANCELLED,
+    ]);
+
+    const byStatus = Object.fromEntries(
+      Object.values(ShipmentStatus).map((status) => [status, 0]),
+    ) as Record<ShipmentStatus, number>;
+
+    let active = 0;
+    for (const group of grouped) {
+      byStatus[group.status] = group._count._all;
+      if (!terminal.has(group.status)) active += group._count._all;
+    }
+
+    return {
+      total,
+      active,
+      delivered,
+      cancelled,
+      revenue: decimal(revenue._sum.price),
+      customers,
+      agencies,
+      byStatus,
+    };
+  }
+
+  /** Livreurs disponibles pour l'affectation d'une expédition. */
+  async couriers() {
+    if (isDemoMode()) return this.demoCouriers();
+
+    return this.prisma.user.findMany({
+      where: { role: 'COURIER', isActive: true },
+      select: { id: true, fullName: true, phone: true, agencyId: true },
+      orderBy: { fullName: 'asc' },
+    });
+  }
+
   // -------------------------------------------------------------------------
   // Mode démonstration (aucune DATABASE_URL configurée)
   // -------------------------------------------------------------------------
@@ -276,66 +351,238 @@ export class ShipmentsService {
       query.pageSize?.toString(),
     );
 
-    let items: DemoShipment[] = [...DEMO_SHIPMENTS];
+    let items: DemoRecord[] = [...demoDb().shipments];
 
     if (query.status) items = items.filter((s) => s.status === query.status);
     if (query.priority) items = items.filter((s) => s.priority === query.priority);
-    if (query.senderId) items = items.filter((s) => s.sender.id === query.senderId);
+    if (query.senderId) items = items.filter((s) => s.senderId === query.senderId);
     if (query.recipientId) {
-      items = items.filter((s) => s.recipient.id === query.recipientId);
+      items = items.filter((s) => s.recipientId === query.recipientId);
     }
+    if (query.customerId) {
+      items = items.filter(
+        (s) => s.senderId === query.customerId || s.recipientId === query.customerId,
+      );
+    }
+    if (query.courierId) items = items.filter((s) => s.courierId === query.courierId);
     if (query.agencyId) {
       items = items.filter(
         (s) =>
-          s.originAgency?.id === query.agencyId ||
-          s.destinationAgency?.id === query.agencyId,
+          s.originAgencyId === query.agencyId ||
+          s.destinationAgencyId === query.agencyId,
       );
     }
     if (query.search) {
-      const needle = query.search.toLowerCase();
-      items = items.filter(
-        (s) =>
+      const needle = query.search.trim().toLowerCase();
+      const customers = demoDb().customers;
+      items = items.filter((s) => {
+        const sender = customers.find((c) => c.id === s.senderId)?.fullName ?? '';
+        const recipient = customers.find((c) => c.id === s.recipientId)?.fullName ?? '';
+        return (
           s.trackingNumber.toLowerCase().includes(needle) ||
-          (s.description ?? '').toLowerCase().includes(needle),
-      );
+          (s.description ?? '').toLowerCase().includes(needle) ||
+          sender.toLowerCase().includes(needle) ||
+          recipient.toLowerCase().includes(needle)
+        );
+      });
     }
-
-    items.sort((a, b) =>
-      query.order === 'asc'
-        ? a.createdAt.getTime() - b.createdAt.getTime()
-        : b.createdAt.getTime() - a.createdAt.getTime(),
-    );
 
     const total = items.length;
     const start = (page - 1) * pageSize;
+    const pageItems = sortDemoShipments(items, query.order).slice(
+      start,
+      start + pageSize,
+    );
 
     return {
-      ...paginated(items.slice(start, start + pageSize), total, page, pageSize),
+      ...paginated(pageItems.map(presentShipment), total, page, pageSize),
       demo: true,
     };
   }
 
   private demoTrack(trackingNumber: string) {
     const needle = trackingNumber.trim().toUpperCase();
-    const match = DEMO_SHIPMENTS.find((s) => s.trackingNumber === needle);
+    const match = demoDb().shipments.find((s) => s.trackingNumber === needle);
     if (!match) {
       throw new NotFoundException(`Aucune expédition avec le numéro ${trackingNumber}`);
     }
 
+    const detail = presentShipmentDetail(match);
+
     return {
-      trackingNumber: match.trackingNumber,
-      status: match.status,
-      priority: match.priority,
-      description: match.description,
-      expectedAt: match.expectedAt,
-      deliveredAt: match.deliveredAt,
-      createdAt: match.createdAt,
-      originAgency: match.originAgency,
-      destinationAgency: match.destinationAgency,
-      recipient: { fullName: match.recipient.fullName, city: match.recipient.city },
-      events: DEMO_EVENTS[match.id] ?? [],
+      trackingNumber: detail.trackingNumber,
+      status: detail.status,
+      priority: detail.priority,
+      description: detail.description,
+      expectedAt: detail.expectedAt,
+      deliveredAt: detail.deliveredAt,
+      createdAt: detail.createdAt,
+      originAgency: detail.originAgency,
+      destinationAgency: detail.destinationAgency,
+      recipient: {
+        fullName: detail.recipient.fullName,
+        city: detail.recipient.city,
+      },
+      events: detail.events,
       demo: true,
     };
+  }
+
+  // -------------------------------------------------------------------------
+  // Écritures en mode démonstration
+  // -------------------------------------------------------------------------
+
+  private demoCreate(dto: CreateShipmentDto) {
+    const db = demoDb();
+    const sender = db.customers.find((c) => c.id === dto.senderId);
+    const recipient = db.customers.find((c) => c.id === dto.recipientId);
+    if (!sender) {
+      throw new NotFoundException(`Client expéditeur ${dto.senderId} introuvable`);
+    }
+    if (!recipient) {
+      throw new NotFoundException(`Client destinataire ${dto.recipientId} introuvable`);
+    }
+    if (dto.originAgencyId && !db.agencies.some((a) => a.id === dto.originAgencyId)) {
+      throw new NotFoundException(`Agence ${dto.originAgencyId} introuvable`);
+    }
+    if (
+      dto.destinationAgencyId &&
+      !db.agencies.some((a) => a.id === dto.destinationAgencyId)
+    ) {
+      throw new NotFoundException(`Agence ${dto.destinationAgencyId} introuvable`);
+    }
+    if (dto.courierId && !db.users.some((u) => u.id === dto.courierId)) {
+      throw new NotFoundException(`Livreur ${dto.courierId} introuvable`);
+    }
+
+    const now = new Date();
+    const origin = db.agencies.find((a) => a.id === dto.originAgencyId);
+
+    const record: DemoRecord = {
+      id: newId(),
+      trackingNumber: nextTrackingNumber(),
+      status: ShipmentStatus.PENDING,
+      priority: dto.priority ?? 'STANDARD',
+      description: dto.description ?? null,
+      quantity: dto.quantity ?? 1,
+      weightKg: dto.weightKg ?? null,
+      lengthCm: dto.lengthCm ?? null,
+      widthCm: dto.widthCm ?? null,
+      heightCm: dto.heightCm ?? null,
+      declaredValue: dto.declaredValue ?? null,
+      price: dto.price ?? null,
+      currency: dto.currency ?? 'USD',
+      paymentStatus: dto.paymentStatus ?? 'UNPAID',
+      paymentMethod: dto.paymentMethod ?? null,
+      notes: dto.notes ?? null,
+      senderId: dto.senderId,
+      recipientId: dto.recipientId,
+      originAgencyId: dto.originAgencyId ?? null,
+      destinationAgencyId: dto.destinationAgencyId ?? null,
+      courierId: dto.courierId ?? null,
+      expectedAt: dto.expectedAt ? new Date(dto.expectedAt) : null,
+      createdAt: now,
+      updatedAt: now,
+      deliveredAt: null,
+      pickedUpAt: null,
+      cancelledAt: null,
+      events: [
+        {
+          status: ShipmentStatus.PENDING,
+          location: origin?.city ?? null,
+          note: 'Expédition enregistrée',
+          createdAt: now,
+        },
+      ],
+    };
+
+    db.shipments.unshift(record);
+    return presentShipment(record);
+  }
+
+  private demoUpdate(id: string, dto: UpdateShipmentDto) {
+    const db = demoDb();
+    const record = db.shipments.find((s) => s.id === id);
+    if (!record) throw new NotFoundException(`Expédition ${id} introuvable`);
+
+    Object.assign(record, {
+      ...dto,
+      expectedAt: dto.expectedAt ? new Date(dto.expectedAt) : record.expectedAt,
+      updatedAt: new Date(),
+    });
+
+    return presentShipment(record);
+  }
+
+  private demoUpdateStatus(id: string, dto: UpdateShipmentStatusDto) {
+    const db = demoDb();
+    const record = db.shipments.find((s) => s.id === id);
+    if (!record) throw new NotFoundException(`Expédition ${id} introuvable`);
+
+    if (record.status === dto.status) {
+      throw new ConflictException(`L'expédition est déjà au statut ${dto.status}`);
+    }
+
+    const allowed = ALLOWED_TRANSITIONS[record.status];
+    if (!allowed.includes(dto.status)) {
+      throw new BadRequestException(
+        `Transition ${record.status} → ${dto.status} impossible. ` +
+          `Statuts autorisés : ${allowed.join(', ') || 'aucun'}`,
+      );
+    }
+
+    const now = new Date();
+    record.status = dto.status;
+    record.updatedAt = now;
+    if (dto.status === ShipmentStatus.PICKED_UP) record.pickedUpAt = now;
+    if (dto.status === ShipmentStatus.DELIVERED) record.deliveredAt = now;
+    if (dto.status === ShipmentStatus.CANCELLED) record.cancelledAt = now;
+
+    record.events.push({
+      status: dto.status,
+      location: dto.location ?? null,
+      note: dto.note ?? null,
+      createdAt: now,
+    });
+
+    return presentShipment(record);
+  }
+
+  /** Statistiques du tableau de bord (mode démo uniquement). */
+  demoStats() {
+    const db = demoDb();
+    const byStatus = Object.fromEntries(
+      Object.values(ShipmentStatus).map((status) => [
+        status,
+        db.shipments.filter((s) => s.status === status).length,
+      ]),
+    ) as Record<ShipmentStatus, number>;
+
+    const active = db.shipments.filter(
+      (s) =>
+        !['DELIVERED', 'RETURNED', 'CANCELLED'].includes(s.status),
+    ).length;
+
+    const revenue = db.shipments
+      .filter((s) => s.status !== 'CANCELLED')
+      .reduce((sum, s) => sum + (s.price ?? 0), 0);
+
+    return {
+      total: db.shipments.length,
+      active,
+      delivered: byStatus.DELIVERED,
+      cancelled: byStatus.CANCELLED,
+      revenue: Math.round(revenue * 100) / 100,
+      customers: db.customers.length,
+      agencies: db.agencies.length,
+      byStatus,
+      demo: true,
+    };
+  }
+
+  /** Liste des livreurs disponibles (mode démo). */
+  demoCouriers() {
+    return demoDb().users.filter((user) => user.role === 'COURIER');
   }
 
   /** Liste des agences (utilisée en mode démo par le module agences). */

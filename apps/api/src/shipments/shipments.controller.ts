@@ -29,6 +29,18 @@ export class ShipmentsController {
     return this.shipments.findAll(query);
   }
 
+  /** Indicateurs du tableau de bord d'administration. */
+  @Get('stats')
+  stats() {
+    return this.shipments.stats();
+  }
+
+  /** Livreurs disponibles. */
+  @Get('couriers')
+  couriers() {
+    return this.shipments.couriers();
+  }
+
   /** Suivi public par numéro de suivi. */
   @Get('track/:trackingNumber')
   track(@Param('trackingNumber') trackingNumber: string) {
