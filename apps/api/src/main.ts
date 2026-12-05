@@ -1,5 +1,6 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { DatabaseExceptionFilter } from './common/database.filter.js';
 import { AppModule, ObserveInstrument } from './app.module.js';
 
 async function bootstrap() {
@@ -22,6 +23,7 @@ async function bootstrap() {
     }),
   );
 
+  app.useGlobalFilters(new DatabaseExceptionFilter());
   app.setGlobalPrefix('api', { exclude: ['health'] });
 
   await app.listen(process.env.PORT ?? 3001);

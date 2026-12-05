@@ -1,5 +1,6 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { DatabaseExceptionFilter } from './common/database.filter.js';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
 
@@ -35,6 +36,7 @@ export async function createApp(): Promise<NestExpressApplication> {
     }),
   );
 
+  app.useGlobalFilters(new DatabaseExceptionFilter());
   app.setGlobalPrefix('api');
 
   await app.init();
