@@ -21,6 +21,7 @@ export class AgenciesService {
         id: newId(),
         code: dto.code.toUpperCase(),
         name: dto.name,
+        country: (dto.country ?? 'CD').toUpperCase(),
         city: dto.city,
         address: dto.address ?? null,
         phone: dto.phone ?? null,
@@ -48,6 +49,9 @@ export class AgenciesService {
       const db = demoDb();
       const items = db.agencies
         .filter((a) => !query.city || a.city.toLowerCase() === query.city.toLowerCase())
+        .filter(
+          (a) => !query.country || a.country.toUpperCase() === query.country.toUpperCase(),
+        )
         .map((a) => ({
           ...a,
           counts: {
@@ -64,9 +68,12 @@ export class AgenciesService {
       query.pageSize?.toString(),
     );
 
-    const where: Prisma.AgencyWhereInput = query.city
-      ? { city: { equals: query.city, mode: 'insensitive' } }
-      : {};
+    const where: Prisma.AgencyWhereInput = {
+      ...(query.city ? { city: { equals: query.city, mode: 'insensitive' } } : {}),
+      ...(query.country
+        ? { country: { equals: query.country.toUpperCase() } }
+        : {}),
+    };
 
     const [items, total] = await this.prisma.$transaction([
       this.prisma.agency.findMany({ where, orderBy: { name: 'asc' }, skip, take }),

@@ -198,3 +198,44 @@ Sans `DATABASE_URL`, toutes les routes répondent sur un jeu d'exemple en
 mémoire (`"demo": true` dans le corps) et acceptent les écritures : création
 d'expédition, transitions de statut, clients, agences. Les données sont
 réinitialisées à froid de la fonction serverless.
+
+---
+
+## Équipe — `/api/users`
+
+| Méthode | Route | Description |
+|---|---|---|
+| `POST` | `/users` | Créer un membre (email, rôle, pays, permissions) |
+| `GET` | `/users?role=&country=&agencyId=&search=&page=&pageSize=` | Lister l'équipe |
+| `GET` | `/users/overview` | Effectif par rôle et couverture par pays |
+| `GET` | `/users/:id` | Fiche membre |
+| `PATCH` | `/users/:id` | Modifier rôle, agences, pays, permissions, activation |
+| `DELETE` | `/users/:id` | Suspendre (suppression logique) |
+
+```json
+POST /api/users
+{
+  "email": "agent.goma@muanabitinda.cd",
+  "fullName": "Agent Goma",
+  "role": "AGENT",
+  "countries": ["CD", "RW", "UG"],
+  "permissions": ["agencies.manage"]
+}
+```
+
+- `countries` : tableau ISO 3166-1 alpha-2. **Vide = accès à tous les pays.**
+- `permissions` : parmi `shipments.create`, `shipments.status`,
+  `shipments.update`, `customers.manage`, `agencies.manage`, `users.manage`.
+  Ce sont des **droits supplémentaires** : le rôle en apporte déjà (voir
+  `packages/shared/src/roles.ts`). Une valeur inconnue → 400.
+- Email unique → 409.
+
+## Multi-pays
+
+- `Shipment` : `originCountry`, `destinationCountry` (défaut `CD`),
+  `originCity`, `destinationCity` (villes libres, l'agence pouvant manquer).
+- `Agency` : `country` (défaut `CD`), filtre `?country=`.
+- `GET /api/shipments?destinationCountry=FR` filtre les arrivées en France ;
+  `originCountry` fait de même au départ.
+- `GET /api/shipments/stats` renvoie `byCountry` (pays d'arrivée).
+- `GET /api/shipments/track/:numéro` expose les pays et villes.

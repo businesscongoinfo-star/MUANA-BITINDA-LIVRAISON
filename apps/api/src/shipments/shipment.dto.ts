@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Length,
   Max,
   MaxLength,
   Min,
@@ -38,6 +39,28 @@ export class CreateShipmentDto {
   @IsOptional()
   @IsUUID()
   courierId?: string;
+
+  /** Pays de départ (ISO 3166-1 alpha-2). */
+  @IsOptional()
+  @IsString()
+  @Length(2, 2)
+  originCountry?: string;
+
+  /** Pays d'arrivée (ISO 3166-1 alpha-2). */
+  @IsOptional()
+  @IsString()
+  @Length(2, 2)
+  destinationCountry?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  originCity?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  destinationCity?: string;
 
   @IsOptional()
   @IsEnum(ShipmentPriority)
@@ -125,6 +148,26 @@ export class UpdateShipmentDto {
   @IsOptional()
   @IsUUID()
   destinationAgencyId?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(2, 2)
+  originCountry?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(2, 2)
+  destinationCountry?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  originCity?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  destinationCity?: string;
 
   @IsOptional()
   @IsEnum(ShipmentPriority)
@@ -230,6 +273,18 @@ export class ListShipmentsQueryDto {
   @IsOptional()
   @IsUUID()
   agencyId?: string;
+
+  /** Pays d'arrivée (ISO 3166-1 alpha-2). */
+  @IsOptional()
+  @IsString()
+  @Length(2, 2)
+  destinationCountry?: string;
+
+  /** Pays de départ (ISO 3166-1 alpha-2). */
+  @IsOptional()
+  @IsString()
+  @Length(2, 2)
+  originCountry?: string;
 
   /** Recherche sur le numéro de suivi ou la description. */
   @IsOptional()

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { countryName, getCountry } from "@mb/shared";
+import { flag } from "@/lib/flag";
 import { StatusBadge, PriorityBadge, PaymentBadge } from "@/components/status-badge";
 import {
   ApiError,
@@ -34,6 +36,7 @@ export default async function AdminShipments({
   const status = first(params.status) ?? "";
   const search = first(params.search) ?? "";
   const agency = first(params.agency) ?? "";
+  const country = first(params.country) ?? "";
   const page = Number.parseInt(first(params.page) ?? "1", 10) || 1;
 
   let result: Awaited<ReturnType<typeof listShipments>> | null = null;
@@ -44,6 +47,7 @@ export default async function AdminShipments({
       status,
       search,
       agencyId: agency || undefined,
+      destinationCountry: country || undefined,
       page,
       pageSize: 15,
     });
@@ -85,6 +89,7 @@ export default async function AdminShipments({
         />
         {status && <input type="hidden" name="status" value={status} />}
         {agency && <input type="hidden" name="agency" value={agency} />}
+        {country && <input type="hidden" name="country" value={country} />}
         <div className="flex gap-2">
           <button
             type="submit"
@@ -92,7 +97,7 @@ export default async function AdminShipments({
           >
             Rechercher
           </button>
-          {(search || status || agency) && (
+          {(search || status || agency || country) && (
             <Link
               href="/admin/shipments"
               className="grid h-11 place-items-center rounded-xl border border-line bg-surface px-4 text-sm"
@@ -140,6 +145,12 @@ export default async function AdminShipments({
                 Filtre agence actif
               </span>
             )}
+            {country && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2 py-0.5 font-medium text-brand-dark">
+                <span aria-hidden>{flag(country)}</span>
+                {countryName(country)}
+              </span>
+            )}
           </p>
 
           {result.data.length === 0 ? (
@@ -180,6 +191,9 @@ export default async function AdminShipments({
                             {shipment.trackingNumber}
                           </Link>
                           <div className="mt-0.5 flex items-center gap-1.5">
+                            <span aria-hidden title={getCountry(shipment.destinationCountry)?.name}>
+                              {flag(shipment.destinationCountry)}
+                            </span>
                             <PriorityBadge priority={shipment.priority} />
                             <span className="truncate text-[11px] text-muted">
                               {shipment.description ?? "—"}
@@ -311,13 +325,28 @@ function PageLink({
 }
 
 function route(shipment: {
+  originCity?: string | null;
+  destinationCity?: string | null;
+  originCountry?: string;
+  destinationCountry?: string;
   originAgency: { city: string } | null;
   destinationAgency: { city: string } | null;
 }): string {
-  const from = shipment.originAgency?.city;
-  const to = shipment.destinationAgency?.city;
-  if (from && to) return `${from} → ${to}`;
-  return from ?? to ?? "—";
+  const from = shipment.originCity ?? shipment.originAgency?.city;
+  const to = shipment.destinationCity ?? shipment.destinationAgency?.city;
+  const fromCountry = shipment.originCountry;
+  const toCountry = shipment.destinationCountry;
+
+  const label = (city: string | null | undefined, code?: string) => {
+    if (!city) return code ? countryName(code) : null;
+    if (code && code !== "CD") return `${city} (${code})`;
+    return city;
+  };
+
+  const fromLabel = label(from, fromCountry);
+  const toLabel = label(to, toCountry);
+  if (fromLabel && toLabel) return `${fromLabel} → ${toLabel}`;
+  return fromLabel ?? toLabel ?? "—";
 }
 
 function first(value: string | string[] | undefined): string | undefined {

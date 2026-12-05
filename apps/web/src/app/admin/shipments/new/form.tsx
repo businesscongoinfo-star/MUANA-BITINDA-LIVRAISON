@@ -1,6 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { dialCode, getCountry } from "@mb/shared";
+import { CountrySelect } from "@/components/country-select";
+import { flag } from "@/lib/flag";
 import type { Agency, Courier, Customer } from "@/lib/api";
 import { submitShipment, type FormState } from "./actions";
 
@@ -32,11 +35,24 @@ export function ShipmentForm({
   const [price, setPrice] = useState("");
   const [weight, setWeight] = useState("");
   const [priority, setPriority] = useState("STANDARD");
+  const [originCountry, setOriginCountry] = useState(
+    agencies[0]?.country ?? "CD",
+  );
+  const [destinationCountry, setDestinationCountry] = useState(
+    agencies[1]?.country ?? "CD",
+  );
+  const [originCity, setOriginCity] = useState(agencies[0]?.city ?? "");
+  const [destinationCity, setDestinationCity] = useState(
+    agencies[1]?.city ?? "",
+  );
+
+  const international = originCountry !== destinationCountry;
 
   const estimate = (() => {
     const kg = Number(weight.replace(",", ".")) || 0;
     const base = priority === "SAME_DAY" ? 20 : priority === "EXPRESS" ? 12 : 8;
-    const total = base + kg * 3;
+    const internationalFactor = international ? 4.5 : 1;
+    const total = base * internationalFactor + kg * (international ? 9 : 3);
     return Math.round(total * 100) / 100;
   })();
 
@@ -92,51 +108,146 @@ export function ShipmentForm({
       </section>
 
       <section className="rounded-xl border border-line bg-surface p-5">
-        <h2 className="text-sm font-semibold">2. Trajet</h2>
-        <div className="mt-3 grid gap-4 sm:grid-cols-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">2. Trajet international</h2>
+          <span
+            className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
+              international
+                ? "bg-sky-50 text-sky-700"
+                : "bg-slate-100 text-slate-600"
+            }`}
+          >
+            {international ? "International" : "National"}
+          </span>
+        </div>
+
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <div>
-            <Label htmlFor="originAgencyId">Agence de départ</Label>
-            <select
-              id="originAgencyId"
-              name="originAgencyId"
+            <Label htmlFor="originCountry">Pays de départ</Label>
+            <CountrySelect
+              name="originCountry"
+              value={originCountry}
+              label="Pays de départ"
+              onChange={(code) => {
+                setOriginCountry(code);
+                const agency = agencies.find((a) => a.country === code);
+                if (agency) setOriginCity(agency.city);
+              }}
+              required
+            />
+          </div>
+          <div>
+            <Label htmlFor="destinationCountry">Pays d&apos;arrivée</Label>
+            <CountrySelect
+              name="destinationCountry"
+              value={destinationCountry}
+              label="Pays d'arrivée"
+              onChange={(code) => {
+                setDestinationCountry(code);
+                const agency = agencies.find((a) => a.country === code);
+                if (agency) setDestinationCity(agency.city);
+              }}
+              required
+            />
+          </div>
+          <div>
+            <Label htmlFor="originCity">Ville / dépôt de départ</Label>
+            <input
+              id="originCity"
+              name="originCity"
+              value={originCity}
+              onChange={(event) => setOriginCity(event.target.value)}
+              placeholder="Kinshasa"
               className={inputClass}
-              defaultValue={agencies[0]?.id}
-            >
-              {agencies.map((agency) => (
-                <option key={agency.id} value={agency.id}>
-                  {agency.code} — {agency.city}
-                </option>
-              ))}
+            />
+            <div className="mt-1 flex flex-wrap gap-1">
+              {agencies
+                .filter((agency) => agency.country === originCountry)
+                .map((agency) => (
+                  <button
+                    key={agency.id}
+                    type="button"
+                    onClick={() => setOriginCity(agency.city)}
+                    className="rounded bg-black/[0.04] px-1.5 py-0.5 text-[10px] text-muted hover:bg-brand/10 hover:text-brand-dark"
+                  >
+                    {agency.city}
+                  </button>
+                ))}
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="destinationCity">Ville / dépôt d&apos;arrivée</Label>
+            <input
+              id="destinationCity"
+              name="destinationCity"
+              value={destinationCity}
+              onChange={(event) => setDestinationCity(event.target.value)}
+              placeholder="Paris"
+              className={inputClass}
+            />
+            <div className="mt-1 flex flex-wrap gap-1">
+              {agencies
+                .filter((agency) => agency.country === destinationCountry)
+                .map((agency) => (
+                  <button
+                    key={agency.id}
+                    type="button"
+                    onClick={() => setDestinationCity(agency.city)}
+                    className="rounded bg-black/[0.04] px-1.5 py-0.5 text-[10px] text-muted hover:bg-brand/10 hover:text-brand-dark"
+                  >
+                    {agency.city}
+                  </button>
+                ))}
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="originAgencyId">Agence de départ (optionnel)</Label>
+            <select id="originAgencyId" name="originAgencyId" className={inputClass}>
+              <option value="">— Hors réseau —</option>
+              {agencies
+                .filter((agency) => agency.country === originCountry)
+                .map((agency) => (
+                  <option key={agency.id} value={agency.id}>
+                    {agency.code} — {agency.city}
+                  </option>
+                ))}
             </select>
           </div>
           <div>
-            <Label htmlFor="destinationAgencyId">Agence d&apos;arrivée</Label>
+            <Label htmlFor="destinationAgencyId">
+              Agence d&apos;arrivée (optionnel)
+            </Label>
             <select
               id="destinationAgencyId"
               name="destinationAgencyId"
               className={inputClass}
-              defaultValue={agencies[1]?.id ?? agencies[0]?.id}
             >
-              {agencies.map((agency) => (
-                <option key={agency.id} value={agency.id}>
-                  {agency.code} — {agency.city}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <Label htmlFor="courierId">Livreur (optionnel)</Label>
-            <select id="courierId" name="courierId" className={inputClass}>
-              <option value="">Non affecté</option>
-              {couriers.map((courier) => (
-                <option key={courier.id} value={courier.id}>
-                  {courier.fullName}
-                </option>
-              ))}
+              <option value="">— Hors réseau —</option>
+              {agencies
+                .filter((agency) => agency.country === destinationCountry)
+                .map((agency) => (
+                  <option key={agency.id} value={agency.id}>
+                    {agency.code} — {agency.city}
+                  </option>
+                ))}
             </select>
           </div>
         </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+
+        <div className="mt-4 flex items-center gap-2 rounded-lg bg-black/[0.02] px-3 py-2 text-xs">
+          <span aria-hidden>{flag(originCountry)}</span>
+          <span className="font-medium">{getCountry(originCountry)?.name}</span>
+          <span className="text-muted">→</span>
+          <span aria-hidden>{flag(destinationCountry)}</span>
+          <span className="font-medium">{getCountry(destinationCountry)?.name}</span>
+          {international && (
+            <span className="ml-auto text-[11px] text-muted">
+              Indicatifs : {dialCode(originCountry)} / {dialCode(destinationCountry)}
+            </span>
+          )}
+        </div>
+
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
           <div>
             <Label htmlFor="priority">Priorité</Label>
             <select
@@ -149,6 +260,17 @@ export function ShipmentForm({
               <option value="STANDARD">Standard</option>
               <option value="EXPRESS">Express</option>
               <option value="SAME_DAY">Jour même</option>
+            </select>
+          </div>
+          <div>
+            <Label htmlFor="courierId">Livreur (optionnel)</Label>
+            <select id="courierId" name="courierId" className={inputClass}>
+              <option value="">Non affecté</option>
+              {couriers.map((courier) => (
+                <option key={courier.id} value={courier.id}>
+                  {courier.fullName}
+                </option>
+              ))}
             </select>
           </div>
           <div>

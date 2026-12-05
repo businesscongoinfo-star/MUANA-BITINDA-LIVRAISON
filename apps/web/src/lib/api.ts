@@ -75,6 +75,10 @@ export type PublicTracking = {
   expectedAt: string | null;
   deliveredAt: string | null;
   createdAt: string;
+  originCountry?: string;
+  destinationCountry?: string;
+  originCity?: string | null;
+  destinationCity?: string | null;
   originAgency: { name: string; city: string } | null;
   destinationAgency: { name: string; city: string } | null;
   recipient: { fullName: string; city: string | null };
@@ -83,11 +87,48 @@ export type PublicTracking = {
   demo?: boolean;
 };
 
+export type UserRole = "ADMIN" | "MANAGER" | "AGENT" | "COURIER";
+
+export type TeamMember = {
+  id: string;
+  email: string;
+  fullName: string;
+  phone: string | null;
+  role: UserRole;
+  isActive: boolean;
+  countries: string[];
+  permissions: string[];
+  agencyId: string | null;
+  lastConnectionAt: string | null;
+  createdAt: string;
+  agency: {
+    id: string;
+    code: string;
+    name: string;
+    city: string;
+    country: string;
+  } | null;
+  stats?: { assigned: number; delivered: number };
+  demo?: boolean;
+};
+
+export type TeamOverview = {
+  total: number;
+  active: number;
+  inactive: number;
+  byRole: Record<UserRole, number>;
+  byCountry: { code: string; count: number }[];
+};
+
 export type Shipment = {
   id: string;
   trackingNumber: string;
   status: ShipmentStatus;
   priority: ShipmentPriority;
+  originCountry: string;
+  destinationCountry: string;
+  originCity: string | null;
+  destinationCity: string | null;
   description: string | null;
   quantity: number;
   weightKg: number | null;
@@ -138,6 +179,7 @@ export type Agency = {
   id: string;
   code: string;
   name: string;
+  country: string;
   city: string;
   address: string | null;
   phone: string | null;
@@ -161,6 +203,7 @@ export type Stats = {
   customers: number;
   agencies: number;
   byStatus: Record<ShipmentStatus, number>;
+  byCountry?: { code: string; count: number }[];
   demo?: boolean;
 };
 
@@ -215,6 +258,8 @@ export async function getTracking(
 export async function listShipments(params: {
   status?: string;
   priority?: string;
+  destinationCountry?: string;
+  originCountry?: string;
   search?: string;
   customerId?: string;
   courierId?: string;
@@ -225,6 +270,10 @@ export async function listShipments(params: {
   const query = new URLSearchParams();
   if (params.status) query.set("status", params.status);
   if (params.priority) query.set("priority", params.priority);
+  if (params.destinationCountry) {
+    query.set("destinationCountry", params.destinationCountry);
+  }
+  if (params.originCountry) query.set("originCountry", params.originCountry);
   if (params.search) query.set("search", params.search);
   if (params.customerId) query.set("customerId", params.customerId);
   if (params.courierId) query.set("courierId", params.courierId);
@@ -328,10 +377,11 @@ export async function findCustomerByPhone(
 }
 
 export async function listAgencies(
-  params: { city?: string; pageSize?: number } = {},
+  params: { city?: string; country?: string; pageSize?: number } = {},
 ): Promise<Paginated<Agency>> {
   const query = new URLSearchParams();
   if (params.city) query.set("city", params.city);
+  if (params.country) query.set("country", params.country);
   query.set("pageSize", String(params.pageSize ?? 50));
 
   const response = await fetch(`${API_URL}/agencies?${query}`, {
@@ -346,6 +396,76 @@ export async function createAgency(input: Record<string, unknown>) {
     ...json(input),
   });
   return parse<Agency>(response);
+}
+
+// ---------------------------------------------------------------------------
+// Équipe
+// ---------------------------------------------------------------------------
+
+export async function listTeam(params: {
+  search?: string;
+  role?: string;
+  country?: string;
+  agencyId?: string;
+} = {}): Promise<Paginated<TeamMember>> {
+  const query = new URLSearchParams();
+  if (params.search) query.set("search", params.search);
+  if (params.role) query.set("role", params.role);
+  if (params.country) query.set("country", params.country);
+  if (params.agencyId) query.set("agencyId", params.agencyId);
+  query.set("pageSize", "100");
+
+  const response = await fetch(`${API_URL}/users?${query}`, {
+    cache: "no-store",
+  });
+  return parse<Paginated<TeamMember>>(response);
+}
+
+export async function getTeamMember(id: string): Promise<TeamMember | null> {
+  const response = await fetch(`${API_URL}/users/${id}`, {
+    cache: "no-store",
+  });
+  if (response.status === 404) return null;
+  return parse<TeamMember>(response);
+}
+
+export async function getTeamOverview(): Promise<TeamOverview> {
+  const response = await fetch(`${API_URL}/users/overview`, {
+    cache: "no-store",
+  });
+  return parse<TeamOverview>(response);
+}
+
+export async function createTeamMember(input: Record<string, unknown>) {
+  const response = await fetch(`${API_URL}/users`, {
+    method: "POST",
+    ...json(input),
+  });
+  return parse<TeamMember>(response);
+}
+
+export async function updateTeamMember(
+  id: string,
+  input: Record<string, unknown>,
+) {
+  const response = await fetch(`${API_URL}/users/${id}`, {
+    method: "PATCH",
+    ...json(input),
+  });
+  return parse<TeamMember>(response);
+}
+
+export function formatRelative(value: string | null): string {
+  if (!value) return "Jamais connecté";
+  const diff = Date.now() - new Date(value).getTime();
+  const minutes = Math.round(diff / 60_000);
+  if (minutes < 1) return "À l'instant";
+  if (minutes < 60) return `Il y a ${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `Il y a ${hours} h`;
+  const days = Math.round(hours / 24);
+  if (days < 30) return `Il y a ${days} j`;
+  return formatDate(value);
 }
 
 export function formatDate(value: string | null): string {

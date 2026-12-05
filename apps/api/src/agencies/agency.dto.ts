@@ -3,6 +3,7 @@ import {
   IsBoolean,
   IsInt,
   IsOptional,
+  Length,
   IsString,
   Max,
   MaxLength,
@@ -20,6 +21,12 @@ export class CreateAgencyDto {
   @MinLength(2)
   @MaxLength(120)
   name!: string;
+
+  /** Pays de l'agence (ISO 3166-1 alpha-2), « CD » si absent. */
+  @IsOptional()
+  @IsString()
+  @Length(2, 2)
+  country?: string;
 
   @IsString()
   @MinLength(2)
@@ -52,6 +59,11 @@ export class UpdateAgencyDto {
 
   @IsOptional()
   @IsString()
+  @Length(2, 2)
+  country?: string;
+
+  @IsOptional()
+  @IsString()
   @MinLength(2)
   @MaxLength(80)
   city?: string;
@@ -76,6 +88,11 @@ export class ListAgenciesQueryDto {
   @IsString()
   @MaxLength(80)
   city?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(2, 2)
+  country?: string;
 
   @IsOptional()
   @Type(() => Number)

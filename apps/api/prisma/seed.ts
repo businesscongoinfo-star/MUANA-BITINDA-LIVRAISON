@@ -23,6 +23,7 @@ async function main() {
     create: {
       code: 'KIN',
       name: 'Agence Kinshasa',
+      country: 'CD',
       city: 'Kinshasa',
       address: 'Avenue du Commerce, Gombe',
       phone: '+243810000001',
@@ -35,6 +36,7 @@ async function main() {
     create: {
       code: 'FBM',
       name: 'Agence Lubumbashi',
+      country: 'CD',
       city: 'Lubumbashi',
       address: 'Avenue Mobutu, Centre-ville',
       phone: '+243810000004',
@@ -50,6 +52,7 @@ async function main() {
       phone: '+243810000010',
       role: Role.ADMIN,
       agencyId: kinshasa.id,
+      countries: [] as string[],
     },
   });
 
@@ -62,6 +65,7 @@ async function main() {
       phone: '+243810000011',
       role: Role.COURIER,
       agencyId: kinshasa.id,
+      countries: ['CD'],
     },
   });
 
@@ -105,6 +109,10 @@ async function main() {
       courierId: courier.id,
       priority: ShipmentPriority.EXPRESS,
       status: ShipmentStatus.IN_TRANSIT,
+      originCountry: 'CD',
+      destinationCountry: 'CD',
+      originCity: 'Kinshasa',
+      destinationCity: 'Lubumbashi',
       description: '2 cartons de pièces détachées',
       quantity: 2,
       weightKg: 12.5,
