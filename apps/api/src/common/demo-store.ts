@@ -45,6 +45,7 @@ export type DemoAgency = {
   id: string;
   code: string;
   name: string;
+  country: string;
   city: string;
   address: string | null;
   phone: string | null;
@@ -67,6 +68,10 @@ export type DemoRecord = {
   id: string;
   trackingNumber: string;
   status: ShipmentStatus;
+  originCountry: string;
+  destinationCountry: string;
+  originCity: string | null;
+  destinationCity: string | null;
   priority: DemoPriority;
   description: string | null;
   quantity: number;
@@ -162,6 +167,10 @@ function seedStore(): Store {
     id: shipment.id,
     trackingNumber: shipment.trackingNumber,
     status: shipment.status,
+    originCountry: 'CD',
+    destinationCountry: 'CD',
+    originCity: shipment.originAgency?.city ?? null,
+    destinationCity: shipment.destinationAgency?.city ?? null,
     priority: shipment.priority,
     description: shipment.description,
     quantity: shipment.quantity,
@@ -197,7 +206,7 @@ function seedStore(): Store {
   }, 0);
 
   return {
-    agencies: DEMO_AGENCIES.map((agency) => ({ ...agency })),
+    agencies: DEMO_AGENCIES.map((agency) => ({ ...agency, country: 'CD' })),
     customers,
     users: COURIERS.map((courier) => ({ ...courier })),
     shipments,
@@ -271,6 +280,10 @@ export function presentShipment(shipment: DemoRecord) {
     trackingNumber: shipment.trackingNumber,
     status: shipment.status,
     priority: shipment.priority,
+    originCountry: shipment.originCountry,
+    destinationCountry: shipment.destinationCountry,
+    originCity: shipment.originCity,
+    destinationCity: shipment.destinationCity,
     description: shipment.description,
     quantity: shipment.quantity,
     weightKg: shipment.weightKg,

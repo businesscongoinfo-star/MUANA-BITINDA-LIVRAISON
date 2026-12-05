@@ -1,0 +1,241 @@
+import Link from "next/link";
+import {
+  ROLE_DESCRIPTIONS,
+  ROLE_LABELS,
+  countryName,
+  effectivePermissions,
+  ROLE_PERMISSIONS,
+  type Role,
+} from "@mb/shared";
+import { flag } from "@/lib/flag";
+import {
+  formatRelative,
+  getTeamOverview,
+  listAgencies,
+  listTeam,
+  type TeamMember,
+} from "@/lib/api";
+import { MemberForm } from "./member-form";
+
+export const instant = false;
+
+const ROLES: Role[] = ["ADMIN", "MANAGER", "AGENT", "COURIER"];
+
+const ROLE_STYLES: Record<Role, string> = {
+  ADMIN: "bg-violet-50 text-violet-700 ring-violet-200",
+  MANAGER: "bg-blue-50 text-blue-700 ring-blue-200",
+  AGENT: "bg-teal-50 text-teal-700 ring-teal-200",
+  COURIER: "bg-amber-50 text-amber-700 ring-amber-200",
+};
+
+export default async function AdminTeam({
+  searchParams,
+}: PageProps<"/admin/team">) {
+  const params = await searchParams;
+  const search = first(params.search) ?? "";
+  const role = first(params.role) ?? "";
+  const country = first(params.country) ?? "";
+
+  const [team, overview, agencies] = await Promise.all([
+    listTeam({ search, role, country }),
+    getTeamOverview().catch(() => null),
+    listAgencies({ pageSize: 100 }),
+  ]);
+
+  return (
+    <>
+      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            Équipe
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            Rôles, pays de travail et permissions de chaque membre.
+          </p>
+        </div>
+        <form action="/admin/team" className="flex gap-2">
+          <input
+            name="search"
+            defaultValue={search}
+            placeholder="Nom, email, téléphone…"
+            className="h-10 w-full min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15 sm:w-56 sm:flex-none"
+          />
+          {role && <input type="hidden" name="role" value={role} />}
+          {country && <input type="hidden" name="country" value={country} />}
+          <button
+            type="submit"
+            className="h-10 shrink-0 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
+          >
+            Chercher
+          </button>
+        </form>
+      </div>
+
+      {overview && (
+        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="rounded-xl border border-line bg-surface p-4">
+            <p className="text-xs text-muted">Membres</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums sm:text-2xl">
+              {overview.total}
+            </p>
+            <p className="text-[11px] text-muted">{overview.active} actifs</p>
+          </div>
+          {ROLES.map((option) => (
+            <Link
+              key={option}
+              href={`/admin/team?role=${option}`}
+              className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand"
+            >
+              <p className="text-xs text-muted">{ROLE_LABELS[option]}</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums sm:text-2xl">
+                {overview.byRole[option] ?? 0}
+              </p>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {overview && overview.byCountry.length > 0 && (
+        <div className="mt-3 rounded-xl border border-line bg-surface p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+            Pays couverts par l&apos;équipe
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {overview.byCountry.map(({ code, count }) => (
+              <Link
+                key={code}
+                href={`/admin/team?country=${code}`}
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  country === code
+                    ? "bg-brand text-white"
+                    : "bg-black/[0.04] text-muted hover:bg-brand/10 hover:text-brand-dark"
+                }`}
+              >
+                <span aria-hidden>{flag(code)}</span>
+                {countryName(code)}
+                <span className="opacity-60">{count}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="mt-6 grid gap-5 xl:grid-cols-[1.55fr_0.85fr]">
+        <div className="space-y-2">
+          {team.data.map((member) => (
+            <MemberCard key={member.id} member={member} />
+          ))}
+          {team.data.length === 0 && (
+            <div className="rounded-xl border border-dashed border-line bg-surface p-10 text-center text-sm text-muted">
+              Aucun membre ne correspond à ces critères.
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-4">
+          <MemberForm agencies={agencies.data} />
+
+          <div className="rounded-xl border border-line bg-surface p-5">
+            <h2 className="text-sm font-semibold">Ce que chaque rôle peut faire</h2>
+            <ul className="mt-3 space-y-3">
+              {ROLES.map((option) => (
+                <li key={option}>
+                  <p className="text-xs font-semibold">{ROLE_LABELS[option]}</p>
+                  <p className="text-[11px] text-muted">
+                    {ROLE_DESCRIPTIONS[option]}
+                  </p>
+                  <p className="mt-1 flex flex-wrap gap-1">
+                    {ROLE_PERMISSIONS[option].map((permission) => (
+                      <span
+                        key={permission}
+                        className="rounded bg-black/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-muted"
+                      >
+                        {permission}
+                      </span>
+                    ))}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function MemberCard({ member }: { member: TeamMember }) {
+  const permissions = effectivePermissions(member.role, member.permissions);
+
+  return (
+    <Link
+      href={`/admin/team/${member.id}`}
+      className="block rounded-xl border border-line bg-surface p-4 transition-shadow hover:shadow-sm"
+    >
+      <div className="flex items-start gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand/10 text-xs font-bold text-brand-dark">
+          {initials(member.fullName)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="truncate text-sm font-semibold">{member.fullName}</p>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${ROLE_STYLES[member.role]}`}
+            >
+              {ROLE_LABELS[member.role]}
+            </span>
+            {!member.isActive && (
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+                Suspendu
+              </span>
+            )}
+          </div>
+          <p className="truncate text-xs text-muted">{member.email}</p>
+          <p className="mt-0.5 text-[11px] text-muted">
+            {member.agency ? `${member.agency.code} — ${member.agency.city}` : "Sans agence"}
+            {" · "}
+            {formatRelative(member.lastConnectionAt)}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
+        {member.countries.length === 0 ? (
+          <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-medium text-brand-dark">
+            Tous les pays
+          </span>
+        ) : (
+          member.countries.slice(0, 8).map((code) => (
+            <span
+              key={code}
+              className="inline-flex items-center gap-1 rounded-full bg-black/[0.04] px-2 py-0.5 text-[10px]"
+            >
+              <span aria-hidden>{flag(code)}</span>
+              {code}
+            </span>
+          ))
+        )}
+        {member.countries.length > 8 && (
+          <span className="text-[10px] text-muted">
+            +{member.countries.length - 8}
+          </span>
+        )}
+        <span className="ml-auto text-[10px] text-muted">
+          {permissions.length} permission{permissions.length > 1 ? "s" : ""}
+        </span>
+      </div>
+    </Link>
+  );
+}
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function first(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}

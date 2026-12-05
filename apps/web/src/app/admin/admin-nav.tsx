@@ -9,11 +9,13 @@ import {
   IconUsers,
   IconWarehouse,
 } from "@/components/icons";
+import { flag } from "@/lib/flag";
 
 const LINKS = [
   { href: "/admin", label: "Tableau de bord", icon: IconChart, exact: true },
   { href: "/admin/shipments", label: "Expéditions", icon: IconPackage },
   { href: "/admin/customers", label: "Clients", icon: IconUsers },
+  { href: "/admin/team", label: "Équipe", icon: IconGrid },
   { href: "/admin/agencies", label: "Agences", icon: IconWarehouse },
 ];
 

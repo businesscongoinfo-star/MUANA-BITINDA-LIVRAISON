@@ -76,6 +76,8 @@ model Agency {
   id        String   @id @default(uuid()) @db.Uuid
   code      String   @unique
   name      String
+  /// Pays de l'agence (ISO 3166-1 alpha-2). « CD » par défaut.
+  country   String   @default("CD")
   city      String
   address   String?
   phone     String?
@@ -88,6 +90,7 @@ model Agency {
   targetShipments  Shipment[] @relation("ShipmentDestinationAgency")
 
   @@index([city])
+  @@index([country])
   @@map("agencies")
 }
 
@@ -101,6 +104,14 @@ model User {
   role      Role     @default(AGENT)
   isActive  Boolean  @default(true) @map("is_active")
   agencyId  String?  @map("agency_id") @db.Uuid
+  /// Pouvoirs supplémentaires accordés par un administrateur (en plus de ceux
+  /// hérités du rôle). Valeurs : shipments.create, shipments.status,
+  /// shipments.update, customers.manage, agencies.manage, users.manage.
+  permissions String[] @default([])
+  /// Pays sur lesquels le membre est habilité à travailler (ISO 3166-1
+  /// alpha-2 : CD, FR, BE…). Tableau vide = tous les pays.
+  countries   String[] @default([])
+  lastConnectionAt DateTime? @map("last_connection_at")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -153,6 +164,13 @@ model Shipment {
   status          ShipmentStatus   @default(PENDING)
   priority        ShipmentPriority @default(STANDARD)
 
+  /// Pays de départ et d'arrivée (ISO 3166-1 alpha-2).
+  originCountry      String @default("CD") @map("origin_country")
+  destinationCountry String @default("CD") @map("destination_country")
+  /// Villes saisies librement (l'agence peut ne pas exister encore).
+  originCity      String?          @map("origin_city")
+  destinationCity String?          @map("destination_city")
+
   description     String?
   quantity        Int              @default(1)
   weightKg        Decimal?         @map("weight_kg") @db.Decimal(8, 2)
@@ -190,6 +208,7 @@ model Shipment {
   events            TrackingEvent[]
 
   @@index([status])
+  @@index([destinationCountry])
   @@index([senderId])
   @@index([recipientId])
   @@index([courierId])

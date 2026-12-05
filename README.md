@@ -46,6 +46,22 @@ npm run db:studio          # explorateur de données
 > Prisma est configuré avec `engine: "js"` + `@prisma/adapter-pg` : aucune
 > compilation de binaire moteur n'est nécessaire (utile en CI / sandbox).
 
+## Multi-pays et équipe
+
+- **Pays** : chaque agence et chaque expédition porte un pays (ISO 3166-1
+  alpha-2). Les colis peuvent partir et arriver hors du réseau grâce aux villes
+  libres (`originCity` / `destinationCity`) ; les agences restent optionnelles.
+- **Catalogue** : `packages/shared/src/countries.ts` — 249 pays (nom français,
+  nom anglais, indicatif), partagé par l'API et l'interface. Filtres
+  `destinationCountry` / `originCountry` sur `GET /api/shipments`, `country`
+  sur les agences.
+- **Équipe** (`/api/users`) : rôles `ADMIN`, `MANAGER`, `AGENT`, `COURIER`,
+  **pays de travail** (tableau vide = tous les pays), **permissions
+  supplémentaires** accordées par un administrateur (héritage du rôle +
+  extras), activation/suspension. Répartition et couverture géographique :
+  `GET /api/users/overview`.
+- Automatisations (`prisma/seed.ts`) : le compte admin garde tous les droits.
+
 ## Interface web
 
 | Page | Rôle |
@@ -59,6 +75,7 @@ npm run db:studio          # explorateur de données
 | `/admin/shipments/new` | Création d'expédition (client, trajet, colis, paiement) |
 | `/admin/shipments/:id` | Fiche expédition : changement de statut, historique, clients |
 | `/admin/customers` (+ `/:id`) | Fichier clients, fiche client avec ses expéditions |
+| `/admin/team` (+ `/:id`) | **Équipe** : rôles, pays de travail, permissions, colis affectés |
 | `/admin/agencies` | Réseau d'agences, volumes départ / arrivée, création |
 
 > **Mode démonstration** : si `DATABASE_URL` n'est pas définie, l'API sert un

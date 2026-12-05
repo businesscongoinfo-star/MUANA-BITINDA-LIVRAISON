@@ -72,6 +72,10 @@ export class ShipmentsService {
         originAgencyId: dto.originAgencyId ?? null,
         destinationAgencyId: dto.destinationAgencyId ?? null,
         courierId: dto.courierId ?? null,
+        originCountry: (dto.originCountry ?? 'CD').toUpperCase(),
+        destinationCountry: (dto.destinationCountry ?? 'CD').toUpperCase(),
+        originCity: dto.originCity ?? null,
+        destinationCity: dto.destinationCity ?? null,
         priority: dto.priority ?? undefined,
         description: dto.description ?? null,
         quantity: dto.quantity ?? 1,
@@ -111,6 +115,12 @@ export class ShipmentsService {
 
     const where: Prisma.ShipmentWhereInput = {
       ...(query.status ? { status: query.status } : {}),
+      ...(query.destinationCountry
+        ? { destinationCountry: query.destinationCountry.toUpperCase() }
+        : {}),
+      ...(query.originCountry
+        ? { originCountry: query.originCountry.toUpperCase() }
+        : {}),
       ...(query.priority ? { priority: query.priority } : {}),
       ...(query.senderId ? { senderId: query.senderId } : {}),
       ...(query.recipientId ? { recipientId: query.recipientId } : {}),
@@ -189,6 +199,10 @@ export class ShipmentsService {
         expectedAt: true,
         deliveredAt: true,
         createdAt: true,
+        originCountry: true,
+        destinationCountry: true,
+        originCity: true,
+        destinationCity: true,
         originAgency: { select: { name: true, city: true } },
         destinationAgency: { select: { name: true, city: true } },
         recipient: { select: { fullName: true, city: true } },
@@ -318,6 +332,11 @@ export class ShipmentsService {
       if (!terminal.has(group.status)) active += group._count._all;
     }
 
+    const byCountryRaw = await this.prisma.shipment.groupBy({
+      by: ['destinationCountry'],
+      _count: { _all: true },
+    });
+
     return {
       total,
       active,
@@ -327,6 +346,9 @@ export class ShipmentsService {
       customers,
       agencies,
       byStatus,
+      byCountry: byCountryRaw
+        .map((row) => ({ code: row.destinationCountry, count: row._count._all }))
+        .sort((a, b) => b.count - a.count),
     };
   }
 
@@ -355,6 +377,14 @@ export class ShipmentsService {
 
     if (query.status) items = items.filter((s) => s.status === query.status);
     if (query.priority) items = items.filter((s) => s.priority === query.priority);
+    if (query.destinationCountry) {
+      const code = query.destinationCountry.toUpperCase();
+      items = items.filter((s) => s.destinationCountry === code);
+    }
+    if (query.originCountry) {
+      const code = query.originCountry.toUpperCase();
+      items = items.filter((s) => s.originCountry === code);
+    }
     if (query.senderId) items = items.filter((s) => s.senderId === query.senderId);
     if (query.recipientId) {
       items = items.filter((s) => s.recipientId === query.recipientId);
@@ -417,6 +447,10 @@ export class ShipmentsService {
       expectedAt: detail.expectedAt,
       deliveredAt: detail.deliveredAt,
       createdAt: detail.createdAt,
+      originCountry: detail.originCountry,
+      destinationCountry: detail.destinationCountry,
+      originCity: detail.originCity,
+      destinationCity: detail.destinationCity,
       originAgency: detail.originAgency,
       destinationAgency: detail.destinationAgency,
       recipient: {
@@ -463,6 +497,13 @@ export class ShipmentsService {
       trackingNumber: nextTrackingNumber(),
       status: ShipmentStatus.PENDING,
       priority: dto.priority ?? 'STANDARD',
+      originCountry: (dto.originCountry ?? 'CD').toUpperCase(),
+      destinationCountry: (dto.destinationCountry ?? 'CD').toUpperCase(),
+      originCity: dto.originCity ?? origin?.city ?? null,
+      destinationCity:
+        dto.destinationCity ??
+        db.agencies.find((a) => a.id === dto.destinationAgencyId)?.city ??
+        null,
       description: dto.description ?? null,
       quantity: dto.quantity ?? 1,
       weightKg: dto.weightKg ?? null,
@@ -576,8 +617,22 @@ export class ShipmentsService {
       customers: db.customers.length,
       agencies: db.agencies.length,
       byStatus,
+      byCountry: this.countByCountry(demoDb().shipments),
       demo: true,
     };
+  }
+
+  /** Répartition des expéditions par pays d'arrivée. */
+  private countByCountry(
+    shipments: { destinationCountry: string }[],
+  ): { code: string; count: number }[] {
+    const map = new Map<string, number>();
+    for (const shipment of shipments) {
+      map.set(shipment.destinationCountry, (map.get(shipment.destinationCountry) ?? 0) + 1);
+    }
+    return [...map.entries()]
+      .map(([code, count]) => ({ code, count }))
+      .sort((a, b) => b.count - a.count);
   }
 
   /** Liste des livreurs disponibles (mode démo). */

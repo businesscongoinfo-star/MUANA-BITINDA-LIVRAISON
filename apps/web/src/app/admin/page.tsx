@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { StatusBadge } from "@/components/status-badge";
+import { countryName } from "@mb/shared";
+import { flag } from "@/lib/flag";
 import {
   ApiError,
   formatDate,
   formatMoney,
   getStats,
+  getTeamOverview,
   listShipments,
   STATUS_LABELS,
   type ShipmentStatus,
@@ -25,12 +28,14 @@ const PIPELINE: ShipmentStatus[] = [
 export default async function AdminDashboard() {
   let stats: Stats | null = null;
   let recent: Awaited<ReturnType<typeof listShipments>> | null = null;
+  let team: Awaited<ReturnType<typeof getTeamOverview>> | null = null;
   let error: string | null = null;
 
   try {
-    [stats, recent] = await Promise.all([
+    [stats, recent, team] = await Promise.all([
       getStats(),
       listShipments({ pageSize: 8 }),
+      getTeamOverview().catch(() => null),
     ]);
   } catch (cause) {
     error =
@@ -150,6 +155,18 @@ export default async function AdminDashboard() {
               <p className="text-xs text-brand">Gérer les clients →</p>
             </Link>
             <Link
+              href="/admin/team"
+              className="block rounded-xl border border-line bg-surface p-5 transition-shadow hover:shadow-sm"
+            >
+              <p className="text-xs uppercase tracking-wider text-muted">
+                Équipe
+              </p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">
+                {team?.total ?? 0}
+              </p>
+              <p className="text-xs text-brand">Rôles et pays →</p>
+            </Link>
+            <Link
               href="/admin/agencies"
               className="block rounded-xl border border-line bg-surface p-5 transition-shadow hover:shadow-sm"
             >
@@ -161,6 +178,42 @@ export default async function AdminDashboard() {
               </p>
               <p className="text-xs text-brand">Voir le réseau →</p>
             </Link>
+          </div>
+        </section>
+      )}
+
+      {stats?.byCountry && stats.byCountry.length > 0 && (
+        <section className="mt-6 rounded-xl border border-line bg-surface p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">Destinations par pays</h2>
+            <Link
+              href="/admin/shipments"
+              className="text-xs font-semibold text-brand hover:text-brand-dark"
+            >
+              Filtrer les expéditions →
+            </Link>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {stats.byCountry.map(({ code, count }) => {
+              const percent = stats.total
+                ? Math.round((count / stats.total) * 100)
+                : 0;
+              return (
+                <Link
+                  key={code}
+                  href={`/admin/shipments?country=${code}`}
+                  className="flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-xs transition-colors hover:border-brand"
+                >
+                  <span aria-hidden className="text-base leading-none">
+                    {flag(code)}
+                  </span>
+                  <span className="font-medium">{countryName(code)}</span>
+                  <span className="text-muted">
+                    {count} · {percent}%
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}
