@@ -15,9 +15,11 @@ export default async function AdminCustomers({
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Clients</h1>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            Clients
+          </h1>
           <p className="mt-1 text-sm text-muted">
             {result.meta.total} client{result.meta.total > 1 ? "s" : ""}{" "}
             enregistré{result.meta.total > 1 ? "s" : ""}.
@@ -28,19 +30,19 @@ export default async function AdminCustomers({
             name="search"
             defaultValue={search}
             placeholder="Nom, téléphone, email…"
-            className="h-10 w-56 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+            className="h-10 w-full min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15 sm:w-56 sm:flex-none"
           />
           {type && <input type="hidden" name="type" value={type} />}
           <button
             type="submit"
-            className="h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
+            className="h-10 shrink-0 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
           >
             Chercher
           </button>
         </form>
       </div>
 
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
         {[
           { value: "", label: "Tous" },
           { value: "INDIVIDUAL", label: "Particuliers" },
@@ -65,15 +67,21 @@ export default async function AdminCustomers({
         })}
       </div>
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-[1.5fr_0.9fr]">
+      <div className="mt-6 grid gap-5 xl:grid-cols-[1.5fr_0.9fr]">
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-line text-xs uppercase tracking-wider text-muted">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Client</th>
-                <th className="px-3 py-2.5 font-medium">Ville</th>
-                <th className="px-3 py-2.5 font-medium">Expédiés</th>
-                <th className="px-3 py-2.5 font-medium">Reçus</th>
+                <th className="hidden px-3 py-2.5 font-medium sm:table-cell">
+                  Ville
+                </th>
+                <th className="hidden px-3 py-2.5 font-medium md:table-cell">
+                  Expédiés
+                </th>
+                <th className="hidden px-3 py-2.5 font-medium md:table-cell">
+                  Reçus
+                </th>
                 <th className="px-3 py-2.5 font-medium">Statut</th>
               </tr>
             </thead>
@@ -89,11 +97,13 @@ export default async function AdminCustomers({
                     </Link>
                     <p className="text-xs text-muted">{customer.phone}</p>
                   </td>
-                  <td className="px-3 py-3 text-xs">{customer.city ?? "—"}</td>
-                  <td className="px-3 py-3 text-xs tabular-nums">
+                  <td className="hidden px-3 py-3 text-xs sm:table-cell">
+                    {customer.city ?? "—"}
+                  </td>
+                  <td className="hidden px-3 py-3 text-xs tabular-nums md:table-cell">
                     {customer.counts?.sent ?? 0}
                   </td>
-                  <td className="px-3 py-3 text-xs tabular-nums">
+                  <td className="hidden px-3 py-3 text-xs tabular-nums md:table-cell">
                     {customer.counts?.received ?? 0}
                   </td>
                   <td className="px-3 py-3">

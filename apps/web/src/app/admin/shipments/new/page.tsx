@@ -21,7 +21,7 @@ export default async function NewShipmentPage() {
       </Link>
 
       <div className="mt-3">
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
           Nouvelle expédition
         </h1>
         <p className="mt-1 text-sm text-muted">

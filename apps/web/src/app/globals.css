@@ -1,34 +1,57 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f6f7f9;
+  --background: #f7f8fa;
   --foreground: #14181f;
   --brand: #0f766e;
   --brand-dark: #115e59;
+  --brand-soft: #e6f2f0;
   --surface: #ffffff;
   --border: #e3e7ec;
   --muted: #64748b;
+  --accent: #f59e0b;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-soft: var(--brand-soft);
   --color-surface: var(--surface);
   --color-line: var(--border);
   --color-muted: var(--muted);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --color-accent: var(--accent);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
 }
 
 * {
   border-color: var(--border);
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  /* Évite le débordement horizontal sur téléphone. */
+  overflow-x: hidden;
+}
+
+/* Zones tactiles confortables sur mobile. */
+@media (pointer: coarse) {
+  button,
+  a,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 @keyframes rise {
@@ -42,6 +65,71 @@ body {
   }
 }
 
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
 .rise {
   animation: rise 0.35s ease-out both;
+}
+
+.rise-delay-1 {
+  animation: rise 0.35s ease-out 0.08s both;
+}
+
+.rise-delay-2 {
+  animation: rise 0.35s ease-out 0.16s both;
+}
+
+.float-slow {
+  animation: float-slow 6s ease-in-out infinite;
+}
+
+.dash-flow {
+  animation: dash 1.4s linear infinite;
+}
+
+/* Fond décoratif de l'accueil. */
+.hero-grid {
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(15, 118, 110, 0.14), transparent 45%),
+    radial-gradient(circle at 88% 8%, rgba(245, 158, 11, 0.12), transparent 42%),
+    linear-gradient(to bottom, #ffffff, transparent 65%);
+}
+
+.hero-dots {
+  background-image: radial-gradient(rgba(20, 24, 31, 0.09) 1px, transparent 1px);
+  background-size: 18px 18px;
+  mask-image: linear-gradient(to bottom, black, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .rise-delay-1,
+  .rise-delay-2,
+  .float-slow,
+  .dash-flow {
+    animation: none !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
 }

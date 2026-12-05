@@ -42,7 +42,7 @@ export default async function ShipmentDetail({
             ← Expéditions
           </Link>
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <h1 className="font-mono text-2xl font-semibold tracking-tight">
+            <h1 className="font-mono text-xl font-semibold tracking-tight sm:text-2xl">
               {shipment.trackingNumber}
             </h1>
             <StatusBadge status={shipment.status} />
@@ -69,12 +69,12 @@ export default async function ShipmentDetail({
         </div>
       )}
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-[1.4fr_0.6fr]">
+      <div className="mt-6 grid gap-4 xl:grid-cols-[1.4fr_0.6fr]">
         <div className="space-y-4">
           {!terminal && (
             <section className="rounded-xl border border-line bg-surface p-5">
               <h2 className="text-sm font-semibold">Progression</h2>
-              <ol className="mt-4 grid gap-2 sm:grid-cols-6">
+              <ol className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
                 {STATUS_FLOW.map((step, index) => {
                   const done = index <= currentIndex;
                   return (

@@ -68,15 +68,20 @@ export default async function ClientSpace({
       <SiteHeader active="client" />
       {demo && <DemoBanner scope="Essayez avec +243 810 000 021." />}
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-10">
-        <div className="rounded-2xl border border-line bg-surface p-6">
-          <h1 className="text-2xl font-semibold tracking-tight">Espace client</h1>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
+        <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            Espace client
+          </h1>
           <p className="mt-1 text-sm text-muted">
             Retrouvez tous vos colis avec le numéro de téléphone utilisé au
             dépôt.
           </p>
 
-          <form action="/client" className="mt-5 flex flex-col gap-3 sm:flex-row">
+          <form
+            action="/client"
+            className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center"
+          >
             <input
               name="tel"
               defaultValue={tel}
@@ -120,7 +125,7 @@ export default async function ClientSpace({
 
         {customer && (
           <div className="rise mt-6 space-y-5">
-            <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-6">
+            <section className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-6">
               <div>
                 <p className="text-xs uppercase tracking-wider text-muted">
                   Compte client
@@ -131,7 +136,7 @@ export default async function ClientSpace({
                   {customer.city ? ` · ${customer.city}` : ""}
                 </p>
               </div>
-              <div className="flex gap-6 text-center">
+              <div className="flex justify-between gap-6 text-center sm:justify-start">
                 <div>
                   <p className="text-xl font-semibold tabular-nums">
                     {shipments.length}
@@ -206,7 +211,7 @@ function ClientCard({ shipment }: { shipment: Shipment }) {
       : shipment.sender.fullName;
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-5">
+    <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
@@ -230,7 +235,7 @@ function ClientCard({ shipment }: { shipment: Shipment }) {
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3 text-xs">
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3 text-xs">
         <span className="text-muted">
           Expéditeur : <span className="text-foreground">{role}</span>
         </span>

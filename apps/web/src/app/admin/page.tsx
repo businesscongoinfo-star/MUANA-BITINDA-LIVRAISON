@@ -58,9 +58,9 @@ export default async function AdminDashboard() {
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
             Tableau de bord
           </h1>
           <p className="mt-1 text-sm text-muted">
@@ -70,15 +70,15 @@ export default async function AdminDashboard() {
         <div className="flex gap-2">
           <Link
             href="/admin/shipments/new"
-            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
+            className="flex-1 rounded-xl bg-brand px-4 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-brand-dark sm:flex-none"
           >
             + Nouvelle expédition
           </Link>
           <Link
             href="/admin/shipments"
-            className="rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold transition-colors hover:border-brand"
+            className="flex-1 rounded-xl border border-line bg-surface px-4 py-2.5 text-center text-sm font-semibold transition-colors hover:border-brand sm:flex-none"
           >
-            Toutes les expéditions
+            Expéditions
           </Link>
         </div>
       </div>
@@ -89,16 +89,16 @@ export default async function AdminDashboard() {
         </div>
       )}
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {cards.map((card) => (
           <div
             key={card.label}
-            className="rounded-xl border border-line bg-surface p-5"
+            className="rounded-xl border border-line bg-surface p-4 sm:p-5"
           >
             <p className="text-xs uppercase tracking-wider text-muted">
               {card.label}
             </p>
-            <p className="mt-2 text-2xl font-semibold tabular-nums">
+            <p className="mt-1.5 text-xl font-semibold tabular-nums sm:text-2xl">
               {card.value}
             </p>
             <p className="text-xs text-muted">{card.hint}</p>
@@ -118,7 +118,7 @@ export default async function AdminDashboard() {
                   : 0;
                 return (
                   <div key={status} className="flex items-center gap-3">
-                    <span className="w-32 shrink-0 text-xs text-muted">
+                    <span className="w-24 shrink-0 text-xs text-muted sm:w-32">
                       {STATUS_LABELS[status]}
                     </span>
                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-black/[0.06]">
@@ -127,7 +127,7 @@ export default async function AdminDashboard() {
                         style={{ width: `${percent}%` }}
                       />
                     </div>
-                    <span className="w-16 shrink-0 text-right text-xs tabular-nums text-muted">
+                    <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted sm:w-16">
                       {count} · {percent}%
                     </span>
                   </div>
@@ -180,17 +180,21 @@ export default async function AdminDashboard() {
             <table className="w-full text-left text-sm">
               <thead className="text-xs uppercase tracking-wider text-muted">
                 <tr>
-                  <th className="px-5 py-2 font-medium">Numéro</th>
+                  <th className="px-4 py-2 font-medium sm:px-5">Numéro</th>
                   <th className="px-3 py-2 font-medium">Destinataire</th>
                   <th className="px-3 py-2 font-medium">Statut</th>
-                  <th className="px-3 py-2 font-medium">Prix</th>
-                  <th className="px-3 py-2 font-medium">Créée</th>
+                  <th className="hidden px-3 py-2 font-medium sm:table-cell">
+                    Prix
+                  </th>
+                  <th className="hidden px-3 py-2 font-medium md:table-cell">
+                    Créée
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {recent.data.map((shipment) => (
                   <tr key={shipment.id} className="hover:bg-black/[0.015]">
-                    <td className="px-5 py-3">
+                    <td className="px-4 py-3 sm:px-5">
                       <Link
                         href={`/admin/shipments/${shipment.id}`}
                         className="font-mono text-xs font-semibold text-brand hover:underline"
@@ -210,10 +214,10 @@ export default async function AdminDashboard() {
                     <td className="px-3 py-3">
                       <StatusBadge status={shipment.status} />
                     </td>
-                    <td className="px-3 py-3 text-xs">
+                    <td className="hidden px-3 py-3 text-xs sm:table-cell">
                       {formatMoney(shipment.price, shipment.currency)}
                     </td>
-                    <td className="px-3 py-3 text-xs text-muted">
+                    <td className="hidden px-3 py-3 text-xs text-muted md:table-cell">
                       {formatDate(shipment.createdAt)}
                     </td>
                   </tr>
