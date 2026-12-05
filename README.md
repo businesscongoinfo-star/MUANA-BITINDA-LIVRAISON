@@ -58,6 +58,33 @@ npm run db:studio          # explorateur de données
 
 Documentation complète : [`docs/api.md`](docs/api.md).
 
+## Déploiement
+
+Deux projets Vercel sont reliés au dépôt (branche `main` en production) :
+
+| Projet | Racine | Framework | URL |
+|---|---|---|---|
+| `muana-bitinda-livraison-web` | `apps/web` | Next.js | https://muana-bitinda-livraison-web.vercel.app |
+| `muana-bitinda-livraison-api` | `apps/api` | Node (serverless) | https://muana-bitinda-livraison-api.vercel.app |
+
+L'API est exposée via `apps/api/api/index.js` (handler Vercel) qui délègue à
+`src/serverless.ts`, où l'instance Nest est mise en cache entre les invocations.
+
+### Variables d'environnement à définir dans Vercel
+
+Sur le projet **api** :
+
+- `DATABASE_URL` — chaîne de connexion Postgres (Supabase : *Connection pooling*, port 6543)
+- `CORS_ORIGINS` — ex. `https://muana-bitinda-livraison-web.vercel.app`
+- `OBSERVE_APP_KEY` / `OBSERVE_APP_SECRET` (optionnel)
+
+Sur le projet **web** :
+
+- `NEXT_PUBLIC_API_URL` — ex. `https://muana-bitinda-livraison-api.vercel.app/api`
+
+Après avoir renseigné `DATABASE_URL`, appliquer la migration :
+`npx prisma migrate deploy` (depuis `apps/api`).
+
 ## Notes
 
 - `apps/api/.env` contient des secrets et n'est **pas** versionné ; utiliser `.env.example` comme modèle.
