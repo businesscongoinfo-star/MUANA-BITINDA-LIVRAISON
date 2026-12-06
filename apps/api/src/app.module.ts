@@ -10,6 +10,7 @@ import { ShipmentsModule } from './shipments/shipments.module.js';
 import { UsersModule } from './users/users.module.js';
 import { PublicModule } from './public/public.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { StatusController } from './status/status.controller.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -32,7 +33,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PublicModule,
     NotificationsModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, StatusController],
   providers: [AppService],
 })
 export class AppModule {}

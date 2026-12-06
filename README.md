@@ -293,6 +293,20 @@ manque, l'API répond en mode démonstration et les pages d'administration
 affichent un encadré « Serveur non configuré » avec la marche à suivre, au lieu
 d'une erreur serveur.
 
+### Vérifier que la clé est bien prise en compte
+
+Une seule adresse, publique et sans secret :
+
+```bash
+curl https://muana-bitinda-livraison-api.vercel.app/api/status
+```
+
+- `{"configured":true,"database":"firestore",…}` (HTTP 200) : la clé est lue,
+  les données sont persistées.
+- `{"configured":false,"database":"demo",…}` (HTTP 503) : la clé est absente
+  ou illisible, la réponse indique quoi renseigner. L'API continue de
+  fonctionner sur le jeu de démonstration en attendant.
+
 ### Dépannage : `500 FUNCTION_INVOCATION_FAILED` sur toutes les routes
 
 Un incident de ce type a eu lieu après le passage à l'authentification Firebase.
