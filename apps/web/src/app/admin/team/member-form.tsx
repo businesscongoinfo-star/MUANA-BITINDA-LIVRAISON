@@ -26,7 +26,10 @@ export function MemberForm({ agencies }: { agencies: Agency[] }) {
   const [permissions, setPermissions] = useState<string[]>([]);
 
   return (
-    <form action={action} className="rounded-xl border border-line bg-surface p-5">
+    <form
+      action={action}
+      className="rounded-xl border border-line bg-surface p-5"
+    >
       <h2 className="text-sm font-semibold">Ajouter un membre</h2>
       <p className="mt-1 text-xs text-muted">
         Un email, un rôle, et les pays sur lesquels la personne travaille.
@@ -54,7 +57,11 @@ export function MemberForm({ agencies }: { agencies: Agency[] }) {
         </label>
         <label className="block text-xs font-medium text-muted">
           Téléphone
-          <input name="phone" placeholder="+243 8xx xxx xxx" className={inputClass} />
+          <input
+            name="phone"
+            placeholder="+243 8xx xxx xxx"
+            className={inputClass}
+          />
         </label>
 
         <div>
@@ -71,12 +78,16 @@ export function MemberForm({ agencies }: { agencies: Agency[] }) {
                     : "border-line text-muted hover:border-brand/40"
                 }`}
               >
-                <span className="block font-semibold">{ROLE_LABELS[option]}</span>
+                <span className="block font-semibold">
+                  {ROLE_LABELS[option]}
+                </span>
               </button>
             ))}
           </div>
           <input type="hidden" name="role" value={role} />
-          <p className="mt-1 text-[11px] text-muted">{ROLE_DESCRIPTIONS[role]}</p>
+          <p className="mt-1 text-[11px] text-muted">
+            {ROLE_DESCRIPTIONS[role]}
+          </p>
         </div>
 
         <label className="block text-xs font-medium text-muted">

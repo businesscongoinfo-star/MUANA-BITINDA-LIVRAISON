@@ -94,12 +94,13 @@ export function ApiErrorPanel({ problem }: { problem: AdminApiProblem }) {
       {problem.status === 503 && (
         <div className="mt-3 space-y-2 text-xs leading-relaxed text-rose-800">
           <p className="font-semibold text-rose-900">
-            Le serveur n’est pas encore relié à Firebase. À faire une seule fois :
+            Le serveur n’est pas encore relié à Firebase. À faire une seule fois
+            :
           </p>
           <ol className="list-decimal space-y-1 pl-5">
             <li>
-              Firebase Console → Paramètres du projet → Comptes de service →
-              « Générer une nouvelle clé privée ».
+              Firebase Console → Paramètres du projet → Comptes de service → «
+              Générer une nouvelle clé privée ».
             </li>
             <li>
               Vercel → projet <code>muana-bitinda-livraison-api</code> →

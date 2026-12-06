@@ -176,7 +176,9 @@ export function ShipmentForm({
             </div>
           </div>
           <div>
-            <Label htmlFor="destinationCity">Ville / dépôt d&apos;arrivée</Label>
+            <Label htmlFor="destinationCity">
+              Ville / dépôt d&apos;arrivée
+            </Label>
             <input
               id="destinationCity"
               name="destinationCity"
@@ -202,7 +204,11 @@ export function ShipmentForm({
           </div>
           <div>
             <Label htmlFor="originAgencyId">Agence de départ (optionnel)</Label>
-            <select id="originAgencyId" name="originAgencyId" className={inputClass}>
+            <select
+              id="originAgencyId"
+              name="originAgencyId"
+              className={inputClass}
+            >
               <option value="">— Hors réseau —</option>
               {agencies
                 .filter((agency) => agency.country === originCountry)
@@ -239,10 +245,13 @@ export function ShipmentForm({
           <span className="font-medium">{getCountry(originCountry)?.name}</span>
           <span className="text-muted">→</span>
           <span aria-hidden>{flag(destinationCountry)}</span>
-          <span className="font-medium">{getCountry(destinationCountry)?.name}</span>
+          <span className="font-medium">
+            {getCountry(destinationCountry)?.name}
+          </span>
           {international && (
             <span className="ml-auto text-[11px] text-muted">
-              Indicatifs : {dialCode(originCountry)} / {dialCode(destinationCountry)}
+              Indicatifs : {dialCode(originCountry)} /{" "}
+              {dialCode(destinationCountry)}
             </span>
           )}
         </div>
@@ -383,7 +392,11 @@ export function ShipmentForm({
           </div>
           <div>
             <Label htmlFor="paymentMethod">Moyen</Label>
-            <select id="paymentMethod" name="paymentMethod" className={inputClass}>
+            <select
+              id="paymentMethod"
+              name="paymentMethod"
+              className={inputClass}
+            >
               <option value="">—</option>
               <option value="CASH">Espèces</option>
               <option value="MOBILE_MONEY">Mobile money</option>

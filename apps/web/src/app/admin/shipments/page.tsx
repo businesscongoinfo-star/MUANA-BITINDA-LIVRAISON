@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { countryName, getCountry } from "@mb/shared";
 import { flag } from "@/lib/flag";
-import { StatusBadge, PriorityBadge, PaymentBadge } from "@/components/status-badge";
+import {
+  StatusBadge,
+  PriorityBadge,
+  PaymentBadge,
+} from "@/components/status-badge";
 import {
   ApiError,
   formatDate,
@@ -196,7 +200,12 @@ export default async function AdminShipments({
                             {shipment.trackingNumber}
                           </Link>
                           <div className="mt-0.5 flex items-center gap-1.5">
-                            <span aria-hidden title={getCountry(shipment.destinationCountry)?.name}>
+                            <span
+                              aria-hidden
+                              title={
+                                getCountry(shipment.destinationCountry)?.name
+                              }
+                            >
                               {flag(shipment.destinationCountry)}
                             </span>
                             <PriorityBadge priority={shipment.priority} />
@@ -213,7 +222,9 @@ export default async function AdminShipments({
                         </td>
                         <td className="px-3 py-3 text-xs">
                           <p>{shipment.recipient.fullName}</p>
-                          <p className="text-muted">{shipment.recipient.phone}</p>
+                          <p className="text-muted">
+                            {shipment.recipient.phone}
+                          </p>
                         </td>
                         <td className="px-3 py-3">
                           <StatusBadge status={shipment.status} />

@@ -169,7 +169,9 @@ export default async function AdminTeam({
           <MemberForm agencies={agencies.data} />
 
           <div className="rounded-xl border border-line bg-surface p-5">
-            <h2 className="text-sm font-semibold">Ce que chaque rôle peut faire</h2>
+            <h2 className="text-sm font-semibold">
+              Ce que chaque rôle peut faire
+            </h2>
             <ul className="mt-3 space-y-3">
               {ROLES.map((option) => (
                 <li key={option}>
@@ -225,7 +227,9 @@ function MemberCard({ member }: { member: TeamMember }) {
           </div>
           <p className="truncate text-xs text-muted">{member.email}</p>
           <p className="mt-0.5 text-[11px] text-muted">
-            {member.agency ? `${member.agency.code} — ${member.agency.city}` : "Sans agence"}
+            {member.agency
+              ? `${member.agency.code} — ${member.agency.city}`
+              : "Sans agence"}
             {" · "}
             {formatRelative(member.lastConnectionAt)}
           </p>

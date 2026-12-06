@@ -57,14 +57,10 @@ export class FirebaseAuthGuard implements CanActivate {
     const decoded = await this.auth.verifyIdToken(token);
     let member: MemberRecord | null = null;
 
-    try {
-      member = await this.auth.findMember(decoded.uid);
-      if (!member && this.firestore.ready) {
-        // Premier accès : la fiche équipe est créée à partir du compte Firebase.
-        member = await this.provisionMember(decoded.uid, decoded.email, decoded.name);
-      }
-    } catch (error) {
-      throw error;
+    member = await this.auth.findMember(decoded.uid);
+    if (!member && this.firestore.ready) {
+      // Premier accès : la fiche équipe est créée à partir du compte Firebase.
+      member = await this.provisionMember(decoded.uid, decoded.email, decoded.name);
     }
 
     // Aucune fiche équipe : le compte Firebase existe, mais il n'est pas membre
