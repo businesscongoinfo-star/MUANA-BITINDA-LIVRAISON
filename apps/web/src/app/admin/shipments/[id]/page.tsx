@@ -31,6 +31,9 @@ export default async function ShipmentDetail({
   const { id } = await params;
   const query = await searchParams;
   const justCreated = query.created === "1";
+  // L'API jointe ignorait un champ récent (propriétaire du colis) : le colis
+  // est bien enregistré, mais aucun message automatique n'est parti.
+  const outdatedApi = query.notice === "outdated-api";
 
   const session = await readSession();
 
@@ -104,6 +107,20 @@ export default async function ShipmentDetail({
           Expédition créée. Numéro de suivi :{" "}
           <strong className="font-mono">{shipment.trackingNumber}</strong> — à
           communiquer au client.
+        </div>
+      )}
+
+      {outdatedApi && (
+        <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="font-semibold">
+            Colis enregistré, e-mail du propriétaire non pris en compte.
+          </p>
+          <p className="mt-1 leading-relaxed">
+            La version de l&apos;API déployée ne connaît pas encore l&apos;adresse
+            du propriétaire du colis. Le reçu n&apos;a donc pas été envoyé. Le
+            colis existe et reste consultable ; la remise du reçu se fait depuis
+            le panneau de notification ci-contre.
+          </p>
         </div>
       )}
 
