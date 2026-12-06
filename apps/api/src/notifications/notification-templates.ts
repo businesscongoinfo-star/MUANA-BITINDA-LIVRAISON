@@ -51,6 +51,16 @@ const SITE =
 const BRAND = 'Muana Bitinda Logistique';
 const GREEN = '#024809';
 
+/**
+ * Coordonnées du pied de message.
+ *
+ * Le numéro était codé en dur (`+243 …`, indicatif de la RDC) : il ne
+ * correspondait à aucune agence et le client rappelait dans le vide. Il se
+ * règle maintenant par `CONTACT_PHONE`, comme le reste du site.
+ */
+const CONTACT_PHONE = process.env.CONTACT_PHONE ?? '+242 06 000 00 01';
+const CONTACT_PHONE_E164 = `+${CONTACT_PHONE.replace(/\D/g, '')}`;
+
 const money = (amount: number | null, currency: string): string =>
   amount === null
     ? '—'
@@ -134,8 +144,8 @@ export function emailLayout(options: {
       <tr>
         <td style="padding:16px 24px;border-top:1px solid #e3e7ec;background:#fafbfc;">
           <p style="margin:0;font-size:11px;color:#64748b;">
-            ${BRAND} — stockage, préparation, livraison et distribution de colis.<br />
-            Brazzaville &amp; Pointe-Noire, Congo · +243 810 000 001
+            ${BRAND} — fret international, dédouanement et livraison.<br />
+            Brazzaville &amp; Pointe-Noire, Congo · <a href="tel:${CONTACT_PHONE_E164}" style="color:${GREEN};text-decoration:none;">${CONTACT_PHONE}</a>
           </p>
         </td>
       </tr>
@@ -200,7 +210,7 @@ export function shipmentEmail(
       ? ['', `Reçu PDF joint : ${shipment.trackingNumber}-recu.pdf`]
       : []),
     '',
-    `${BRAND} — Brazzaville & Pointe-Noire · +243 810 000 001`,
+    `${BRAND} — Brazzaville & Pointe-Noire · ${CONTACT_PHONE}`,
   ].join('\n');
 
   return {
