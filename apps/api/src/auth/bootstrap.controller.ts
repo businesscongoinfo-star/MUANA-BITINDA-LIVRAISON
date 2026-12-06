@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Headers,
@@ -68,7 +69,19 @@ export class BootstrapController {
       );
     }
 
-    const uid = await this.auth.ensureAuthAccount(email, password);
+    const account = await this.auth.createAccount(
+      email,
+      password,
+      process.env.BOOTSTRAP_NAME?.trim() || 'Administrateur',
+    );
+
+    if (!account.created) {
+      throw new BadRequestException(
+        `Un compte Firebase utilise déjà l’adresse ${email}. Connectez-vous avec son mot de passe actuel, ou changez BOOTSTRAP_EMAIL.`,
+      );
+    }
+
+    const uid = account.uid;
     const member = await this.auth.findMember(uid);
 
     if (member) {

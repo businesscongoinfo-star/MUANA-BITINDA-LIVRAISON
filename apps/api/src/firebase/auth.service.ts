@@ -20,6 +20,7 @@ import {
 import { FirestoreService } from './firestore.service.js';
 import { COLLECTIONS } from './firestore.helpers.js';
 import { readServiceAccount } from './credentials.js';
+import { FirebaseAccountsService } from './firebase-accounts.service.js';
 
 /** Revendications d'un jeton d'identification Firebase vérifié. */
 export type DecodedIdToken = {
@@ -89,7 +90,10 @@ export class FirebaseAuthService {
   /** Raison lisible quand la vérification n'est pas possible. */
   private unavailable: string | null = null;
 
-  constructor(private readonly firestore: FirestoreService) {
+  constructor(
+    private readonly firestore: FirestoreService,
+    private readonly accounts: FirebaseAccountsService,
+  ) {
     if (!this.firestore.enabled) {
       this.unavailable =
         'Firebase n’est pas configuré sur le serveur (FIREBASE_SERVICE_ACCOUNT ou les variables FIREBASE_PROJECT_ID / FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY) : impossible de vérifier les sessions.';
@@ -225,41 +229,23 @@ export class FirebaseAuthService {
   }
 
   /**
-   * Crée un compte Firebase (e-mail / mot de passe) ou récupère son uid s'il
-   * existe déjà. Sert à l'amorçage : `POST /api/auth/bootstrap`.
+   * Crée un compte Firebase (e-mail / mot de passe) et renvoie son uid.
+   *
+   * Passe par `FirebaseAccountsService` (API REST) et non par
+   * `firebase-admin/auth`, incompatible avec le runtime Vercel : voir la note
+   * en tête de `firebase-accounts.service.ts`.
    */
-  async ensureAuthAccount(email: string, password: string): Promise<string> {
+  async createAccount(
+    email: string,
+    password: string,
+    name?: string,
+  ): Promise<{ uid: string; created: boolean }> {
     if (!this.projectId) {
       throw new ServiceUnavailableException(
         this.unavailable ?? 'Firebase n’est pas configuré sur le serveur.',
       );
     }
-
-    const { getAuth } = await import('firebase-admin/auth');
-    const auth = getAuth(getApps()[0]);
-
-    try {
-      const existing = await auth.getUserByEmail(email);
-      return existing.uid;
-    } catch {
-      // Compte absent : on le crée juste après.
-    }
-
-    try {
-      const created = await auth.createUser({ email, password });
-      return created.uid;
-    } catch (error) {
-      const code = (error as { code?: string }).code ?? '';
-      if (code === 'auth/email-already-exists') {
-        const existing = await auth.getUserByEmail(email);
-        return existing.uid;
-      }
-      throw new ServiceUnavailableException(
-        `Création du compte Firebase impossible : ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
-    }
+    return this.accounts.createAccount({ email, password, displayName: name });
   }
 
   /** Écrit une fiche membre (collection `users`) pour un compte Firebase. */
