@@ -11,9 +11,34 @@ import {
   initializeApp,
   type App,
 } from 'firebase-admin/app';
-import { getAuth, type Auth, type DecodedIdToken } from 'firebase-admin/auth';
+import {
+  createRemoteJWKSet,
+  decodeProtectedHeader,
+  jwtVerify,
+  type JWTVerifyGetKey,
+} from 'jose';
 import { FirestoreService } from './firestore.service.js';
 import { COLLECTIONS } from './firestore.helpers.js';
+
+/** Revendications d'un jeton d'identification Firebase vérifié. */
+export type DecodedIdToken = {
+  uid: string;
+  email?: string;
+  name?: string;
+  [claim: string]: unknown;
+};
+
+/**
+ * Clés publiques de Firebase Authentication.
+ *
+ * On n'utilise **pas** `firebase-admin/auth` : il dépend de `jwks-rsa`, qui
+ * charge `jose` (ESM pur) avec `require()` — refusé par le runtime serverless
+ * de Vercel (`ERR_REQUIRE_ESM`), ce qui faisait échouer tout le démarrage.
+ * `jose` est ici importé directement, en ESM.
+ */
+const JWKS_URL =
+  'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+const ISSUER_PREFIX = 'https://securetoken.google.com/';
 
 export type MemberRecord = {
   id: string;
@@ -36,14 +61,16 @@ export type MemberRecord = {
 @Injectable()
 export class FirebaseAuthService {
   private readonly logger = new Logger('FirebaseAuthService');
-  private auth?: Auth;
+  private keys?: JWTVerifyGetKey;
+  private projectId: string | null = null;
 
   constructor(private readonly firestore: FirestoreService) {
     if (!this.firestore.enabled) return;
 
     try {
       const app: App = getApps()[0] ?? this.createApp();
-      this.auth = getAuth(app);
+      this.projectId =
+        app.options.projectId ?? process.env.FIREBASE_PROJECT_ID ?? null;
     } catch (error) {
       this.logger.error(
         `Authentification Firebase indisponible : ${
@@ -70,19 +97,51 @@ export class FirebaseAuthService {
 
   /** Vrai si les jetons peuvent être vérifiés. */
   get ready(): boolean {
-    return this.auth !== undefined;
+    return Boolean(this.projectId);
   }
 
-  /** Vérifie un jeton d'identification et renvoie ses revendications. */
+  private jwks(): JWTVerifyGetKey {
+    if (!this.keys) {
+      this.keys = createRemoteJWKSet(new URL(JWKS_URL));
+    }
+    return this.keys;
+  }
+
+  /**
+   * Vérifie un jeton d'identification Firebase (signature RS256, audience et
+   * émetteur du projet) et renvoie ses revendications.
+   */
   async verifyIdToken(token: string): Promise<DecodedIdToken> {
-    if (!this.auth) {
+    if (!this.projectId) {
       throw new ServiceUnavailableException(
         'Firebase Authentication n’est pas configuré sur le serveur.',
       );
     }
 
     try {
-      return await this.auth.verifyIdToken(token, true);
+      // Le jeton Firebase est signé en RS256 ; les clés du JWKS Google sont
+      // publiques, aucune clé de compte de service n'est nécessaire ici.
+      if (decodeProtectedHeader(token).alg !== 'RS256') {
+        throw new Error('algorithme de signature inattendu');
+      }
+
+      const { payload } = await jwtVerify(token, this.jwks(), {
+        issuer: `${ISSUER_PREFIX}${this.projectId}`,
+        audience: this.projectId,
+        algorithms: ['RS256'],
+      });
+
+      const uid = typeof payload.user_id === 'string' ? payload.user_id : payload.sub;
+      if (!uid || typeof payload.auth_time !== 'number') {
+        throw new Error('revendications incomplètes');
+      }
+
+      return {
+        ...payload,
+        uid,
+        email: typeof payload.email === 'string' ? payload.email : undefined,
+        name: typeof payload.name === 'string' ? payload.name : undefined,
+      };
     } catch (error) {
       this.logger.warn(
         `Jeton refusé : ${error instanceof Error ? error.message : String(error)}`,
