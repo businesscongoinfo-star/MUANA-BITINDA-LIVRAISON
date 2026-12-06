@@ -17,6 +17,11 @@ import {
   listShipments,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import {
+  ApiErrorPanel,
+  describeApiProblem,
+  type AdminApiProblem,
+} from "@/components/admin-api-error";
 import { MemberEditor } from "./member-editor";
 
 export const instant = false;
@@ -26,13 +31,36 @@ export default async function MemberDetail({
 }: PageProps<"/admin/team/[id]">) {
   const { id } = await params;
   const session = await readSession();
-  const member = await getTeamMember(id, session);
-  if (!member) notFound();
 
-  const [agencies, assigned] = await Promise.all([
-    listAgencies({ pageSize: 100 }, session),
-    listShipments({ courierId: id, pageSize: 50 }, session).catch(() => null),
-  ]);
+  let member: Awaited<ReturnType<typeof getTeamMember>> | null = null;
+  let agencies: Awaited<ReturnType<typeof listAgencies>> | null = null;
+  let assigned: Awaited<ReturnType<typeof listShipments>> | null = null;
+  let problem: AdminApiProblem | null = null;
+
+  try {
+    member = await getTeamMember(id, session);
+    if (member) {
+      [agencies, assigned] = await Promise.all([
+        listAgencies({ pageSize: 100 }, session),
+        listShipments({ courierId: id, pageSize: 50 }, session).catch(() => null),
+      ]);
+    }
+  } catch (cause) {
+    problem = await describeApiProblem(cause);
+  }
+
+  if (!member) {
+    if (!problem) notFound();
+
+    return (
+      <>
+        <Link href="/admin/team" className="text-sm text-muted hover:text-foreground">
+          ← Équipe
+        </Link>
+        <ApiErrorPanel problem={problem} />
+      </>
+    );
+  }
 
   const permissions = effectivePermissions(member.role, member.permissions);
   const extra = member.permissions.filter(
@@ -96,7 +124,7 @@ export default async function MemberDetail({
       </div>
 
       <div className="mt-6 grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
-        <MemberEditor member={member} agencies={agencies.data} />
+        <MemberEditor member={member} agencies={agencies?.data ?? []} />
 
         <div className="space-y-4">
           <section className="rounded-xl border border-line bg-surface p-5">

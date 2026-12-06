@@ -1,16 +1,46 @@
 import Link from "next/link";
 import { listAgencies, listShipments } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import {
+  ApiErrorPanel,
+  describeApiProblem,
+  type AdminApiProblem,
+} from "@/components/admin-api-error";
 import { AgencyForm } from "./agency-form";
 
 export const instant = false;
 
 export default async function AdminAgencies() {
   const session = await readSession();
-  const [agencies, shipments] = await Promise.all([
-    listAgencies({ pageSize: 100 }, session),
-    listShipments({ pageSize: 100 }, session).catch(() => null),
-  ]);
+
+  let agencies: Awaited<ReturnType<typeof listAgencies>> | null = null;
+  let shipments: Awaited<ReturnType<typeof listShipments>> | null = null;
+  let problem: AdminApiProblem | null = null;
+
+  try {
+    [agencies, shipments] = await Promise.all([
+      listAgencies({ pageSize: 100 }, session),
+      listShipments({ pageSize: 100 }, session).catch(() => null),
+    ]);
+  } catch (cause) {
+    problem = await describeApiProblem(cause);
+  }
+
+  if (!agencies || problem) {
+    return (
+      <>
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            Agences
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            Réseau de dépôts et volume traité par ville.
+          </p>
+        </div>
+        {problem && <ApiErrorPanel problem={problem} />}
+      </>
+    );
+  }
 
   const items = shipments?.data ?? [];
 

@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { listCustomers } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import {
+  ApiErrorPanel,
+  describeApiProblem,
+  type AdminApiProblem,
+} from "@/components/admin-api-error";
 import { CustomerForm } from "./customer-form";
 
 export const instant = false;
@@ -13,7 +18,31 @@ export default async function AdminCustomers({
   const type = first(params.type) ?? "";
 
   const session = await readSession();
-  const result = await listCustomers({ search, type, pageSize: 100 }, session);
+
+  let result: Awaited<ReturnType<typeof listCustomers>> | null = null;
+  let problem: AdminApiProblem | null = null;
+
+  try {
+    result = await listCustomers({ search, type, pageSize: 100 }, session);
+  } catch (cause) {
+    problem = await describeApiProblem(cause);
+  }
+
+  if (!result) {
+    return (
+      <>
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            Clients
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            Fichier clients : expéditeurs et destinataires.
+          </p>
+        </div>
+        {problem && <ApiErrorPanel problem={problem} />}
+      </>
+    );
+  }
 
   return (
     <>
