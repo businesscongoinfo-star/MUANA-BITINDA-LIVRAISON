@@ -60,7 +60,11 @@ export class FirebaseAuthGuard implements CanActivate {
     member = await this.auth.findMember(decoded.uid);
     if (!member && this.firestore.ready) {
       // Premier accès : la fiche équipe est créée à partir du compte Firebase.
-      member = await this.provisionMember(decoded.uid, decoded.email, decoded.name);
+      member = await this.provisionMember(
+        decoded.uid,
+        decoded.email,
+        decoded.name,
+      );
     }
 
     // Aucune fiche équipe : le compte Firebase existe, mais il n'est pas membre
@@ -113,13 +117,21 @@ export class FirebaseAuthGuard implements CanActivate {
       if (!byEmail.empty) {
         const doc = byEmail.docs[0];
         existing = { id: doc.id, ...(doc.data() as Omit<MemberRecord, 'id'>) };
-        await users.doc(doc.id).set({ uid, lastConnectionAt: new Date() }, { merge: true });
+        await users
+          .doc(doc.id)
+          .set({ uid, lastConnectionAt: new Date() }, { merge: true });
         return { ...existing, lastConnectionAt: new Date() };
       }
     }
 
-    const all = await users.limit(1).get();
-    const isFirstAccount = all.empty;
+    // Le premier compte *réel* devient administrateur. Les fiches du jeu de
+    // démonstration (adresses `@muanabitinda.cd`, sans `uid`) ne comptent pas :
+    // sinon le premier vrai utilisateur serait créé simple agent, sans aucun
+    // administrateur pour gérer l'équipe.
+    const accounts = await users.get();
+    const isFirstAccount = accounts.docs.every(
+      (doc) => doc.get('uid') || isDemoIdentity(doc.get('email')),
+    );
 
     const id = this.firestore.newId();
     const record = {
@@ -141,6 +153,11 @@ export class FirebaseAuthGuard implements CanActivate {
     await users.doc(id).set({ ...record, id });
     return { id, ...record };
   }
+}
+
+/** Vrai pour les fiches issues du jeu de démonstration (jamais connectées). */
+export function isDemoIdentity(email: unknown): boolean {
+  return typeof email === 'string' && email.endsWith('@muanabitinda.cd');
 }
 
 /** Rôles autorisés à modifier les données de l'entreprise. */
