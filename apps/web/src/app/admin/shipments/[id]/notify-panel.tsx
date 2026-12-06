@@ -34,6 +34,7 @@ export function NotifyPanel({
 
   const done = history.filter((entry) => entry.status === "sent");
   const last = history[0];
+  const failed = history.find((entry) => entry.status === "failed");
 
   async function resend(channel: "email" | "sms" | "both") {
     setBusy(channel);
@@ -144,6 +145,21 @@ export function NotifyPanel({
         </p>
       )}
 
+      {failed && (
+        <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-[11px] leading-relaxed text-rose-800">
+          <strong>Dernier échec :</strong>{" "}
+          {failed.error ?? "raison non communiquée"}
+          {failed.provider === "resend" ? (
+            <>
+              {" "}
+              — si le message indique un domaine non vérifié, l’envoi ne part
+              que vers l’adresse du compte Resend tant que le domaine
+              d’expédition n’est pas validé.
+            </>
+          ) : null}
+        </p>
+      )}
+
       {history.length > 0 && (
         <ul className="mt-4 divide-y divide-line border-t border-line pt-2 text-[11px]">
           {history.slice(0, 5).map((entry) => (
@@ -153,6 +169,7 @@ export function NotifyPanel({
               </span>
               <span className="min-w-0 flex-1 truncate">{entry.recipient}</span>
               <span
+                title={entry.error ?? undefined}
                 className={
                   entry.status === "sent"
                     ? "text-emerald-700"

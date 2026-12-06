@@ -312,7 +312,7 @@ export function TestEmailPanel({
       <p className="text-xs font-semibold">Tester l&apos;envoi</p>
       <p className="mt-1 text-[11px] leading-relaxed text-muted">
         {enabled
-          ? "Un message de vérification est envoyé immédiatement. Le diagnostic affiché est celui du fournisseur."
+          ? "Un message de vérification est envoyé via Resend. Le diagnostic affiché est celui du fournisseur. Tant que le domaine d'envoi n'est pas vérifié, seul le compte Resend peut recevoir."
           : "Aucun transport n'est configuré : ajoutez RESEND_API_KEY dans Vercel, puis redéployez."}
       </p>
 
