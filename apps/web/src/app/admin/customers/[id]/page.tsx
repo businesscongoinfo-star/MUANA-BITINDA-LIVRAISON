@@ -9,6 +9,11 @@ import {
   type Shipment,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import {
+  ApiErrorPanel,
+  describeApiProblem,
+  type AdminApiProblem,
+} from "@/components/admin-api-error";
 
 export const instant = false;
 
@@ -17,13 +22,40 @@ export default async function CustomerDetail({
 }: PageProps<"/admin/customers/[id]">) {
   const { id } = await params;
   const session = await readSession();
-  const customer = await getCustomer(id, session);
-  if (!customer) notFound();
 
-  const shipments = await listShipments(
-    { customerId: id, pageSize: 50 },
-    session,
-  ).catch(() => null);
+  let customer: Awaited<ReturnType<typeof getCustomer>> | null = null;
+  let shipments: Awaited<ReturnType<typeof listShipments>> | null = null;
+  let problem: AdminApiProblem | null = null;
+
+  try {
+    customer = await getCustomer(id, session);
+    if (customer) {
+      shipments = await listShipments(
+        { customerId: id, pageSize: 50 },
+        session,
+      ).catch(() => null);
+    }
+  } catch (cause) {
+    // Une panne d'API n'est pas un client inexistant : afficher la cause
+    // plutôt qu'une 404 trompeuse.
+    problem = await describeApiProblem(cause);
+  }
+
+  if (!customer) {
+    if (!problem) notFound();
+
+    return (
+      <>
+        <Link
+          href="/admin/customers"
+          className="text-sm text-muted hover:text-foreground"
+        >
+          ← Clients
+        </Link>
+        <ApiErrorPanel problem={problem} />
+      </>
+    );
+  }
 
   const sent = (shipments?.data ?? []).filter((s) => s.sender.id === id);
   const received = (shipments?.data ?? []).filter((s) => s.recipient.id === id);
