@@ -328,3 +328,5 @@ POST /api/users
   `originCountry` fait de même au départ.
 - `GET /api/shipments/stats` renvoie `byCountry` (pays d'arrivée).
 - `GET /api/shipments/track/:numéro` expose les pays et villes.
+
+<!-- deploiement: f8e33d7 -->
