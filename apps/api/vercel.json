@@ -3,5 +3,10 @@
   "framework": null,
   "buildCommand": "npm run build",
   "installCommand": "npm install",
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "{node_modules/**,dist/**}"
+    }
+  },
   "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
 }
