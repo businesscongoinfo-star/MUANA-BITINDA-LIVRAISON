@@ -10,6 +10,7 @@ import { FirebaseAuthService } from './auth.service.js';
 import { FirebaseAuthGuard } from './auth.guard.js';
 import { FirebaseAccountsService } from './firebase-accounts.service.js';
 import { AdminBootstrapService } from './admin-bootstrap.service.js';
+import { DatasetBootstrapService } from './dataset-bootstrap.service.js';
 
 /**
  * Amorçage optionnel : `MB_SEED_IF_EMPTY=1` remplit Firestore avec le jeu de
@@ -39,6 +40,7 @@ export class FirestoreBootstrap implements OnApplicationBootstrap {
     FirestoreService,
     FirestoreBootstrap,
     AdminBootstrapService,
+    DatasetBootstrapService,
     FirebaseAccountsService,
     FirebaseAuthService,
     FirebaseAuthGuard,
