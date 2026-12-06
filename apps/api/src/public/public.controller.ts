@@ -63,6 +63,31 @@ export class PublicController {
   }
 
   /**
+   * Dernière expédition à suivre, pour l'aperçu de la page d'accueil.
+   *
+   * Renvoie `{ shipment: null }` quand la base ne contient encore aucune
+   * expédition : le site vitrine affiche alors son bloc de démonstration au
+   * lieu d'un numéro qui n'existe pas.
+   */
+  @Get('latest')
+  async latest() {
+    const active = await this.shipments.findAll({
+      status: 'IN_TRANSIT',
+      pageSize: 1,
+    });
+    const first = active.data[0];
+
+    if (!first) {
+      const recent = await this.shipments.findAll({ pageSize: 1 });
+      const fallback = recent.data[0];
+      if (!fallback) return { shipment: null };
+      return { shipment: await this.shipments.track(fallback.trackingNumber) };
+    }
+
+    return { shipment: await this.shipments.track(first.trackingNumber) };
+  }
+
+  /**
    * Espace client : retrouve le client par téléphone et ses expéditions.
    *
    * Le numéro de téléphone fait office de preuve de possession ; on ne renvoie

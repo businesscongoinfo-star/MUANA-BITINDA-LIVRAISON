@@ -324,6 +324,23 @@ node scripts/firebase-key.mjs --verifier
 > Firebase. Pour publier les règles fournies :
 > `node scripts/firebase-key.mjs --firestore-rules`
 
+### Contenu initial créé automatiquement
+
+Au démarrage, si la base est vide, l'API crée le **réseau d'agences** :
+
+| Code  | Ville        | Identifiant stable        |
+| ----- | ------------ | ------------------------- |
+| `BZV` | Brazzaville  | `11111111-…-111111111111` |
+| `PNR` | Pointe-Noire | `22222222-…-222222222222` |
+
+Idempotent : une agence déjà présente n'est jamais modifiée, vous pouvez donc
+corriger son adresse depuis l'administration. Désactiver avec
+`MB_SEED_AGENCIES=0` ; personnaliser avec `AGENCY_BZV_ADDRESS`,
+`AGENCY_BZV_PHONE`, `AGENCY_PNR_ADDRESS`, `AGENCY_PNR_PHONE`.
+
+Le reste du contenu (clients, expéditions, équipe) se crée depuis
+l'administration, compte administrateur en main.
+
 ### Créer le premier compte administrateur
 
 Normalement, la page **Créer un compte** du site suffit : la première

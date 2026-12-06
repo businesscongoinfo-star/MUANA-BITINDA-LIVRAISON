@@ -588,6 +588,15 @@ export async function getPublicAgencies(
   );
 }
 
+/** Dernière expédition à suivre, pour l'aperçu de la page d'accueil. */
+export async function getPublicLatest(): Promise<PublicTracking | null> {
+  const response = await fetch(`${API_URL}/public/latest`, {
+    cache: "no-store",
+  });
+  const body = await parse<{ shipment: PublicTracking | null }>(response);
+  return body.shipment;
+}
+
 /** Espace client public : le téléphone laissé au dépôt fait office de clé. */
 export async function getPublicClient(phone: string): Promise<PublicClient> {
   const response = await fetch(

@@ -18,14 +18,139 @@ import {
   IconUsers,
   IconWarehouse,
 } from "@/components/icons";
-import { getPublicAgencies, getPublicStats } from "@/lib/api";
+import {
+  getPublicAgencies,
+  getPublicLatest,
+  getPublicStats,
+  STATUS_FLOW,
+  type PublicTracking,
+} from "@/lib/api";
 
 export const instant = false;
 
-const EXAMPLES = [
-  { number: "MB-2026-000003", status: "En transit", tone: "amber" },
-  { number: "MB-2026-000001", status: "Livrée", tone: "emerald" },
-] as const;
+/** Libellés courts des statuts, pour les étapes de l'aperçu d'accueil. */
+const STATUS_STEPS: Record<string, string> = {
+  PENDING: "Expédition enregistrée",
+  CONFIRMED: "Colis pris en charge",
+  PICKED_UP: "Colis scanné au dépôt",
+  IN_TRANSIT: "Départ du hub",
+  OUT_FOR_DELIVERY: "En cours de livraison",
+  DELIVERED: "Livré au destinataire",
+  CANCELLED: "Expédition annulée",
+  RETURNED: "Retour au dépôt",
+};
+
+const dateLabel = (value: string | Date) =>
+  new Date(value).toLocaleDateString("fr-FR", {
+    day: "2-digit",
+    month: "short",
+  });
+
+/** Aperçu compact d'une expédition réelle (dernière expédition en cours). */
+function LatestPreview({ shipment }: { shipment: PublicTracking }) {
+  const currentIndex = STATUS_FLOW.indexOf(shipment.status);
+  const terminal = ["CANCELLED", "RETURNED", "DELIVERED"].includes(
+    shipment.status,
+  );
+
+  const steps = STATUS_FLOW.slice(0, 5).map((status, index) => ({
+    label: STATUS_STEPS[status] ?? status,
+    done: terminal ? index <= currentIndex : index < currentIndex,
+    current: !terminal && index === currentIndex,
+  }));
+
+  const origin = shipment.originCity ?? shipment.originAgency?.city ?? null;
+  const destination =
+    shipment.destinationCity ?? shipment.destinationAgency?.city ?? null;
+
+  return (
+    <div className="rounded-2xl border border-line bg-surface p-5 shadow-xl shadow-black/[0.04] sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+        <div>
+          <p className="text-[10px] uppercase tracking-wider text-muted">
+            Dernier colis en cours
+          </p>
+          <p className="font-mono text-sm font-semibold tracking-wide">
+            {shipment.trackingNumber}
+          </p>
+        </div>
+        <StatusBadge status={shipment.status} />
+      </div>
+
+      {(origin || destination) && (
+        <div className="mt-4 flex items-center gap-3 text-xs">
+          {origin && (
+            <span className="flex items-center gap-1.5 font-medium">
+              <IconPin className="size-4 text-brand" /> {origin}
+            </span>
+          )}
+          <span className="h-px flex-1 bg-line" />
+          {destination && (
+            <span className="flex items-center gap-1.5 font-medium">
+              {destination} <IconPin className="size-4 text-accent" />
+            </span>
+          )}
+        </div>
+      )}
+
+      <ol className="mt-5 space-y-0">
+        {steps.map((step, index, all) => (
+          <li key={step.label} className="flex gap-3">
+            <div className="flex flex-col items-center">
+              <span
+                className={`mt-1 grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-semibold ${
+                  step.current
+                    ? "bg-brand text-white ring-4 ring-brand/15"
+                    : step.done
+                      ? "bg-brand text-white"
+                      : "border border-dashed border-line bg-surface text-muted"
+                }`}
+              >
+                {step.done ? <IconCheck className="size-3.5" /> : index + 1}
+              </span>
+              {index < all.length - 1 && (
+                <span
+                  className={`my-1 h-9 w-px ${
+                    step.done ? "bg-brand/40" : "bg-line"
+                  }`}
+                />
+              )}
+            </div>
+            <div className="pb-2">
+              <p
+                className={`text-sm ${step.done ? "font-medium" : "text-muted"}`}
+              >
+                {step.label}
+              </p>
+              {shipment.events[index] && (
+                <p className="text-[11px] text-muted">
+                  {shipment.events[index].location ?? ""}
+                  {shipment.events[index].location ? " · " : ""}
+                  {dateLabel(shipment.events[index].createdAt)}
+                </p>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-4">
+        <p className="text-[11px] text-muted">
+          {shipment.expectedAt
+            ? `Livraison estimée le ${dateLabel(shipment.expectedAt)}`
+            : "Date de livraison à confirmer"}
+        </p>
+        <Link
+          href={`/suivi?numero=${shipment.trackingNumber}`}
+          className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:text-brand-dark"
+        >
+          Voir le suivi
+          <IconArrowRight className="size-3.5" />
+        </Link>
+      </div>
+    </div>
+  );
+}
 
 export default async function Home() {
   let stats: Awaited<ReturnType<typeof getPublicStats>> | null = null;
@@ -38,6 +163,17 @@ export default async function Home() {
     ]);
   } catch {
     stats = null;
+    agencies = null;
+  }
+
+  // Aperçu de suivi : la vraie dernière expédition en cours, si la base en
+  // contient une. Sans données (site neuf), le bloc de démonstration statique
+  // est conservé plus bas.
+  let latest: PublicTracking | null = null;
+  try {
+    latest = await getPublicLatest();
+  } catch {
+    latest = null;
   }
 
   const kpis = stats
@@ -97,7 +233,7 @@ export default async function Home() {
                     name="numero"
                     required
                     aria-label="Numéro de suivi"
-                    placeholder="MB-2026-000003"
+                    placeholder="MB-2026-000001"
                     autoComplete="off"
                     spellCheck={false}
                     className="h-13 w-full rounded-xl border border-line bg-surface py-3.5 pl-11 pr-4 font-mono text-sm uppercase tracking-wide shadow-sm outline-none transition placeholder:normal-case placeholder:tracking-normal placeholder:text-muted/70 focus:border-brand focus:ring-4 focus:ring-brand/15"
@@ -111,28 +247,21 @@ export default async function Home() {
                 </button>
               </form>
 
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-muted sm:text-xs">
-                <span>Essayer :</span>
-                {EXAMPLES.map((example) => (
+              {latest && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-muted sm:text-xs">
+                  <span>Essayer :</span>
                   <Link
-                    key={example.number}
-                    href={`/suivi?numero=${example.number}`}
+                    href={`/suivi?numero=${latest.trackingNumber}`}
                     className="group inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 font-mono transition hover:border-brand"
                   >
-                    {example.number}
-                    <span
-                      className={
-                        example.tone === "emerald"
-                          ? "size-1.5 rounded-full bg-emerald-500"
-                          : "size-1.5 rounded-full bg-amber-500"
-                      }
-                    />
+                    {latest.trackingNumber}
+                    <span className="size-1.5 rounded-full bg-amber-500" />
                     <span className="hidden font-sans text-[11px] text-muted group-hover:text-brand-dark sm:inline">
-                      {example.status}
+                      Votre colis
                     </span>
                   </Link>
-                ))}
-              </div>
+                </div>
+              )}
 
               <dl className="mt-9 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {kpis.map((kpi) => (
@@ -151,144 +280,57 @@ export default async function Home() {
               </dl>
             </div>
 
-            {/* Aperçu de suivi */}
+            {/* Aperçu de suivi : vraie expédition en cours, ou bloc de
+                démonstration quand la base est encore vide. */}
             <div className="rise-delay-1 relative">
               <div className="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-br from-brand/15 via-transparent to-amber-200/30 blur-2xl" />
 
-              <div className="rounded-2xl border border-line bg-surface p-5 shadow-xl shadow-black/[0.04] sm:p-6">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-                  <div>
-                    <p className="text-[10px] uppercase tracking-wider text-muted">
-                      Colis en cours
-                    </p>
-                    <p className="font-mono text-sm font-semibold tracking-wide">
-                      MB-2026-000003
-                    </p>
-                  </div>
-                  <StatusBadge status="IN_TRANSIT" />
-                </div>
-
-                <div className="mt-4 flex items-center gap-3 text-xs">
-                  <span className="flex items-center gap-1.5 font-medium">
-                    <IconPin className="size-4 text-brand" /> Kinshasa
-                  </span>
-                  <span className="relative h-px flex-1 bg-line">
-                    <svg
-                      className="absolute inset-0 h-px w-full"
-                      preserveAspectRatio="none"
-                      viewBox="0 0 100 1"
-                    >
-                      <line
-                        x1="0"
-                        y1="0.5"
-                        x2="100"
-                        y2="0.5"
-                        stroke="var(--brand)"
-                        strokeWidth="2"
-                        strokeDasharray="6 6"
-                        className="dash-flow"
-                      />
-                    </svg>
-                  </span>
-                  <span className="flex items-center gap-1.5 font-medium">
-                    Lubumbashi <IconPin className="size-4 text-accent" />
-                  </span>
-                </div>
-
-                <ol className="mt-5 space-y-0">
-                  {[
-                    {
-                      label: "Expédition enregistrée",
-                      place: "Kinshasa",
-                      time: "05 déc. · 06:19",
-                      done: true,
-                    },
-                    {
-                      label: "Colis pris en charge",
-                      place: "Kinshasa",
-                      time: "05 déc. · 09:19",
-                      done: true,
-                    },
-                    {
-                      label: "Départ du hub",
-                      place: "Kinshasa → Lubumbashi",
-                      time: "05 déc. · 15:19",
-                      done: true,
-                      current: true,
-                    },
-                    {
-                      label: "Arrivée à destination",
-                      place: "Lubumbashi",
-                      time: "Prévu 06 déc.",
-                      done: false,
-                    },
-                    {
-                      label: "Livraison au destinataire",
-                      place: "Lubumbashi",
-                      time: "Prévu 06 déc.",
-                      done: false,
-                    },
-                  ].map((step, index, all) => (
-                    <li key={step.label} className="flex gap-3">
-                      <div className="flex flex-col items-center">
-                        <span
-                          className={`mt-1 grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-semibold ${
-                            step.current
-                              ? "bg-brand text-white ring-4 ring-brand/15"
-                              : step.done
-                                ? "bg-brand text-white"
-                                : "border border-dashed border-line bg-surface text-muted"
-                          }`}
-                        >
-                          {step.done ? <IconCheck className="size-3.5" /> : index + 1}
-                        </span>
-                        {index < all.length - 1 && (
-                          <span
-                            className={`my-1 h-9 w-px ${
-                              step.done ? "bg-brand/40" : "bg-line"
-                            }`}
-                          />
-                        )}
-                      </div>
-                      <div className="pb-2">
-                        <p
-                          className={`text-sm ${
-                            step.done ? "font-medium" : "text-muted"
-                          }`}
-                        >
-                          {step.label}
-                        </p>
-                        <p className="text-[11px] text-muted">
-                          {step.place} · {step.time}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-
-                <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-4">
-                  <p className="text-[11px] text-muted">
-                    Livraison estimée le 06 déc. 2026
+              {latest ? (
+                <LatestPreview shipment={latest} />
+              ) : (
+                <div className="rounded-2xl border border-line bg-surface p-6 shadow-xl shadow-black/[0.04] sm:p-7">
+                  <p className="text-[10px] uppercase tracking-wider text-muted">
+                    Aucun colis en cours
                   </p>
-                  <Link
-                    href="/suivi?numero=MB-2026-000003"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:text-brand-dark"
-                  >
-                    Voir le suivi
-                    <IconArrowRight className="size-3.5" />
-                  </Link>
+                  <h2 className="mt-2 text-lg font-semibold">
+                    Le suivi est prêt, la base attend ses premiers colis.
+                  </h2>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">
+                    Dès qu&apos;une expédition est enregistrée au dépôt, elle
+                    apparaît ici avec son numéro de suivi et son avancement.
+                  </p>
+                  <div className="mt-5 space-y-2">
+                    {Object.values(STATUS_STEPS)
+                      .slice(0, 4)
+                      .map((step, index) => (
+                        <div
+                          key={step}
+                          className="flex items-center gap-3 text-sm text-muted"
+                        >
+                          <span className="grid size-6 shrink-0 place-items-center rounded-full border border-dashed border-line text-[10px] font-semibold">
+                            {index + 1}
+                          </span>
+                          {step}
+                        </div>
+                      ))}
+                  </div>
+                  <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
+                    <Link
+                      href="/admin/shipments/new"
+                      className="inline-flex items-center gap-1 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-brand-dark"
+                    >
+                      Créer une expédition
+                      <IconArrowRight className="size-3.5" />
+                    </Link>
+                    <Link
+                      href="/suivi"
+                      className="inline-flex items-center gap-1 rounded-lg border border-line px-3.5 py-2 text-xs font-semibold transition hover:border-brand"
+                    >
+                      Page de suivi
+                    </Link>
+                  </div>
                 </div>
-              </div>
-
-              <div className="float-slow absolute -bottom-6 -left-4 hidden items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 shadow-lg sm:flex lg:-left-8">
-                <span className="grid size-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600">
-                  <IconCheck className="size-4" />
-                </span>
-                <div>
-                  <p className="text-xs font-semibold">Livré en 24 h</p>
-                  <p className="text-[10px] text-muted">Kinshasa → Lubumbashi</p>
-                </div>
-              </div>
+              )}
             </div>
           </div>
         </section>
@@ -395,10 +437,19 @@ export default async function Home() {
 
                 <ul className="mt-6 grid gap-2.5 sm:grid-cols-2">
                   {[
-                    { icon: IconPhone, text: "Retrouver ses colis par téléphone" },
+                    {
+                      icon: IconPhone,
+                      text: "Retrouver ses colis par téléphone",
+                    },
                     { icon: IconClock, text: "Statut et historique détaillés" },
-                    { icon: IconReceipt, text: "Reçu imprimable par expédition" },
-                    { icon: IconTruck, text: "Lien direct vers le suivi public" },
+                    {
+                      icon: IconReceipt,
+                      text: "Reçu imprimable par expédition",
+                    },
+                    {
+                      icon: IconTruck,
+                      text: "Lien direct vers le suivi public",
+                    },
                   ].map((feature) => (
                     <li
                       key={feature.text}
@@ -426,7 +477,9 @@ export default async function Home() {
                     <IconGrid />
                   </span>
                   <div>
-                    <h3 className="text-lg font-semibold">Espace administration</h3>
+                    <h3 className="text-lg font-semibold">
+                      Espace administration
+                    </h3>
                     <p className="text-xs text-white/70">
                       Accès sécurisé pour les agents et les gestionnaires
                     </p>
@@ -436,9 +489,15 @@ export default async function Home() {
                 <ul className="relative mt-6 grid gap-2.5 sm:grid-cols-2">
                   {[
                     { icon: IconChart, text: "Tableau de bord et indicateurs" },
-                    { icon: IconPackage, text: "Créer et faire avancer un colis" },
+                    {
+                      icon: IconPackage,
+                      text: "Créer et faire avancer un colis",
+                    },
                     { icon: IconUsers, text: "Fichier clients et fiches" },
-                    { icon: IconWarehouse, text: "Réseau d’agences et volumes" },
+                    {
+                      icon: IconWarehouse,
+                      text: "Réseau d’agences et volumes",
+                    },
                   ].map((feature) => (
                     <li
                       key={feature.text}
@@ -499,9 +558,17 @@ export default async function Home() {
                   </div>
                 ))}
                 {(!agencies || agencies.data.length === 0) && (
-                  <p className="rounded-xl border border-dashed border-line bg-surface p-4 text-xs text-muted">
-                    Réseau en cours de configuration.
-                  </p>
+                  <div className="rounded-xl border border-dashed border-line bg-surface p-4 text-xs leading-relaxed text-muted">
+                    Notre réseau s&apos;installe ville par ville. Contactez-nous
+                    au{" "}
+                    <a
+                      href="tel:+242060000001"
+                      className="font-semibold text-brand hover:underline"
+                    >
+                      +242 06 000 00 01
+                    </a>{" "}
+                    pour déposer ou retirer un colis.
+                  </div>
                 )}
               </div>
 
@@ -512,7 +579,9 @@ export default async function Home() {
             </div>
 
             <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-              <h3 className="text-sm font-semibold">Vos colis, à portée de main</h3>
+              <h3 className="text-sm font-semibold">
+                Vos colis, à portée de main
+              </h3>
 
               <ul className="mt-4 space-y-3 text-sm">
                 <li>
@@ -576,8 +645,8 @@ export default async function Home() {
 
               <p className="mt-4 flex items-center gap-2 rounded-xl border border-brand/20 bg-brand/5 p-3 text-xs text-brand-dark">
                 <IconShield className="size-4 shrink-0" />
-                Les données de nos clients ne sont visibles que par l&apos;équipe
-                autorisée.
+                Les données de nos clients ne sont visibles que par
+                l&apos;équipe autorisée.
               </p>
             </div>
           </div>
@@ -606,17 +675,20 @@ export default async function Home() {
                 partenaire logistique au Congo, à Brazzaville et Pointe-Noire.
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
-                {["Entrepôt & stockage", "Préparation de commandes", "Livraison urbaine", "Distribution"].map(
-                  (item) => (
-                    <span
-                      key={item}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-line bg-background px-3 py-1 text-xs font-medium text-muted"
-                    >
-                      <IconCheck className="size-3.5 text-brand" />
-                      {item}
-                    </span>
-                  ),
-                )}
+                {[
+                  "Entrepôt & stockage",
+                  "Préparation de commandes",
+                  "Livraison urbaine",
+                  "Distribution",
+                ].map((item) => (
+                  <span
+                    key={item}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-line bg-background px-3 py-1 text-xs font-medium text-muted"
+                  >
+                    <IconCheck className="size-3.5 text-brand" />
+                    {item}
+                  </span>
+                ))}
               </div>
             </div>
           </div>
