@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShipmentStatus } from '../common/enums.js';
 import { ShipmentsService } from './shipments.service.js';
 import type { FirestoreService } from '../firebase/firestore.service.js';
+import { notificationsFor } from '../test/notifications-stub.js';
 
 /**
  * Tests du cycle de vie d'une expédition.
@@ -105,7 +106,10 @@ describe('ShipmentsService — updateStatus', () => {
       agencies: [],
     });
     const firestore = { client: fake } as unknown as FirestoreService;
-    service = new ShipmentsService(firestore);
+    service = new ShipmentsService(
+      firestore,
+      notificationsFor(firestore),
+    );
     process.env.MB_DATA_BACKEND = 'firestore';
   };
 

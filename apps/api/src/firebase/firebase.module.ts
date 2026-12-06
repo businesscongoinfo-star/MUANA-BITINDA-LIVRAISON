@@ -1,6 +1,8 @@
 import { Global, Injectable, Module, OnApplicationBootstrap } from '@nestjs/common';
 import { FirestoreService } from './firestore.service.js';
 import { seedFirestore } from './firestore.seed.js';
+import { FirebaseAuthService } from './auth.service.js';
+import { FirebaseAuthGuard } from './auth.guard.js';
 
 /**
  * Amorçage optionnel : `MB_SEED_IF_EMPTY=1` remplit Firestore avec le jeu de
@@ -26,7 +28,12 @@ export class FirestoreBootstrap implements OnApplicationBootstrap {
 
 @Global()
 @Module({
-  providers: [FirestoreService, FirestoreBootstrap],
-  exports: [FirestoreService],
+  providers: [
+    FirestoreService,
+    FirestoreBootstrap,
+    FirebaseAuthService,
+    FirebaseAuthGuard,
+  ],
+  exports: [FirestoreService, FirebaseAuthService, FirebaseAuthGuard],
 })
 export class FirebaseModule {}

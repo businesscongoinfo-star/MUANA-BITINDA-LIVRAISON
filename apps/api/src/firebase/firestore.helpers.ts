@@ -12,6 +12,7 @@ export const COLLECTIONS = {
   customers: 'customers',
   shipments: 'shipments',
   trackingCounters: 'tracking_counters',
+  notifications: 'notifications',
   meta: 'meta',
 } as const;
 

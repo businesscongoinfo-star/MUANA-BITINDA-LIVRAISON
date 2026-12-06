@@ -9,7 +9,6 @@ import {
   IconUsers,
   IconWarehouse,
 } from "@/components/icons";
-import { flag } from "@/lib/flag";
 
 const LINKS = [
   { href: "/admin", label: "Tableau de bord", icon: IconChart, exact: true },
@@ -19,7 +18,13 @@ const LINKS = [
   { href: "/admin/agencies", label: "Agences", icon: IconWarehouse },
 ];
 
-export function AdminNav() {
+export function AdminNav({
+  email,
+  name,
+}: {
+  email?: string | null;
+  name?: string | null;
+} = {}) {
   const pathname = usePathname() ?? "/admin";
 
   const isActive = (href: string, exact?: boolean) =>
@@ -78,6 +83,20 @@ export function AdminNav() {
               Suivi public ↗
             </Link>
           </div>
+
+          {(name || email) && (
+            <div className="mt-4 rounded-lg border border-line bg-surface p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+                Connecté
+              </p>
+              <p className="mt-1 truncate text-xs font-semibold">
+                {name ?? email}
+              </p>
+              {name && email && (
+                <p className="truncate text-[11px] text-muted">{email}</p>
+              )}
+            </div>
+          )}
         </div>
       </aside>
 

@@ -15,6 +15,7 @@ import {
   listTeam,
   type TeamMember,
 } from "@/lib/api";
+import { readSession } from "@/lib/server-api";
 import { MemberForm } from "./member-form";
 
 export const instant = false;
@@ -36,10 +37,11 @@ export default async function AdminTeam({
   const role = first(params.role) ?? "";
   const country = first(params.country) ?? "";
 
+  const session = await readSession();
   const [team, overview, agencies] = await Promise.all([
-    listTeam({ search, role, country }),
-    getTeamOverview().catch(() => null),
-    listAgencies({ pageSize: 100 }),
+    listTeam({ search, role, country }, session),
+    getTeamOverview(session).catch(() => null),
+    listAgencies({ pageSize: 100 }, session),
   ]);
 
   return (

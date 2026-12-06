@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { ShipmentForm } from "./form";
 import { listAgencies, listCouriers, listCustomers } from "@/lib/api";
+import { readSession } from "@/lib/server-api";
 
 export const instant = false;
 
 export default async function NewShipmentPage() {
+  const session = await readSession();
   const [customers, agencies, couriers] = await Promise.all([
-    listCustomers({ pageSize: 100 }),
-    listAgencies(),
-    listCouriers(),
+    listCustomers({ pageSize: 100 }, session),
+    listAgencies({ pageSize: 100 }, session),
+    listCouriers(session),
   ]);
 
   return (

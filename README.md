@@ -89,6 +89,94 @@ tant que `meta/seed` est absent **et** `MB_SEED_IF_EMPTY=1`.
 > index éventuels se créent depuis la console, à la demande (l'API filtre en
 > mémoire pour éviter d'en imposer).
 
+## Authentification — Firebase Authentication (e-mail / mot de passe)
+
+Le projet Firebase `muana-bitinda-livraison` porte à la fois Firestore et
+l'authentification. Seuls les comptes **e-mail / mot de passe** sont acceptés
+(pas de Google, pas de SMS) : chaque agent reçoit une adresse professionnelle.
+
+```
+Navigateur ──signIn (Firebase JS SDK)──► Firebase Auth
+    │                                        │ idToken (1 h, rafraîchi)
+    ├─ cookie mb_session (lu par Next.js)     │
+    └─ Authorization: Bearer <idToken> ──► API NestJS ──verifyIdToken──► Firebase Auth
+                                              │
+                                              └── rôle + permissions (Firestore `users`)
+```
+
+- **API** : toutes les routes exigent `Authorization: Bearer <idToken>` sauf
+  `GET /api/shipments/track/:numero` et les routes `/api/public/*` (site
+  vitrine). Le jeton est vérifié par le SDK Admin (`checkRevoked: true`).
+- **Premier compte** : le premier utilisateur qui se connecte devient
+  `ADMIN` (fiche créée automatiquement dans `users`, rattachée par `uid`).
+  Les suivants arrivent en `AGENT` et sont promus depuis `/admin/team`.
+- **Comptes désactivés** : `isActive: false` sur la fiche → **403** à chaque
+  appel, quel que soit le rôle.
+- **Web** : `/login` (connexion, création de compte, mot de passe oublié) ;
+  `src/proxy.ts` protège `/admin/:path*` (cookie absent ou expiré → `/login`).
+  Les pages serveur lisent le cookie via `readSession()` et transmettent le
+  jeton à l'API ; les Server Actions font de même.
+
+### Activer le fournisseur e-mail / mot de passe
+
+Deux façons, au choix — la seconde est plus rapide :
+
+```bash
+# 1. via firebase.json (déjà présent) puis :
+npx -y firebase-tools@latest deploy --only auth
+npx -y firebase-tools@latest deploy --only firestore:rules   # firestore.rules
+```
+
+2. Console Firebase → **Authentication** → *Sign-in method* → activer
+   **E-mail/Password**.
+
+> Domaines autorisés : `localhost`, `muana-bitinda-livraison.firebaseapp.com`,
+> `muana-bitinda-livraison.web.app`. Les domaines Vercel
+> (`muana-bitinda-livraison-web.vercel.app` et les aperçus) doivent être ajoutés
+> dans **Authentication → Settings → Authorized domains** — sans protocole ni
+> port. Sans cela : erreur `auth/unauthorized-domain`.
+
+### Règles Firestore
+
+`firestore.rules` est volontairement **fermé** : l'API (SDK Admin) est le seul
+écrivain et le seul lecteur. Seule exception, un membre connecté peut lire *sa
+propre* fiche (`users/{id}` où `uid == request.auth.uid`) ; aucune écriture
+directe n'est permise.
+
+## Notifications client (e-mail + SMS)
+
+À l'enregistrement d'un colis, le **destinataire** reçoit automatiquement un
+message avec son numéro de suivi, le trajet, le montant, un lien de suivi et un
+lien vers son reçu (protégé par son téléphone). Chaque changement de statut
+envoie ensuite une mise à jour courte.
+
+| Canal | Transport | Variables |
+|---|---|---|
+| E-mail | SMTP (Gmail + mot de passe d'application, Brevo, Mailgun, OVH…) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` |
+| E-mail | API Resend (alternative en un seul secret) | `RESEND_API_KEY`, `MAIL_FROM` |
+| SMS | Twilio | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM` |
+
+- **E-mail activé par défaut**, **SMS désactivé** (`NOTIFY_SMS=1` pour l'activer :
+  chaque SMS est facturé). `NOTIFY_EMAIL=0` coupe les e-mails.
+- Sans transport configuré, les messages sont **simulés** et journalisés
+  (`[mail:dry-run]`, `[sms:dry-run]`) : l'application reste utilisable.
+- L'envoi est **non bloquant** : une panne SMTP/SMS ne fait jamais échouer
+  l'enregistrement du colis.
+- Chaque tentative est tracée dans la collection Firestore `notifications`
+  (statut `sent` / `skipped` / `failed`, fournisseur, erreur).
+- La fiche expédition affiche **Notifications client** : dernier envoi, adresse
+  et téléphone utilisés, boutons « Renvoyer par e-mail » / « Envoyer un SMS ».
+- Le formulaire de création porte la case **Prévenir le client** (cochée par
+  défaut, `notifyClient: false` dans l'API pour la décocher).
+- L'e-mail du destinataire se renseigne dans **sa fiche client** ; quand elle
+  change, les coordonnées sont reportées sur ses colis (`PATCH /customers/:id`).
+- Les numéros saisis en local (`06…`) reçoivent l'indicatif
+  `SMS_DEFAULT_COUNTRY_CODE` (par défaut `242`).
+
+Endpoints associés : `GET /api/notifications/status`,
+`GET /api/notifications/shipments/:id`, `POST /api/notifications/shipments/:id`
+(`{ "channel": "email" | "sms" | "both" }`).
+
 ## Multi-pays et équipe
 
 - **Pays** : chaque agence et chaque expédition porte un pays (ISO 3166-1
@@ -129,6 +217,7 @@ choisissent automatiquement le monogramme ou le logo complet selon la taille.
 | `/suivi?numero=MB-2026-000003` | Suivi public d'un colis (progression + historique) |
 | `/client` | **Espace client** : rechercher ses colis par téléphone, historique |
 | `/client/recu/:id` | **Reçu imprimable** d'une expédition |
+| `/login` | **Connexion** e-mail / mot de passe (création de compte, mot de passe oublié) |
 | `/admin` | **Tableau de bord** : indicateurs, répartition par statut, dernières expéditions |
 | `/admin/shipments` | Liste filtrable, recherche, pagination |
 | `/admin/shipments/new` | Création d'expédition (client, trajet, colis, paiement) |
@@ -139,8 +228,9 @@ choisissent automatiquement le monogramme ou le logo complet selon la taille.
 
 > **Mode démonstration** : si `FIREBASE_SERVICE_ACCOUNT` n'est pas définie, l'API sert un
 > jeu d'exemple en mémoire et accepte les écritures (création d'expédition,
-> changements de statut, clients, agences). Un bandeau orange l'indique sur
-> le site. Les données sont remises à zéro au redémarrage de la fonction.
+> changements de statut, clients, agences). Un bandeau orange le signale sur
+> les pages d'administration et de suivi, et disparaît dès que la clé est en
+> place. Les données sont remises à zéro au redémarrage de la fonction.
 > Numéros de téléphone de démonstration : `+243 810 000 020` à `… 023`.
 
 ## Endpoints principaux
@@ -175,6 +265,10 @@ L'API est exposée via `apps/api/api/index.js` (handler Vercel) qui délègue à
 Sur le projet **api** :
 
 - `FIREBASE_SERVICE_ACCOUNT` — JSON de la clé de compte de service, **une seule ligne**
+- `PUBLIC_SITE_URL` — URL publique du site (liens des e-mails/SMS)
+- `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` — e-mail client
+- `NOTIFY_EMAIL` (`1` par défaut) et `NOTIFY_SMS` (`1` pour activer les SMS)
+- `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_SMS_FROM` — SMS
 - `MB_SEED_IF_EMPTY` — `1` pour amorcer le jeu de démonstration (optionnel)
 - `CORS_ORIGINS` — ex. `https://muana-bitinda-livraison-web.vercel.app`
 - `OBSERVE_APP_KEY` / `OBSERVE_APP_SECRET` (optionnel)
@@ -182,6 +276,10 @@ Sur le projet **api** :
 Sur le projet **web** :
 
 - `NEXT_PUBLIC_API_URL` — ex. `https://muana-bitinda-livraison-api.vercel.app/api`
+- `NEXT_PUBLIC_FIREBASE_API_KEY` — **indispensable** à la connexion (valeur
+  publique, console Firebase → Paramètres du projet → Vos applications →
+  configuration SDK). Les autres valeurs ont des défauts dans
+  `apps/web/src/lib/firebase.ts` (`apps/web/.env.example` les documente).
 
 Après avoir renseigné `FIREBASE_SERVICE_ACCOUNT`, redéployer : aucune migration
 n'est nécessaire, Firestore n'impose pas de schéma.

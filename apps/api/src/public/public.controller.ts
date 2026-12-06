@@ -1,0 +1,129 @@
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  Query,
+} from '@nestjs/common';
+import { ShipmentsService } from '../shipments/shipments.service.js';
+import { CustomersService } from '../customers/customers.service.js';
+import { AgenciesService } from '../agencies/agencies.service.js';
+
+/**
+ * Espace public (sans session).
+ *
+ * Le site vitrine a besoin d'un strict minimum : suivre un colis, consulter le
+ * réseau d'agences, quelques chiffres, et retrouver ses colis avec le numéro de
+ * téléphone laissé au dépôt. Tout le reste (création, gestion, équipe) exige
+ * désormais une session Firebase.
+ *
+ * Ces routes ne renvoient que des informations déjà publiques : jamais de
+ * tarif, jamais de donnée interne, jamais de liste complète de clients.
+ */
+@Controller('public')
+export class PublicController {
+  constructor(
+    private readonly shipments: ShipmentsService,
+    private readonly customers: CustomersService,
+    private readonly agencies: AgenciesService,
+  ) {}
+
+  /** Chiffres affichés sur la page d'accueil. */
+  @Get('stats')
+  async stats() {
+    const stats = await this.shipments.stats();
+    return {
+      total: stats.total,
+      active: stats.active,
+      delivered: stats.delivered,
+      customers: stats.customers,
+      agencies: stats.agencies,
+    };
+  }
+
+  /** Réseau d'agences (nom, ville, adresse, téléphone). */
+  @Get('agencies')
+  async listAgencies(@Query() query: { pageSize?: string }) {
+    const pageSize = Math.min(Number(query.pageSize ?? 20) || 20, 50);
+    const result = await this.agencies.findAll({ pageSize });
+    return {
+      data: result.data.map((agency) => ({
+        id: agency.id,
+        code: agency.code,
+        name: agency.name,
+        city: agency.city,
+        country: agency.country,
+        address: agency.address,
+        phone: agency.phone,
+        isActive: agency.isActive,
+      })),
+      meta: result.meta,
+    };
+  }
+
+  /**
+   * Espace client : retrouve le client par téléphone et ses expéditions.
+   *
+   * Le numéro de téléphone fait office de preuve de possession ; on ne renvoie
+   * que les données utiles au client (pas de notes internes, pas de coût).
+   */
+  @Get('client')
+  async client(@Query('phone') phone?: string) {
+    const digits = (phone ?? '').replace(/\D/g, '').slice(-9);
+    if (digits.length < 9) {
+      throw new BadRequestException('Numéro de téléphone invalide.');
+    }
+
+    // Firestore n'a pas de recherche « fin de chaîne » : on compare les
+    // chiffres significatifs en mémoire (le carnet d'adresses reste petit).
+    const matches = await this.customers.findAll({ pageSize: 100 });
+
+    const customer = matches.data.find(
+      (item) => item.isActive && item.phone.replace(/\D/g, '').endsWith(digits),
+    );
+
+    if (!customer) return { customer: null, shipments: [] };
+
+    const result = await this.shipments.findAll({
+      customerId: customer.id,
+      pageSize: 50,
+    });
+
+    return {
+      customer: {
+        id: customer.id,
+        fullName: customer.fullName,
+        phone: customer.phone,
+        city: customer.city,
+        type: customer.type,
+      },
+      shipments: result.data,
+    };
+  }
+
+  /**
+   * Reçu d'une expédition, protégé par le téléphone du client.
+   *
+   * Le reçu contient des informations commerciales (prix) : il n'est servi que
+   * si le numéro fourni correspond à l'expéditeur ou au destinataire.
+   */
+  @Get('receipt/:id')
+  async receipt(@Param('id') id: string, @Query('phone') phone?: string) {
+    const digits = (phone ?? '').replace(/\D/g, '').slice(-9);
+    if (digits.length < 9) {
+      throw new BadRequestException('Numéro de téléphone requis.');
+    }
+
+    const shipment = await this.shipments.findOne(id);
+    const owned =
+      shipment.sender?.phone?.replace(/\D/g, '').endsWith(digits) ||
+      shipment.recipient?.phone?.replace(/\D/g, '').endsWith(digits);
+
+    if (!owned) {
+      throw new NotFoundException('Reçu introuvable pour ce numéro.');
+    }
+
+    return shipment;
+  }
+}

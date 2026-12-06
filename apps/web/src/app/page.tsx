@@ -18,7 +18,7 @@ import {
   IconUsers,
   IconWarehouse,
 } from "@/components/icons";
-import { getStats, listAgencies, listShipments } from "@/lib/api";
+import { getPublicAgencies, getPublicStats } from "@/lib/api";
 
 export const instant = false;
 
@@ -28,15 +28,13 @@ const EXAMPLES = [
 ] as const;
 
 export default async function Home() {
-  let stats: Awaited<ReturnType<typeof getStats>> | null = null;
-  let latest: Awaited<ReturnType<typeof listShipments>> | null = null;
-  let agencies: Awaited<ReturnType<typeof listAgencies>> | null = null;
+  let stats: Awaited<ReturnType<typeof getPublicStats>> | null = null;
+  let agencies: Awaited<ReturnType<typeof getPublicAgencies>> | null = null;
 
   try {
-    [stats, latest, agencies] = await Promise.all([
-      getStats(),
-      listShipments({ pageSize: 4 }),
-      listAgencies({ pageSize: 4 }),
+    [stats, agencies] = await Promise.all([
+      getPublicStats(),
+      getPublicAgencies(4),
     ]);
   } catch {
     stats = null;
@@ -419,7 +417,7 @@ export default async function Home() {
               </Link>
 
               <Link
-                href="/admin"
+                href="/login"
                 className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-dark via-brand to-emerald-700 p-6 text-white shadow-lg transition hover:shadow-xl sm:p-8"
               >
                 <div className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
@@ -430,7 +428,7 @@ export default async function Home() {
                   <div>
                     <h3 className="text-lg font-semibold">Espace administration</h3>
                     <p className="text-xs text-white/70">
-                      Pour les agents et les gestionnaires
+                      Accès sécurisé pour les agents et les gestionnaires
                     </p>
                   </div>
                 </div>
@@ -453,7 +451,7 @@ export default async function Home() {
                 </ul>
 
                 <span className="relative mt-6 inline-flex items-center gap-1.5 text-sm font-semibold group-hover:gap-2.5">
-                  Ouvrir le tableau de bord
+                  Se connecter
                   <IconArrowRight className="size-4 transition-all" />
                 </span>
               </Link>
@@ -462,7 +460,7 @@ export default async function Home() {
         </section>
 
         {/* ------------------------------------------------------------------ */}
-        {/* Réseau + dernières expéditions                                     */}
+        {/* Réseau + accès rapides                                             */}
         {/* ------------------------------------------------------------------ */}
         <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
           <div className="grid gap-6 lg:grid-cols-[1fr_1.1fr]">
@@ -514,46 +512,73 @@ export default async function Home() {
             </div>
 
             <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold">Dernières expéditions</h3>
-                <Link
-                  href="/admin/shipments"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:text-brand-dark"
-                >
-                  Tout voir
-                  <IconArrowRight className="size-3.5" />
-                </Link>
-              </div>
+              <h3 className="text-sm font-semibold">Vos colis, à portée de main</h3>
 
-              <ul className="mt-4 divide-y divide-line">
-                {(latest?.data ?? []).map((shipment) => (
-                  <li key={shipment.id}>
-                    <Link
-                      href={`/admin/shipments/${shipment.id}`}
-                      className="flex items-center gap-3 py-3 transition-colors hover:bg-black/[0.015]"
-                    >
-                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-black/[0.04] text-muted">
-                        <IconPackage className="size-4" />
+              <ul className="mt-4 space-y-3 text-sm">
+                <li>
+                  <Link
+                    href="/suivi"
+                    className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 transition-colors hover:border-brand"
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand-dark">
+                      <IconSearch className="size-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium">
+                        Suivre un colis
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-mono text-xs font-semibold">
-                          {shipment.trackingNumber}
-                        </p>
-                        <p className="truncate text-[11px] text-muted">
-                          {shipment.description ?? "—"} ·{" "}
-                          {shipment.destinationAgency?.city ?? "—"}
-                        </p>
-                      </div>
-                      <StatusBadge status={shipment.status} />
-                    </Link>
-                  </li>
-                ))}
-                {(!latest || latest.data.length === 0) && (
-                  <li className="py-6 text-center text-xs text-muted">
-                    Aucune expédition pour le moment.
-                  </li>
-                )}
+                      <span className="block truncate text-[11px] text-muted">
+                        Avec le numéro MB-… remis au dépôt
+                      </span>
+                    </span>
+                    <IconArrowRight className="size-4 shrink-0 text-muted" />
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/client"
+                    className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 transition-colors hover:border-brand"
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-black/[0.04] text-muted">
+                      <IconReceipt className="size-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium">
+                        Espace client
+                      </span>
+                      <span className="block truncate text-[11px] text-muted">
+                        Tous vos colis et vos reçus
+                      </span>
+                    </span>
+                    <IconArrowRight className="size-4 shrink-0 text-muted" />
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/login"
+                    className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 transition-colors hover:border-brand"
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-black/[0.04] text-muted">
+                      <IconUsers className="size-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium">
+                        Espace administration
+                      </span>
+                      <span className="block truncate text-[11px] text-muted">
+                        Réservé à l&apos;équipe Muana Bitinda
+                      </span>
+                    </span>
+                    <IconArrowRight className="size-4 shrink-0 text-muted" />
+                  </Link>
+                </li>
               </ul>
+
+              <p className="mt-4 flex items-center gap-2 rounded-xl border border-brand/20 bg-brand/5 p-3 text-xs text-brand-dark">
+                <IconShield className="size-4 shrink-0" />
+                Les données de nos clients ne sont visibles que par l&apos;équipe
+                autorisée.
+              </p>
             </div>
           </div>
         </section>

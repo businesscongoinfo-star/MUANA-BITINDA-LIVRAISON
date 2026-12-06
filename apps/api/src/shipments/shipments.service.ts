@@ -17,6 +17,7 @@ import {
 } from '../firebase/firestore.utils.js';
 import { paginated, parsePagination } from '../common/utils.js';
 import { isDemoMode } from '../common/demo-data.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import {
   demoDb,
   nextTrackingNumber,
@@ -94,6 +95,11 @@ type ShipmentDoc = {
   updatedAt: Date;
   events: ShipmentEvent[];
   searchKey: string;
+  /** Copie des coordonnées du client (voir `ContactCopy`). */
+  sender?: ContactCopy | null;
+  recipient?: ContactCopy | null;
+  /** Date du dernier message client envoyé (e-mail ou SMS). */
+  clientNotifiedAt?: Date | null;
 };
 
 type AgencyLite = {
@@ -109,6 +115,15 @@ type CustomerLite = {
   fullName: string;
   phone: string;
   city: string | null;
+  email?: string | null;
+};
+
+/** Coordonnées recopiées sur le colis au moment du dépôt. */
+type ContactCopy = {
+  fullName?: string;
+  phone?: string;
+  email?: string | null;
+  city?: string | null;
 };
 
 type UserLite = {
@@ -119,14 +134,23 @@ type UserLite = {
 
 @Injectable()
 export class ShipmentsService {
-  constructor(private readonly firestore: FirestoreService) {}
+  constructor(
+    private readonly firestore: FirestoreService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   private get db() {
     return this.firestore.client;
   }
 
   async create(dto: CreateShipmentDto) {
-    if (isDemoMode()) return this.demoCreate(dto);
+    if (isDemoMode()) {
+      const created = this.demoCreate(dto);
+      // En mode démonstration, l'e-mail/SMS part réellement s'il est configuré :
+      // c'est le seul moyen de tester le parcours avant la mise en production.
+      if (dto.notifyClient !== false) void this.notifyDemo(created);
+      return created;
+    }
 
     const db = this.db;
     const [agencies, users, customers] = await Promise.all([
@@ -195,6 +219,20 @@ export class ShipmentsService {
           createdById: null,
         },
       ],
+      // Coordonnées du moment : les notifications peuvent être renvoyées
+      // plus tard avec la bonne adresse même si la fiche client change.
+      sender: {
+        fullName: customers.find((c) => c.id === dto.senderId)?.fullName ?? '',
+        phone: customers.find((c) => c.id === dto.senderId)?.phone ?? '',
+        email: customers.find((c) => c.id === dto.senderId)?.email ?? null,
+        city: customers.find((c) => c.id === dto.senderId)?.city ?? null,
+      },
+      recipient: {
+        fullName: customers.find((c) => c.id === dto.recipientId)?.fullName ?? '',
+        phone: customers.find((c) => c.id === dto.recipientId)?.phone ?? '',
+        email: customers.find((c) => c.id === dto.recipientId)?.email ?? null,
+        city: customers.find((c) => c.id === dto.recipientId)?.city ?? null,
+      },
       searchKey: searchKey(trackingNumber),
     };
 
@@ -204,7 +242,15 @@ export class ShipmentsService {
       .doc(id)
       .set({ ...record, id });
 
-    return this.present({ id, ...record });
+    const view = this.present({ id, ...record });
+
+    // Le client est prévenu **après** l'enregistrement : une panne d'e-mail ou
+    // de SMS ne doit jamais empêcher la création du colis.
+    if (dto.notifyClient !== false) {
+      void this.notifyCreated(id, record, customers, agencies);
+    }
+
+    return view;
   }
 
   async findAll(query: ListShipmentsQueryDto) {
@@ -390,6 +436,7 @@ export class ShipmentsService {
     }
 
     await patchOne(db, COLLECTIONS.shipments, id, patch);
+
     return this.findOne(id);
   }
 
@@ -436,6 +483,10 @@ export class ShipmentsService {
     if (dto.status === ShipmentStatus.CANCELLED) patch.cancelledAt = now;
 
     await patchOne(db, COLLECTIONS.shipments, id, patch);
+
+    // Notification de changement de statut (best-effort, jamais bloquante).
+    void this.notifyStatusChange(id, dto.status);
+
     return this.findOne(id);
   }
 
@@ -576,6 +627,200 @@ export class ShipmentsService {
             : null,
         })),
     };
+  }
+
+  // -------------------------------------------------------------------------
+  // Notifications client
+  // -------------------------------------------------------------------------
+
+  /**
+   * Coordonnées du destinataire : la copie du colis d'abord (elle reflète les
+   * mises à jour de la fiche), la fiche client ensuite. `null` si le téléphone
+   * manque — sans téléphone, aucun message ne part.
+   */
+  private contactOf(
+    copy: ContactCopy | null | undefined,
+    customer: (CustomerLite & { id: string }) | null,
+  ): { fullName: string; email: string | null; phone: string } | null {
+    const phone = copy?.phone ?? customer?.phone ?? null;
+    if (!phone) return null;
+
+    return {
+      fullName: copy?.fullName ?? customer?.fullName ?? 'Client',
+      email: copy?.email ?? customer?.email ?? null,
+      phone,
+    };
+  }
+
+  /**
+   * Prévient le destinataire qu'un colis vient d'être enregistré (e-mail et/ou
+   * SMS selon la configuration). Toute erreur est absorbée : la réponse HTTP ne
+   * dépend jamais du fournisseur d'e-mail.
+   */
+  private async notifyCreated(
+    shipmentId: string,
+    record: ShipmentDoc,
+    customers: (CustomerLite & { id: string })[],
+    agencies: (AgencyLite & { id: string })[],
+  ): Promise<void> {
+    try {
+      const recipient = customers.find((c) => c.id === record.recipientId);
+      if (!recipient) return;
+
+      const sender = customers.find((c) => c.id === record.senderId);
+      const origin = agencies.find((a) => a.id === record.originAgencyId);
+      const destination = agencies.find((a) => a.id === record.destinationAgencyId);
+
+      const report = await this.notifications.shipmentCreated(
+        {
+          id: shipmentId,
+          trackingNumber: record.trackingNumber,
+          status: record.status,
+          priority: record.priority,
+          description: record.description,
+          price: record.price,
+          currency: record.currency,
+          paymentStatus: record.paymentStatus,
+          quantity: record.quantity,
+          expectedAt: record.expectedAt,
+          createdAt: record.createdAt,
+          originCity: record.originCity ?? origin?.city ?? null,
+          destinationCity: record.destinationCity ?? destination?.city ?? null,
+          recipientName: recipient.fullName,
+          recipientPhone: recipient.phone,
+          senderName: sender?.fullName ?? '—',
+        },
+        {
+          fullName: recipient.fullName,
+          email: recipient.email ?? null,
+          phone: recipient.phone,
+        },
+      );
+
+      await this.notifications.markNotified(shipmentId, report);
+    } catch (error) {
+      console.warn(
+        `[notifications] échec de l'envoi pour ${record.trackingNumber} : ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
+
+  /** Prévient le client d'un changement de statut. */
+  private async notifyStatusChange(
+    shipmentId: string,
+    status: ShipmentStatus,
+  ): Promise<void> {
+    try {
+      const db = this.db;
+      const shipment = await readOne<ShipmentDoc>(db, COLLECTIONS.shipments, shipmentId);
+      if (!shipment) return;
+
+      // La copie stockée sur le colis fait foi si elle existe : elle a pu être
+      // actualisée depuis la fiche client (e-mail, téléphone).
+      const stored = shipment as unknown as {
+        recipient?: ContactCopy | null;
+        sender?: ContactCopy | null;
+      };
+
+      const recipientDoc = await readOne<CustomerLite>(
+        db,
+        COLLECTIONS.customers,
+        shipment.recipientId,
+      );
+      const recipientContact = this.contactOf(
+        stored.recipient,
+        recipientDoc,
+      );
+      if (!recipientContact) return;
+
+      const sender = await readOne<CustomerLite>(
+        db,
+        COLLECTIONS.customers,
+        shipment.senderId,
+      );
+
+      await this.notifications.shipmentStatusChanged(
+        {
+          id: shipmentId,
+          trackingNumber: shipment.trackingNumber,
+          status,
+          priority: shipment.priority,
+          description: shipment.description,
+          price: shipment.price,
+          currency: shipment.currency,
+          paymentStatus: shipment.paymentStatus,
+          quantity: shipment.quantity,
+          expectedAt: shipment.expectedAt,
+          createdAt: shipment.createdAt,
+          originCity: shipment.originCity,
+          destinationCity: shipment.destinationCity,
+          recipientName: recipientContact.fullName,
+          recipientPhone: recipientContact.phone,
+          senderName: stored.sender?.fullName ?? sender?.fullName ?? '—',
+        },
+        recipientContact,
+      );
+    } catch (error) {
+      console.warn(
+        `[notifications] échec de l'envoi (statut ${status}) : ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
+
+  /** Notification en mode démonstration (aucune base Firestore). */
+  private async notifyDemo(created: ReturnType<ShipmentsService['demoCreate']>): Promise<void> {
+    try {
+      const shipment = created as unknown as {
+        id: string;
+        trackingNumber: string;
+        status: string;
+        priority: string;
+        description: string | null;
+        price: number | null;
+        currency: string;
+        paymentStatus: string;
+        quantity: number;
+        expectedAt: Date | null;
+        createdAt: Date;
+        originCity: string | null;
+        destinationCity: string | null;
+        recipient: { fullName: string; phone: string } | null;
+        sender: { fullName: string } | null;
+      };
+
+      const recipient = shipment.recipient;
+      if (!recipient) return;
+
+      await this.notifications.shipmentCreated(
+        {
+          id: shipment.id,
+          trackingNumber: shipment.trackingNumber,
+          status: shipment.status,
+          priority: shipment.priority,
+          description: shipment.description,
+          price: shipment.price,
+          currency: shipment.currency,
+          paymentStatus: shipment.paymentStatus,
+          quantity: shipment.quantity,
+          expectedAt: shipment.expectedAt,
+          createdAt: new Date(shipment.createdAt),
+          originCity: shipment.originCity,
+          destinationCity: shipment.destinationCity,
+          originAgencyName: null,
+          destinationAgencyName: null,
+          recipientName: recipient.fullName,
+          recipientPhone: recipient.phone,
+          senderName: shipment.sender?.fullName ?? '—',
+        },
+        { fullName: recipient.fullName, email: null, phone: recipient.phone },
+      );
+    } catch {
+      // Jamais bloquant.
+    }
   }
 
   // -------------------------------------------------------------------------

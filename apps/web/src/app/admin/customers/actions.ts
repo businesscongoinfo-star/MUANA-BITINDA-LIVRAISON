@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { ApiError, createCustomer } from "@/lib/api";
+import { readSession } from "@/lib/server-api";
 
 export type FormState = { error: string | null; ok: string | null };
 
@@ -24,17 +25,22 @@ export async function submitCustomer(
     return { error: "Un numéro de téléphone valide est obligatoire.", ok: null };
   }
 
+  const session = await readSession();
+
   try {
-    await createCustomer({
-      type: text(formData.get("type")) ?? "INDIVIDUAL",
-      fullName,
-      phone,
-      email: text(formData.get("email")),
-      city: text(formData.get("city")),
-      address: text(formData.get("address")),
-      taxId: text(formData.get("taxId")),
-      notes: text(formData.get("notes")),
-    });
+    await createCustomer(
+      {
+        type: text(formData.get("type")) ?? "INDIVIDUAL",
+        fullName,
+        phone,
+        email: text(formData.get("email")),
+        city: text(formData.get("city")),
+        address: text(formData.get("address")),
+        taxId: text(formData.get("taxId")),
+        notes: text(formData.get("notes")),
+      },
+      session,
+    );
   } catch (cause) {
     return {
       error:

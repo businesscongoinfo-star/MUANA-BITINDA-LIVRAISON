@@ -1,14 +1,11 @@
 import Link from "next/link";
-import { DemoBanner, SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { StatusBadge, PriorityBadge } from "@/components/status-badge";
 import {
   ApiError,
-  findCustomerByPhone,
   formatDate,
   formatMoney,
-  listCustomers,
-  listShipments,
-  type Customer,
+  getPublicClient,
   type Shipment,
 } from "@/lib/api";
 
@@ -20,31 +17,18 @@ export default async function ClientSpace({
   const params = await searchParams;
   const tel = (first(params.tel) ?? "").trim();
 
-  let customer: Customer | null = null;
+  let customer: Awaited<ReturnType<typeof getPublicClient>>["customer"] = null;
   let shipments: Shipment[] = [];
   let error: string | null = null;
-  let demo = false;
-  let knownPhones: string[] = [];
 
   try {
     if (tel) {
-      customer = await findCustomerByPhone(tel);
+      const result = await getPublicClient(tel);
+      customer = result.customer;
+      shipments = result.shipments;
       if (!customer) {
         error = `Aucun client ne correspond au numéro « ${tel} ».`;
       }
-    } else {
-      const list = await listCustomers({ pageSize: 6 });
-      demo = Boolean(list.demo);
-      knownPhones = list.data.map((item) => item.phone);
-    }
-
-    if (customer) {
-      const result = await listShipments({
-        customerId: customer.id,
-        pageSize: 50,
-      });
-      demo = Boolean(result.demo);
-      shipments = result.data;
     }
   } catch (cause) {
     error =
@@ -66,7 +50,6 @@ export default async function ClientSpace({
   return (
     <>
       <SiteHeader active="client" />
-      {demo && <DemoBanner scope="Essayez avec +243 810 000 021." />}
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
         <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
@@ -97,21 +80,6 @@ export default async function ClientSpace({
               Voir mes colis
             </button>
           </form>
-
-          {!tel && knownPhones.length > 0 && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
-              <span>Numéros de démonstration :</span>
-              {knownPhones.map((phone) => (
-                <Link
-                  key={phone}
-                  href={`/client?tel=${encodeURIComponent(phone)}`}
-                  className="rounded-full border border-line px-2.5 py-1 font-mono text-[11px] hover:border-brand hover:text-brand-dark"
-                >
-                  {phone}
-                </Link>
-              ))}
-            </div>
-          )}
         </div>
 
         {error && (
@@ -251,7 +219,7 @@ function ClientCard({ shipment }: { shipment: Shipment }) {
             Suivre
           </Link>
           <Link
-            href={`/client/recu/${shipment.id}`}
+            href={`/client/recu/${shipment.id}?tel=${encodeURIComponent(shipment.sender.phone)}`}
             className="rounded-lg bg-brand px-3 py-1.5 font-semibold text-white hover:bg-brand-dark"
           >
             Reçu

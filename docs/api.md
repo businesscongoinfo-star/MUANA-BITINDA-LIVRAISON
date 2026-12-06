@@ -6,6 +6,90 @@ Toutes les routes sont préfixées par `/api`. Les erreurs suivent le format Nes
 (`{ statusCode, message, error }`). La validation est stricte : les champs inconnus
 sont rejetés (400).
 
+## Authentification
+
+Firebase Authentication (e-mail / mot de passe). Chaque requête protégée porte :
+
+```
+Authorization: Bearer <idToken Firebase>
+```
+
+| Situation | Réponse |
+|---|---|
+| En-tête absent | **401** `Authentification requise…` |
+| Jeton invalide / expiré / révoqué | **401** `Session expirée ou jeton invalide.` |
+| Jeton valide mais fiche `isActive: false` | **403** `Ce compte a été désactivé.` |
+| Jeton valide sans rôle de gestion sur une action réservée | **403** `Action réservée aux administrateurs et gestionnaires.` |
+| Firebase non configuré côté serveur (`FIREBASE_SERVICE_ACCOUNT`) | **503** |
+
+**Rôles** — `ADMIN` et `MANAGER` peuvent tout modifier ; un membre avec la
+permission explicite correspondante peut aussi agir (`users.manage`,
+`shipments.create`, `shipments.status`, `shipments.update`,
+`customers.manage`, `agencies.manage`).
+
+| Route | Accès |
+|---|---|
+| `GET /auth/me` | session |
+| `GET /shipments/track/:numero` | **public** |
+| `GET/POST/PATCH/DELETE /shipments*` | session ; création / mise à jour / statut → gestion ou permission |
+| `/customers`, `/users`, `/agencies` | session ; écritures → gestion ou permission |
+| `/public/*` | **public** (réponses réduites) |
+
+### Profil — `GET /api/auth/me`
+
+```json
+{
+  "uid": "firebase-uid",
+  "email": "agent@muana-bitinda.com",
+  "fullName": "Sarah Ilunga",
+  "role": "AGENT",
+  "countries": ["CD"],
+  "permissions": ["shipments.status"],
+  "effectivePermissions": ["shipments.create", "shipments.status", "customers.manage"],
+  "isActive": true,
+  "memberId": "uuid-de-la-fiche",
+  "availablePermissions": ["shipments.create", "…"]
+}
+```
+
+La fiche `users` est créée au premier appel authentifié (rattachement par
+e-mail si un administrateur l'avait déjà créée ; sinon le **premier compte du
+projet devient ADMIN**).
+
+## Notifications client — `/api/notifications`
+
+| Méthode | Route | Accès | Description |
+|---|---|---|---|
+| `GET` | `/notifications/status` | session | Transports configurés (e-mail, SMS) et valeurs par défaut |
+| `GET` | `/notifications/shipments/:id` | session | Journal des messages d'une expédition |
+| `POST` | `/notifications/shipments/:id` | gestion / `shipments.status` | Renvoi manuel : `{ "channel": "email" \| "sms" \| "both" }` |
+
+Réponse d'un envoi :
+
+```json
+{
+  "email": { "channel": "email", "status": "sent", "provider": "smtp" },
+  "sms": { "channel": "sms", "status": "skipped", "provider": "aucun" }
+}
+```
+
+`status` : `sent` (parti), `skipped` (aucun transport configuré — message
+journalisé), `failed` (refus du fournisseur, `error` détaillé).
+
+À la création d'un colis, `notifyClient` (booléen, **vrai par défaut**) décide si
+le destinataire est prévenu. Les changements de statut notifient toujours, selon
+les canaux activés (`NOTIFY_EMAIL`, `NOTIFY_SMS`). Une erreur d'envoi n'échoue
+jamais la requête métier.
+
+## Espace public — `/api/public`
+
+| Méthode | Route | Description |
+|---|---|---|
+| `GET` | `/public/stats` | Compteurs d'accueil (`total`, `active`, `delivered`, `customers`, `agencies`) |
+| `GET` | `/public/agencies?pageSize=` | Réseau d'agences (nom, ville, adresse, téléphone) |
+| `GET` | `/public/client?phone=` | Client + ses expéditions, retrouvés par téléphone |
+| `GET` | `/public/receipt/:id?phone=` | Reçu d'une expédition, si le téléphone est celui de l'expéditeur ou du destinataire (sinon 404) |
+
 ---
 
 ## Agences — `/api/agencies`

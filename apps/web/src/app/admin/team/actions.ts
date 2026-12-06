@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { ApiError, createTeamMember, updateTeamMember } from "@/lib/api";
+import { readSession } from "@/lib/server-api";
 
 export type FormState = { error: string | null; ok: string | null };
 
@@ -37,16 +38,21 @@ export async function submitMember(
     return { error: "Le nom complet est obligatoire.", ok: null };
   }
 
+  const session = await readSession();
+
   try {
-    await createTeamMember({
-      email,
-      fullName,
-      role,
-      phone: text(formData.get("phone")),
-      agencyId,
-      countries,
-      permissions,
-    });
+    await createTeamMember(
+      {
+        email,
+        fullName,
+        role,
+        phone: text(formData.get("phone")),
+        agencyId,
+        countries,
+        permissions,
+      },
+      session,
+    );
   } catch (cause) {
     return {
       error:
@@ -79,15 +85,25 @@ export async function saveMember(
         .filter((value): value is string => typeof value === "string")
     : undefined;
 
+  const session = await readSession();
+
   try {
-    await updateTeamMember(id, {
-      role: text(formData.get("role")),
-      agencyId: formData.has("agencyId") ? (text(formData.get("agencyId")) ?? null) : undefined,
-      countries,
-      permissions,
-      isActive:
-        formData.has("isActive") ? formData.get("isActive") === "true" : undefined,
-    });
+    await updateTeamMember(
+      id,
+      {
+        role: text(formData.get("role")),
+        agencyId: formData.has("agencyId")
+          ? (text(formData.get("agencyId")) ?? null)
+          : undefined,
+        countries,
+        permissions,
+        isActive:
+          formData.has("isActive")
+            ? formData.get("isActive") === "true"
+            : undefined,
+      },
+      session,
+    );
   } catch (cause) {
     return {
       error:
