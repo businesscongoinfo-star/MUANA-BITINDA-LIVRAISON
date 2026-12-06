@@ -6,6 +6,7 @@ import {
 } from "@/components/site-chrome";
 import { decodeSessionUser } from "@/lib/firebase-session";
 import { readSession } from "@/lib/server-api";
+import { getProfile } from "@/lib/api";
 import { AdminNav } from "./admin-nav";
 
 export const instant = false;
@@ -23,13 +24,20 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
 
   if (!user) redirect("/login?next=/admin");
 
+  // L'adresse affichée vient du jeton ; le nom et le rôle affichés viennent de
+  // l'API (source de vérité). Une API indisponible ne doit pas bloquer la page :
+  // chaque écran affiche déjà son propre diagnostic.
+  const profile = await getProfile(session).catch(() => null);
+  const displayName = profile?.fullName ?? user.name ?? null;
+  const role = profile?.role ?? null;
+
   return (
     <>
       <SiteHeader active="admin" />
       <DemoBannerGate />
 
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:gap-8 lg:py-8">
-        <AdminNav email={user.email ?? null} name={user.name ?? null} />
+        <AdminNav email={user.email ?? null} name={displayName} role={role} />
         <main className="min-w-0 flex-1">{children}</main>
       </div>
 

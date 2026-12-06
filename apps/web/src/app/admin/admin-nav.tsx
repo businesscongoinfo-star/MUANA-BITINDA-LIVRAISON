@@ -18,12 +18,22 @@ const LINKS = [
   { href: "/admin/agencies", label: "Agences", icon: IconWarehouse },
 ];
 
+/** Libellés lisibles des rôles de la fiche équipe. */
+const ROLE_LABELS: Record<string, string> = {
+  ADMIN: "Administrateur",
+  MANAGER: "Responsable",
+  AGENT: "Agent",
+  COURIER: "Livreur",
+};
+
 export function AdminNav({
   email,
   name,
+  role,
 }: {
   email?: string | null;
   name?: string | null;
+  role?: string | null;
 } = {}) {
   const pathname = usePathname() ?? "/admin";
 
@@ -94,6 +104,11 @@ export function AdminNav({
               </p>
               {name && email && (
                 <p className="truncate text-[11px] text-muted">{email}</p>
+              )}
+              {role && (
+                <p className="mt-1 inline-flex rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand-dark">
+                  {ROLE_LABELS[role] ?? role}
+                </p>
               )}
             </div>
           )}
