@@ -5,8 +5,15 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { applicationDefault, cert, getApps, initializeApp, type App } from 'firebase-admin/app';
+import {
+  applicationDefault,
+  cert,
+  getApps,
+  initializeApp,
+  type App,
+} from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import { readServiceAccount } from './credentials.js';
 
 /**
  * Accès à Cloud Firestore.
@@ -34,29 +41,22 @@ export class FirestoreService implements OnModuleDestroy {
   }
 
   private configure(): boolean {
-    const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
+    // `FIREBASE_SERVICE_ACCOUNT` (JSON sur une ligne) ou les trois variables
+    // séparées `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` /
+    // `FIREBASE_PRIVATE_KEY` : voir `credentials.ts`.
+    const credentials = readServiceAccount();
 
     try {
-      if (raw && raw.trim().length > 0) {
-        const credentials = JSON.parse(raw);
-
-        // Sur Vercel, les retours à la ligne de la clé privée sont souvent
-        // échappés (`\n` littéraux) : on les restaure.
-        if (typeof credentials.private_key === 'string') {
-          credentials.private_key = credentials.private_key.replace(/\\n/g, '\n');
-        }
-        if (typeof credentials.privateKey === 'string') {
-          credentials.privateKey = credentials.privateKey.replace(/\\n/g, '\n');
-        }
-
+      if (credentials) {
         this.app =
           getApps()[0] ??
           initializeApp({
             credential: cert(credentials),
-            projectId: credentials.project_id ?? credentials.projectId,
+            projectId: credentials.project_id,
           });
       } else if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-        this.app = getApps()[0] ?? initializeApp({ credential: applicationDefault() });
+        this.app =
+          getApps()[0] ?? initializeApp({ credential: applicationDefault() });
       } else {
         delete process.env.MB_DATA_BACKEND;
         return false;
@@ -84,7 +84,7 @@ export class FirestoreService implements OnModuleDestroy {
   get client(): Firestore {
     if (!this.db) {
       throw new ServiceUnavailableException(
-        'Firebase n’est pas configuré : renseignez FIREBASE_SERVICE_ACCOUNT.',
+        'Firebase n’est pas configuré : renseignez FIREBASE_SERVICE_ACCOUNT (ou FIREBASE_PROJECT_ID + FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY).',
       );
     }
     return this.db;

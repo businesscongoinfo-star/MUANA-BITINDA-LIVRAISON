@@ -19,6 +19,7 @@ import {
 } from 'jose';
 import { FirestoreService } from './firestore.service.js';
 import { COLLECTIONS } from './firestore.helpers.js';
+import { readServiceAccount } from './credentials.js';
 
 /** Revendications d'un jeton d'identification Firebase vérifié. */
 export type DecodedIdToken = {
@@ -69,7 +70,7 @@ export class FirebaseAuthService {
   constructor(private readonly firestore: FirestoreService) {
     if (!this.firestore.enabled) {
       this.unavailable =
-        'FIREBASE_SERVICE_ACCOUNT n’est pas définie sur le serveur : impossible de vérifier les sessions.';
+        'Firebase n’est pas configuré sur le serveur (FIREBASE_SERVICE_ACCOUNT ou les variables FIREBASE_PROJECT_ID / FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY) : impossible de vérifier les sessions.';
       return;
     }
 
@@ -86,20 +87,19 @@ export class FirebaseAuthService {
       this.unavailable = `Configuration Firebase invalide : ${
         error instanceof Error ? error.message : String(error)
       }`;
-      this.logger.error(`Authentification Firebase indisponible : ${this.unavailable}`);
+      this.logger.error(
+        `Authentification Firebase indisponible : ${this.unavailable}`,
+      );
     }
   }
 
   private createApp(): App {
-    const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
-    if (raw) {
-      const credentials = JSON.parse(raw);
-      if (typeof credentials.private_key === 'string') {
-        credentials.private_key = credentials.private_key.replace(/\\n/g, '\n');
-      }
+    // Mêmes sources que Firestore (JSON complet ou trois variables séparées).
+    const credentials = readServiceAccount();
+    if (credentials) {
       return initializeApp({
         credential: cert(credentials),
-        projectId: credentials.project_id ?? credentials.projectId,
+        projectId: credentials.project_id,
       });
     }
     return initializeApp({ credential: applicationDefault() });
@@ -144,7 +144,8 @@ export class FirebaseAuthService {
         algorithms: ['RS256'],
       });
 
-      const uid = typeof payload.user_id === 'string' ? payload.user_id : payload.sub;
+      const uid =
+        typeof payload.user_id === 'string' ? payload.user_id : payload.sub;
       if (!uid || typeof payload.auth_time !== 'number') {
         throw new Error('revendications incomplètes');
       }

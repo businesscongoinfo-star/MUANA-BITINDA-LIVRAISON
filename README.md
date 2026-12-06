@@ -36,29 +36,33 @@ npm run dev               # http://localhost:3000
 Le stockage est **Cloud Firestore** (projet Firebase `muana-bitinda-livraison`),
 accédé depuis l'API via `firebase-admin` et une clé de compte de service.
 
-| Collection | Contenu |
-|---|---|
-| `agencies` | agences (code, pays, ville) |
-| `users` | équipe : rôle, pays de travail, permissions |
-| `customers` | expéditeurs et destinataires |
-| `shipments` | expéditions + journal `events` (statut, lieu, note, auteur, date) |
-| `tracking_counters` | compteur annuel des numéros `MB-AAAA-NNNNNN` |
-| `meta` | marqueurs techniques (dont `seed`) |
+| Collection          | Contenu                                                           |
+| ------------------- | ----------------------------------------------------------------- |
+| `agencies`          | agences (code, pays, ville)                                       |
+| `users`             | équipe : rôle, pays de travail, permissions                       |
+| `customers`         | expéditeurs et destinataires                                      |
+| `shipments`         | expéditions + journal `events` (statut, lieu, note, auteur, date) |
+| `tracking_counters` | compteur annuel des numéros `MB-AAAA-NNNNNN`                      |
+| `meta`              | marqueurs techniques (dont `seed`)                                |
 
 ### Brancher Firebase sur Vercel (2 minutes)
 
 1. Console Firebase → **Paramètres du projet** → **Comptes de service** →
    **Générer une nouvelle clé privée** : un fichier JSON est téléchargé.
-2. Le réduire sur **une seule ligne** :
-   ```bash
-   node -e "console.log(JSON.stringify(require('./cle.json')))"
-   ```
-3. Vercel → projet `muana-bitinda-livraison-api` → *Settings* →
-   *Environment Variables* → `FIREBASE_SERVICE_ACCOUNT` = ce JSON, pour
-   *Production*, *Preview* et *Development*.
-4. *(optionnel)* `MB_SEED_IF_EMPTY=1` pour amorcer le jeu de démonstration au
+2. Renseigner dans Vercel → projet `muana-bitinda-livraison-api` →
+   _Settings_ → _Environment Variables_, pour _Production_, _Preview_ et
+   _Development_ — **au choix**, la plus simple d'abord :
+   - trois variables séparées, recopiées du fichier :
+     `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`
+     (les `\n` littéraux de la clé privée sont acceptés tels quels) ;
+   - ou `FIREBASE_SERVICE_ACCOUNT` = le JSON complet, réduit sur **une seule
+     ligne** :
+     ```bash
+     node -e "console.log(JSON.stringify(require('./cle.json')))"
+     ```
+3. _(optionnel)_ `MB_SEED_IF_EMPTY=1` pour amorcer le jeu de démonstration au
    premier démarrage (idempotent : marqueur `meta/seed`).
-5. **Redeploy**. Le build (`apps/api/scripts/prepare-db.mjs`) vérifie que la
+4. **Redeploy**. Le build (`apps/api/scripts/prepare-db.mjs`) vérifie que la
    clé est lisible et échoue explicitement si elle est mal formée.
 
 L'API bascule alors automatiquement du mode démonstration à Firestore : les
@@ -69,7 +73,7 @@ réponses ne contiennent plus `"demo": true`.
 
 ```bash
 cd apps/api
-cp .env.example .env          # coller FIREBASE_SERVICE_ACCOUNT (une ligne)
+cp .env.example .env          # FIREBASE_SERVICE_ACCOUNT (une ligne) ou les trois variables FIREBASE_*
 npm run start:dev
 ```
 
@@ -127,7 +131,7 @@ npx -y firebase-tools@latest deploy --only auth
 npx -y firebase-tools@latest deploy --only firestore:rules   # firestore.rules
 ```
 
-2. Console Firebase → **Authentication** → *Sign-in method* → activer
+2. Console Firebase → **Authentication** → _Sign-in method_ → activer
    **E-mail/Password**.
 
 > Domaines autorisés : `localhost`, `muana-bitinda-livraison.firebaseapp.com`,
@@ -139,8 +143,8 @@ npx -y firebase-tools@latest deploy --only firestore:rules   # firestore.rules
 ### Règles Firestore
 
 `firestore.rules` est volontairement **fermé** : l'API (SDK Admin) est le seul
-écrivain et le seul lecteur. Seule exception, un membre connecté peut lire *sa
-propre* fiche (`users/{id}` où `uid == request.auth.uid`) ; aucune écriture
+écrivain et le seul lecteur. Seule exception, un membre connecté peut lire _sa
+propre_ fiche (`users/{id}` où `uid == request.auth.uid`) ; aucune écriture
 directe n'est permise.
 
 ## Notifications client (e-mail + SMS)
@@ -150,11 +154,11 @@ message avec son numéro de suivi, le trajet, le montant, un lien de suivi et un
 lien vers son reçu (protégé par son téléphone). Chaque changement de statut
 envoie ensuite une mise à jour courte.
 
-| Canal | Transport | Variables |
-|---|---|---|
+| Canal  | Transport                                                       | Variables                                                       |
+| ------ | --------------------------------------------------------------- | --------------------------------------------------------------- |
 | E-mail | SMTP (Gmail + mot de passe d'application, Brevo, Mailgun, OVH…) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` |
-| E-mail | API Resend (alternative en un seul secret) | `RESEND_API_KEY`, `MAIL_FROM` |
-| SMS | Twilio | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM` |
+| E-mail | API Resend (alternative en un seul secret)                      | `RESEND_API_KEY`, `MAIL_FROM`                                   |
+| SMS    | Twilio                                                          | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM`    |
 
 - **E-mail activé par défaut**, **SMS désactivé** (`NOTIFY_SMS=1` pour l'activer :
   chaque SMS est facturé). `NOTIFY_EMAIL=0` coupe les e-mails.
@@ -198,33 +202,33 @@ Endpoints associés : `GET /api/notifications/status`,
 Logo officiel : « Muana Bitinda Logistique — Stockage • Préparation • Livraison
 • Distribution — Brazzaville & Pointe-Noire ».
 
-| Fichier | Usage |
-|---|---|
-| `apps/web/public/brand/logo.png` | Logo complet détouré (fond transparent), 900 px |
-| `apps/web/public/brand/marque.svg` | Monogramme (cube jaune sur carré vert) — net à toutes les tailles, utilisé sous 64 px |
-| `apps/web/public/brand/logo-plaque.jpg` | Version sur plaque noire, 1024 px (partage social `og:image`) |
-| `apps/web/src/app/icon.png` | Favicon / icône d'application |
-| `apps/web/public/brand/icon-192.png`, `icon-512.png` | Icônes PWA (`manifest.webmanifest`) |
+| Fichier                                              | Usage                                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `apps/web/public/brand/logo.png`                     | Logo complet détouré (fond transparent), 900 px                                       |
+| `apps/web/public/brand/marque.svg`                   | Monogramme (cube jaune sur carré vert) — net à toutes les tailles, utilisé sous 64 px |
+| `apps/web/public/brand/logo-plaque.jpg`              | Version sur plaque noire, 1024 px (partage social `og:image`)                         |
+| `apps/web/src/app/icon.png`                          | Favicon / icône d'application                                                         |
+| `apps/web/public/brand/icon-192.png`, `icon-512.png` | Icônes PWA (`manifest.webmanifest`)                                                   |
 
 Les composants `Logo` et `LogoLockup` (`apps/web/src/components/logo.tsx`)
 choisissent automatiquement le monogramme ou le logo complet selon la taille.
 
 ## Interface web
 
-| Page | Rôle |
-|---|---|
-| `/` | Accueil : suivi rapide + indicateurs + accès aux deux espaces |
-| `/suivi?numero=MB-2026-000003` | Suivi public d'un colis (progression + historique) |
-| `/client` | **Espace client** : rechercher ses colis par téléphone, historique |
-| `/client/recu/:id` | **Reçu imprimable** d'une expédition |
-| `/login` | **Connexion** e-mail / mot de passe (création de compte, mot de passe oublié) |
-| `/admin` | **Tableau de bord** : indicateurs, répartition par statut, dernières expéditions |
-| `/admin/shipments` | Liste filtrable, recherche, pagination |
-| `/admin/shipments/new` | Création d'expédition (client, trajet, colis, paiement) |
-| `/admin/shipments/:id` | Fiche expédition : changement de statut, historique, clients |
-| `/admin/customers` (+ `/:id`) | Fichier clients, fiche client avec ses expéditions |
-| `/admin/team` (+ `/:id`) | **Équipe** : rôles, pays de travail, permissions, colis affectés |
-| `/admin/agencies` | Réseau d'agences, volumes départ / arrivée, création |
+| Page                           | Rôle                                                                             |
+| ------------------------------ | -------------------------------------------------------------------------------- |
+| `/`                            | Accueil : suivi rapide + indicateurs + accès aux deux espaces                    |
+| `/suivi?numero=MB-2026-000003` | Suivi public d'un colis (progression + historique)                               |
+| `/client`                      | **Espace client** : rechercher ses colis par téléphone, historique               |
+| `/client/recu/:id`             | **Reçu imprimable** d'une expédition                                             |
+| `/login`                       | **Connexion** e-mail / mot de passe (création de compte, mot de passe oublié)    |
+| `/admin`                       | **Tableau de bord** : indicateurs, répartition par statut, dernières expéditions |
+| `/admin/shipments`             | Liste filtrable, recherche, pagination                                           |
+| `/admin/shipments/new`         | Création d'expédition (client, trajet, colis, paiement)                          |
+| `/admin/shipments/:id`         | Fiche expédition : changement de statut, historique, clients                     |
+| `/admin/customers` (+ `/:id`)  | Fichier clients, fiche client avec ses expéditions                               |
+| `/admin/team` (+ `/:id`)       | **Équipe** : rôles, pays de travail, permissions, colis affectés                 |
+| `/admin/agencies`              | Réseau d'agences, volumes départ / arrivée, création                             |
 
 > **Mode démonstration** : si `FIREBASE_SERVICE_ACCOUNT` n'est pas définie, l'API sert un
 > jeu d'exemple en mémoire et accepte les écritures (création d'expédition,
@@ -235,16 +239,16 @@ choisissent automatiquement le monogramme ou le logo complet selon la taille.
 
 ## Endpoints principaux
 
-| Méthode | Route | Description |
-|---|---|---|
-| `POST` | `/api/agencies` | Créer une agence |
-| `POST` | `/api/customers` | Créer un client |
-| `POST` | `/api/shipments` | Créer une expédition (numéro `MB-AAAA-000123`) |
-| `PATCH` | `/api/shipments/:id/status` | Changer le statut (transitions contrôlées) |
-| `GET` | `/api/shipments/track/:numéro` | Suivi public d'un colis |
-| `GET` | `/api/shipments/stats` | Indicateurs du tableau de bord |
-| `GET` | `/api/shipments/couriers` | Livreurs disponibles |
-| `GET` | `/api/shipments?customerId=…` | Expéditions d'un client (envoyées ou reçues) |
+| Méthode | Route                          | Description                                    |
+| ------- | ------------------------------ | ---------------------------------------------- |
+| `POST`  | `/api/agencies`                | Créer une agence                               |
+| `POST`  | `/api/customers`               | Créer un client                                |
+| `POST`  | `/api/shipments`               | Créer une expédition (numéro `MB-AAAA-000123`) |
+| `PATCH` | `/api/shipments/:id/status`    | Changer le statut (transitions contrôlées)     |
+| `GET`   | `/api/shipments/track/:numéro` | Suivi public d'un colis                        |
+| `GET`   | `/api/shipments/stats`         | Indicateurs du tableau de bord                 |
+| `GET`   | `/api/shipments/couriers`      | Livreurs disponibles                           |
+| `GET`   | `/api/shipments?customerId=…`  | Expéditions d'un client (envoyées ou reçues)   |
 
 Documentation complète : [`docs/api.md`](docs/api.md).
 
@@ -252,9 +256,9 @@ Documentation complète : [`docs/api.md`](docs/api.md).
 
 Deux projets Vercel sont reliés au dépôt (branche `main` en production) :
 
-| Projet | Racine | Framework | URL |
-|---|---|---|---|
-| `muana-bitinda-livraison-web` | `apps/web` | Next.js | https://muana-bitinda-livraison-web.vercel.app |
+| Projet                        | Racine     | Framework         | URL                                            |
+| ----------------------------- | ---------- | ----------------- | ---------------------------------------------- |
+| `muana-bitinda-livraison-web` | `apps/web` | Next.js           | https://muana-bitinda-livraison-web.vercel.app |
 | `muana-bitinda-livraison-api` | `apps/api` | Node (serverless) | https://muana-bitinda-livraison-api.vercel.app |
 
 L'API est exposée via `apps/api/api/index.js` (handler Vercel) qui délègue à
@@ -264,7 +268,9 @@ L'API est exposée via `apps/api/api/index.js` (handler Vercel) qui délègue à
 
 Sur le projet **api** :
 
-- `FIREBASE_SERVICE_ACCOUNT` — JSON de la clé de compte de service, **une seule ligne**
+- `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` —
+  clé de compte de service, champ par champ (recommandé) ; ou
+  `FIREBASE_SERVICE_ACCOUNT` — le même JSON complet sur **une seule ligne**
 - `PUBLIC_SITE_URL` — URL publique du site (liens des e-mails/SMS)
 - `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` — e-mail client
 - `NOTIFY_EMAIL` (`1` par défaut) et `NOTIFY_SMS` (`1` pour activer les SMS)
@@ -281,8 +287,11 @@ Sur le projet **web** :
   configuration SDK). Les autres valeurs ont des défauts dans
   `apps/web/src/lib/firebase.ts` (`apps/web/.env.example` les documente).
 
-Après avoir renseigné `FIREBASE_SERVICE_ACCOUNT`, redéployer : aucune migration
-n'est nécessaire, Firestore n'impose pas de schéma.
+Après avoir renseigné la clé de compte de service, **redéployer** : aucune
+migration n'est nécessaire, Firestore n'impose pas de schéma. Tant que la clé
+manque, l'API répond en mode démonstration et les pages d'administration
+affichent un encadré « Serveur non configuré » avec la marche à suivre, au lieu
+d'une erreur serveur.
 
 ### Dépannage : `500 FUNCTION_INVOCATION_FAILED` sur toutes les routes
 
