@@ -1,0 +1,370 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { CONTACT } from "@/lib/contact";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import {
+  AirFreightIllustration,
+  CargoIllustration,
+  WorldRoutesIllustration,
+} from "@/components/illustrations";
+import {
+  IconArrowRight,
+  IconCheck,
+  IconPhone,
+  IconSearch,
+} from "@/components/icons";
+import {
+  DESTINATIONS,
+  destinationFlag,
+  MODE_LABELS,
+  type Destination,
+  type DestinationMode,
+} from "@/lib/destinations";
+
+export const metadata: Metadata = {
+  title: "Destinations internationales — Muana Bitinda Logistique",
+  description:
+    "Expéditions depuis Brazzaville et Pointe-Noire vers la Chine, la Turquie, les Émirats, le Nigeria, le Cameroun, la RDC et d’autres pays.",
+};
+
+export const instant = false;
+
+const GROUPS: { key: Destination["group"]; title: string; intro: string }[] = [
+  {
+    key: "MONDE",
+    title: "Asie, Golfe et Europe",
+    intro:
+      "Import de marchandises : sourcing, regroupement en Chine ou en Turquie, puis fret aérien vers le Congo.",
+  },
+  {
+    key: "AFRIQUE",
+    title: "Afrique centrale, de l’Ouest et australe",
+    intro:
+      "Couloirs régionaux pour le négoce et les colis familiaux, en aérien ou par la route selon la destination.",
+  },
+  {
+    key: "CONGO",
+    title: "Congo — Brazzaville et Pointe-Noire",
+    intro:
+      "Le cœur du réseau : dépôt, préparation, livraison urbaine et remise en agence.",
+  },
+];
+
+const MODES: { mode: DestinationMode; label: string; body: string }[] = [
+  {
+    mode: "AIR",
+    label: "Fret aérien",
+    body: "Le plus rapide pour les colis urgents et les marchandises de valeur. Départ groupé chaque semaine.",
+  },
+  {
+    mode: "ROUTE",
+    label: "Transport routier",
+    body: "Pour les volumes vers l’Afrique centrale et de l’Ouest, au meilleur coût au kilo.",
+  },
+  {
+    mode: "MER",
+    label: "Fret maritime",
+    body: "Sur devis, pour les conteneurs complets (FCL) et les gros volumes non urgents.",
+  },
+  {
+    mode: "LOCAL",
+    label: "Livraison locale",
+    body: "Brazzaville et Pointe-Noire : enlèvement, préparation et livraison à domicile ou en agence.",
+  },
+];
+
+export default function DestinationsPage() {
+  return (
+    <>
+      <SiteHeader active="destinations" />
+
+      <main className="flex-1">
+        {/* En-tête illustré */}
+        <section className="hero-grid relative overflow-hidden border-b border-line">
+          <div className="hero-dots pointer-events-none absolute inset-0 opacity-50" />
+          <div className="relative mx-auto grid w-full max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
+            <div className="rise">
+              <span className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-3 py-1 text-[11px] font-medium text-brand-dark sm:text-xs">
+                {DESTINATIONS.length} pays desservis · 3 continents
+              </span>
+              <h1 className="mt-4 text-[2rem] font-semibold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.2rem]">
+                Nous expédions
+                <br />
+                <span className="bg-gradient-to-r from-brand to-emerald-500 bg-clip-text text-transparent">
+                  partout dans le monde.
+                </span>
+              </h1>
+              <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
+                Nos dépôts de Brazzaville et Pointe-Noire sont reliés à la
+                Chine, la Turquie, les Émirats, le Nigeria, le Cameroun, la RDC
+                et bien d’autres pays, dans les deux sens. Un seul numéro de
+                suivi, de l’enlèvement à la remise.
+              </p>
+
+              <div className="mt-7 flex flex-col gap-2.5 sm:flex-row">
+                <Link
+                  href="/suivi"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark"
+                >
+                  <IconSearch className="size-4" />
+                  Suivre un colis
+                </Link>
+                <a
+                  href={CONTACT.phoneHref}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-5 py-3 text-sm font-semibold transition hover:border-brand"
+                >
+                  <IconPhone className="size-4" />
+                  Demander un devis
+                </a>
+              </div>
+
+              <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted">
+                {[
+                  "Suivi en ligne à chaque étape",
+                  "Reçu de dépôt envoyé par e-mail",
+                  "Groupage au kilo ou au conteneur",
+                ].map((item) => (
+                  <li key={item} className="flex items-center gap-1.5">
+                    <IconCheck className="size-3.5 text-brand" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rise-delay-1 relative">
+              <div className="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-br from-brand/15 via-transparent to-amber-200/30 blur-2xl" />
+              <WorldRoutesIllustration className="w-full rounded-3xl border border-line bg-surface shadow-xl shadow-black/[0.05]" />
+            </div>
+          </div>
+        </section>
+
+        {/* Modes de transport */}
+        <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-16">
+          <div className="max-w-2xl">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
+              Comment nous expédions
+            </p>
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+              Quatre façons d’acheminer un colis
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              Le mode est choisi avec vous au dépôt selon le poids, la valeur et
+              le délai souhaité. Le délai annoncé au guichet reste indicatif.
+            </p>
+          </div>
+
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {MODES.map((item) => (
+              <div
+                key={item.mode}
+                className="rounded-2xl border border-line bg-surface p-5 transition-shadow hover:shadow-md"
+              >
+                <span className="inline-flex rounded-full bg-brand/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-brand-dark">
+                  {item.label}
+                </span>
+                <p className="mt-3 text-xs leading-relaxed text-muted">
+                  {item.body}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Illustrations fret */}
+        <section className="border-y border-line bg-surface">
+          <div className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 py-14 sm:px-6 lg:grid-cols-2 lg:gap-12 lg:py-16">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <AirFreightIllustration className="w-full rounded-2xl border border-line" />
+              <CargoIllustration className="w-full rounded-2xl border border-line bg-background" />
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
+                Du dépôt au destinataire
+              </p>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+                Une chaîne maîtrisée, du pays d’achat à la remise
+              </h2>
+              <ol className="mt-5 space-y-3 text-sm">
+                {[
+                  {
+                    title: "Enlèvement chez le fournisseur",
+                    body: "Nous récupérons la marchandise en Chine, en Turquie ou dans le pays d’achat, puis la regroupons.",
+                  },
+                  {
+                    title: "Consolidation et emballage",
+                    body: "Contrôle des quantités, pesée, emballage renforcé et étiquetage au nom du destinataire.",
+                  },
+                  {
+                    title: "Transport international",
+                    body: "Fret aérien ou routier jusqu’au hub de Brazzaville / Pointe-Noire, avec suivi à chaque étape.",
+                  },
+                  {
+                    title: "Dédouanement et remise",
+                    body: "Formalités, livraison à domicile ou retrait en agence, reçu signé et archivé.",
+                  },
+                ].map((step, index) => (
+                  <li key={step.title} className="flex gap-3">
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand text-[11px] font-semibold text-white">
+                      {index + 1}
+                    </span>
+                    <div>
+                      <p className="font-medium">{step.title}</p>
+                      <p className="text-xs leading-relaxed text-muted">
+                        {step.body}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        </section>
+
+        {/* Pays desservis */}
+        <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-16">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
+                Nos destinations
+              </p>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+                Les pays où nous expédions
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted">
+                Les villes listées sont celles servies régulièrement. Une autre
+                destination ? Écrivez-nous : nous étudions chaque demande.
+              </p>
+            </div>
+            <Link
+              href="/#contact"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-dark"
+            >
+              Demander une destination
+              <IconArrowRight className="size-4" />
+            </Link>
+          </div>
+
+          <div className="mt-8 space-y-10">
+            {GROUPS.map((group) => {
+              const items = DESTINATIONS.filter(
+                (item) => item.group === group.key,
+              );
+              if (items.length === 0) return null;
+
+              return (
+                <div key={group.key}>
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <h3 className="text-lg font-semibold tracking-tight">
+                      {group.title}
+                    </h3>
+                    <span className="rounded-full bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-muted">
+                      {items.length} {items.length > 1 ? "pays" : "pays"}
+                    </span>
+                  </div>
+                  <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted">
+                    {group.intro}
+                  </p>
+
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {items.map((destination) => (
+                      <article
+                        key={destination.code}
+                        className="group rounded-2xl border border-line bg-surface p-4 transition hover:border-brand/40 hover:shadow-md"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              aria-hidden
+                              className="grid size-10 place-items-center rounded-xl bg-black/[0.03] text-xl"
+                            >
+                              {destinationFlag(destination.code)}
+                            </span>
+                            <div>
+                              <h4 className="text-sm font-semibold">
+                                {destination.name}
+                              </h4>
+                              <p className="text-[11px] text-muted">
+                                {destination.region}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold text-brand-dark">
+                            {MODE_LABELS[destination.mode]}
+                          </span>
+                        </div>
+
+                        <p className="mt-3 text-xs text-muted">
+                          {destination.cities.join(" · ")}
+                        </p>
+
+                        <dl className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3 text-[11px]">
+                          <div>
+                            <dt className="text-muted">Délai indicatif</dt>
+                            <dd className="font-medium">
+                              {destination.transit}
+                            </dd>
+                          </div>
+                          <div className="text-right">
+                            <dt className="text-muted">
+                              Courant sur ce couloir
+                            </dt>
+                            <dd className="font-medium">
+                              {destination.highlights.slice(0, 2).join(", ")}
+                            </dd>
+                          </div>
+                        </dl>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <p className="mt-8 rounded-xl border border-brand/20 bg-brand/5 p-4 text-xs leading-relaxed text-brand-dark">
+            <strong>Bon à savoir :</strong> les délais indiqués sont des
+            moyennes observées hors formalités douanières exceptionnelles. Le
+            tarif dépend du poids, du volume et du mode choisi ; il est confirmé
+            au dépôt et inscrit sur le reçu.
+          </p>
+        </section>
+
+        {/* Appel à l'action */}
+        <section className="px-4 pb-16 sm:px-6">
+          <div className="mx-auto w-full max-w-7xl overflow-hidden rounded-3xl bg-gradient-to-br from-brand-dark via-brand to-emerald-700 px-6 py-10 text-white sm:px-10 sm:py-12">
+            <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
+              <div className="max-w-xl">
+                <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
+                  Une marchandise à faire venir ?
+                </h2>
+                <p className="mt-2 text-sm text-white/80">
+                  Décrivez-nous le pays d’achat, la quantité et le délai
+                  souhaité : nous revenons avec un prix et un mode de transport.
+                </p>
+              </div>
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                <a
+                  href={CONTACT.phoneHref}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-brand-dark transition hover:bg-white/90"
+                >
+                  <IconPhone className="size-4" />
+                  {CONTACT.phone}
+                </a>
+                <Link
+                  href="/client"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/30 px-5 py-3 text-sm font-semibold transition hover:bg-white/10"
+                >
+                  Espace client
+                  <IconArrowRight className="size-4" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <SiteFooter />
+    </>
+  );
+}

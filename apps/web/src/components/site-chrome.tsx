@@ -6,10 +6,21 @@ import { IconArrowRight, IconPhone } from "./icons";
 import { getStats } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 
-export type Section = "suivi" | "client" | "admin";
+export type Section = "suivi" | "client" | "admin" | "destinations";
 
 const NAV: { href: string; label: string; key: Section; hint: string }[] = [
-  { href: "/suivi", label: "Suivre un colis", key: "suivi", hint: "Numéro MB-…" },
+  {
+    href: "/destinations",
+    label: "Destinations",
+    key: "destinations",
+    hint: "Chine, Turquie, Nigeria…",
+  },
+  {
+    href: "/suivi",
+    label: "Suivre un colis",
+    key: "suivi",
+    hint: "Numéro MB-…",
+  },
   {
     href: "/client",
     label: "Espace client",
@@ -28,7 +39,11 @@ export function SiteHeader({ active }: { active?: Section }) {
   return (
     <header className="sticky top-0 z-30 border-b border-line/80 bg-surface/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4 sm:px-6">
-        <Link href="/" className="flex shrink-0 items-center" aria-label="Accueil — Muana Bitinda Logistique">
+        <Link
+          href="/"
+          className="flex shrink-0 items-center"
+          aria-label="Accueil — Muana Bitinda Logistique"
+        >
           <LogoLockup size="xs" priority subtitle="Logistique" />
         </Link>
 
@@ -50,11 +65,11 @@ export function SiteHeader({ active }: { active?: Section }) {
 
         <div className="ml-auto flex items-center gap-2">
           <a
-            href="tel:+243810000001"
+            href="tel:+242060000001"
             className="hidden items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium text-muted transition-colors hover:border-brand hover:text-brand-dark lg:flex"
           >
             <IconPhone className="size-4" />
-            +243 810 000 001
+            +242 06 000 00 01
           </a>
           <Link
             href="/suivi"
@@ -83,8 +98,8 @@ export function DemoBanner({ scope }: { scope?: string }) {
         <span className="mr-1.5 inline-flex items-center rounded-full bg-amber-200/70 px-2 py-0.5 font-semibold uppercase tracking-wide">
           Démo
         </span>
-        Données d&apos;exemple — la base Firebase n&apos;est pas encore connectée (
-        <code className="font-mono">FIREBASE_SERVICE_ACCOUNT</code>).
+        Données d&apos;exemple — la base Firebase n&apos;est pas encore
+        connectée (<code className="font-mono">FIREBASE_SERVICE_ACCOUNT</code>).
         {scope ? ` ${scope}` : ""}
       </div>
     </div>
@@ -123,8 +138,9 @@ export function SiteFooter() {
             </span>
           </div>
           <p className="mt-3 max-w-xs text-xs leading-relaxed text-muted">
-            Stockage, préparation, livraison et distribution de colis au
-            Congo. Brazzaville &amp; Pointe-Noire, et bientôt d&apos;autres villes.
+            Fret aérien et routier depuis la Chine, la Turquie, les Émirats, le
+            Nigeria et le Cameroun vers le Congo et toute l&apos;Afrique
+            centrale.
           </p>
         </div>
 
@@ -144,6 +160,14 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
+              <Link
+                href="/destinations"
+                className="text-muted hover:text-foreground"
+              >
+                Destinations &amp; délais
+              </Link>
+            </li>
+            <li>
               <Link href="/admin" className="text-muted hover:text-foreground">
                 Espace administration
               </Link>
@@ -159,8 +183,8 @@ export function SiteFooter() {
             <li>Brazzaville · Agence centrale</li>
             <li>Pointe-Noire · Agence portuaire</li>
             <li>
-              <a href="tel:+243810000001" className="hover:text-foreground">
-                +243 810 000 001
+              <a href="tel:+242060000001" className="hover:text-foreground">
+                +242 06 000 00 01
               </a>
             </li>
           </ul>
@@ -169,7 +193,7 @@ export function SiteFooter() {
       <div className="border-t border-line">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-1 px-4 py-4 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span>© Muana Bitinda Livraison</span>
-          <span>Brazzaville &amp; Pointe-Noire — Congo</span>
+          <span>Brazzaville &amp; Pointe-Noire — expédition mondiale</span>
         </div>
       </div>
     </footer>
