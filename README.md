@@ -6,7 +6,7 @@ Monorepo de la plateforme de logistique / livraison **Muana Bitinda**.
 
 ```
 apps/
-  api/   NestJS 12 (ESM) + Prisma 6 + PostgreSQL   — API REST
+  api/   NestJS 12 (ESM) + Firestore (firebase-admin) — API REST
   web/   Next.js 16 (App Router) + React 19 + Tailwind 4 — interface web
 ```
 
@@ -16,7 +16,7 @@ apps/
 
 ```bash
 cd apps/api
-cp .env.example .env      # puis renseigner DATABASE_URL et les clés Observe
+cp .env.example .env      # puis renseigner FIREBASE_SERVICE_ACCOUNT et les clés Observe
 npm install
 npm run start:dev         # http://localhost:3001
 ```
@@ -31,58 +31,63 @@ npm install
 npm run dev               # http://localhost:3000
 ```
 
-## Base de données
+## Base de données — Cloud Firestore
 
-### Provisionnement automatique (Vercel)
+Le stockage est **Cloud Firestore** (projet Firebase `muana-bitinda-livraison`),
+accédé depuis l'API via `firebase-admin` et une clé de compte de service.
 
-`apps/api/scripts/prepare-db.mjs` est exécuté par `npm run build` :
+| Collection | Contenu |
+|---|---|
+| `agencies` | agences (code, pays, ville) |
+| `users` | équipe : rôle, pays de travail, permissions |
+| `customers` | expéditeurs et destinataires |
+| `shipments` | expéditions + journal `events` (statut, lieu, note, auteur, date) |
+| `tracking_counters` | compteur annuel des numéros `MB-AAAA-NNNNNN` |
+| `meta` | marqueurs techniques (dont `seed`) |
 
-- **sans** `DATABASE_URL` → rien ne change, le mode démonstration reste actif ;
-- **avec** `DATABASE_URL` → `prisma migrate deploy` puis `prisma/seed.ts`.
+### Brancher Firebase sur Vercel (2 minutes)
 
-Un échec de migration **interrompt le déploiement** : l'API ne peut pas être
-publiée en pointant vers une base non migrée. Il suffit donc d'ajouter la
-variable d'environnement sur le projet Vercel `api` et de redéployer.
+1. Console Firebase → **Paramètres du projet** → **Comptes de service** →
+   **Générer une nouvelle clé privée** : un fichier JSON est téléchargé.
+2. Le réduire sur **une seule ligne** :
+   ```bash
+   node -e "console.log(JSON.stringify(require('./cle.json')))"
+   ```
+3. Vercel → projet `muana-bitinda-livraison-api` → *Settings* →
+   *Environment Variables* → `FIREBASE_SERVICE_ACCOUNT` = ce JSON, pour
+   *Production*, *Preview* et *Development*.
+4. *(optionnel)* `MB_SEED_IF_EMPTY=1` pour amorcer le jeu de démonstration au
+   premier démarrage (idempotent : marqueur `meta/seed`).
+5. **Redeploy**. Le build (`apps/api/scripts/prepare-db.mjs`) vérifie que la
+   clé est lisible et échoue explicitement si elle est mal formée.
 
-### Activer la base réelle sur Vercel (2 minutes)
+L'API bascule alors automatiquement du mode démonstration à Firestore : les
+créations (colis, clients, agences, membres) deviennent persistantes et les
+réponses ne contiennent plus `"demo": true`.
 
-1. Dans Supabase, copier la chaîne **Session pooler** de la base :
-   `postgresql://postgres.<ref>:<mot-de-passe>@aws-0-<région>.pooler.supabase.com:5432/postgres`
-2. L'ajouter sur le projet Vercel `muana-bitinda-livraison-api`
-   (Settings → Environment Variables), nom `DATABASE_URL`,
-   environnements *Production*, *Preview*, *Development*.
-3. Redéployer (Deployments → Redeploy). Le build applique alors les migrations
-   et le seed automatiquement.
-
-L'API bascule seule du mode démonstration au mode base réelle dès que la
-variable est présente : les créations (colis, clients, agences, membres)
-deviennent persistantes entre les redémarrages et les réponses ne contiennent
-plus `"demo": true`.
-
-#### Si Supabase refuse la création d'un projet
-
-Le plan gratuit limite à **2 projets** par compte — un projet simplement mis en
-pause compte dedans. Message type :
-
-> maximum limits for the number of active free projects … (2 project limit)
-
-Il faut donc supprimer ou passer en Pro un projet existant avant d'en créer un
-nouveau. Aucune manipulation côté application ne permet de contourner cette
-limite.
-
-
-Schéma Prisma : `apps/api/prisma/schema.prisma` (PostgreSQL).
-Modèles : `Agency`, `User`, `Customer`, `Shipment`, `TrackingEvent`, `TrackingCounter`.
+### En local
 
 ```bash
 cd apps/api
-npx prisma migrate deploy   # applique prisma/migrations
-npm run db:seed            # agences, personnel et une expédition de démo
-npm run db:studio          # explorateur de données
+cp .env.example .env          # coller FIREBASE_SERVICE_ACCOUNT (une ligne)
+npm run start:dev
 ```
 
-> Prisma est configuré avec `engine: "js"` + `@prisma/adapter-pg` : aucune
-> compilation de binaire moteur n'est nécessaire (utile en CI / sandbox).
+Sans clé, l'API continue de servir le jeu de démonstration en mémoire : tout
+l'interface reste utilisable, mais les écritures repartent à zéro au
+redémarrage.
+
+### Données de démonstration
+
+Les mêmes données servent à deux choses : le mode démonstration en mémoire, et
+l'amorçage de Firestore. Pour repartir de données réelles, supprimer les
+documents des collections (`agencies`, `users`, `customers`, `shipments`) et le
+document `meta/seed` depuis la console Firebase — le seed ne se relancera pas
+tant que `meta/seed` est absent **et** `MB_SEED_IF_EMPTY=1`.
+
+> Aucune migration n'est nécessaire : Firestore n'impose pas de schéma. Les
+> index éventuels se créent depuis la console, à la demande (l'API filtre en
+> mémoire pour éviter d'en imposer).
 
 ## Multi-pays et équipe
 
@@ -98,7 +103,7 @@ npm run db:studio          # explorateur de données
   supplémentaires** accordées par un administrateur (héritage du rôle +
   extras), activation/suspension. Répartition et couverture géographique :
   `GET /api/users/overview`.
-- Automatisations (`prisma/seed.ts`) : le compte admin garde tous les droits.
+- Amorçage (`apps/api/src/firebase/firestore.seed.ts`) : le compte admin garde tous les droits.
 
 ## Identité visuelle
 
@@ -132,7 +137,7 @@ choisissent automatiquement le monogramme ou le logo complet selon la taille.
 | `/admin/team` (+ `/:id`) | **Équipe** : rôles, pays de travail, permissions, colis affectés |
 | `/admin/agencies` | Réseau d'agences, volumes départ / arrivée, création |
 
-> **Mode démonstration** : si `DATABASE_URL` n'est pas définie, l'API sert un
+> **Mode démonstration** : si `FIREBASE_SERVICE_ACCOUNT` n'est pas définie, l'API sert un
 > jeu d'exemple en mémoire et accepte les écritures (création d'expédition,
 > changements de statut, clients, agences). Un bandeau orange l'indique sur
 > le site. Les données sont remises à zéro au redémarrage de la fonction.
@@ -169,7 +174,8 @@ L'API est exposée via `apps/api/api/index.js` (handler Vercel) qui délègue à
 
 Sur le projet **api** :
 
-- `DATABASE_URL` — chaîne de connexion Postgres (Supabase : *Connection pooling*, port 6543)
+- `FIREBASE_SERVICE_ACCOUNT` — JSON de la clé de compte de service, **une seule ligne**
+- `MB_SEED_IF_EMPTY` — `1` pour amorcer le jeu de démonstration (optionnel)
 - `CORS_ORIGINS` — ex. `https://muana-bitinda-livraison-web.vercel.app`
 - `OBSERVE_APP_KEY` / `OBSERVE_APP_SECRET` (optionnel)
 
@@ -177,8 +183,8 @@ Sur le projet **web** :
 
 - `NEXT_PUBLIC_API_URL` — ex. `https://muana-bitinda-livraison-api.vercel.app/api`
 
-Après avoir renseigné `DATABASE_URL`, appliquer la migration :
-`npx prisma migrate deploy` (depuis `apps/api`).
+Après avoir renseigné `FIREBASE_SERVICE_ACCOUNT`, redéployer : aucune migration
+n'est nécessaire, Firestore n'impose pas de schéma.
 
 ## Notes
 

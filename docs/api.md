@@ -161,8 +161,9 @@ Shipment ──┬── TrackingEvent (chronologie, cascade)
            └── TrackingCounter (séquence annuelle)
 ```
 
-Tables : `agencies`, `users`, `customers`, `shipments`, `tracking_events`,
-`tracking_counters`. Schéma complet : `apps/api/prisma/schema.prisma`.
+Collections Firestore : `agencies`, `users`, `customers`, `shipments`,
+`tracking_counters`, `meta`. La chronologie d'une expédition est un tableau
+`events` **dans** son document (statut, lieu, note, auteur, date).
 
 ---
 
@@ -178,7 +179,7 @@ GET /api/shipments/stats
 }
 ```
 
-`revenue` exclut les expéditions annulées (`_sum` Prisma, `null` si aucune).
+`revenue` exclut les expéditions annulées (`null` si aucune).
 
 ## Livreurs — `/api/shipments/couriers`
 
@@ -194,10 +195,14 @@ expédition (`courierId`).
 
 ## Mode démonstration
 
-Sans `DATABASE_URL`, toutes les routes répondent sur un jeu d'exemple en
-mémoire (`"demo": true` dans le corps) et acceptent les écritures : création
-d'expédition, transitions de statut, clients, agences. Les données sont
-réinitialisées à froid de la fonction serverless.
+Sans `FIREBASE_SERVICE_ACCOUNT`, toutes les routes répondent sur un jeu
+d'exemple en mémoire (`"demo": true` dans le corps) et acceptent les écritures :
+création d'expédition, transitions de statut, clients, agences, membres. Les
+données sont réinitialisées à froid de la fonction serverless.
+
+Avec la clé de compte de service, les mêmes routes lisent et écrivent dans
+Firestore : les écritures sont persistantes et `"demo"` disparaît des
+réponses.
 
 ---
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { CustomerType, ShipmentStatus } from '../generated/prisma/enums.js';
+import { CustomerType, ShipmentStatus } from './enums.js';
 import { DEMO_AGENCIES, DEMO_EVENTS, DEMO_SHIPMENTS } from './demo-data.js';
 
 /**

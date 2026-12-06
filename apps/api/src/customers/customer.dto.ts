@@ -11,7 +11,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import { CustomerType } from '../generated/prisma/enums.js';
+import { CustomerType } from '../common/enums.js';
 
 export class CreateCustomerDto {
   @IsOptional()

@@ -1,0 +1,57 @@
+/**
+ * Conventions communes aux documents Firestore.
+ *
+ * Les dates sont stockées en `Timestamp` natif (tri, comparaison, requêtes) et
+ * converties en `Date` à la lecture, pour que les services gardent exactement
+ * la même forme de données qu'avec Prisma.
+ */
+
+export const COLLECTIONS = {
+  agencies: 'agencies',
+  users: 'users',
+  customers: 'customers',
+  shipments: 'shipments',
+  trackingCounters: 'tracking_counters',
+  meta: 'meta',
+} as const;
+
+/** Document `meta/seed` : trace l'amorçage des données de démonstration. */
+export const SEED_DOC = 'seed';
+
+type TimestampLike = { toDate(): Date };
+
+function isTimestamp(value: unknown): value is TimestampLike {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    typeof (value as TimestampLike).toDate === 'function'
+  );
+}
+
+/** Convertit récursivement les Timestamp en Date (les autres valeurs passent). */
+export function toPlain<T = unknown>(value: unknown): T {
+  if (isTimestamp(value)) return value.toDate() as T;
+  if (Array.isArray(value)) return value.map((item) => toPlain(item)) as T;
+  if (value && typeof value === 'object' && !(value instanceof Date)) {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+        key,
+        toPlain(item),
+      ]),
+    ) as T;
+  }
+  return value as T;
+}
+
+/** Normalise une chaîne pour une recherche insensible à la casse. */
+export function searchKey(value: string | null | undefined): string {
+  return (value ?? '').toLowerCase();
+}
+
+/** Compare deux valeurs `Date | null` pour un tri décroissant. */
+export function byDateDesc(
+  a: { createdAt?: Date | string | null },
+  b: { createdAt?: Date | string | null },
+): number {
+  return new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime();
+}

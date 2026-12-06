@@ -1,14 +1,42 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '../generated/prisma/client.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { FirestoreService } from '../firebase/firestore.service.js';
+import { COLLECTIONS, searchKey, toPlain } from '../firebase/firestore.helpers.js';
+import {
+  newId,
+  patchOne,
+  readAll,
+  readOne,
+} from '../firebase/firestore.utils.js';
 import { paginated, parsePagination } from '../common/utils.js';
-import { DEMO_AGENCIES, isDemoMode } from '../common/demo-data.js';
-import { demoDb, newId, type DemoAgency } from '../common/demo-store.js';
+import { isDemoMode } from '../common/demo-data.js';
+import { demoDb, newId as demoNewId, type DemoAgency } from '../common/demo-store.js';
 import { CreateAgencyDto, ListAgenciesQueryDto, UpdateAgencyDto } from './agency.dto.js';
+
+type AgencyDoc = {
+  code: string;
+  name: string;
+  country: string;
+  city: string;
+  address: string | null;
+  phone: string | null;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  searchKey: string;
+};
+
+type ShipmentLite = {
+  originAgencyId: string | null;
+  destinationAgencyId: string | null;
+};
 
 @Injectable()
 export class AgenciesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly firestore: FirestoreService) {}
+
+  private get db() {
+    return this.firestore.client;
+  }
 
   async create(dto: CreateAgencyDto) {
     if (isDemoMode()) {
@@ -18,7 +46,7 @@ export class AgenciesService {
       }
       const now = new Date();
       const agency: DemoAgency = {
-        id: newId(),
+        id: demoNewId(),
         code: dto.code.toUpperCase(),
         name: dto.name,
         country: (dto.country ?? 'CD').toUpperCase(),
@@ -33,11 +61,33 @@ export class AgenciesService {
       return agency;
     }
 
-    const existing = await this.prisma.agency.count({ where: { code: dto.code } });
-    if (existing > 0) {
+    const code = dto.code.toUpperCase();
+    const existing = await readAll<AgencyDoc>(this.db, COLLECTIONS.agencies);
+    if (existing.some((agency) => agency.code === code)) {
       throw new ConflictException(`Le code agence « ${dto.code} » est déjà utilisé`);
     }
-    return this.prisma.agency.create({ data: dto });
+
+    const now = new Date();
+    const record: AgencyDoc = {
+      code,
+      name: dto.name,
+      country: (dto.country ?? 'CG').toUpperCase(),
+      city: dto.city,
+      address: dto.address ?? null,
+      phone: dto.phone ?? null,
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+      searchKey: searchKey(`${dto.code} ${dto.name} ${dto.city}`),
+    };
+
+    const id = newId();
+    await this.db
+      .collection(COLLECTIONS.agencies)
+      .doc(id)
+      .set({ ...toPlain(record), id });
+
+    return { id, ...record };
   }
 
   async findAll(query: ListAgenciesQueryDto) {
@@ -63,24 +113,47 @@ export class AgenciesService {
       return { ...paginated(items, items.length, page, pageSize), demo: true };
     }
 
-    const { page, pageSize, skip, take } = parsePagination(
+    const db = this.db;
+    const { page, pageSize } = parsePagination(
       query.page?.toString(),
       query.pageSize?.toString(),
     );
 
-    const where: Prisma.AgencyWhereInput = {
-      ...(query.city ? { city: { equals: query.city, mode: 'insensitive' } } : {}),
-      ...(query.country
-        ? { country: { equals: query.country.toUpperCase() } }
-        : {}),
-    };
-
-    const [items, total] = await this.prisma.$transaction([
-      this.prisma.agency.findMany({ where, orderBy: { name: 'asc' }, skip, take }),
-      this.prisma.agency.count({ where }),
+    const [agencies, shipments] = await Promise.all([
+      readAll<AgencyDoc>(db, COLLECTIONS.agencies),
+      readAll<ShipmentLite>(db, COLLECTIONS.shipments),
     ]);
 
-    return paginated(items, total, page, pageSize);
+    let items = agencies;
+
+    if (query.city) {
+      const city = query.city.toLowerCase();
+      items = items.filter((agency) => agency.city.toLowerCase() === city);
+    }
+    if (query.country) {
+      const code = query.country.toUpperCase();
+      items = items.filter((agency) => agency.country.toUpperCase() === code);
+    }
+
+    items.sort((a, b) => a.name.localeCompare(b.name));
+
+    const total = items.length;
+    const start = (page - 1) * pageSize;
+
+    return paginated(
+      items.slice(start, start + pageSize).map((agency) => ({
+        ...agency,
+        counts: {
+          shipments: shipments.filter(
+            (s) =>
+              s.originAgencyId === agency.id || s.destinationAgencyId === agency.id,
+          ).length,
+        },
+      })),
+      total,
+      page,
+      pageSize,
+    );
   }
 
   async findOne(id: string) {
@@ -100,19 +173,28 @@ export class AgenciesService {
       };
     }
 
-    const agency = await this.prisma.agency.findUnique({
-      where: { id },
-      include: {
-        users: { select: { id: true, fullName: true, role: true } },
-        _count: { select: { originShipments: true, targetShipments: true } },
+    const db = this.db;
+    const agency = await readOne<AgencyDoc>(db, COLLECTIONS.agencies, id);
+    if (!agency) throw new NotFoundException(`Agence ${id} introuvable`);
+
+    const [users, shipments] = await Promise.all([
+      readAll<{ agencyId: string | null; fullName: string; role: string }>(
+        db,
+        COLLECTIONS.users,
+      ),
+      readAll<ShipmentLite>(db, COLLECTIONS.shipments),
+    ]);
+
+    return {
+      ...agency,
+      users: users
+        .filter((user) => user.agencyId === id)
+        .map((user) => ({ fullName: user.fullName, role: user.role })),
+      _count: {
+        originShipments: shipments.filter((s) => s.originAgencyId === id).length,
+        targetShipments: shipments.filter((s) => s.destinationAgencyId === id).length,
       },
-    });
-
-    if (!agency) {
-      throw new NotFoundException(`Agence ${id} introuvable`);
-    }
-
-    return agency;
+    };
   }
 
   async update(id: string, dto: UpdateAgencyDto) {
@@ -124,18 +206,30 @@ export class AgenciesService {
       return agency;
     }
 
-    await this.ensureExists(id);
+    const existing = await readOne<AgencyDoc>(this.db, COLLECTIONS.agencies, id);
+    if (!existing) throw new NotFoundException(`Agence ${id} introuvable`);
 
     if (dto.code) {
-      const clash = await this.prisma.agency.count({
-        where: { code: dto.code, NOT: { id } },
-      });
-      if (clash > 0) {
+      const code = dto.code.toUpperCase();
+      const all = await readAll<AgencyDoc>(this.db, COLLECTIONS.agencies);
+      if (all.some((agency) => agency.code === code && agency.id !== id)) {
         throw new ConflictException(`Le code agence « ${dto.code} » est déjà utilisé`);
       }
     }
 
-    return this.prisma.agency.update({ where: { id }, data: dto });
+    const patch: Record<string, unknown> = {
+      ...dto,
+      ...(dto.country ? { country: dto.country.toUpperCase() } : {}),
+      updatedAt: new Date(),
+    };
+    patch.searchKey = searchKey(
+      `${dto.code ?? existing.code} ${dto.name ?? existing.name} ${
+        dto.city ?? existing.city
+      }`,
+    );
+
+    await patchOne(this.db, COLLECTIONS.agencies, id, patch);
+    return this.findOne(id);
   }
 
   async remove(id: string) {
@@ -147,14 +241,12 @@ export class AgenciesService {
       return;
     }
 
-    await this.ensureExists(id);
-    return this.prisma.agency.update({ where: { id }, data: { isActive: false } });
-  }
+    const existing = await readOne<AgencyDoc>(this.db, COLLECTIONS.agencies, id);
+    if (!existing) throw new NotFoundException(`Agence ${id} introuvable`);
 
-  private async ensureExists(id: string) {
-    const exists = await this.prisma.agency.count({ where: { id } });
-    if (exists === 0) {
-      throw new NotFoundException(`Agence ${id} introuvable`);
-    }
+    await patchOne(this.db, COLLECTIONS.agencies, id, {
+      isActive: false,
+      updatedAt: new Date(),
+    });
   }
 }

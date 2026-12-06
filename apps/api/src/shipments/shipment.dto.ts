@@ -19,7 +19,7 @@ import {
   PaymentStatus,
   ShipmentPriority,
   ShipmentStatus,
-} from '../generated/prisma/enums.js';
+} from '../common/enums.js';
 
 export class CreateShipmentDto {
   @IsUUID()

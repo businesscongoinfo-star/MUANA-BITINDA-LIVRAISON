@@ -1,8 +1,9 @@
-import { Prisma } from '../generated/prisma/client.js';
-
-/** Convertit un Decimal Prisma en number pour la sérialisation JSON. */
-export const decimal = (value: Prisma.Decimal | null): number | null =>
-  value === null || value === undefined ? null : Number(value);
+/** Convertit une valeur numérique (nombre ou chaîne) en `number | null`. */
+export const decimal = (value: unknown): number | null => {
+  if (value === null || value === undefined) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
 
 /** Pagination normalisée depuis la query string. */
 export function parsePagination(page?: string, pageSize?: string) {
