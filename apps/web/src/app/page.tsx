@@ -1,5 +1,16 @@
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import {
+  AirFreightIllustration,
+  CargoIllustration,
+  WorldRoutesIllustration,
+} from "@/components/illustrations";
+import { CONTACT } from "@/lib/contact";
+import {
+  DESTINATIONS,
+  destinationCities,
+  destinationFlag,
+} from "@/lib/destinations";
 import { Logo } from "@/components/logo";
 import { StatusBadge } from "@/components/status-badge";
 import {
@@ -336,6 +347,104 @@ export default async function Home() {
         </section>
 
         {/* ------------------------------------------------------------------ */}
+        {/* Destinations mondiales                                             */}
+        {/* ------------------------------------------------------------------ */}
+        <section className="border-b border-line bg-surface">
+          <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
+            <div className="grid items-center gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-14">
+              <div className="order-2 lg:order-1">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
+                  Nous expédions partout dans le monde
+                </p>
+                <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+                  {DESTINATIONS.length} pays desservis, dans les deux sens
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-muted">
+                  Chine, Turquie, Émirats, Nigeria, Cameroun, RDC… Nos couloirs
+                  relient les pays d’achat au Congo, en fret aérien ou routier,
+                  avec groupage au kilo ou conteneur complet.
+                </p>
+
+                <ul className="mt-6 flex flex-wrap gap-2">
+                  {DESTINATIONS.slice(0, 8).map((destination) => (
+                    <li
+                      key={destination.code}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-line bg-background px-3 py-1.5 text-xs font-medium"
+                    >
+                      <span aria-hidden>
+                        {destinationFlag(destination.code)}
+                      </span>
+                      {destination.name}
+                    </li>
+                  ))}
+                  <li className="inline-flex items-center rounded-full bg-brand/10 px-3 py-1.5 text-xs font-semibold text-brand-dark">
+                    + {Math.max(0, DESTINATIONS.length - 8)} autres
+                  </li>
+                </ul>
+
+                <Link
+                  href="/destinations"
+                  className="mt-6 inline-flex items-center gap-1.5 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark"
+                >
+                  Voir toutes les destinations
+                  <IconArrowRight className="size-4" />
+                </Link>
+              </div>
+
+              <div className="order-1 lg:order-2">
+                <WorldRoutesIllustration className="w-full rounded-3xl border border-line shadow-xl shadow-black/[0.05]" />
+              </div>
+            </div>
+
+            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[
+                {
+                  flag: "CN",
+                  title: "Chine → Congo",
+                  body: "Guangzhou, Yiwu, Shenzhen : regroupement de vos achats puis fret aérien groupé.",
+                  transit: "12 à 20 jours",
+                },
+                {
+                  flag: "TR",
+                  title: "Turquie → Congo",
+                  body: "Istanbul, Izmir : cosmétiques, textile et mobilier, dédouanement inclus.",
+                  transit: "8 à 14 jours",
+                },
+                {
+                  flag: "NG",
+                  title: "Nigeria & Cameroun",
+                  body: "Lagos, Douala, Yaoundé : couloirs régionaux par la route, au meilleur coût au kilo.",
+                  transit: "6 à 16 jours",
+                },
+              ].map((route) => (
+                <article
+                  key={route.title}
+                  className="rounded-2xl border border-line bg-background p-5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span aria-hidden className="text-2xl">
+                      {destinationFlag(route.flag)}
+                    </span>
+                    <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold text-brand-dark">
+                      {route.transit}
+                    </span>
+                  </div>
+                  <h3 className="mt-3 text-sm font-semibold">{route.title}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    {route.body}
+                  </p>
+                </article>
+              ))}
+            </div>
+
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <AirFreightIllustration className="w-full rounded-2xl border border-line" />
+              <CargoIllustration className="w-full rounded-2xl border border-line bg-background" />
+            </div>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------------ */}
         {/* Parcours                                                           */}
         {/* ------------------------------------------------------------------ */}
         <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
@@ -528,11 +637,12 @@ export default async function Home() {
                 Notre réseau
               </p>
               <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-                Des dépôts dans les deux grandes villes
+                Brazzaville et Pointe-Noire, portes d’entrée du Congo
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-muted">
-                Chaque agence réceptionne, scanne et redistribue les colis. Le
-                réseau s&apos;étend ville par ville.
+                Nos deux agences réceptionnent le fret venu de l’étranger,
+                scannent chaque colis puis le redistribuent dans tout le pays.
+                Le réseau s’étend ensuite ville par ville.
               </p>
 
               <div className="mt-6 space-y-3">
@@ -671,8 +781,9 @@ export default async function Home() {
                 Muana Bitinda Logistique
               </h2>
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-                Stockage • Préparation • Livraison • Distribution — votre
-                partenaire logistique au Congo, à Brazzaville et Pointe-Noire.
+                Stockage • Fret aérien et routier • Dédouanement • Livraison —
+                votre partenaire logistique entre l’Afrique, l’Asie et l’Europe,
+                avec Brazzaville et Pointe-Noire comme hubs.
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
                 {[
@@ -718,11 +829,11 @@ export default async function Home() {
                   <IconArrowRight className="size-4" />
                 </Link>
                 <a
-                  href="tel:+243810000001"
+                  href={CONTACT.phoneHref}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/30 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
                 >
                   <IconPhone className="size-4" />
-                  Appeler l&apos;agence
+                  {CONTACT.phone}
                 </a>
               </div>
             </div>

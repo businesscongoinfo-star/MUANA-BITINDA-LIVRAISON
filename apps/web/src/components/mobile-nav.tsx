@@ -52,10 +52,10 @@ export function MobileNav({
             ))}
           </ul>
           <a
-            href="tel:+243810000001"
+            href="tel:+242060000001"
             className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-muted"
           >
-            Appeler l&apos;agence · +243 810 000 001
+            Appeler l&apos;agence · +242 06 000 00 01
           </a>
         </div>
       )}
