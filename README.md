@@ -157,7 +157,7 @@ courte au destinataire.
 | Canal  | Transport                                                       | Variables                                                       |
 | ------ | --------------------------------------------------------------- | --------------------------------------------------------------- |
 | E-mail | SMTP (Gmail + mot de passe d'application, Brevo, Mailgun, OVH…) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` |
-| E-mail | API Resend (alternative en un seul secret)                      | `RESEND_API_KEY`, `MAIL_FROM`                                   |
+| E-mail | API Resend (**transport utilisé**)                              | `RESEND_API_KEY`, `MAIL_FROM` ou `RESEND_FROM`                   |
 | SMS    | Twilio                                                          | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM`    |
 
 - **E-mail activé par défaut**, **SMS désactivé** (`NOTIFY_SMS=1` pour l'activer :
@@ -169,7 +169,35 @@ courte au destinataire.
 - Chaque tentative est tracée dans la collection Firestore `notifications`
   (statut `sent` / `skipped` / `failed`, fournisseur, erreur).
 - La fiche expédition affiche **Notifications client** : dernier envoi, adresse
-  et téléphone utilisés, boutons « Renvoyer par e-mail » / « Envoyer un SMS ».
+  et téléphone utilisés, **adresse réellement notifiée** (`notifyEmail`),
+  raison du dernier échec et boutons « Renvoyer par e-mail » / « Envoyer un SMS ».
+
+### Vérifier l'envoi avec Resend (2 minutes)
+
+1. Créer une clé sur [resend.com/api-keys](https://resend.com/api-keys)
+   (permission *Sending*), puis la définir dans Vercel sur le projet **api** :
+   `RESEND_API_KEY`. Elle survit aux redéploiements, aucun code à changer.
+2. Onglet **Réglages → Tester l'envoi** : l'adresse du compte connecté est
+   pré-remplie. Le panneau affiche le **message exact du fournisseur**
+   (« The domain is not verified. », clé refusée, identifiant `re_…`).
+3. En bac à sable, l'expéditeur est `onboarding@resend.dev` et **seule
+   l'adresse du compte Resend reçoit** les messages. Pour servir de vrais
+   clients : Resend → *Domains* → ajouter le domaine, publier les
+   enregistrements DNS (SPF, DKIM), puis définir `MAIL_FROM` =
+   `Muana Bitinda Logistique <contact@votre-domaine>` et redéployer.
+
+`RESEND_FROM` est un repli équivalent à `MAIL_FROM`, utile si les deux
+transports coexistent. `MAIL_FROM` accepte la forme `Nom <adresse>` ; l'API en
+extrait l'adresse avant l'envoi.
+
+Équivalent en ligne de commande, sans passer par l'interface :
+
+```bash
+curl -X POST https://api.resend.com/emails \
+  -H "Authorization: Bearer $RESEND_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"from":"onboarding@resend.dev","to":"vous@exemple.com","subject":"Test","html":"<p>Test</p>"}'
+```
 
 ### Expéditeur, destinataire et propriétaire
 
@@ -304,7 +332,9 @@ Sur le projet **api** :
   clé de compte de service, champ par champ (recommandé) ; ou
   `FIREBASE_SERVICE_ACCOUNT` — le même JSON complet sur **une seule ligne**
 - `PUBLIC_SITE_URL` — URL publique du site (liens des e-mails/SMS)
-- `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` — e-mail client
+- `RESEND_API_KEY` — **e-mail client (transport utilisé)** ; `MAIL_FROM` ou
+  `RESEND_FROM` pour l'expéditeur (par défaut `onboarding@resend.dev`, bac à
+  sable) ; `SMTP_*` reste possible en repli
 - `NOTIFY_EMAIL` (`1` par défaut) et `NOTIFY_SMS` (`1` pour activer les SMS)
 - `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_SMS_FROM` — SMS
 - `MB_SEED_IF_EMPTY` — `1` pour amorcer le jeu de démonstration (optionnel)
