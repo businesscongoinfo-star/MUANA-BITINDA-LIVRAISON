@@ -38,7 +38,14 @@ function readParty(
   kind: "sender" | "recipient",
 ): Party | null {
   const id = text(formData.get(`${kind}Id`));
-  if (id) return { id };
+
+  if (id) {
+    // Fiche existante : on transmet l'e-mail saisi au guichet s'il y en a un.
+    // L'API ne complète que les champs vides de la fiche — jamais d'écrasement
+    // d'une adresse déjà enregistrée.
+    const email = text(formData.get(`${kind}Email`));
+    return email ? { id, email } : { id };
+  }
 
   const party: Party = {
     fullName: text(formData.get(`${kind}FullName`)),
@@ -51,6 +58,9 @@ function readParty(
   if (!party.fullName || !party.phone) return null;
   return party;
 }
+
+const isEmail = (value: string | undefined) =>
+  Boolean(value) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value ?? "");
 
 const digits = (value: string | undefined) =>
   (value ?? "").replace(/\D/g, "").slice(-9);
@@ -71,6 +81,9 @@ export async function submitShipment(
     return {
       error: "Renseignez le nom complet et le téléphone du destinataire.",
     };
+  }
+  if (recipient.email && !isEmail(recipient.email)) {
+    return { error: "L'adresse e-mail du destinataire est invalide." };
   }
   if (
     (sender.id && sender.id === recipient.id) ||

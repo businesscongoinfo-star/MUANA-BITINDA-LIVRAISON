@@ -1,4 +1,10 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS, searchKey, toPlain } from '../firebase/firestore.helpers.js';
 import {
@@ -32,7 +38,27 @@ type ShipmentLite = {
 
 @Injectable()
 export class AgenciesService {
+  private readonly logger = new Logger('AgenciesService');
+
   constructor(private readonly firestore: FirestoreService) {}
+
+  /**
+   * Lecture des agences avec diagnostic explicite.
+   *
+   * L'écran « Équipe » charge aussi cette liste (menu de rattachement) : sans ce
+   * garde, une erreur Firestore y produisait un 500 sans explication.
+   */
+  private async readAgenciesSafely<T>(): Promise<(T & { id: string })[]> {
+    try {
+      return await readAll<T>(this.firestore.client, COLLECTIONS.agencies);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      this.logger.error(`Lecture des agences impossible : ${detail}`);
+      throw new ServiceUnavailableException(
+        `Lecture des agences impossible : ${detail}`,
+      );
+    }
+  }
 
   private get db() {
     return this.firestore.client;
@@ -120,8 +146,8 @@ export class AgenciesService {
     );
 
     const [agencies, shipments] = await Promise.all([
-      readAll<AgencyDoc>(db, COLLECTIONS.agencies),
-      readAll<ShipmentLite>(db, COLLECTIONS.shipments),
+      this.readAgenciesSafely<AgencyDoc>(),
+      readAll<ShipmentLite>(db, COLLECTIONS.shipments).catch(() => []),
     ]);
 
     let items = agencies;

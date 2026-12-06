@@ -875,14 +875,28 @@ export class ShipmentsService {
         record.destinationCity ?? destination?.city ?? null;
       const senderName = sender?.fullName ?? '—';
 
-      // Le propriétaire déclaré reçoit le reçu ; sans lui, le destinataire.
-      // L'e-mail du propriétaire, saisi au dépôt, est prioritaire sur celui de
-      // la fiche client : il peut désigner une autre personne (mandataire).
+      // Qui reçoit le message automatique, par ordre de priorité :
+      //  1. l'e-mail du **propriétaire** saisi au dépôt (mandataire, société) ;
+      //  2. l'e-mail de l'**expéditeur** (c'est lui qui a déposé le colis et qui
+      //     attend le reçu — cas courant au guichet) ;
+      //  3. l'e-mail du **destinataire** (notification au client final).
       const ownerEmail = record.ownerEmail ?? null;
-      const owner = ownerEmail
+      const senderEmail = record.sender?.email ?? sender?.email ?? null;
+      const contactEmail = ownerEmail ?? senderEmail;
+
+      // Le nom affiché suit l'adresse réellement utilisée.
+      const contactName = ownerEmail
+        ? senderName !== '—'
+          ? senderName
+          : recipient.fullName
+        : senderEmail
+          ? (sender?.fullName ?? senderName)
+          : recipient.fullName;
+
+      const owner = contactEmail
         ? {
-            fullName: senderName !== '—' ? senderName : recipient.fullName,
-            email: ownerEmail,
+            fullName: contactName,
+            email: contactEmail,
             phone: sender?.phone ?? recipient.phone,
           }
         : null;
@@ -1030,8 +1044,13 @@ export class ShipmentsService {
         createdAt: Date;
         originCity: string | null;
         destinationCity: string | null;
-        recipient: { fullName: string; phone: string } | null;
-        sender: { fullName: string } | null;
+        recipient: { fullName: string; phone: string; email?: string | null } | null;
+        sender: {
+          fullName: string;
+          phone?: string;
+          email?: string | null;
+        } | null;
+        ownerEmail?: string | null;
       };
 
       const recipient = shipment.recipient;
@@ -1058,7 +1077,27 @@ export class ShipmentsService {
           recipientPhone: recipient.phone,
           senderName: shipment.sender?.fullName ?? '—',
         },
-        { fullName: recipient.fullName, email: null, phone: recipient.phone },
+        {
+          fullName: recipient.fullName,
+          email: recipient.email ?? null,
+          phone: recipient.phone,
+        },
+        {
+          // Même priorité qu'en production : propriétaire, puis expéditeur.
+          owner: shipment.ownerEmail
+            ? {
+                fullName: shipment.sender?.fullName ?? recipient.fullName,
+                email: shipment.ownerEmail,
+                phone: shipment.sender?.phone ?? recipient.phone,
+              }
+            : shipment.sender?.email
+              ? {
+                  fullName: shipment.sender.fullName,
+                  email: shipment.sender.email,
+                  phone: shipment.sender.phone ?? recipient.phone,
+                }
+              : null,
+        },
       );
     } catch {
       // Jamais bloquant.

@@ -1,7 +1,9 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { Role } from '../common/enums.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
@@ -27,6 +29,32 @@ type AgencyLite = {
   country: string;
 };
 
+/**
+ * Fiche équipe telle qu'elle est **lue** dans Firestore.
+ *
+ * Tous les champs sont facultatifs : selon le chemin qui l'a écrite (amorçage,
+ * garde d'authentification, formulaire d'équipe, import manuel), un document
+ * peut n'en porter qu'une partie. Le type reflète cette réalité plutôt que de
+ * mentir au compilateur, et `normalizeMember()` rétablit la forme complète.
+ */
+type UserRecord = {
+  email?: string | null;
+  fullName?: string | null;
+  phone?: string | null;
+  role?: string | null;
+  agencyId?: string | null;
+  countries?: string[] | null;
+  permissions?: string[] | null;
+  isActive?: boolean | null;
+  uid?: string | null;
+  lastConnectionAt?: Date | null;
+  createdAt?: Date | null;
+  updatedAt?: Date | null;
+  searchKey?: string | null;
+  avatarUrl?: string | null;
+};
+
+/** Fiche normalisée : tous les champs sont présents et du bon type. */
 type UserDoc = {
   email: string;
   fullName: string;
@@ -36,6 +64,7 @@ type UserDoc = {
   countries: string[];
   permissions: string[];
   isActive: boolean;
+  uid?: string | null;
   lastConnectionAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -44,8 +73,17 @@ type UserDoc = {
 
 const ROLE_ORDER: Role[] = [Role.ADMIN, Role.MANAGER, Role.AGENT, Role.COURIER];
 
+/** Liste de chaînes, quel que soit ce que contient le document. */
+function listOfStrings(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger('UsersService');
+
   constructor(private readonly firestore: FirestoreService) {}
 
   private get db() {
@@ -113,19 +151,18 @@ export class UsersService {
   async findAll(query: ListUsersQueryDto) {
     if (isDemoMode()) return this.demoFindAll(query);
 
-    const db = this.db;
     const { page, pageSize } = parsePagination(
       query.page?.toString(),
       query.pageSize?.toString(),
     );
 
-    const [users, agencies] = await Promise.all([
-      readAll<UserDoc>(db, COLLECTIONS.users),
-      readAll<AgencyLite>(db, COLLECTIONS.agencies),
+    const [rawUsers, agencies] = await Promise.all([
+      this.readCollectionSafely<UserRecord>(COLLECTIONS.users, 'équipe'),
+      this.readCollectionSafely<AgencyLite>(COLLECTIONS.agencies, 'agences'),
     ]);
     const agencyMap = new Map(agencies.map((agency) => [agency.id, agency]));
 
-    let items = users;
+    let items = this.sanitize(rawUsers);
 
     if (query.role) items = items.filter((user) => user.role === query.role);
     if (query.agencyId) {
@@ -159,6 +196,26 @@ export class UsersService {
     );
   }
 
+  /**
+   * Lecture de collection « au mieux » : une erreur Firestore (index manquant,
+   * droits insuffisants, document illisible) renvoie un diagnostic lisible au
+   * lieu d'un 500 anonyme. Le journal porte la trace complète.
+   */
+  private async readCollectionSafely<T>(
+    collection: string,
+    label: string,
+  ): Promise<(T & { id: string })[]> {
+    try {
+      return await readAll<T>(this.db, collection);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      this.logger.error(`Lecture de « ${collection} » impossible : ${detail}`);
+      throw new ServiceUnavailableException(
+        `Lecture de la collection « ${collection} » impossible (${label}) : ${detail}`,
+      );
+    }
+  }
+
   async findOne(id: string) {
     if (isDemoMode()) {
       const user = demoUsers().find((u) => u.id === id);
@@ -166,10 +223,147 @@ export class UsersService {
       return this.demoPresent(user, true);
     }
 
-    const user = await readOne<UserDoc>(this.db, COLLECTIONS.users, id);
-    if (!user) throw new NotFoundException(`Membre ${id} introuvable`);
+    const raw = await readOne<UserRecord>(this.db, COLLECTIONS.users, id);
+    if (!raw) throw new NotFoundException(`Membre ${id} introuvable`);
 
-    return this.presentDetail(user);
+    // Une fiche isolée n'a pas d'ambiguïté d'e-mail : on ne la vide jamais.
+    return this.presentDetail(this.normalize(raw, false, raw.id));
+  }
+
+  /**
+   * Fiche de l'utilisateur connecté, créée si elle manque.
+   *
+   * Utilisée par l'écran « Réglages » : plutôt qu'un 404 quand la fiche n'a pas
+   * encore été écrite, on la crée pour ce compte (même règles que le garde
+   * d'authentification : le premier compte réel devient administrateur).
+   */
+  async ensureSelf(identity: {
+    uid: string;
+    email?: string | null;
+    name?: string | null;
+  }) {
+    if (isDemoMode()) {
+      const existing = demoUsers().find(
+        (user) => user.email === identity.email?.trim().toLowerCase(),
+      );
+      if (existing) return this.demoPresent(existing, true);
+      throw new NotFoundException(`Membre ${identity.email} introuvable`);
+    }
+
+    const all = await readAll<UserRecord>(this.db, COLLECTIONS.users);
+    const member = all.find((user) => user.uid === identity.uid);
+
+    if (member) {
+      return this.presentDetail(this.normalize(member, false, member.id));
+    }
+
+    const id = this.firestore.newId();
+    const now = new Date();
+    const isFirstAccount = all.every(
+      (user) => user.uid || (user.email ?? '').endsWith('@muanabitinda.cd'),
+    );
+
+    await this.db
+      .collection(COLLECTIONS.users)
+      .doc(id)
+      .set({
+        email: (identity.email ?? '').trim() || null,
+        fullName: identity.name?.trim() || identity.email?.split('@')[0] || 'Nouveau membre',
+        phone: null,
+        role: isFirstAccount ? Role.ADMIN : Role.AGENT,
+        agencyId: null,
+        countries: [],
+        permissions: [],
+        isActive: true,
+        uid: identity.uid,
+        lastConnectionAt: now,
+        createdAt: now,
+        updatedAt: now,
+        searchKey: `${identity.name ?? ''} ${identity.email ?? ''}`.toLowerCase(),
+      });
+
+    return this.presentDetail(
+      this.normalize(
+        {
+          email: identity.email,
+          fullName: identity.name,
+          role: isFirstAccount ? Role.ADMIN : Role.AGENT,
+          isActive: true,
+          uid: identity.uid,
+          createdAt: now,
+          updatedAt: now,
+        },
+        false,
+        id,
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Normalisation des fiches
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Ramène une liste de documents hétérogènes à des fiches complètes.
+   *
+   * Le premier document qui porte une adresse e-mail la conserve ; les suivants
+   * sont vidés. Sans cela, deux fiches partageraient la même adresse et la
+   * garde d'authentification (`where('email', '==', …)`) rattacherait la session
+   * au hasard — un risque d'attribution de rôle.
+   */
+  private sanitize(raw: (UserRecord & { id: string })[]): (UserDoc & { id: string })[] {
+    const seen = new Set<string>();
+
+    return raw.map((user) => {
+      const email = (user.email ?? '').trim();
+      const key = email.toLowerCase();
+      const duplicate = key.length > 0 && seen.has(key);
+      if (key.length > 0) seen.add(key);
+
+      return this.normalize(user, duplicate, user.id);
+    });
+  }
+
+  /** Complète les champs absents d'une fiche (jamais d'invention de données). */
+  private normalize(
+    user: UserRecord,
+    blankEmail: boolean,
+    id: string,
+  ): UserDoc & { id: string } {
+    const role = this.knownRole(user.role);
+    const email = blankEmail ? '' : (user.email ?? '').trim();
+    const fullName = (user.fullName ?? '').trim() || 'Membre sans nom';
+
+    return {
+      id,
+      email,
+      fullName,
+      phone: user.phone ?? null,
+      role,
+      agencyId: user.agencyId ?? null,
+      countries: listOfStrings(user.countries).map((code) => code.toUpperCase()),
+      permissions: listOfStrings(user.permissions),
+      isActive: user.isActive !== false,
+      uid: user.uid ?? null,
+      lastConnectionAt: user.lastConnectionAt ?? null,
+      createdAt: user.createdAt ?? new Date(0),
+      updatedAt: user.updatedAt ?? user.createdAt ?? new Date(0),
+      searchKey:
+        user.searchKey ?? `${fullName} ${email} ${user.phone ?? ''}`.toLowerCase(),
+    };
+  }
+
+  /** Rôle valide ; une valeur héritée inconnue retombe sur AGENT. */
+  private knownRole(value: unknown): Role {
+    const roles = Object.values(Role) as string[];
+    if (typeof value === 'string' && roles.includes(value)) return value as Role;
+
+    if (value !== undefined && value !== null && value !== '') {
+      this.logger.warn(
+        `Rôle « ${String(value)} » inconnu dans la collection users : traité comme AGENT.`,
+      );
+    }
+    return Role.AGENT;
   }
 
   async update(id: string, dto: UpdateUserDto) {
@@ -266,8 +460,11 @@ export class UsersService {
       );
     }
 
-    const users = await readAll<UserDoc>(this.db, COLLECTIONS.users);
-    return this.buildOverview(users);
+    const users = await this.readCollectionSafely<UserRecord>(
+      COLLECTIONS.users,
+      'équipe',
+    );
+    return this.buildOverview(this.sanitize(users));
   }
 
   private buildOverview(
