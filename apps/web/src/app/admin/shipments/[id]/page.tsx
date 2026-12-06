@@ -12,6 +12,7 @@ import {
   STATUS_FLOW,
   STATUS_LABELS,
 } from "@/lib/api";
+import { readSession } from "@/lib/server-api";
 import { StatusForm } from "./status-form";
 
 export const instant = false;
@@ -24,7 +25,8 @@ export default async function ShipmentDetail({
   const query = await searchParams;
   const justCreated = query.created === "1";
 
-  const shipment = await getShipment(id);
+  const session = await readSession();
+  const shipment = await getShipment(id, session);
   if (!shipment) notFound();
 
   const currentIndex = STATUS_FLOW.indexOf(shipment.status);

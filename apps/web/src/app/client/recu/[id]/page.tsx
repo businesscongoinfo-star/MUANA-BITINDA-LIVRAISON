@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { StatusBadge } from "@/components/status-badge";
 import {
   formatDate,
   formatMoney,
-  getShipment,
+  getPublicReceipt,
   PAYMENT_LABELS,
   PRIORITY_LABELS,
 } from "@/lib/api";
@@ -15,16 +15,25 @@ export const instant = false;
 
 export default async function ReceiptPage({
   params,
+  searchParams,
 }: PageProps<"/client/recu/[id]">) {
   const { id } = await params;
-  const shipment = await getShipment(id);
+  const query = await searchParams;
+  const raw = query.tel;
+  const tel = (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? "";
+
+  // Le reçu porte le prix : il exige le téléphone du client (expéditeur ou
+  // destinataire), exactement comme l'espace client.
+  if (!tel) redirect("/client");
+
+  const shipment = await getPublicReceipt(id, tel);
   if (!shipment) notFound();
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-10">
       <div className="mb-4 flex items-center justify-between print:hidden">
         <Link
-          href={`/client?tel=${encodeURIComponent(shipment.sender.phone)}`}
+          href={`/client?tel=${encodeURIComponent(tel)}`}
           className="text-sm text-muted hover:text-foreground"
         >
           ← Mon espace

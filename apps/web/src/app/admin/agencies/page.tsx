@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { listAgencies, listShipments } from "@/lib/api";
+import { readSession } from "@/lib/server-api";
 import { AgencyForm } from "./agency-form";
 
 export const instant = false;
 
 export default async function AdminAgencies() {
+  const session = await readSession();
   const [agencies, shipments] = await Promise.all([
-    listAgencies(),
-    listShipments({ pageSize: 100 }).catch(() => null),
+    listAgencies({ pageSize: 100 }, session),
+    listShipments({ pageSize: 100 }, session).catch(() => null),
   ]);
 
   const items = shipments?.data ?? [];

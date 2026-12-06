@@ -10,6 +10,7 @@ import {
   STATUS_LABELS,
   type ShipmentStatus,
 } from "@/lib/api";
+import { readSession } from "@/lib/server-api";
 
 export const instant = false;
 
@@ -43,14 +44,18 @@ export default async function AdminShipments({
   let error: string | null = null;
 
   try {
-    result = await listShipments({
-      status,
-      search,
-      agencyId: agency || undefined,
-      destinationCountry: country || undefined,
-      page,
-      pageSize: 15,
-    });
+    const session = await readSession();
+    result = await listShipments(
+      {
+        status,
+        search,
+        agencyId: agency || undefined,
+        destinationCountry: country || undefined,
+        page,
+        pageSize: 15,
+      },
+      session,
+    );
   } catch (cause) {
     error =
       cause instanceof ApiError

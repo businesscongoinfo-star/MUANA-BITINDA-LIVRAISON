@@ -8,6 +8,7 @@ import {
   listShipments,
   type Shipment,
 } from "@/lib/api";
+import { readSession } from "@/lib/server-api";
 
 export const instant = false;
 
@@ -15,13 +16,14 @@ export default async function CustomerDetail({
   params,
 }: PageProps<"/admin/customers/[id]">) {
   const { id } = await params;
-  const customer = await getCustomer(id);
+  const session = await readSession();
+  const customer = await getCustomer(id, session);
   if (!customer) notFound();
 
-  const shipments = await listShipments({
-    customerId: id,
-    pageSize: 50,
-  }).catch(() => null);
+  const shipments = await listShipments(
+    { customerId: id, pageSize: 50 },
+    session,
+  ).catch(() => null);
 
   const sent = (shipments?.data ?? []).filter((s) => s.sender.id === id);
   const received = (shipments?.data ?? []).filter((s) => s.recipient.id === id);

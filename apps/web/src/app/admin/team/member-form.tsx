@@ -10,7 +10,7 @@ import {
   type Role,
 } from "@mb/shared";
 import { CountryMultiSelect } from "@/components/country-select";
-import type { Agency, TeamMember } from "@/lib/api";
+import type { Agency } from "@/lib/api";
 import { submitMember, type FormState } from "./actions";
 
 const initial: FormState = { error: null, ok: null };

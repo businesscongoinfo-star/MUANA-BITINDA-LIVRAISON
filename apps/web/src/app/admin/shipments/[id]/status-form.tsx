@@ -9,6 +9,7 @@ import {
   updateStatus,
   type ShipmentStatus,
 } from "@/lib/api";
+import { currentIdToken } from "@/lib/auth-token";
 
 export function StatusForm({
   id,
@@ -41,11 +42,20 @@ export function StatusForm({
     setError(null);
     setSubmitting(true);
     try {
-      await updateStatus(id, {
-        status: target,
-        location: location.trim() || undefined,
-        note: note.trim() || undefined,
-      });
+      const token = await currentIdToken();
+      if (!token) {
+        setError("Session expirée : reconnectez-vous pour continuer.");
+        return;
+      }
+      await updateStatus(
+        id,
+        {
+          status: target,
+          location: location.trim() || undefined,
+          note: note.trim() || undefined,
+        },
+        { token },
+      );
       setNote("");
       startTransition(() => router.refresh());
     } catch (cause) {

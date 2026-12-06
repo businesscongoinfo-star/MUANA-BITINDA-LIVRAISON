@@ -16,6 +16,7 @@ import {
   listAgencies,
   listShipments,
 } from "@/lib/api";
+import { readSession } from "@/lib/server-api";
 import { MemberEditor } from "./member-editor";
 
 export const instant = false;
@@ -24,12 +25,13 @@ export default async function MemberDetail({
   params,
 }: PageProps<"/admin/team/[id]">) {
   const { id } = await params;
-  const member = await getTeamMember(id);
+  const session = await readSession();
+  const member = await getTeamMember(id, session);
   if (!member) notFound();
 
   const [agencies, assigned] = await Promise.all([
-    listAgencies({ pageSize: 100 }),
-    listShipments({ courierId: id, pageSize: 50 }).catch(() => null),
+    listAgencies({ pageSize: 100 }, session),
+    listShipments({ courierId: id, pageSize: 50 }, session).catch(() => null),
   ]);
 
   const permissions = effectivePermissions(member.role, member.permissions);

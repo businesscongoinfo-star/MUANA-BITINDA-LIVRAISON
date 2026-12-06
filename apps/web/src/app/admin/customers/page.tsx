@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { listCustomers } from "@/lib/api";
+import { readSession } from "@/lib/server-api";
 import { CustomerForm } from "./customer-form";
 
 export const instant = false;
@@ -11,7 +12,8 @@ export default async function AdminCustomers({
   const search = first(params.search) ?? "";
   const type = first(params.type) ?? "";
 
-  const result = await listCustomers({ search, type, pageSize: 100 });
+  const session = await readSession();
+  const result = await listCustomers({ search, type, pageSize: 100 }, session);
 
   return (
     <>

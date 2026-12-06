@@ -1,6 +1,22 @@
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api";
 
+/**
+ * Session courante transportée jusqu'à l'API.
+ *
+ * Le serveur Next.js la fabrique à partir du cookie `mb_session` (voir
+ * `server-api.ts`) ; le navigateur la fournit à partir de Firebase
+ * (`currentIdToken`). Sans session, seules les routes publiques répondent.
+ */
+export type ApiSession = { token: string | null };
+
+const NO_SESSION: ApiSession = { token: null };
+
+/** En-têtes d'authentification (vides quand il n'y a pas de session). */
+function authHeaders(session: ApiSession): Record<string, string> {
+  return session.token ? { authorization: `Bearer ${session.token}` } : {};
+}
+
 export type ShipmentStatus =
   | "PENDING"
   | "CONFIRMED"
@@ -238,35 +254,39 @@ async function parse<T>(response: Response): Promise<T> {
   return body as T;
 }
 
-const json = (body: unknown) => ({
-  headers: { "content-type": "application/json" },
+const json = (body: unknown, session: ApiSession) => ({
+  headers: { "content-type": "application/json", ...authHeaders(session) },
   body: JSON.stringify(body),
 });
 
 export async function getTracking(
   trackingNumber: string,
+  session: ApiSession = NO_SESSION,
 ): Promise<PublicTracking | null> {
   const response = await fetch(
     `${API_URL}/shipments/track/${encodeURIComponent(trackingNumber)}`,
-    { cache: "no-store" },
+    { cache: "no-store", headers: authHeaders(session) },
   );
 
   if (response.status === 404) return null;
   return parse<PublicTracking>(response);
 }
 
-export async function listShipments(params: {
-  status?: string;
-  priority?: string;
-  destinationCountry?: string;
-  originCountry?: string;
-  search?: string;
-  customerId?: string;
-  courierId?: string;
-  agencyId?: string;
-  page?: number;
-  pageSize?: number;
-}): Promise<Paginated<Shipment>> {
+export async function listShipments(
+  params: {
+    status?: string;
+    priority?: string;
+    destinationCountry?: string;
+    originCountry?: string;
+    search?: string;
+    customerId?: string;
+    courierId?: string;
+    agencyId?: string;
+    page?: number;
+    pageSize?: number;
+  },
+  session: ApiSession = NO_SESSION,
+): Promise<Paginated<Shipment>> {
   const query = new URLSearchParams();
   if (params.status) query.set("status", params.status);
   if (params.priority) query.set("priority", params.priority);
@@ -283,22 +303,30 @@ export async function listShipments(params: {
 
   const response = await fetch(`${API_URL}/shipments?${query}`, {
     cache: "no-store",
+    headers: authHeaders(session),
   });
   return parse<Paginated<Shipment>>(response);
 }
 
-export async function getShipment(id: string): Promise<Shipment | null> {
+export async function getShipment(
+  id: string,
+  session: ApiSession = NO_SESSION,
+): Promise<Shipment | null> {
   const response = await fetch(`${API_URL}/shipments/${id}`, {
     cache: "no-store",
+    headers: authHeaders(session),
   });
   if (response.status === 404) return null;
   return parse<Shipment>(response);
 }
 
-export async function createShipment(input: Record<string, unknown>) {
+export async function createShipment(
+  input: Record<string, unknown>,
+  session: ApiSession = NO_SESSION,
+) {
   const response = await fetch(`${API_URL}/shipments`, {
     method: "POST",
-    ...json(input),
+    ...json(input, session),
   });
   return parse<Shipment>(response);
 }
@@ -306,34 +334,44 @@ export async function createShipment(input: Record<string, unknown>) {
 export async function updateStatus(
   id: string,
   body: { status: ShipmentStatus; location?: string; note?: string },
+  session: ApiSession = NO_SESSION,
 ) {
   const response = await fetch(`${API_URL}/shipments/${id}/status`, {
     method: "PATCH",
-    ...json(body),
+    ...json(body, session),
   });
   return parse<Shipment>(response);
 }
 
-export async function getStats(): Promise<Stats> {
+export async function getStats(
+  session: ApiSession = NO_SESSION,
+): Promise<Stats> {
   const response = await fetch(`${API_URL}/shipments/stats`, {
     cache: "no-store",
+    headers: authHeaders(session),
   });
   return parse<Stats>(response);
 }
 
-export async function listCouriers(): Promise<Courier[]> {
+export async function listCouriers(
+  session: ApiSession = NO_SESSION,
+): Promise<Courier[]> {
   const response = await fetch(`${API_URL}/shipments/couriers`, {
     cache: "no-store",
+    headers: authHeaders(session),
   });
   return parse<Courier[]>(response);
 }
 
-export async function listCustomers(params: {
-  search?: string;
-  type?: string;
-  page?: number;
-  pageSize?: number;
-} = {}): Promise<Paginated<Customer>> {
+export async function listCustomers(
+  params: {
+    search?: string;
+    type?: string;
+    page?: number;
+    pageSize?: number;
+  } = {},
+  session: ApiSession = NO_SESSION,
+): Promise<Paginated<Customer>> {
   const query = new URLSearchParams();
   if (params.search) query.set("search", params.search);
   if (params.type) query.set("type", params.type);
@@ -342,22 +380,30 @@ export async function listCustomers(params: {
 
   const response = await fetch(`${API_URL}/customers?${query}`, {
     cache: "no-store",
+    headers: authHeaders(session),
   });
   return parse<Paginated<Customer>>(response);
 }
 
-export async function getCustomer(id: string): Promise<Customer | null> {
+export async function getCustomer(
+  id: string,
+  session: ApiSession = NO_SESSION,
+): Promise<Customer | null> {
   const response = await fetch(`${API_URL}/customers/${id}`, {
     cache: "no-store",
+    headers: authHeaders(session),
   });
   if (response.status === 404) return null;
   return parse<Customer>(response);
 }
 
-export async function createCustomer(input: Record<string, unknown>) {
+export async function createCustomer(
+  input: Record<string, unknown>,
+  session: ApiSession = NO_SESSION,
+) {
   const response = await fetch(`${API_URL}/customers`, {
     method: "POST",
-    ...json(input),
+    ...json(input, session),
   });
   return parse<Customer>(response);
 }
@@ -365,8 +411,9 @@ export async function createCustomer(input: Record<string, unknown>) {
 /** Retrouve un client par son numéro de téléphone (espace client). */
 export async function findCustomerByPhone(
   phone: string,
+  session: ApiSession = NO_SESSION,
 ): Promise<Customer | null> {
-  const result = await listCustomers({ search: phone, pageSize: 50 });
+  const result = await listCustomers({ pageSize: 100 }, session);
   const digits = phone.replace(/\D/g, "").slice(-9);
   const match = result.data.find(
     (customer) =>
@@ -378,6 +425,7 @@ export async function findCustomerByPhone(
 
 export async function listAgencies(
   params: { city?: string; country?: string; pageSize?: number } = {},
+  session: ApiSession = NO_SESSION,
 ): Promise<Paginated<Agency>> {
   const query = new URLSearchParams();
   if (params.city) query.set("city", params.city);
@@ -386,14 +434,18 @@ export async function listAgencies(
 
   const response = await fetch(`${API_URL}/agencies?${query}`, {
     cache: "no-store",
+    headers: authHeaders(session),
   });
   return parse<Paginated<Agency>>(response);
 }
 
-export async function createAgency(input: Record<string, unknown>) {
+export async function createAgency(
+  input: Record<string, unknown>,
+  session: ApiSession = NO_SESSION,
+) {
   const response = await fetch(`${API_URL}/agencies`, {
     method: "POST",
-    ...json(input),
+    ...json(input, session),
   });
   return parse<Agency>(response);
 }
@@ -402,12 +454,15 @@ export async function createAgency(input: Record<string, unknown>) {
 // Équipe
 // ---------------------------------------------------------------------------
 
-export async function listTeam(params: {
-  search?: string;
-  role?: string;
-  country?: string;
-  agencyId?: string;
-} = {}): Promise<Paginated<TeamMember>> {
+export async function listTeam(
+  params: {
+    search?: string;
+    role?: string;
+    country?: string;
+    agencyId?: string;
+  } = {},
+  session: ApiSession = NO_SESSION,
+): Promise<Paginated<TeamMember>> {
   const query = new URLSearchParams();
   if (params.search) query.set("search", params.search);
   if (params.role) query.set("role", params.role);
@@ -417,29 +472,40 @@ export async function listTeam(params: {
 
   const response = await fetch(`${API_URL}/users?${query}`, {
     cache: "no-store",
+    headers: authHeaders(session),
   });
   return parse<Paginated<TeamMember>>(response);
 }
 
-export async function getTeamMember(id: string): Promise<TeamMember | null> {
+export async function getTeamMember(
+  id: string,
+  session: ApiSession = NO_SESSION,
+): Promise<TeamMember | null> {
   const response = await fetch(`${API_URL}/users/${id}`, {
     cache: "no-store",
+    headers: authHeaders(session),
   });
   if (response.status === 404) return null;
   return parse<TeamMember>(response);
 }
 
-export async function getTeamOverview(): Promise<TeamOverview> {
+export async function getTeamOverview(
+  session: ApiSession = NO_SESSION,
+): Promise<TeamOverview> {
   const response = await fetch(`${API_URL}/users/overview`, {
     cache: "no-store",
+    headers: authHeaders(session),
   });
   return parse<TeamOverview>(response);
 }
 
-export async function createTeamMember(input: Record<string, unknown>) {
+export async function createTeamMember(
+  input: Record<string, unknown>,
+  session: ApiSession = NO_SESSION,
+) {
   const response = await fetch(`${API_URL}/users`, {
     method: "POST",
-    ...json(input),
+    ...json(input, session),
   });
   return parse<TeamMember>(response);
 }
@@ -447,12 +513,100 @@ export async function createTeamMember(input: Record<string, unknown>) {
 export async function updateTeamMember(
   id: string,
   input: Record<string, unknown>,
+  session: ApiSession = NO_SESSION,
 ) {
   const response = await fetch(`${API_URL}/users/${id}`, {
     method: "PATCH",
-    ...json(input),
+    ...json(input, session),
   });
   return parse<TeamMember>(response);
+}
+
+// ---------------------------------------------------------------------------
+// Espace public (aucune session) et profil du compte connecté
+// ---------------------------------------------------------------------------
+
+export type PublicStats = {
+  total: number;
+  active: number;
+  delivered: number;
+  customers: number;
+  agencies: number;
+};
+
+export type PublicAgency = Pick<
+  Agency,
+  "id" | "code" | "name" | "city" | "country" | "address" | "phone" | "isActive"
+>;
+
+export type PublicClient = {
+  customer: Pick<Customer, "id" | "fullName" | "phone" | "city" | "type"> | null;
+  shipments: Shipment[];
+};
+
+export type Profile = {
+  uid: string;
+  email: string | null;
+  fullName: string | null;
+  role: UserRole;
+  countries: string[];
+  permissions: string[];
+  effectivePermissions: string[];
+  isActive: boolean;
+  memberId: string | null;
+  availablePermissions: string[];
+};
+
+/** Chiffres publics de la page d'accueil. */
+export async function getPublicStats(): Promise<PublicStats> {
+  const response = await fetch(`${API_URL}/public/stats`, { cache: "no-store" });
+  return parse<PublicStats>(response);
+}
+
+/** Réseau d'agences affiché sur le site vitrine. */
+export async function getPublicAgencies(
+  pageSize = 8,
+): Promise<{ data: PublicAgency[]; meta: Paginated<Agency>["meta"] }> {
+  const response = await fetch(
+    `${API_URL}/public/agencies?pageSize=${pageSize}`,
+    { cache: "no-store" },
+  );
+  return parse<{ data: PublicAgency[]; meta: Paginated<Agency>["meta"] }>(
+    response,
+  );
+}
+
+/** Espace client public : le téléphone laissé au dépôt fait office de clé. */
+export async function getPublicClient(phone: string): Promise<PublicClient> {
+  const response = await fetch(
+    `${API_URL}/public/client?phone=${encodeURIComponent(phone)}`,
+    { cache: "no-store" },
+  );
+  return parse<PublicClient>(response);
+}
+
+/** Reçu d'une expédition, contrôlé par le téléphone du client. */
+export async function getPublicReceipt(
+  id: string,
+  phone: string,
+): Promise<Shipment | null> {
+  const response = await fetch(
+    `${API_URL}/public/receipt/${encodeURIComponent(id)}?phone=${encodeURIComponent(phone)}`,
+    { cache: "no-store" },
+  );
+  if (response.status === 404) return null;
+  return parse<Shipment>(response);
+}
+
+/** Profil du compte connecté (rôle, permissions) — session obligatoire. */
+export async function getProfile(
+  session: ApiSession = NO_SESSION,
+): Promise<Profile> {
+  const response = await fetch(`${API_URL}/auth/me`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<Profile>(response);
 }
 
 export function formatRelative(value: string | null): string {

@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { AccountMenu } from "./account-menu";
 import { MobileNav } from "./mobile-nav";
 import { Logo, LogoLockup } from "./logo";
 import { IconArrowRight, IconPhone } from "./icons";
+import { getStats } from "@/lib/api";
+import { readSession } from "@/lib/server-api";
 
 export type Section = "suivi" | "client" | "admin";
 
@@ -60,6 +63,7 @@ export function SiteHeader({ active }: { active?: Section }) {
             Suivre un colis
             <IconArrowRight className="size-4" />
           </Link>
+          <AccountMenu />
           <MobileNav items={NAV} active={active} />
         </div>
       </div>
@@ -67,6 +71,11 @@ export function SiteHeader({ active }: { active?: Section }) {
   );
 }
 
+/**
+ * Bandeau d'information, affiché uniquement quand la base Firebase n'est pas
+ * encore branchée côté API (réponse `demo: true`). Il disparaît dès que
+ * `FIREBASE_SERVICE_ACCOUNT` est renseignée sur Vercel.
+ */
 export function DemoBanner({ scope }: { scope?: string }) {
   return (
     <div className="border-b border-amber-200 bg-amber-50">
@@ -80,6 +89,23 @@ export function DemoBanner({ scope }: { scope?: string }) {
       </div>
     </div>
   );
+}
+
+/**
+ * Variante pour les pages protégées : interroge l'API pour savoir si elle sert
+ * encore le jeu de démonstration, et n'affiche le bandeau que dans ce cas.
+ */
+export async function DemoBannerGate({ scope }: { scope?: string }) {
+  let demo = false;
+  try {
+    const session = await readSession();
+    const stats = await getStats(session);
+    demo = Boolean(stats.demo);
+  } catch {
+    demo = false;
+  }
+
+  return demo ? <DemoBanner scope={scope} /> : null;
 }
 
 export function SiteFooter() {

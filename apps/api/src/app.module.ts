@@ -3,10 +3,12 @@ import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { FirebaseModule } from './firebase/firebase.module.js';
+import { AuthModule } from './auth/auth.module.js';
 import { AgenciesModule } from './agencies/agencies.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { ShipmentsModule } from './shipments/shipments.module.js';
 import { UsersModule } from './users/users.module.js';
+import { PublicModule } from './public/public.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -21,10 +23,12 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       serviceId: 'api',
     }),
     FirebaseModule,
+    AuthModule,
     AgenciesModule,
     CustomersModule,
     ShipmentsModule,
     UsersModule,
+    PublicModule,
   ],
   controllers: [AppController],
   providers: [AppService],

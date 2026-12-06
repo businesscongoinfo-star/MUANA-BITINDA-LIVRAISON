@@ -13,6 +13,7 @@ import {
   type ShipmentStatus,
   type Stats,
 } from "@/lib/api";
+import { readSession } from "@/lib/server-api";
 
 export const instant = false;
 
@@ -32,10 +33,11 @@ export default async function AdminDashboard() {
   let error: string | null = null;
 
   try {
+    const session = await readSession();
     [stats, recent, team] = await Promise.all([
-      getStats(),
-      listShipments({ pageSize: 8 }),
-      getTeamOverview().catch(() => null),
+      getStats(session),
+      listShipments({ pageSize: 8 }, session),
+      getTeamOverview(session).catch(() => null),
     ]);
   } catch (cause) {
     error =

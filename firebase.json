@@ -1,0 +1,13 @@
+{
+  "projects": {
+    "default": "muana-bitinda-livraison"
+  },
+  "auth": {
+    "providers": {
+      "emailPassword": true
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

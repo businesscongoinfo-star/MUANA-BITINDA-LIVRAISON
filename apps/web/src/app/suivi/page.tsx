@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { StatusBadge } from "@/components/status-badge";
-import { DemoBanner, SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import {
   ApiError,
   formatDate,
@@ -40,7 +40,6 @@ export default async function TrackingPage({
   return (
     <>
       <SiteHeader active="suivi" />
-      {shipment?.demo && <DemoBanner />}
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
         <Link

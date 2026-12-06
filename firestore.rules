@@ -1,0 +1,36 @@
+rules_version = '2';
+
+// Règles Firestore — Muana Bitinda Livraison
+//
+// Principe : **l'API NestJS est le seul écrivain** (elle utilise le SDK Admin,
+// qui contourne ces règles). Le navigateur n'accède donc à Firestore par
+// aucune requête directe : tout passe par `https://…/api`, qui vérifie le jeton
+// Firebase et les permissions métier.
+//
+// Ces règles sont donc volontairement fermées : elles empêchent un client web
+// (même authentifié) de lire ou d'écrire la base directement. C'est une
+// protection en profondeur, pas l'unique barrière.
+//
+// Pour ouvrir plus tard un accès direct en lecture (par exemple une page
+// publique de suivi temps réel), n'ouvrir que les collections concernées et
+// uniquement les champs publics.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Tout est refusé par défaut : seules les règles explicites ci-dessous
+    // autorisent quelque chose.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Le staff peut lire son propre profil (rôle, permissions) depuis le
+    // navigateur, sans passer par l'API. Aucune écriture : le profil est géré
+    // par l'API (provisionnement, rôle, désactivation).
+    match /users/{memberId} {
+      allow get: if request.auth != null
+                 && resource.data.uid == request.auth.uid;
+      allow list, create, update, delete: if false;
+    }
+  }
+}
