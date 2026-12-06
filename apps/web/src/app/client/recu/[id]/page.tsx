@@ -31,14 +31,22 @@ export default async function ReceiptPage({
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-10">
-      <div className="mb-4 flex items-center justify-between print:hidden">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
         <Link
           href={`/client?tel=${encodeURIComponent(tel)}`}
           className="text-sm text-muted hover:text-foreground"
         >
           ← Mon espace
         </Link>
-        <PrintButton />
+        <div className="flex items-center gap-2">
+          <a
+            href={`/client/recu/${shipment.id}/pdf?tel=${encodeURIComponent(tel)}`}
+            className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold transition-colors hover:border-brand hover:text-brand-dark"
+          >
+            Télécharger le PDF
+          </a>
+          <PrintButton />
+        </div>
       </div>
 
       <article className="rounded-2xl border border-line bg-surface p-8 print:border-0 print:p-0">

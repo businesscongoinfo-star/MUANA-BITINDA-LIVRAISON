@@ -5,8 +5,11 @@ import {
   NotFoundException,
   Param,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ShipmentsService } from '../shipments/shipments.service.js';
+import { buildReceiptPdf } from '../notifications/receipt-pdf.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { AgenciesService } from '../agencies/agencies.service.js';
 
@@ -150,5 +153,63 @@ export class PublicController {
     }
 
     return shipment;
+  }
+
+  /**
+   * Même reçu, en PDF : c'est ce que le navigateur imprime ou télécharge.
+   *
+   *   GET /api/public/receipt/:id/pdf?phone=+242060000001
+   *
+   * Protection identique à la version JSON : le numéro du client (expéditeur
+   * ou destinataire) doit correspondre, sur les 9 derniers chiffres.
+   */
+  @Get('receipt/:id/pdf')
+  async receiptPdf(
+    @Param('id') id: string,
+    @Query('phone') phone: string | undefined,
+    @Res() response: Response,
+  ) {
+    const digits = (phone ?? '').replace(/\D/g, '').slice(-9);
+    if (digits.length < 9) {
+      throw new BadRequestException('Numéro de téléphone requis.');
+    }
+
+    const shipment = await this.shipments.findOne(id);
+    const owned =
+      shipment.sender?.phone?.replace(/\D/g, '').endsWith(digits) ||
+      shipment.recipient?.phone?.replace(/\D/g, '').endsWith(digits);
+
+    if (!owned) {
+      throw new NotFoundException('Reçu introuvable pour ce numéro.');
+    }
+
+    const pdf = buildReceiptPdf({
+      trackingNumber: shipment.trackingNumber,
+      createdAt: new Date(shipment.createdAt),
+      // Statut brut : `buildReceiptPdf` applique son propre libellé.
+      status: shipment.status,
+      description: shipment.description,
+      quantity: shipment.quantity,
+      weightKg: shipment.weightKg,
+      price: shipment.price,
+      currency: shipment.currency,
+      paymentStatus: shipment.paymentStatus,
+      senderName: shipment.sender?.fullName ?? '—',
+      senderPhone: shipment.sender?.phone ?? '—',
+      recipientName: shipment.recipient?.fullName ?? '—',
+      recipientPhone: shipment.recipient?.phone ?? '—',
+      originCity: shipment.originCity,
+      destinationCity: shipment.destinationCity,
+      expectedAt: shipment.expectedAt ? new Date(shipment.expectedAt) : null,
+    });
+
+    response.set({
+      'content-type': 'application/pdf',
+      // `inline` : l'impression part directement depuis le navigateur.
+      'content-disposition': `inline; filename="${shipment.trackingNumber}-recu.pdf"`,
+      'content-length': String(pdf.length),
+      'cache-control': 'private, no-store',
+    });
+    response.end(pdf);
   }
 }

@@ -7,7 +7,11 @@ import {
 import { FieldValue } from 'firebase-admin/firestore';
 import { ShipmentStatus, TERMINAL_STATUSES } from '../common/enums.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
-import { COLLECTIONS, searchKey, toPlain } from '../firebase/firestore.helpers.js';
+import {
+  COLLECTIONS,
+  searchKey,
+  toPlain,
+} from '../firebase/firestore.helpers.js';
 import {
   matchesSearch,
   newId,
@@ -33,6 +37,26 @@ import {
   UpdateShipmentDto,
   UpdateShipmentStatusDto,
 } from './shipment.dto.js';
+
+/** Copie immuable des coordonnées d'une partie, stockée sur le colis. */
+function contactCopy(customer: CustomerLite & { id: string }) {
+  return {
+    fullName: customer.fullName,
+    phone: customer.phone,
+    email: customer.email ?? null,
+    address: customer.address ?? null,
+    city: customer.city ?? null,
+  };
+}
+
+/** Retire les champs indéfinis d'une saisie (pour ne pas écraser par `undefined`). */
+function stripEmpty<T extends Record<string, unknown>>(value: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      ([, item]) => item !== undefined && item !== '',
+    ),
+  ) as Partial<T>;
+}
 
 /**
  * Liste d'événements d'une expédition, toujours sous forme de tableau triable.
@@ -98,6 +122,11 @@ type ShipmentDoc = {
   /** Copie des coordonnées du client (voir `ContactCopy`). */
   sender?: ContactCopy | null;
   recipient?: ContactCopy | null;
+  /**
+   * Propriétaire du colis à notifier (e-mail du reçu). `null` : le
+   * destinataire fait foi.
+   */
+  ownerEmail?: string | null;
   /** Date du dernier message client envoyé (e-mail ou SMS). */
   clientNotifiedAt?: Date | null;
 };
@@ -112,10 +141,15 @@ type AgencyLite = {
 
 type CustomerLite = {
   id: string;
+  type?: string;
   fullName: string;
   phone: string;
   city: string | null;
+  address?: string | null;
   email?: string | null;
+  isActive?: boolean;
+  createdAt?: Date;
+  updatedAt?: Date;
 };
 
 /** Coordonnées recopiées sur le colis au moment du dépôt. */
@@ -123,6 +157,7 @@ type ContactCopy = {
   fullName?: string;
   phone?: string;
   email?: string | null;
+  address?: string | null;
   city?: string | null;
 };
 
@@ -159,12 +194,35 @@ export class ShipmentsService {
       readAll<CustomerLite>(db, COLLECTIONS.customers),
     ]);
 
-    const customerIds = new Set(customers.map((c) => c.id));
-    if (!customerIds.has(dto.senderId)) {
-      throw new NotFoundException(`Client expéditeur ${dto.senderId} introuvable`);
-    }
-    if (!customerIds.has(dto.recipientId)) {
-      throw new NotFoundException(`Client destinataire ${dto.recipientId} introuvable`);
+    // Expéditeur et destinataire : fiche existante, ou client créé au vol à
+    // partir des coordonnées saisies au dépôt. Une fiche existante n'est
+    // complétée que si le champ était vide (jamais écrasée silencieusement).
+    const sender = await this.resolveParty(
+      dto.senderId,
+      dto.sender,
+      customers,
+      'expéditeur',
+    );
+    const recipient = await this.resolveParty(
+      dto.recipientId,
+      dto.recipient,
+      customers,
+      'destinataire',
+    );
+
+    // Deux fiches distinctes peuvent porter le même numéro (doublon créé au
+    // guichet) : on compare aussi les téléphones pour ne pas enregistrer un
+    // colis où l'expéditeur est son propre destinataire.
+    const senderDigits = (sender.phone ?? '').replace(/\D/g, '').slice(-9);
+    const recipientDigits = (recipient.phone ?? '').replace(/\D/g, '').slice(-9);
+
+    if (
+      sender.id === recipient.id ||
+      (senderDigits.length === 9 && senderDigits === recipientDigits)
+    ) {
+      throw new BadRequestException(
+        'L’expéditeur et le destinataire doivent être deux personnes différentes.',
+      );
     }
     this.assertAgencies(agencies, dto.originAgencyId, dto.destinationAgencyId);
     if (dto.courierId && !users.some((u) => u.id === dto.courierId)) {
@@ -179,7 +237,11 @@ export class ShipmentsService {
       trackingNumber,
       status: ShipmentStatus.PENDING,
       priority: dto.priority ?? 'STANDARD',
-      originCountry: (dto.originCountry ?? origin?.country ?? 'CG').toUpperCase(),
+      originCountry: (
+        dto.originCountry ??
+        origin?.country ??
+        'CG'
+      ).toUpperCase(),
       destinationCountry: (
         dto.destinationCountry ??
         destination?.country ??
@@ -199,10 +261,16 @@ export class ShipmentsService {
       paymentStatus: dto.paymentStatus ?? 'UNPAID',
       paymentMethod: dto.paymentMethod ?? null,
       notes: dto.notes ?? null,
-      senderId: dto.senderId,
-      recipientId: dto.recipientId,
+      senderId: sender.id,
+      recipientId: recipient.id,
       originAgencyId: dto.originAgencyId ?? null,
       destinationAgencyId: dto.destinationAgencyId ?? null,
+      // Copie figée des contacts au moment de l'enregistrement : le colis
+      // conserve l'e-mail et le téléphone utilisés pour les notifications et
+      // le reçu, même si la fiche client change ensuite.
+      sender: contactCopy(sender),
+      recipient: contactCopy(recipient),
+      ownerEmail: dto.ownerEmail ?? null,
       courierId: dto.courierId ?? null,
       expectedAt: dto.expectedAt ? new Date(dto.expectedAt) : null,
       deliveredAt: null,
@@ -219,20 +287,6 @@ export class ShipmentsService {
           createdById: null,
         },
       ],
-      // Coordonnées du moment : les notifications peuvent être renvoyées
-      // plus tard avec la bonne adresse même si la fiche client change.
-      sender: {
-        fullName: customers.find((c) => c.id === dto.senderId)?.fullName ?? '',
-        phone: customers.find((c) => c.id === dto.senderId)?.phone ?? '',
-        email: customers.find((c) => c.id === dto.senderId)?.email ?? null,
-        city: customers.find((c) => c.id === dto.senderId)?.city ?? null,
-      },
-      recipient: {
-        fullName: customers.find((c) => c.id === dto.recipientId)?.fullName ?? '',
-        phone: customers.find((c) => c.id === dto.recipientId)?.phone ?? '',
-        email: customers.find((c) => c.id === dto.recipientId)?.email ?? null,
-        city: customers.find((c) => c.id === dto.recipientId)?.city ?? null,
-      },
       searchKey: searchKey(trackingNumber),
     };
 
@@ -276,7 +330,8 @@ export class ShipmentsService {
     let items = shipments;
 
     if (query.status) items = items.filter((s) => s.status === query.status);
-    if (query.priority) items = items.filter((s) => s.priority === query.priority);
+    if (query.priority)
+      items = items.filter((s) => s.priority === query.priority);
     if (query.destinationCountry) {
       const code = query.destinationCountry.toUpperCase();
       items = items.filter((s) => s.destinationCountry === code);
@@ -285,16 +340,19 @@ export class ShipmentsService {
       const code = query.originCountry.toUpperCase();
       items = items.filter((s) => s.originCountry === code);
     }
-    if (query.senderId) items = items.filter((s) => s.senderId === query.senderId);
+    if (query.senderId)
+      items = items.filter((s) => s.senderId === query.senderId);
     if (query.recipientId) {
       items = items.filter((s) => s.recipientId === query.recipientId);
     }
     if (query.customerId) {
       items = items.filter(
-        (s) => s.senderId === query.customerId || s.recipientId === query.customerId,
+        (s) =>
+          s.senderId === query.customerId || s.recipientId === query.customerId,
       );
     }
-    if (query.courierId) items = items.filter((s) => s.courierId === query.courierId);
+    if (query.courierId)
+      items = items.filter((s) => s.courierId === query.courierId);
     if (query.agencyId) {
       items = items.filter(
         (s) =>
@@ -307,7 +365,9 @@ export class ShipmentsService {
       items = items.filter(
         (s) =>
           matchesSearch(s, needle) ||
-          (customerMap.get(s.senderId)?.fullName ?? '').toLowerCase().includes(needle) ||
+          (customerMap.get(s.senderId)?.fullName ?? '')
+            .toLowerCase()
+            .includes(needle) ||
           (customerMap.get(s.recipientId)?.fullName ?? '')
             .toLowerCase()
             .includes(needle),
@@ -346,7 +406,11 @@ export class ShipmentsService {
       return presentShipmentDetail(demo);
     }
 
-    const shipment = await readOne<ShipmentDoc>(this.db, COLLECTIONS.shipments, id);
+    const shipment = await readOne<ShipmentDoc>(
+      this.db,
+      COLLECTIONS.shipments,
+      id,
+    );
     if (!shipment) {
       throw new NotFoundException(`Expédition ${id} introuvable`);
     }
@@ -364,7 +428,9 @@ export class ShipmentsService {
     const shipment = shipments.find((s) => s.trackingNumber === needle);
 
     if (!shipment) {
-      throw new NotFoundException(`Aucune expédition avec le numéro ${trackingNumber}`);
+      throw new NotFoundException(
+        `Aucune expédition avec le numéro ${trackingNumber}`,
+      );
     }
 
     const [customers, agencies] = await Promise.all([
@@ -373,7 +439,9 @@ export class ShipmentsService {
     ]);
     const recipient = customers.find((c) => c.id === shipment.recipientId);
     const origin = agencies.find((a) => a.id === shipment.originAgencyId);
-    const destination = agencies.find((a) => a.id === shipment.destinationAgencyId);
+    const destination = agencies.find(
+      (a) => a.id === shipment.destinationAgencyId,
+    );
 
     return {
       trackingNumber: shipment.trackingNumber,
@@ -395,7 +463,10 @@ export class ShipmentsService {
         ? { fullName: recipient.fullName, city: recipient.city }
         : null,
       events: [...eventList(shipment.events)]
-        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+        .sort(
+          (a, b) =>
+            new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+        )
         .map((event) => ({
           status: event.status,
           location: event.location,
@@ -416,8 +487,13 @@ export class ShipmentsService {
     this.assertAgencies(agencies, dto.originAgencyId, dto.destinationAgencyId);
 
     if (dto.courierId) {
-      const courier = await readOne<UserLite>(db, COLLECTIONS.users, dto.courierId);
-      if (!courier) throw new NotFoundException(`Livreur ${dto.courierId} introuvable`);
+      const courier = await readOne<UserLite>(
+        db,
+        COLLECTIONS.users,
+        dto.courierId,
+      );
+      if (!courier)
+        throw new NotFoundException(`Livreur ${dto.courierId} introuvable`);
     }
 
     const patch: Record<string, unknown> = {
@@ -425,7 +501,8 @@ export class ShipmentsService {
       expectedAt: dto.expectedAt ? new Date(dto.expectedAt) : undefined,
       updatedAt: new Date(),
     };
-    if (dto.originCountry) patch.originCountry = dto.originCountry.toUpperCase();
+    if (dto.originCountry)
+      patch.originCountry = dto.originCountry.toUpperCase();
     if (dto.destinationCountry) {
       patch.destinationCountry = dto.destinationCountry.toUpperCase();
     }
@@ -448,7 +525,9 @@ export class ShipmentsService {
     if (!shipment) throw new NotFoundException(`Expédition ${id} introuvable`);
 
     if (shipment.status === dto.status) {
-      throw new ConflictException(`L'expédition est déjà au statut ${dto.status}`);
+      throw new ConflictException(
+        `L'expédition est déjà au statut ${dto.status}`,
+      );
     }
 
     const allowed = ALLOWED_TRANSITIONS[shipment.status];
@@ -460,9 +539,15 @@ export class ShipmentsService {
     }
 
     if (dto.createdById) {
-      const user = await readOne<UserLite>(db, COLLECTIONS.users, dto.createdById);
+      const user = await readOne<UserLite>(
+        db,
+        COLLECTIONS.users,
+        dto.createdById,
+      );
       if (!user) {
-        throw new NotFoundException(`Utilisateur ${dto.createdById} introuvable`);
+        throw new NotFoundException(
+          `Utilisateur ${dto.createdById} introuvable`,
+        );
       }
     }
 
@@ -508,7 +593,9 @@ export class ShipmentsService {
       ]),
     ) as Record<ShipmentStatus, number>;
 
-    const active = shipments.filter((s) => !TERMINAL_STATUSES.has(s.status)).length;
+    const active = shipments.filter(
+      (s) => !TERMINAL_STATUSES.has(s.status),
+    ).length;
     const revenue = shipments
       .filter((s) => s.status !== ShipmentStatus.CANCELLED)
       .reduce((sum, s) => sum + (s.price ?? 0), 0);
@@ -568,6 +655,8 @@ export class ShipmentsService {
             id: found.id,
             fullName: found.fullName,
             phone: found.phone,
+            email: found.email ?? null,
+            address: found.address ?? null,
             city: found.city,
           }
         : null;
@@ -617,7 +706,10 @@ export class ShipmentsService {
     return {
       ...view,
       events: [...eventList(shipment.events)]
-        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+        .sort(
+          (a, b) =>
+            new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+        )
         .map((event) => ({
           ...event,
           createdBy: event.createdById
@@ -653,6 +745,111 @@ export class ShipmentsService {
   }
 
   /**
+   * Trouve le client d'une partie, ou le crée à partir des coordonnées saisies.
+   *
+   * Règles :
+   *  - `id` fourni → fiche existante (erreur 404 si absente) ;
+   *  - `party.phone` fourni → fiche existante avec ce numéro, sinon création ;
+   *  - fiche existante trouvée : les champs vides sont complétés (e-mail,
+   *    adresse, ville), les valeurs déjà renseignées ne sont pas modifiées.
+   */
+  private async resolveParty(
+    id: string | undefined,
+    party:
+      | {
+          fullName?: string;
+          phone?: string;
+          email?: string;
+          address?: string;
+          city?: string;
+        }
+      | undefined,
+    customers: (CustomerLite & { id: string })[],
+    label: 'expéditeur' | 'destinataire',
+  ): Promise<CustomerLite & { id: string }> {
+    if (id) {
+      const found = customers.find((customer) => customer.id === id);
+      if (!found) {
+        throw new NotFoundException(`Client ${label} ${id} introuvable`);
+      }
+      if (party) await this.completeCustomer(found, party);
+      return party ? { ...found, ...stripEmpty(party) } : found;
+    }
+
+    if (!party?.phone || !party.fullName) {
+      throw new BadRequestException(
+        `Renseignez le nom et le téléphone du ${label}.`,
+      );
+    }
+
+    const digits = party.phone.replace(/\D/g, '').slice(-9);
+    const existing = customers.find(
+      (customer) =>
+        customer.isActive !== false &&
+        digits.length >= 9 &&
+        (customer.phone ?? '').replace(/\D/g, '').endsWith(digits),
+    );
+
+    if (existing) {
+      await this.completeCustomer(existing, party);
+      return { ...existing, ...stripEmpty(party) };
+    }
+
+    // Nouveau client : mêmes règles que l'écran Clients (téléphone unique).
+    const now = new Date();
+    const document: CustomerLite & { id: string } = {
+      id: this.firestore.newId(),
+      type: 'INDIVIDUAL',
+      fullName: party.fullName,
+      phone: party.phone,
+      email: party.email ?? null,
+      address: party.address ?? null,
+      city: party.city ?? null,
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    } as CustomerLite & { id: string };
+
+    await this.db
+      .collection(COLLECTIONS.customers)
+      .doc(document.id)
+      .set({
+        ...document,
+        searchKey:
+          `${party.fullName} ${party.phone} ${party.email ?? ''}`.toLowerCase(),
+      });
+
+    return document;
+  }
+
+  /** Complète les champs vides d'une fiche client, sans écraser l'existant. */
+  private async completeCustomer(
+    customer: CustomerLite & { id: string },
+    party: {
+      fullName?: string;
+      email?: string;
+      address?: string;
+      city?: string;
+    },
+  ): Promise<void> {
+    const patch: Record<string, unknown> = {};
+    if (!customer.email && party.email) patch.email = party.email;
+    if (!customer.address && party.address) patch.address = party.address;
+    if (!customer.city && party.city) patch.city = party.city;
+
+    if (Object.keys(patch).length === 0) return;
+
+    patch.updatedAt = new Date();
+    await this.db
+      .collection(COLLECTIONS.customers)
+      .doc(customer.id)
+      .set(patch, {
+        merge: true,
+      });
+    Object.assign(customer, patch);
+  }
+
+  /**
    * Prévient le destinataire qu'un colis vient d'être enregistré (e-mail et/ou
    * SMS selon la configuration). Toute erreur est absorbée : la réponse HTTP ne
    * dépend jamais du fournisseur d'e-mail.
@@ -669,7 +866,26 @@ export class ShipmentsService {
 
       const sender = customers.find((c) => c.id === record.senderId);
       const origin = agencies.find((a) => a.id === record.originAgencyId);
-      const destination = agencies.find((a) => a.id === record.destinationAgencyId);
+      const destination = agencies.find(
+        (a) => a.id === record.destinationAgencyId,
+      );
+
+      const originCity = record.originCity ?? origin?.city ?? null;
+      const destinationCity =
+        record.destinationCity ?? destination?.city ?? null;
+      const senderName = sender?.fullName ?? '—';
+
+      // Le propriétaire déclaré reçoit le reçu ; sans lui, le destinataire.
+      // L'e-mail du propriétaire, saisi au dépôt, est prioritaire sur celui de
+      // la fiche client : il peut désigner une autre personne (mandataire).
+      const ownerEmail = record.ownerEmail ?? null;
+      const owner = ownerEmail
+        ? {
+            fullName: senderName !== '—' ? senderName : recipient.fullName,
+            email: ownerEmail,
+            phone: sender?.phone ?? recipient.phone,
+          }
+        : null;
 
       const report = await this.notifications.shipmentCreated(
         {
@@ -684,16 +900,39 @@ export class ShipmentsService {
           quantity: record.quantity,
           expectedAt: record.expectedAt,
           createdAt: record.createdAt,
-          originCity: record.originCity ?? origin?.city ?? null,
-          destinationCity: record.destinationCity ?? destination?.city ?? null,
+          originCity,
+          destinationCity,
           recipientName: recipient.fullName,
           recipientPhone: recipient.phone,
-          senderName: sender?.fullName ?? '—',
+          senderName,
         },
         {
           fullName: recipient.fullName,
           email: recipient.email ?? null,
           phone: recipient.phone,
+        },
+        {
+          owner,
+          // Le reçu PDF accompagne l'e-mail d'enregistrement dans tous les cas :
+          // c'est la pièce que le client imprime ou archive.
+          receipt: {
+            trackingNumber: record.trackingNumber,
+            createdAt: record.createdAt,
+            status: record.status,
+            description: record.description,
+            quantity: record.quantity,
+            weightKg: record.weightKg,
+            price: record.price,
+            currency: record.currency,
+            paymentStatus: record.paymentStatus,
+            senderName,
+            senderPhone: record.sender?.phone ?? sender?.phone ?? '—',
+            recipientName: recipient.fullName,
+            recipientPhone: recipient.phone,
+            originCity,
+            destinationCity,
+            expectedAt: record.expectedAt,
+          },
         },
       );
 
@@ -714,7 +953,11 @@ export class ShipmentsService {
   ): Promise<void> {
     try {
       const db = this.db;
-      const shipment = await readOne<ShipmentDoc>(db, COLLECTIONS.shipments, shipmentId);
+      const shipment = await readOne<ShipmentDoc>(
+        db,
+        COLLECTIONS.shipments,
+        shipmentId,
+      );
       if (!shipment) return;
 
       // La copie stockée sur le colis fait foi si elle existe : elle a pu être
@@ -729,10 +972,7 @@ export class ShipmentsService {
         COLLECTIONS.customers,
         shipment.recipientId,
       );
-      const recipientContact = this.contactOf(
-        stored.recipient,
-        recipientDoc,
-      );
+      const recipientContact = this.contactOf(stored.recipient, recipientDoc);
       if (!recipientContact) return;
 
       const sender = await readOne<CustomerLite>(
@@ -772,7 +1012,9 @@ export class ShipmentsService {
   }
 
   /** Notification en mode démonstration (aucune base Firestore). */
-  private async notifyDemo(created: ReturnType<ShipmentsService['demoCreate']>): Promise<void> {
+  private async notifyDemo(
+    created: ReturnType<ShipmentsService['demoCreate']>,
+  ): Promise<void> {
     try {
       const shipment = created as unknown as {
         id: string;
@@ -836,7 +1078,8 @@ export class ShipmentsService {
     let items: DemoRecord[] = [...demoDb().shipments];
 
     if (query.status) items = items.filter((s) => s.status === query.status);
-    if (query.priority) items = items.filter((s) => s.priority === query.priority);
+    if (query.priority)
+      items = items.filter((s) => s.priority === query.priority);
     if (query.destinationCountry) {
       const code = query.destinationCountry.toUpperCase();
       items = items.filter((s) => s.destinationCountry === code);
@@ -845,16 +1088,19 @@ export class ShipmentsService {
       const code = query.originCountry.toUpperCase();
       items = items.filter((s) => s.originCountry === code);
     }
-    if (query.senderId) items = items.filter((s) => s.senderId === query.senderId);
+    if (query.senderId)
+      items = items.filter((s) => s.senderId === query.senderId);
     if (query.recipientId) {
       items = items.filter((s) => s.recipientId === query.recipientId);
     }
     if (query.customerId) {
       items = items.filter(
-        (s) => s.senderId === query.customerId || s.recipientId === query.customerId,
+        (s) =>
+          s.senderId === query.customerId || s.recipientId === query.customerId,
       );
     }
-    if (query.courierId) items = items.filter((s) => s.courierId === query.courierId);
+    if (query.courierId)
+      items = items.filter((s) => s.courierId === query.courierId);
     if (query.agencyId) {
       items = items.filter(
         (s) =>
@@ -866,8 +1112,10 @@ export class ShipmentsService {
       const needle = query.search.trim().toLowerCase();
       const customers = demoDb().customers;
       items = items.filter((s) => {
-        const sender = customers.find((c) => c.id === s.senderId)?.fullName ?? '';
-        const recipient = customers.find((c) => c.id === s.recipientId)?.fullName ?? '';
+        const sender =
+          customers.find((c) => c.id === s.senderId)?.fullName ?? '';
+        const recipient =
+          customers.find((c) => c.id === s.recipientId)?.fullName ?? '';
         return (
           s.trackingNumber.toLowerCase().includes(needle) ||
           (s.description ?? '').toLowerCase().includes(needle) ||
@@ -894,7 +1142,9 @@ export class ShipmentsService {
     const needle = trackingNumber.trim().toUpperCase();
     const match = demoDb().shipments.find((s) => s.trackingNumber === needle);
     if (!match) {
-      throw new NotFoundException(`Aucune expédition avec le numéro ${trackingNumber}`);
+      throw new NotFoundException(
+        `Aucune expédition avec le numéro ${trackingNumber}`,
+      );
     }
 
     const detail = presentShipmentDetail(match);
@@ -927,19 +1177,28 @@ export class ShipmentsService {
     const sender = db.customers.find((c) => c.id === dto.senderId);
     const recipient = db.customers.find((c) => c.id === dto.recipientId);
     if (!sender) {
-      throw new NotFoundException(`Client expéditeur ${dto.senderId} introuvable`);
+      throw new NotFoundException(
+        `Client expéditeur ${dto.senderId} introuvable`,
+      );
     }
     if (!recipient) {
-      throw new NotFoundException(`Client destinataire ${dto.recipientId} introuvable`);
+      throw new NotFoundException(
+        `Client destinataire ${dto.recipientId} introuvable`,
+      );
     }
-    if (dto.originAgencyId && !db.agencies.some((a) => a.id === dto.originAgencyId)) {
+    if (
+      dto.originAgencyId &&
+      !db.agencies.some((a) => a.id === dto.originAgencyId)
+    ) {
       throw new NotFoundException(`Agence ${dto.originAgencyId} introuvable`);
     }
     if (
       dto.destinationAgencyId &&
       !db.agencies.some((a) => a.id === dto.destinationAgencyId)
     ) {
-      throw new NotFoundException(`Agence ${dto.destinationAgencyId} introuvable`);
+      throw new NotFoundException(
+        `Agence ${dto.destinationAgencyId} introuvable`,
+      );
     }
     if (dto.courierId && !db.users.some((u) => u.id === dto.courierId)) {
       throw new NotFoundException(`Livreur ${dto.courierId} introuvable`);
@@ -972,10 +1231,10 @@ export class ShipmentsService {
       paymentStatus: dto.paymentStatus ?? 'UNPAID',
       paymentMethod: dto.paymentMethod ?? null,
       notes: dto.notes ?? null,
-      senderId: dto.senderId,
-      recipientId: dto.recipientId,
       originAgencyId: dto.originAgencyId ?? null,
       destinationAgencyId: dto.destinationAgencyId ?? null,
+      senderId: sender.id,
+      recipientId: recipient.id,
       courierId: dto.courierId ?? null,
       expectedAt: dto.expectedAt ? new Date(dto.expectedAt) : null,
       createdAt: now,
@@ -1017,7 +1276,9 @@ export class ShipmentsService {
     if (!record) throw new NotFoundException(`Expédition ${id} introuvable`);
 
     if (record.status === dto.status) {
-      throw new ConflictException(`L'expédition est déjà au statut ${dto.status}`);
+      throw new ConflictException(
+        `L'expédition est déjà au statut ${dto.status}`,
+      );
     }
 
     const allowed = ALLOWED_TRANSITIONS[record.status];
@@ -1108,7 +1369,9 @@ export class ShipmentsService {
    */
   private async nextTrackingNumber(): Promise<string> {
     const year = new Date().getFullYear();
-    const ref = this.db.collection(COLLECTIONS.trackingCounters).doc(String(year));
+    const ref = this.db
+      .collection(COLLECTIONS.trackingCounters)
+      .doc(String(year));
 
     const value = await this.db.runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
@@ -1116,11 +1379,9 @@ export class ShipmentsService {
         ? Number((snapshot.data() as { value?: number }).value ?? 0)
         : 0;
       const next = current + 1;
-      tx.set(
-        ref,
-        toPlain({ year, value: next, updatedAt: new Date() }),
-        { merge: true },
-      );
+      tx.set(ref, toPlain({ year, value: next, updatedAt: new Date() }), {
+        merge: true,
+      });
       return next;
     });
 
@@ -1133,7 +1394,8 @@ export class ShipmentsService {
   ) {
     const known = new Set(agencies.map((a) => a.id));
     for (const id of ids.filter((value): value is string => Boolean(value))) {
-      if (!known.has(id)) throw new NotFoundException(`Agence ${id} introuvable`);
+      if (!known.has(id))
+        throw new NotFoundException(`Agence ${id} introuvable`);
     }
   }
 }

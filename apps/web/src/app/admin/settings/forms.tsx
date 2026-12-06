@@ -1,0 +1,287 @@
+"use client";
+
+import { useActionState, useRef, useState } from "react";
+import type { Profile } from "@/lib/api";
+import { saveProfile, submitPassword, type SettingsState } from "./actions";
+
+const initial: SettingsState = { error: null, ok: null };
+
+const inputClass =
+  "mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
+
+function Feedback({ state }: { state: SettingsState }) {
+  if (state.error) {
+    return (
+      <p className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800">
+        {state.error}
+      </p>
+    );
+  }
+  if (state.ok) {
+    return (
+      <p className="rounded-lg border border-brand/25 bg-brand/5 p-2.5 text-xs text-brand-dark">
+        {state.ok}
+      </p>
+    );
+  }
+  return null;
+}
+
+/** Initiales de secours quand aucune photo n'est définie. */
+function initials(name: string | null, email: string | null): string {
+  const source = (name ?? email ?? "?").trim();
+  const parts = source.split(/[\s@._-]+/).filter(Boolean);
+  return (parts[0]?.[0] ?? "?") + (parts[1]?.[0] ?? parts[0]?.[1] ?? "");
+}
+
+/**
+ * Réduit l'image choisie à 256 px de côté et la convertit en `data:` URL.
+ *
+ * Sans ça, une photo de téléphone (3–8 Mo) dépasserait la limite acceptée par
+ * l'API. Le canvas est disponible partout, sans dépendance.
+ */
+async function toAvatarDataUrl(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Canvas indisponible.");
+
+  // Recadrage carré centré, puis réduction.
+  const side = Math.min(bitmap.width, bitmap.height);
+  context.drawImage(
+    bitmap,
+    (bitmap.width - side) / 2,
+    (bitmap.height - side) / 2,
+    side,
+    side,
+    0,
+    0,
+    size,
+    size,
+  );
+
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
+export function SettingsForms({ profile }: { profile: Profile }) {
+  const [profileState, saveProfileAction, savingProfile] = useActionState(
+    saveProfile,
+    initial,
+  );
+  const [passwordState, savePasswordAction, savingPassword] = useActionState(
+    submitPassword,
+    initial,
+  );
+
+  const [avatar, setAvatar] = useState(profile.avatarUrl ?? "");
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const displayName = profile.fullName ?? profile.email ?? "Compte";
+
+  return (
+    <>
+      <section className="rounded-xl border border-line bg-surface p-5">
+        <h2 className="text-sm font-semibold">Profil</h2>
+        <p className="mt-1 text-xs text-muted">
+          Le nom apparaît dans l&apos;équipe et sur les reçus remis aux clients.
+        </p>
+
+        <form action={saveProfileAction} className="mt-4 space-y-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="relative">
+              {avatar ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={avatar}
+                  alt={`Photo de ${displayName}`}
+                  className="size-16 rounded-full border border-line object-cover"
+                />
+              ) : (
+                <div className="flex size-16 items-center justify-center rounded-full bg-brand-soft text-lg font-semibold uppercase text-brand-dark">
+                  {initials(profile.fullName, profile.email)}
+                </div>
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInput.current?.click()}
+                  disabled={uploading}
+                  className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium transition-colors hover:border-brand hover:text-brand-dark disabled:opacity-50"
+                >
+                  {uploading ? "Préparation…" : "Changer la photo"}
+                </button>
+                {avatar && (
+                  <button
+                    type="button"
+                    onClick={() => setAvatar("")}
+                    className="rounded-lg px-2 py-1.5 text-xs font-medium text-muted transition-colors hover:text-rose-700"
+                  >
+                    Retirer
+                  </button>
+                )}
+              </div>
+              <p className="text-[11px] text-muted">
+                JPEG ou PNG, recadrée en carré. Rien ne quitte le navigateur
+                avant l&apos;enregistrement.
+              </p>
+              {avatarError && (
+                <p className="text-[11px] text-rose-700">{avatarError}</p>
+              )}
+            </div>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (!file) return;
+
+                if (file.size > 8_000_000) {
+                  setAvatarError("Image trop lourde : 8 Mo maximum.");
+                  return;
+                }
+
+                setUploading(true);
+                setAvatarError(null);
+                try {
+                  setAvatar(await toAvatarDataUrl(file));
+                } catch {
+                  setAvatarError("Cette image n'a pas pu être lue.");
+                } finally {
+                  setUploading(false);
+                }
+              }}
+            />
+          </div>
+
+          <input type="hidden" name="avatarUrl" value={avatar} />
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="fullName"
+                className="text-xs font-medium text-muted"
+              >
+                Nom complet
+              </label>
+              <input
+                id="fullName"
+                name="fullName"
+                defaultValue={profile.fullName ?? ""}
+                required
+                minLength={2}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="phone" className="text-xs font-medium text-muted">
+                Téléphone
+              </label>
+              <input
+                id="phone"
+                name="phone"
+                type="tel"
+                defaultValue={profile.phone ?? ""}
+                placeholder="+242 06 000 00 00"
+                className={inputClass}
+              />
+            </div>
+          </div>
+
+          <Feedback state={profileState} />
+
+          <button
+            type="submit"
+            disabled={savingProfile}
+            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-50"
+          >
+            {savingProfile ? "Enregistrement…" : "Enregistrer le profil"}
+          </button>
+        </form>
+      </section>
+
+      <section className="rounded-xl border border-line bg-surface p-5">
+        <h2 className="text-sm font-semibold">Mot de passe</h2>
+        <p className="mt-1 text-xs text-muted">
+          Votre mot de passe actuel est demandé : une session ouverte ne suffit
+          pas à le changer.
+        </p>
+
+        <form action={savePasswordAction} className="mt-4 space-y-4">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label
+                htmlFor="currentPassword"
+                className="text-xs font-medium text-muted"
+              >
+                Mot de passe actuel
+              </label>
+              <input
+                id="currentPassword"
+                name="currentPassword"
+                type="password"
+                autoComplete="current-password"
+                required
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="newPassword"
+                className="text-xs font-medium text-muted"
+              >
+                Nouveau mot de passe
+              </label>
+              <input
+                id="newPassword"
+                name="newPassword"
+                type="password"
+                autoComplete="new-password"
+                minLength={8}
+                required
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="confirmPassword"
+                className="text-xs font-medium text-muted"
+              >
+                Confirmer
+              </label>
+              <input
+                id="confirmPassword"
+                name="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                minLength={8}
+                required
+                className={inputClass}
+              />
+            </div>
+          </div>
+
+          <Feedback state={passwordState} />
+
+          <button
+            type="submit"
+            disabled={savingPassword}
+            className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold transition-colors hover:border-brand hover:text-brand-dark disabled:opacity-50"
+          >
+            {savingPassword ? "Mise à jour…" : "Changer le mot de passe"}
+          </button>
+        </form>
+      </section>
+    </>
+  );
+}

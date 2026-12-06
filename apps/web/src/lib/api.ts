@@ -429,8 +429,7 @@ export async function findCustomerByPhone(
   const digits = phone.replace(/\D/g, "").slice(-9);
   const match = result.data.find(
     (customer) =>
-      customer.isActive &&
-      customer.phone.replace(/\D/g, "").endsWith(digits),
+      customer.isActive && customer.phone.replace(/\D/g, "").endsWith(digits),
   );
   return match ?? null;
 }
@@ -552,7 +551,10 @@ export type PublicAgency = Pick<
 >;
 
 export type PublicClient = {
-  customer: Pick<Customer, "id" | "fullName" | "phone" | "city" | "type"> | null;
+  customer: Pick<
+    Customer,
+    "id" | "fullName" | "phone" | "city" | "type"
+  > | null;
   shipments: Shipment[];
 };
 
@@ -560,6 +562,9 @@ export type Profile = {
   uid: string;
   email: string | null;
   fullName: string | null;
+  /** Photo de profil : URL ou image `data:` (voir `/admin/settings`). */
+  avatarUrl?: string | null;
+  phone?: string | null;
   role: UserRole;
   countries: string[];
   permissions: string[];
@@ -571,7 +576,9 @@ export type Profile = {
 
 /** Chiffres publics de la page d'accueil. */
 export async function getPublicStats(): Promise<PublicStats> {
-  const response = await fetch(`${API_URL}/public/stats`, { cache: "no-store" });
+  const response = await fetch(`${API_URL}/public/stats`, {
+    cache: "no-store",
+  });
   return parse<PublicStats>(response);
 }
 
@@ -658,7 +665,11 @@ export type NotificationStatus = {
     from: string;
     enabledByDefault: boolean;
   };
-  sms: { configured: boolean; provider: string | null; enabledByDefault: boolean };
+  sms: {
+    configured: boolean;
+    provider: string | null;
+    enabledByDefault: boolean;
+  };
 };
 
 /** Transport configuré ou non (affichage dans l'administration). */
@@ -706,6 +717,54 @@ export async function getProfile(
     headers: authHeaders(session),
   });
   return parse<Profile>(response);
+}
+
+/** Met à jour le nom, le téléphone ou la photo du compte connecté. */
+export async function updateProfile(
+  input: { fullName?: string; phone?: string; avatarUrl?: string },
+  session: ApiSession = NO_SESSION,
+): Promise<Profile> {
+  const response = await fetch(`${API_URL}/auth/me`, {
+    method: "PATCH",
+    ...json(input, session),
+  });
+  return parse<Profile>(response);
+}
+
+/** Change le mot de passe (l'ancien est vérifié côté API). */
+export async function changePassword(
+  input: { currentPassword: string; newPassword: string },
+  session: ApiSession = NO_SESSION,
+): Promise<{ ok: boolean; message: string }> {
+  const response = await fetch(`${API_URL}/auth/me/password`, {
+    method: "PATCH",
+    ...json(input, session),
+  });
+  return parse<{ ok: boolean; message: string }>(response);
+}
+
+export type IntegrationSettings = {
+  database: "firestore" | "demo";
+  email: {
+    configured: boolean;
+    provider: "resend" | "smtp" | null;
+    from: string;
+    defaultEnabled: boolean;
+  };
+  sms: { enabled: boolean; provider: "twilio" | null };
+  site: string | null;
+  account: { email: string | null; provider: string };
+};
+
+/** État des intégrations (e-mail, SMS, base) — sans secret. */
+export async function getSettings(
+  session: ApiSession = NO_SESSION,
+): Promise<IntegrationSettings> {
+  const response = await fetch(`${API_URL}/auth/settings`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<IntegrationSettings>(response);
 }
 
 export function formatRelative(value: string | null): string {

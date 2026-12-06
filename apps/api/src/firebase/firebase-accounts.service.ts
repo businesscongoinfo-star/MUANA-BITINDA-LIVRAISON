@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  BadRequestException,
   Injectable,
   Logger,
   ServiceUnavailableException,
@@ -28,6 +29,10 @@ export class FirebaseAccountsService {
   private readonly tokenUri = 'https://oauth2.googleapis.com/token';
   private readonly signUpUri =
     'https://identitytoolkit.googleapis.com/v1/accounts:signUp';
+  private readonly signInUri =
+    'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword';
+  private readonly updateUri =
+    'https://identitytoolkit.googleapis.com/v1/accounts:update';
 
   /** Vrai si un compte peut être créé (clé de compte de service lisible). */
   get ready(): boolean {
@@ -82,6 +87,72 @@ export class FirebaseAccountsService {
         ? 'Mot de passe trop faible : 8 caractères minimum.'
         : `Création du compte Firebase impossible (${message}).`,
     );
+  }
+
+  /**
+   * Change le mot de passe d'un compte après vérification de l'ancien.
+   *
+   * Deux appels : `signInWithPassword` (preuve de possession de l'ancien mot de
+   * passe) puis `accounts:update`. L'ancien mot de passe n'est jamais stocké.
+   *
+   * @throws BadRequestException si l'ancien mot de passe est faux.
+   */
+  async changePassword(input: {
+    email: string;
+    currentPassword: string;
+    newPassword: string;
+  }): Promise<void> {
+    const accessToken = await this.accessToken();
+    const apiKey = await this.webApiKey(accessToken);
+
+    const check = await fetch(`${this.signInUri}?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        email: input.email,
+        password: input.currentPassword,
+        returnSecureToken: true,
+      }),
+    });
+
+    const checked = (await check.json().catch(() => ({}))) as {
+      idToken?: string;
+      error?: { message?: string };
+    };
+
+    if (!check.ok || !checked.idToken) {
+      const code = checked.error?.message ?? `HTTP ${check.status}`;
+      throw new BadRequestException(
+        code.startsWith('INVALID_LOGIN_CREDENTIALS') ||
+          code.startsWith('INVALID_PASSWORD') ||
+          code.startsWith('EMAIL_NOT_FOUND')
+          ? 'Mot de passe actuel incorrect.'
+          : `Vérification impossible (${code}).`,
+      );
+    }
+
+    // Le jeton de connexion prouve l'identité : `accounts:update` l'accepte.
+    const update = await fetch(`${this.updateUri}?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        idToken: checked.idToken,
+        password: input.newPassword,
+        returnSecureToken: true,
+      }),
+    });
+
+    if (!update.ok) {
+      const body = (await update.json().catch(() => ({}))) as {
+        error?: { message?: string };
+      };
+      const code = body.error?.message ?? `HTTP ${update.status}`;
+      throw new BadRequestException(
+        code === 'WEAK_PASSWORD'
+          ? 'Mot de passe trop faible : 8 caractères minimum.'
+          : `Changement de mot de passe impossible (${code}).`,
+      );
+    }
   }
 
   private get projectId(): string {

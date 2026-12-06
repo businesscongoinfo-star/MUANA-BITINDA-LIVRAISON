@@ -20,11 +20,19 @@ import { newId } from '../firebase/firestore.utils.js';
  * Firestore `notifications`, pour pouvoir répondre à « le client a-t-il été
  * prévenu ? » depuis l'espace d'administration.
  */
+export type MailAttachment = {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+};
+
 export type MailMessage = {
   to: string;
   subject: string;
   html: string;
   text: string;
+  /** Pièces jointes (ex. le reçu PDF). */
+  attachments?: MailAttachment[];
 };
 
 export type DeliveryOutcome = {
@@ -96,6 +104,11 @@ export class MailerService {
           subject: message.subject,
           text: message.text,
           html: message.html,
+          attachments: message.attachments?.map((file) => ({
+            filename: file.filename,
+            content: file.content,
+            contentType: file.contentType,
+          })),
         });
         return { channel: 'email', status: 'sent', provider: 'smtp' };
       }
@@ -112,6 +125,10 @@ export class MailerService {
           subject: message.subject,
           html: message.html,
           text: message.text,
+          attachments: message.attachments?.map((file) => ({
+            filename: file.filename,
+            content: file.content.toString('base64'),
+          })),
         }),
       });
 

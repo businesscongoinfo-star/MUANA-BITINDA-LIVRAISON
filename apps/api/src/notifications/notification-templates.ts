@@ -34,6 +34,18 @@ export type ClientContact = {
   phone: string;
 };
 
+/**
+ * Propriétaire du colis : l'adresse e-mail qui reçoit le reçu.
+ *
+ * Distincte du destinataire quand le déposant déclare que le colis lui
+ * appartient et qu'il souhaite être notifié lui-même (cas fréquent : un
+ * commerçant qui expédie à un client final).
+ */
+export type NotificationTarget = ClientContact & {
+  /** `true` si le reçu doit être joint en PDF à l'e-mail. */
+  attachReceipt?: boolean;
+};
+
 const SITE =
   process.env.PUBLIC_SITE_URL ?? 'https://muana-bitinda-livraison-web.vercel.app';
 const BRAND = 'Muana Bitinda Logistique';
@@ -132,7 +144,15 @@ export function emailLayout(options: {
 </html>`;
 }
 
-export function shipmentEmail(shipment: ShipmentForMessage, recipient: ClientContact) {
+/** Spécificité du reçu joint : mention explicite dans le corps du message. */
+export const RECEIPT_ATTACHMENT_NOTE =
+  'Le reçu de dépôt est joint à cet e-mail au format PDF : conservez-le, il fait foi de dépôt et sert à retirer le colis.';
+
+export function shipmentEmail(
+  shipment: ShipmentForMessage,
+  recipient: ClientContact,
+  options: { attachReceipt?: boolean } = {},
+) {
   const receiptUrl = `${SITE}/client/recu/${shipment.id}?tel=${encodeURIComponent(
     recipient.phone,
   )}`;
@@ -176,6 +196,9 @@ export function shipmentEmail(shipment: ShipmentForMessage, recipient: ClientCon
     '',
     `Suivi : ${SITE}/suivi?numero=${encodeURIComponent(shipment.trackingNumber)}`,
     `Reçu : ${receiptUrl}`,
+    ...(options.attachReceipt
+      ? ['', `Reçu PDF joint : ${shipment.trackingNumber}-recu.pdf`]
+      : []),
     '',
     `${BRAND} — Brazzaville & Pointe-Noire · +243 810 000 001`,
   ].join('\n');
@@ -189,6 +212,9 @@ export function shipmentEmail(shipment: ShipmentForMessage, recipient: ClientCon
       rows,
       trackingNumber: shipment.trackingNumber,
       receiptUrl,
+      footer: options.attachReceipt
+        ? `${RECEIPT_ATTACHMENT_NOTE} Une copie reste consultable et imprimable en ligne avec le bouton « Voir le reçu ».`
+        : undefined,
     }),
   };
 }

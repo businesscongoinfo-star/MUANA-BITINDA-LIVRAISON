@@ -181,3 +181,105 @@ describe('ShipmentsService — updateStatus', () => {
     ).rejects.toThrow('introuvable');
   });
 });
+
+describe('ShipmentsService — enregistrement des parties', () => {
+  const notifications = {
+    shipmentCreated: async () => ({ email: { channel: 'email', status: 'skipped', provider: 'test' } }),
+    markNotified: async () => undefined,
+    shipmentStatusChanged: async () => ({}),
+  };
+
+  function serviceWith() {
+    const created: Record<string, any>[] = [];
+    const customerDocs: Record<string, any>[] = [];
+    const client = {
+      runTransaction: async (handler: (tx: any) => Promise<unknown>) =>
+        handler({
+          get: async () => ({ exists: false, data: () => undefined }),
+          set: async () => undefined,
+        }),
+      collection: (name: string) => ({
+        doc: (id: string) => ({
+          set: async (value: Record<string, any>) => {
+            if (name === 'shipments') created.push({ ...value, id });
+            if (name === 'customers') customerDocs.push({ ...value, id });
+          },
+          get: async () => ({ exists: false, id, data: () => undefined }),
+        }),
+        get: async () => ({ docs: [] }),
+      }),
+    };
+    const fake = {
+      client,
+      ready: true,
+      enabled: true,
+      newId: () => `fiche-${customerDocs.length + 1}`,
+    } as unknown as FirestoreService;
+
+    const service = new ShipmentsService(
+      fake,
+      notifications as unknown as ConstructorParameters<typeof ShipmentsService>[1],
+    );
+    return { service, created, customerDocs };
+  }
+
+  beforeEach(() => {
+    process.env.MB_DATA_BACKEND = 'firestore';
+  });
+
+  it('crée la fiche expéditeur avec ses coordonnées complètes', async () => {
+    const { service, customerDocs } = serviceWith();
+
+    await service.create({
+      sender: {
+        fullName: 'Établissement Mbuyi',
+        phone: '+242 06 000 00 11',
+        email: 'mbuyi@exemple.com',
+        address: 'Avenue de la Paix',
+        city: 'Brazzaville',
+      },
+      recipient: {
+        fullName: 'Sarah Ilunga',
+        phone: '+242 06 000 00 22',
+      },
+      description: 'Cartons',
+    } as never);
+
+    expect(customerDocs).toHaveLength(2);
+    expect(customerDocs[0]).toMatchObject({
+      fullName: 'Établissement Mbuyi',
+      email: 'mbuyi@exemple.com',
+      address: 'Avenue de la Paix',
+      city: 'Brazzaville',
+    });
+  });
+
+  it('fige la copie des contacts et l’e-mail du propriétaire sur le colis', async () => {
+    const { service, created } = serviceWith();
+
+    await service.create({
+      sender: { fullName: 'Établissement Mbuyi', phone: '+242 06 000 00 11' },
+      recipient: { fullName: 'Sarah Ilunga', phone: '+242 06 000 00 22' },
+      ownerEmail: 'proprietaire@exemple.com',
+      description: 'Cartons',
+    } as never);
+
+    expect(created[0]).toMatchObject({
+      ownerEmail: 'proprietaire@exemple.com',
+      sender: { fullName: 'Établissement Mbuyi', phone: '+242 06 000 00 11' },
+      recipient: { fullName: 'Sarah Ilunga', phone: '+242 06 000 00 22' },
+    });
+  });
+
+  it('refuse un expéditeur identique au destinataire', async () => {
+    const { service } = serviceWith();
+
+    await expect(
+      service.create({
+        sender: { fullName: 'Sarah Ilunga', phone: '+242 06 000 00 22' },
+        recipient: { fullName: 'Sarah Ilunga', phone: '+242 06 000 00 22' },
+        description: 'Cartons',
+      } as never),
+    ).rejects.toThrow(/différent/);
+  });
+});
