@@ -180,8 +180,16 @@ export class AuthController {
             : null,
         from:
           process.env.MAIL_FROM ??
+          process.env.RESEND_FROM ??
           process.env.SMTP_USER ??
-          'Muana Bitinda Logistique <no-reply@muana-bitinda.com>',
+          'Muana Bitinda Logistique <onboarding@resend.dev>',
+        /** Vrai quand l'expéditeur est le bac à sable Resend (tests). */
+        sandbox: (
+          (process.env.MAIL_FROM ??
+            process.env.RESEND_FROM ??
+            process.env.SMTP_USER ??
+            '') || 'onboarding@resend.dev'
+        ).includes('@resend.dev'),
         defaultEnabled: process.env.NOTIFY_EMAIL !== '0',
       },
       sms: {
