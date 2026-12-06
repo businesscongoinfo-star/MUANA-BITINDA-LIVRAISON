@@ -74,8 +74,8 @@ export function DemoBanner({ scope }: { scope?: string }) {
         <span className="mr-1.5 inline-flex items-center rounded-full bg-amber-200/70 px-2 py-0.5 font-semibold uppercase tracking-wide">
           Démo
         </span>
-        Données d&apos;exemple — la base n&apos;est pas encore connectée (
-        <code className="font-mono">DATABASE_URL</code>).
+        Données d&apos;exemple — la base Firebase n&apos;est pas encore connectée (
+        <code className="font-mono">FIREBASE_SERVICE_ACCOUNT</code>).
         {scope ? ` ${scope}` : ""}
       </div>
     </div>

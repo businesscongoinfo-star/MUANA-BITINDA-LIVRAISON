@@ -10,8 +10,9 @@ build/
 out/
 *.tsbuildinfo
 
-# prisma client généré
-apps/api/src/generated/
+# clés de compte de service Firebase
+*service-account*.json
+firebase-key*.json
 
 # env
 .env

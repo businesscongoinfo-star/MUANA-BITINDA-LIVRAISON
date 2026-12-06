@@ -16,7 +16,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import { Role } from '../generated/prisma/enums.js';
+import { Role } from '../common/enums.js';
 
 /** Permissions connues (miroir de packages/shared). */
 export const PERMISSIONS = [

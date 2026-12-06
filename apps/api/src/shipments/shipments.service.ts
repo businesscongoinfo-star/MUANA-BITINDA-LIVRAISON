@@ -4,21 +4,23 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '../generated/prisma/client.js';
-import { ShipmentStatus } from '../generated/prisma/enums.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { decimal, paginated, parsePagination } from '../common/utils.js';
+import { FieldValue } from 'firebase-admin/firestore';
+import { ShipmentStatus, TERMINAL_STATUSES } from '../common/enums.js';
+import { FirestoreService } from '../firebase/firestore.service.js';
+import { COLLECTIONS, searchKey, toPlain } from '../firebase/firestore.helpers.js';
 import {
-  DEMO_SHIPMENTS,
-  DEMO_AGENCIES,
-  DEMO_EVENTS,
-  isDemoMode,
-  type DemoShipment,
-} from '../common/demo-data.js';
+  matchesSearch,
+  newId,
+  patchOne,
+  readAll,
+  readOne,
+} from '../firebase/firestore.utils.js';
+import { paginated, parsePagination } from '../common/utils.js';
+import { isDemoMode } from '../common/demo-data.js';
 import {
   demoDb,
   nextTrackingNumber,
-  newId,
+  newId as demoNewId,
   presentShipment,
   presentShipmentDetail,
   sortDemoShipments,
@@ -30,6 +32,14 @@ import {
   UpdateShipmentDto,
   UpdateShipmentStatusDto,
 } from './shipment.dto.js';
+
+/**
+ * Liste d'événements d'une expédition, toujours sous forme de tableau triable.
+ * (Un document ancien ou partiel peut ne pas avoir de tableau `events`.)
+ */
+function eventList(events: unknown): ShipmentEvent[] {
+  return Array.isArray(events) ? (events as ShipmentEvent[]) : [];
+}
 
 /** Transitions autorisées du cycle de vie d'une expédition. */
 const ALLOWED_TRANSITIONS: Record<ShipmentStatus, ShipmentStatus[]> = {
@@ -43,118 +53,244 @@ const ALLOWED_TRANSITIONS: Record<ShipmentStatus, ShipmentStatus[]> = {
   CANCELLED: [],
 };
 
-const SHIPMENT_INCLUDE = {
-  sender: { select: { id: true, fullName: true, phone: true, city: true } },
-  recipient: { select: { id: true, fullName: true, phone: true, city: true } },
-  originAgency: { select: { id: true, code: true, name: true, city: true } },
-  destinationAgency: { select: { id: true, code: true, name: true, city: true } },
-  courier: { select: { id: true, fullName: true, phone: true } },
-} satisfies Prisma.ShipmentInclude;
+type ShipmentEvent = {
+  status: ShipmentStatus;
+  location: string | null;
+  note: string | null;
+  createdAt: Date;
+  createdById?: string | null;
+};
+
+type ShipmentDoc = {
+  trackingNumber: string;
+  status: ShipmentStatus;
+  priority: string;
+  originCountry: string;
+  destinationCountry: string;
+  originCity: string | null;
+  destinationCity: string | null;
+  description: string | null;
+  quantity: number;
+  weightKg: number | null;
+  lengthCm: number | null;
+  widthCm: number | null;
+  heightCm: number | null;
+  declaredValue: number | null;
+  price: number | null;
+  currency: string;
+  paymentStatus: string;
+  paymentMethod: string | null;
+  notes: string | null;
+  senderId: string;
+  recipientId: string;
+  originAgencyId: string | null;
+  destinationAgencyId: string | null;
+  courierId: string | null;
+  expectedAt: Date | null;
+  deliveredAt: Date | null;
+  pickedUpAt: Date | null;
+  cancelledAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  events: ShipmentEvent[];
+  searchKey: string;
+};
+
+type AgencyLite = {
+  id: string;
+  code: string;
+  name: string;
+  city: string;
+  country: string;
+};
+
+type CustomerLite = {
+  id: string;
+  fullName: string;
+  phone: string;
+  city: string | null;
+};
+
+type UserLite = {
+  id: string;
+  fullName: string;
+  phone: string | null;
+};
 
 @Injectable()
 export class ShipmentsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly firestore: FirestoreService) {}
+
+  private get db() {
+    return this.firestore.client;
+  }
 
   async create(dto: CreateShipmentDto) {
     if (isDemoMode()) return this.demoCreate(dto);
 
-    await this.assertCustomersExist(dto.senderId, dto.recipientId);
-    if (dto.courierId) await this.assertCourierExists(dto.courierId);
-    await this.assertAgenciesExist(dto.originAgencyId, dto.destinationAgencyId);
+    const db = this.db;
+    const [agencies, users, customers] = await Promise.all([
+      readAll<AgencyLite>(db, COLLECTIONS.agencies),
+      readAll<{ fullName: string }>(db, COLLECTIONS.users),
+      readAll<CustomerLite>(db, COLLECTIONS.customers),
+    ]);
+
+    const customerIds = new Set(customers.map((c) => c.id));
+    if (!customerIds.has(dto.senderId)) {
+      throw new NotFoundException(`Client expéditeur ${dto.senderId} introuvable`);
+    }
+    if (!customerIds.has(dto.recipientId)) {
+      throw new NotFoundException(`Client destinataire ${dto.recipientId} introuvable`);
+    }
+    this.assertAgencies(agencies, dto.originAgencyId, dto.destinationAgencyId);
+    if (dto.courierId && !users.some((u) => u.id === dto.courierId)) {
+      throw new NotFoundException(`Livreur ${dto.courierId} introuvable`);
+    }
 
     const trackingNumber = await this.nextTrackingNumber();
-
-    const shipment = await this.prisma.shipment.create({
-      data: {
-        trackingNumber,
-        senderId: dto.senderId,
-        recipientId: dto.recipientId,
-        originAgencyId: dto.originAgencyId ?? null,
-        destinationAgencyId: dto.destinationAgencyId ?? null,
-        courierId: dto.courierId ?? null,
-        originCountry: (dto.originCountry ?? 'CD').toUpperCase(),
-        destinationCountry: (dto.destinationCountry ?? 'CD').toUpperCase(),
-        originCity: dto.originCity ?? null,
-        destinationCity: dto.destinationCity ?? null,
-        priority: dto.priority ?? undefined,
-        description: dto.description ?? null,
-        quantity: dto.quantity ?? 1,
-        weightKg: dto.weightKg ?? null,
-        lengthCm: dto.lengthCm ?? null,
-        widthCm: dto.widthCm ?? null,
-        heightCm: dto.heightCm ?? null,
-        declaredValue: dto.declaredValue ?? null,
-        price: dto.price ?? null,
-        currency: dto.currency ?? undefined,
-        paymentStatus: dto.paymentStatus ?? undefined,
-        paymentMethod: dto.paymentMethod ?? null,
-        expectedAt: dto.expectedAt ? new Date(dto.expectedAt) : null,
-        notes: dto.notes ?? null,
-        status: ShipmentStatus.PENDING,
-        events: {
-          create: {
-            status: ShipmentStatus.PENDING,
-            location: dto.originAgencyId ? undefined : null,
-            note: 'Expédition enregistrée',
-          },
+    const now = new Date();
+    const origin = agencies.find((a) => a.id === dto.originAgencyId);
+    const destination = agencies.find((a) => a.id === dto.destinationAgencyId);
+    const record: ShipmentDoc = {
+      trackingNumber,
+      status: ShipmentStatus.PENDING,
+      priority: dto.priority ?? 'STANDARD',
+      originCountry: (dto.originCountry ?? origin?.country ?? 'CG').toUpperCase(),
+      destinationCountry: (
+        dto.destinationCountry ??
+        destination?.country ??
+        'CG'
+      ).toUpperCase(),
+      originCity: dto.originCity ?? origin?.city ?? null,
+      destinationCity: dto.destinationCity ?? destination?.city ?? null,
+      description: dto.description ?? null,
+      quantity: dto.quantity ?? 1,
+      weightKg: dto.weightKg ?? null,
+      lengthCm: dto.lengthCm ?? null,
+      widthCm: dto.widthCm ?? null,
+      heightCm: dto.heightCm ?? null,
+      declaredValue: dto.declaredValue ?? null,
+      price: dto.price ?? null,
+      currency: dto.currency ?? 'USD',
+      paymentStatus: dto.paymentStatus ?? 'UNPAID',
+      paymentMethod: dto.paymentMethod ?? null,
+      notes: dto.notes ?? null,
+      senderId: dto.senderId,
+      recipientId: dto.recipientId,
+      originAgencyId: dto.originAgencyId ?? null,
+      destinationAgencyId: dto.destinationAgencyId ?? null,
+      courierId: dto.courierId ?? null,
+      expectedAt: dto.expectedAt ? new Date(dto.expectedAt) : null,
+      deliveredAt: null,
+      pickedUpAt: null,
+      cancelledAt: null,
+      createdAt: now,
+      updatedAt: now,
+      events: [
+        {
+          status: ShipmentStatus.PENDING,
+          location: origin?.city ?? null,
+          note: 'Expédition enregistrée',
+          createdAt: now,
+          createdById: null,
         },
-      },
-      include: SHIPMENT_INCLUDE,
-    });
+      ],
+      searchKey: searchKey(trackingNumber),
+    };
 
-    return this.serialize(shipment);
+    const id = newId();
+    await db
+      .collection(COLLECTIONS.shipments)
+      .doc(id)
+      .set({ ...record, id });
+
+    return this.present({ id, ...record });
   }
 
   async findAll(query: ListShipmentsQueryDto) {
     if (isDemoMode()) return this.demoFindAll(query);
 
-    const { page, pageSize, skip, take } = parsePagination(
+    const db = this.db;
+    const { page, pageSize } = parsePagination(
       query.page?.toString(),
       query.pageSize?.toString(),
     );
 
-    const where: Prisma.ShipmentWhereInput = {
-      ...(query.status ? { status: query.status } : {}),
-      ...(query.destinationCountry
-        ? { destinationCountry: query.destinationCountry.toUpperCase() }
-        : {}),
-      ...(query.originCountry
-        ? { originCountry: query.originCountry.toUpperCase() }
-        : {}),
-      ...(query.priority ? { priority: query.priority } : {}),
-      ...(query.senderId ? { senderId: query.senderId } : {}),
-      ...(query.recipientId ? { recipientId: query.recipientId } : {}),
-      ...(query.courierId ? { courierId: query.courierId } : {}),
-      ...(query.agencyId
-        ? {
-            OR: [
-              { originAgencyId: query.agencyId },
-              { destinationAgencyId: query.agencyId },
-            ],
-          }
-        : {}),
-      ...(query.search
-        ? {
-            OR: [
-              { trackingNumber: { contains: query.search, mode: 'insensitive' } },
-              { description: { contains: query.search, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
-    };
-
-    const [items, total] = await this.prisma.$transaction([
-      this.prisma.shipment.findMany({
-        where,
-        include: SHIPMENT_INCLUDE,
-        orderBy: { createdAt: query.order ?? 'desc' },
-        skip,
-        take,
-      }),
-      this.prisma.shipment.count({ where }),
+    const [shipments, customers, agencies, users] = await Promise.all([
+      readAll<ShipmentDoc>(db, COLLECTIONS.shipments),
+      readAll<CustomerLite>(db, COLLECTIONS.customers),
+      readAll<AgencyLite>(db, COLLECTIONS.agencies),
+      readAll<UserLite>(db, COLLECTIONS.users),
     ]);
 
-    return paginated(items.map((s) => this.serialize(s)), total, page, pageSize);
+    const customerMap = new Map(customers.map((c) => [c.id, c]));
+    const agencyMap = new Map(agencies.map((a) => [a.id, a]));
+    const userMap = new Map(users.map((u) => [u.id, u]));
+
+    let items = shipments;
+
+    if (query.status) items = items.filter((s) => s.status === query.status);
+    if (query.priority) items = items.filter((s) => s.priority === query.priority);
+    if (query.destinationCountry) {
+      const code = query.destinationCountry.toUpperCase();
+      items = items.filter((s) => s.destinationCountry === code);
+    }
+    if (query.originCountry) {
+      const code = query.originCountry.toUpperCase();
+      items = items.filter((s) => s.originCountry === code);
+    }
+    if (query.senderId) items = items.filter((s) => s.senderId === query.senderId);
+    if (query.recipientId) {
+      items = items.filter((s) => s.recipientId === query.recipientId);
+    }
+    if (query.customerId) {
+      items = items.filter(
+        (s) => s.senderId === query.customerId || s.recipientId === query.customerId,
+      );
+    }
+    if (query.courierId) items = items.filter((s) => s.courierId === query.courierId);
+    if (query.agencyId) {
+      items = items.filter(
+        (s) =>
+          s.originAgencyId === query.agencyId ||
+          s.destinationAgencyId === query.agencyId,
+      );
+    }
+    if (query.search) {
+      const needle = query.search.trim().toLowerCase();
+      items = items.filter(
+        (s) =>
+          matchesSearch(s, needle) ||
+          (customerMap.get(s.senderId)?.fullName ?? '').toLowerCase().includes(needle) ||
+          (customerMap.get(s.recipientId)?.fullName ?? '')
+            .toLowerCase()
+            .includes(needle),
+      );
+    }
+
+    const asc = query.order === 'asc';
+    items.sort(
+      (a, b) =>
+        (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) *
+        (asc ? 1 : -1),
+    );
+
+    const total = items.length;
+    const start = (page - 1) * pageSize;
+    const pageItems = items.slice(start, start + pageSize);
+
+    return paginated(
+      pageItems.map((shipment) =>
+        this.present(shipment, {
+          customerMap,
+          agencyMap,
+          userMap,
+        }),
+      ),
+      total,
+      page,
+      pageSize,
+    );
   }
 
   async findOne(id: string) {
@@ -164,92 +300,105 @@ export class ShipmentsService {
       return presentShipmentDetail(demo);
     }
 
-    const shipment = await this.prisma.shipment.findUnique({
-      where: { id },
-      include: {
-        ...SHIPMENT_INCLUDE,
-        events: {
-          orderBy: { createdAt: 'asc' },
-          include: { createdBy: { select: { id: true, fullName: true } } },
-        },
-      },
-    });
-
+    const shipment = await readOne<ShipmentDoc>(this.db, COLLECTIONS.shipments, id);
     if (!shipment) {
       throw new NotFoundException(`Expédition ${id} introuvable`);
     }
 
-    return this.serialize(shipment);
+    return this.presentDetail(shipment);
   }
 
-  /**
-   * Suivi public : renvoie uniquement les informations non sensibles.
-   * Aucun prix, aucun détail client complet.
-   */
+  /** Suivi public : renvoie uniquement les informations non sensibles. */
   async track(trackingNumber: string) {
     if (isDemoMode()) return this.demoTrack(trackingNumber);
 
-    const shipment = await this.prisma.shipment.findUnique({
-      where: { trackingNumber: trackingNumber.trim().toUpperCase() },
-      select: {
-        trackingNumber: true,
-        status: true,
-        priority: true,
-        description: true,
-        expectedAt: true,
-        deliveredAt: true,
-        createdAt: true,
-        originCountry: true,
-        destinationCountry: true,
-        originCity: true,
-        destinationCity: true,
-        originAgency: { select: { name: true, city: true } },
-        destinationAgency: { select: { name: true, city: true } },
-        recipient: { select: { fullName: true, city: true } },
-        events: {
-          orderBy: { createdAt: 'asc' },
-          select: { status: true, location: true, note: true, createdAt: true },
-        },
-      },
-    });
+    const db = this.db;
+    const needle = trackingNumber.trim().toUpperCase();
+    const shipments = await readAll<ShipmentDoc>(db, COLLECTIONS.shipments);
+    const shipment = shipments.find((s) => s.trackingNumber === needle);
 
     if (!shipment) {
       throw new NotFoundException(`Aucune expédition avec le numéro ${trackingNumber}`);
     }
 
-    return shipment;
+    const [customers, agencies] = await Promise.all([
+      readAll<CustomerLite>(db, COLLECTIONS.customers),
+      readAll<AgencyLite>(db, COLLECTIONS.agencies),
+    ]);
+    const recipient = customers.find((c) => c.id === shipment.recipientId);
+    const origin = agencies.find((a) => a.id === shipment.originAgencyId);
+    const destination = agencies.find((a) => a.id === shipment.destinationAgencyId);
+
+    return {
+      trackingNumber: shipment.trackingNumber,
+      status: shipment.status,
+      priority: shipment.priority,
+      description: shipment.description,
+      expectedAt: shipment.expectedAt,
+      deliveredAt: shipment.deliveredAt,
+      createdAt: shipment.createdAt,
+      originCountry: shipment.originCountry,
+      destinationCountry: shipment.destinationCountry,
+      originCity: shipment.originCity,
+      destinationCity: shipment.destinationCity,
+      originAgency: origin ? { name: origin.name, city: origin.city } : null,
+      destinationAgency: destination
+        ? { name: destination.name, city: destination.city }
+        : null,
+      recipient: recipient
+        ? { fullName: recipient.fullName, city: recipient.city }
+        : null,
+      events: [...eventList(shipment.events)]
+        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+        .map((event) => ({
+          status: event.status,
+          location: event.location,
+          note: event.note,
+          createdAt: event.createdAt,
+        })),
+    };
   }
 
   async update(id: string, dto: UpdateShipmentDto) {
     if (isDemoMode()) return this.demoUpdate(id, dto);
 
-    await this.ensureExists(id);
-    if (dto.courierId) await this.assertCourierExists(dto.courierId);
-    await this.assertAgenciesExist(dto.originAgencyId, dto.destinationAgencyId);
+    const db = this.db;
+    const existing = await readOne<ShipmentDoc>(db, COLLECTIONS.shipments, id);
+    if (!existing) throw new NotFoundException(`Expédition ${id} introuvable`);
 
-    const updated = await this.prisma.shipment.update({
-      where: { id },
-      data: {
-        ...dto,
-        expectedAt: dto.expectedAt ? new Date(dto.expectedAt) : undefined,
-      },
-      include: SHIPMENT_INCLUDE,
-    });
+    const agencies = await readAll<AgencyLite>(db, COLLECTIONS.agencies);
+    this.assertAgencies(agencies, dto.originAgencyId, dto.destinationAgencyId);
 
-    return this.serialize(updated);
+    if (dto.courierId) {
+      const courier = await readOne<UserLite>(db, COLLECTIONS.users, dto.courierId);
+      if (!courier) throw new NotFoundException(`Livreur ${dto.courierId} introuvable`);
+    }
+
+    const patch: Record<string, unknown> = {
+      ...dto,
+      expectedAt: dto.expectedAt ? new Date(dto.expectedAt) : undefined,
+      updatedAt: new Date(),
+    };
+    if (dto.originCountry) patch.originCountry = dto.originCountry.toUpperCase();
+    if (dto.destinationCountry) {
+      patch.destinationCountry = dto.destinationCountry.toUpperCase();
+    }
+    if (dto.description) {
+      patch.searchKey = searchKey(
+        `${existing.trackingNumber} ${dto.description}`,
+      );
+    }
+
+    await patchOne(db, COLLECTIONS.shipments, id, patch);
+    return this.findOne(id);
   }
 
   async updateStatus(id: string, dto: UpdateShipmentStatusDto) {
     if (isDemoMode()) return this.demoUpdateStatus(id, dto);
 
-    const shipment = await this.prisma.shipment.findUnique({
-      where: { id },
-      select: { id: true, status: true },
-    });
-
-    if (!shipment) {
-      throw new NotFoundException(`Expédition ${id} introuvable`);
-    }
+    const db = this.db;
+    const shipment = await readOne<ShipmentDoc>(db, COLLECTIONS.shipments, id);
+    if (!shipment) throw new NotFoundException(`Expédition ${id} introuvable`);
 
     if (shipment.status === dto.status) {
       throw new ConflictException(`L'expédition est déjà au statut ${dto.status}`);
@@ -264,91 +413,65 @@ export class ShipmentsService {
     }
 
     if (dto.createdById) {
-      const user = await this.prisma.user.count({ where: { id: dto.createdById } });
-      if (user === 0) {
+      const user = await readOne<UserLite>(db, COLLECTIONS.users, dto.createdById);
+      if (!user) {
         throw new NotFoundException(`Utilisateur ${dto.createdById} introuvable`);
       }
     }
 
-    const timestamps: Prisma.ShipmentUpdateInput = {};
-    if (dto.status === ShipmentStatus.PICKED_UP) timestamps.pickedUpAt = new Date();
-    if (dto.status === ShipmentStatus.DELIVERED) timestamps.deliveredAt = new Date();
-    if (dto.status === ShipmentStatus.CANCELLED) timestamps.cancelledAt = new Date();
-
-    const updated = await this.prisma.shipment.update({
-      where: { id },
-      data: {
+    const now = new Date();
+    const patch: Record<string, unknown> = {
+      status: dto.status,
+      updatedAt: now,
+      events: FieldValue.arrayUnion({
         status: dto.status,
-        ...timestamps,
-        events: {
-          create: {
-            status: dto.status,
-            location: dto.location ?? null,
-            note: dto.note ?? null,
-            createdById: dto.createdById ?? null,
-          },
-        },
-      },
-      include: SHIPMENT_INCLUDE,
-    });
+        location: dto.location ?? null,
+        note: dto.note ?? null,
+        createdAt: now,
+        createdById: dto.createdById ?? null,
+      }),
+    };
+    if (dto.status === ShipmentStatus.PICKED_UP) patch.pickedUpAt = now;
+    if (dto.status === ShipmentStatus.DELIVERED) patch.deliveredAt = now;
+    if (dto.status === ShipmentStatus.CANCELLED) patch.cancelledAt = now;
 
-    return this.serialize(updated);
+    await patchOne(db, COLLECTIONS.shipments, id, patch);
+    return this.findOne(id);
   }
 
   /** Statistiques agrégées pour le tableau de bord d'administration. */
   async stats() {
     if (isDemoMode()) return this.demoStats();
 
-    const [total, grouped, delivered, cancelled, customers, agencies, revenue] =
-      await this.prisma.$transaction([
-        this.prisma.shipment.count(),
-        this.prisma.shipment.groupBy({
-          by: ['status'],
-          _count: { _all: true },
-        }),
-        this.prisma.shipment.count({ where: { status: ShipmentStatus.DELIVERED } }),
-        this.prisma.shipment.count({ where: { status: ShipmentStatus.CANCELLED } }),
-        this.prisma.customer.count(),
-        this.prisma.agency.count(),
-        this.prisma.shipment.aggregate({
-          _sum: { price: true },
-          where: { status: { not: ShipmentStatus.CANCELLED } },
-        }),
-      ]);
-
-    const terminal = new Set<ShipmentStatus>([
-      ShipmentStatus.DELIVERED,
-      ShipmentStatus.RETURNED,
-      ShipmentStatus.CANCELLED,
+    const db = this.db;
+    const [shipments, customers, agencies] = await Promise.all([
+      readAll<ShipmentDoc>(db, COLLECTIONS.shipments),
+      readAll<CustomerLite>(db, COLLECTIONS.customers),
+      readAll<AgencyLite>(db, COLLECTIONS.agencies),
     ]);
 
     const byStatus = Object.fromEntries(
-      Object.values(ShipmentStatus).map((status) => [status, 0]),
+      Object.values(ShipmentStatus).map((status) => [
+        status,
+        shipments.filter((s) => s.status === status).length,
+      ]),
     ) as Record<ShipmentStatus, number>;
 
-    let active = 0;
-    for (const group of grouped) {
-      byStatus[group.status] = group._count._all;
-      if (!terminal.has(group.status)) active += group._count._all;
-    }
-
-    const byCountryRaw = await this.prisma.shipment.groupBy({
-      by: ['destinationCountry'],
-      _count: { _all: true },
-    });
+    const active = shipments.filter((s) => !TERMINAL_STATUSES.has(s.status)).length;
+    const revenue = shipments
+      .filter((s) => s.status !== ShipmentStatus.CANCELLED)
+      .reduce((sum, s) => sum + (s.price ?? 0), 0);
 
     return {
-      total,
+      total: shipments.length,
       active,
-      delivered,
-      cancelled,
-      revenue: decimal(revenue._sum.price),
-      customers,
-      agencies,
+      delivered: byStatus.DELIVERED,
+      cancelled: byStatus.CANCELLED,
+      revenue: Math.round(revenue * 100) / 100,
+      customers: customers.length,
+      agencies: agencies.length,
       byStatus,
-      byCountry: byCountryRaw
-        .map((row) => ({ code: row.destinationCountry, count: row._count._all }))
-        .sort((a, b) => b.count - a.count),
+      byCountry: this.countByCountry(shipments),
     };
   }
 
@@ -356,15 +479,107 @@ export class ShipmentsService {
   async couriers() {
     if (isDemoMode()) return this.demoCouriers();
 
-    return this.prisma.user.findMany({
-      where: { role: 'COURIER', isActive: true },
-      select: { id: true, fullName: true, phone: true, agencyId: true },
-      orderBy: { fullName: 'asc' },
-    });
+    const users = await readAll<{
+      role: string;
+      isActive: boolean;
+      fullName: string;
+      phone: string | null;
+      agencyId: string | null;
+    }>(this.db, COLLECTIONS.users);
+
+    return users
+      .filter((user) => user.role === 'COURIER' && user.isActive)
+      .sort((a, b) => a.fullName.localeCompare(b.fullName))
+      .map((user) => ({
+        id: user.id,
+        fullName: user.fullName,
+        phone: user.phone,
+        agencyId: user.agencyId,
+      }));
   }
 
   // -------------------------------------------------------------------------
-  // Mode démonstration (aucune DATABASE_URL configurée)
+  // Sérialisation
+  // -------------------------------------------------------------------------
+
+  private present(
+    shipment: ShipmentDoc & { id: string },
+    lookups?: {
+      customerMap: Map<string, CustomerLite>;
+      agencyMap: Map<string, AgencyLite>;
+      userMap: Map<string, UserLite>;
+    },
+  ) {
+    const customer = (id: string) => {
+      const found = lookups?.customerMap.get(id);
+      return found
+        ? {
+            id: found.id,
+            fullName: found.fullName,
+            phone: found.phone,
+            city: found.city,
+          }
+        : null;
+    };
+    const agency = (id: string | null) => {
+      const found = id ? lookups?.agencyMap.get(id) : undefined;
+      return found
+        ? {
+            id: found.id,
+            code: found.code,
+            name: found.name,
+            city: found.city,
+          }
+        : null;
+    };
+    const courier = (id: string | null) => {
+      const found = id ? lookups?.userMap.get(id) : undefined;
+      return found
+        ? { id: found.id, fullName: found.fullName, phone: found.phone }
+        : null;
+    };
+
+    return {
+      ...shipment,
+      sender: customer(shipment.senderId),
+      recipient: customer(shipment.recipientId),
+      originAgency: agency(shipment.originAgencyId),
+      destinationAgency: agency(shipment.destinationAgencyId),
+      courier: courier(shipment.courierId),
+    };
+  }
+
+  private async presentDetail(shipment: ShipmentDoc & { id: string }) {
+    const db = this.db;
+    const [customers, agencies, users] = await Promise.all([
+      readAll<CustomerLite>(db, COLLECTIONS.customers),
+      readAll<AgencyLite>(db, COLLECTIONS.agencies),
+      readAll<UserLite>(db, COLLECTIONS.users),
+    ]);
+
+    const view = this.present(shipment, {
+      customerMap: new Map(customers.map((c) => [c.id, c])),
+      agencyMap: new Map(agencies.map((a) => [a.id, a])),
+      userMap: new Map(users.map((u) => [u.id, u])),
+    });
+
+    return {
+      ...view,
+      events: [...eventList(shipment.events)]
+        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+        .map((event) => ({
+          ...event,
+          createdBy: event.createdById
+            ? (users
+                .filter((u) => u.id === event.createdById)
+                .map((u) => ({ id: u.id, fullName: u.fullName }))[0] ?? null)
+            : null,
+        })),
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // Mode démonstration (aucune base configurée)
   // -------------------------------------------------------------------------
 
   private demoFindAll(query: ListShipmentsQueryDto) {
@@ -462,10 +677,6 @@ export class ShipmentsService {
     };
   }
 
-  // -------------------------------------------------------------------------
-  // Écritures en mode démonstration
-  // -------------------------------------------------------------------------
-
   private demoCreate(dto: CreateShipmentDto) {
     const db = demoDb();
     const sender = db.customers.find((c) => c.id === dto.senderId);
@@ -493,7 +704,7 @@ export class ShipmentsService {
     const origin = db.agencies.find((a) => a.id === dto.originAgencyId);
 
     const record: DemoRecord = {
-      id: newId(),
+      id: demoNewId(),
       trackingNumber: nextTrackingNumber(),
       status: ShipmentStatus.PENDING,
       priority: dto.priority ?? 'STANDARD',
@@ -600,8 +811,7 @@ export class ShipmentsService {
     ) as Record<ShipmentStatus, number>;
 
     const active = db.shipments.filter(
-      (s) =>
-        !['DELIVERED', 'RETURNED', 'CANCELLED'].includes(s.status),
+      (s) => !['DELIVERED', 'RETURNED', 'CANCELLED'].includes(s.status),
     ).length;
 
     const revenue = db.shipments
@@ -628,7 +838,10 @@ export class ShipmentsService {
   ): { code: string; count: number }[] {
     const map = new Map<string, number>();
     for (const shipment of shipments) {
-      map.set(shipment.destinationCountry, (map.get(shipment.destinationCountry) ?? 0) + 1);
+      map.set(
+        shipment.destinationCountry,
+        (map.get(shipment.destinationCountry) ?? 0) + 1,
+      );
     }
     return [...map.entries()]
       .map(([code, count]) => ({ code, count }))
@@ -640,76 +853,42 @@ export class ShipmentsService {
     return demoDb().users.filter((user) => user.role === 'COURIER');
   }
 
-  /** Liste des agences (utilisée en mode démo par le module agences). */
-  demoAgencies() {
-    return DEMO_AGENCIES;
-  }
-
   // -------------------------------------------------------------------------
   // Helpers
   // -------------------------------------------------------------------------
 
   /**
    * Numéro de suivi MB-<année>-<séquence sur 6 chiffres>.
-   * Le compteur est incrémenté de façon atomique dans une transaction.
+   * Le compteur est incrémenté atomiquement dans un document dédié.
    */
   private async nextTrackingNumber(): Promise<string> {
     const year = new Date().getFullYear();
+    const ref = this.db.collection(COLLECTIONS.trackingCounters).doc(String(year));
 
-    const counter = await this.prisma.trackingCounter.upsert({
-      where: { year },
-      create: { year, value: 1 },
-      update: { value: { increment: 1 } },
+    const value = await this.db.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      const current = snapshot.exists
+        ? Number((snapshot.data() as { value?: number }).value ?? 0)
+        : 0;
+      const next = current + 1;
+      tx.set(
+        ref,
+        toPlain({ year, value: next, updatedAt: new Date() }),
+        { merge: true },
+      );
+      return next;
     });
 
-    return `MB-${year}-${counter.value.toString().padStart(6, '0')}`;
+    return `MB-${year}-${value.toString().padStart(6, '0')}`;
   }
 
-  private async ensureExists(id: string) {
-    const exists = await this.prisma.shipment.count({ where: { id } });
-    if (exists === 0) {
-      throw new NotFoundException(`Expédition ${id} introuvable`);
-    }
-  }
-
-  private async assertCustomersExist(senderId: string, recipientId: string) {
-    const found = await this.prisma.customer.findMany({
-      where: { id: { in: [senderId, recipientId] } },
-      select: { id: true },
-    });
-    const ids = new Set(found.map((c) => c.id));
-    if (!ids.has(senderId)) throw new NotFoundException(`Client expéditeur ${senderId} introuvable`);
-    if (!ids.has(recipientId)) throw new NotFoundException(`Client destinataire ${recipientId} introuvable`);
-  }
-
-  private async assertCourierExists(courierId: string) {
-    const exists = await this.prisma.user.count({ where: { id: courierId } });
-    if (exists === 0) throw new NotFoundException(`Livreur ${courierId} introuvable`);
-  }
-
-  private async assertAgenciesExist(...agencyIds: (string | undefined)[]) {
-    const ids = agencyIds.filter((id): id is string => Boolean(id));
-    if (ids.length === 0) return;
-
-    const found = await this.prisma.agency.findMany({
-      where: { id: { in: ids } },
-      select: { id: true },
-    });
-    const known = new Set(found.map((a) => a.id));
-    for (const id of ids) {
+  private assertAgencies(
+    agencies: AgencyLite[],
+    ...ids: (string | undefined)[]
+  ) {
+    const known = new Set(agencies.map((a) => a.id));
+    for (const id of ids.filter((value): value is string => Boolean(value))) {
       if (!known.has(id)) throw new NotFoundException(`Agence ${id} introuvable`);
     }
-  }
-
-  /** Convertit les Decimal en number pour un JSON propre. */
-  private serialize<T extends { weightKg?: unknown; declaredValue?: unknown; price?: unknown }>(
-    shipment: T,
-  ) {
-    return {
-      ...shipment,
-      weightKg: decimal(shipment.weightKg as Prisma.Decimal | null),
-      declaredValue: decimal(shipment.declaredValue as Prisma.Decimal | null),
-      price: decimal(shipment.price as Prisma.Decimal | null),
-    };
   }
 }

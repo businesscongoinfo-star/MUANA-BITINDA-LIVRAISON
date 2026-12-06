@@ -1,45 +1,36 @@
 /**
- * Provisionnement automatique de la base au déploiement.
+ * Préparation de la base au déploiement.
  *
- * Exécuté par `npm run build` (donc par Vercel). Comportement :
- *  - `DATABASE_URL` absente  → rien n'est fait, le mode démonstration reste actif ;
- *  - `DATABASE_URL` présente → `prisma migrate deploy` puis `prisma/seed.ts`.
+ * Firebase n'a pas de migration à appliquer : le schéma est implicite.
+ * Ce script ne fait donc qu'un contrôle de configuration, pour éviter de
+ * déployer une API qui retomberait silencieusement en mode démonstration.
  *
- * Un échec de migration **casse le build** : impossible de déployer une API qui
- * pointerait vers une base non migrée.
+ * `MB_SEED=1` (optionnel) demande l'amorçage du jeu de démonstration au
+ * premier démarrage : le seed est idempotent (marqueur `meta/seed`).
  */
-import { spawnSync } from 'node:child_process';
+const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
 
-const url = process.env.DATABASE_URL;
-
-if (!url) {
+if (!raw) {
   console.log(
-    '[prepare-db] DATABASE_URL absente — mode démonstration conservé (aucune migration).',
+    '[prepare-db] FIREBASE_SERVICE_ACCOUNT absente — mode démonstration conservé.',
   );
   process.exit(0);
 }
 
-console.log('[prepare-db] DATABASE_URL détectée — application des migrations…');
-
-const run = (command, args) => {
-  const result = spawnSync(command, args, {
-    stdio: 'inherit',
-    shell: process.platform === 'win32',
-  });
-  return result.status ?? 1;
-};
-
-const migrate = run('npx', ['prisma', 'migrate', 'deploy']);
-if (migrate !== 0) {
-  console.error('[prepare-db] Échec de `prisma migrate deploy` — build interrompu.');
-  process.exit(migrate);
+try {
+  const credentials = JSON.parse(raw);
+  const projectId = credentials.project_id ?? credentials.projectId;
+  if (!projectId || !credentials.private_key && !credentials.privateKey) {
+    throw new Error('project_id ou private_key manquant');
+  }
+  console.log(
+    `[prepare-db] Compte de service Firebase valide (projet ${projectId}).`,
+  );
+} catch (error) {
+  console.error(
+    `[prepare-db] FIREBASE_SERVICE_ACCOUNT illisible : ${
+      error instanceof Error ? error.message : String(error)
+    }`,
+  );
+  process.exit(1);
 }
-
-console.log('[prepare-db] Migrations appliquées — exécution du seed…');
-const seed = run('npx', ['vite-node', 'prisma/seed.ts']);
-if (seed !== 0) {
-  console.error('[prepare-db] Le seed a échoué (schéma migré, données de départ absentes).');
-  process.exit(seed);
-}
-
-console.log('[prepare-db] Base prête : schéma + données de départ.');

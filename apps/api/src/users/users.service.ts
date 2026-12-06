@@ -3,34 +3,54 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '../generated/prisma/client.js';
-import { Role } from '../generated/prisma/enums.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { Role } from '../common/enums.js';
+import { FirestoreService } from '../firebase/firestore.service.js';
+import { COLLECTIONS, searchKey, toPlain } from '../firebase/firestore.helpers.js';
+import {
+  matchesSearch,
+  newId,
+  patchOne,
+  readAll,
+  readOne,
+} from '../firebase/firestore.utils.js';
 import { paginated, parsePagination } from '../common/utils.js';
 import { isDemoMode } from '../common/demo-data.js';
-import { demoDb, newId } from '../common/demo-store.js';
+import { demoDb, newId as demoNewId } from '../common/demo-store.js';
 import { demoUsers, type DemoUser } from '../common/demo-users.js';
 import { CreateUserDto, ListUsersQueryDto, UpdateUserDto } from './user.dto.js';
 
-const USER_SELECT = {
-  id: true,
-  email: true,
-  fullName: true,
-  phone: true,
-  role: true,
-  isActive: true,
-  countries: true,
-  permissions: true,
-  agencyId: true,
-  lastConnectionAt: true,
-  createdAt: true,
-  updatedAt: true,
-  agency: { select: { id: true, code: true, name: true, city: true, country: true } },
-} satisfies Prisma.UserSelect;
+type AgencyLite = {
+  id: string;
+  code: string;
+  name: string;
+  city: string;
+  country: string;
+};
+
+type UserDoc = {
+  email: string;
+  fullName: string;
+  phone: string | null;
+  role: Role;
+  agencyId: string | null;
+  countries: string[];
+  permissions: string[];
+  isActive: boolean;
+  lastConnectionAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  searchKey: string;
+};
+
+const ROLE_ORDER: Role[] = [Role.ADMIN, Role.MANAGER, Role.AGENT, Role.COURIER];
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly firestore: FirestoreService) {}
+
+  private get db() {
+    return this.firestore.client;
+  }
 
   async create(dto: CreateUserDto) {
     const email = dto.email.trim().toLowerCase();
@@ -42,7 +62,7 @@ export class UsersService {
       }
       const now = new Date();
       const user: DemoUser = {
-        id: newId(),
+        id: demoNewId(),
         email,
         fullName: dto.fullName,
         phone: dto.phone ?? null,
@@ -59,64 +79,84 @@ export class UsersService {
       return this.demoPresent(user);
     }
 
-    const clash = await this.prisma.user.count({ where: { email } });
-    if (clash > 0) {
+    const existing = await readAll<UserDoc>(this.db, COLLECTIONS.users);
+    if (existing.some((user) => user.email === email)) {
       throw new ConflictException(`Un compte utilise déjà l'adresse ${email}`);
     }
     await this.assertAgencyExists(dto.agencyId);
 
-    const created = await this.prisma.user.create({
-      data: {
-        email,
-        fullName: dto.fullName,
-        phone: dto.phone ?? null,
-        role: dto.role ?? Role.AGENT,
-        agencyId: dto.agencyId ?? null,
-        countries: (dto.countries ?? []).map((code) => code.toUpperCase()),
-        permissions: dto.permissions ?? [],
-        isActive: dto.isActive ?? true,
-      },
-      select: USER_SELECT,
-    });
+    const now = new Date();
+    const record: UserDoc = {
+      email,
+      fullName: dto.fullName,
+      phone: dto.phone ?? null,
+      role: dto.role ?? Role.AGENT,
+      agencyId: dto.agencyId ?? null,
+      countries: (dto.countries ?? []).map((code) => code.toUpperCase()),
+      permissions: dto.permissions ?? [],
+      isActive: dto.isActive ?? true,
+      lastConnectionAt: null,
+      createdAt: now,
+      updatedAt: now,
+      searchKey: searchKey(`${dto.fullName} ${email} ${dto.phone ?? ''}`),
+    };
 
-    return created;
+    const id = newId();
+    await this.db
+      .collection(COLLECTIONS.users)
+      .doc(id)
+      .set({ ...toPlain(record), id });
+
+    return this.present({ id, ...record });
   }
 
   async findAll(query: ListUsersQueryDto) {
     if (isDemoMode()) return this.demoFindAll(query);
 
-    const { page, pageSize, skip, take } = parsePagination(
+    const db = this.db;
+    const { page, pageSize } = parsePagination(
       query.page?.toString(),
       query.pageSize?.toString(),
     );
 
-    const where: Prisma.UserWhereInput = {
-      ...(query.role ? { role: query.role } : {}),
-      ...(query.agencyId ? { agencyId: query.agencyId } : {}),
-      ...(query.country ? { countries: { has: query.country.toUpperCase() } } : {}),
-      ...(query.search
-        ? {
-            OR: [
-              { fullName: { contains: query.search, mode: 'insensitive' } },
-              { email: { contains: query.search, mode: 'insensitive' } },
-              { phone: { contains: query.search } },
-            ],
-          }
-        : {}),
-    };
-
-    const [items, total] = await this.prisma.$transaction([
-      this.prisma.user.findMany({
-        where,
-        select: USER_SELECT,
-        orderBy: [{ role: 'asc' }, { fullName: 'asc' }],
-        skip,
-        take,
-      }),
-      this.prisma.user.count({ where }),
+    const [users, agencies] = await Promise.all([
+      readAll<UserDoc>(db, COLLECTIONS.users),
+      readAll<AgencyLite>(db, COLLECTIONS.agencies),
     ]);
+    const agencyMap = new Map(agencies.map((agency) => [agency.id, agency]));
 
-    return paginated(items, total, page, pageSize);
+    let items = users;
+
+    if (query.role) items = items.filter((user) => user.role === query.role);
+    if (query.agencyId) {
+      items = items.filter((user) => user.agencyId === query.agencyId);
+    }
+    if (query.country) {
+      const code = query.country.toUpperCase();
+      items = items.filter((user) => user.countries.includes(code));
+    }
+    if (query.search) {
+      const needle = query.search;
+      items = items.filter((user) => matchesSearch(user, needle));
+    }
+
+    items.sort(
+      (a, b) =>
+        ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) ||
+        a.fullName.localeCompare(b.fullName),
+    );
+
+    const total = items.length;
+    const start = (page - 1) * pageSize;
+
+    return paginated(
+      items
+        .slice(start, start + pageSize)
+        .map((user) => this.present(user, agencyMap)),
+      total,
+      page,
+      pageSize,
+    );
   }
 
   async findOne(id: string) {
@@ -126,13 +166,10 @@ export class UsersService {
       return this.demoPresent(user, true);
     }
 
-    const user = await this.prisma.user.findUnique({
-      where: { id },
-      select: USER_SELECT,
-    });
+    const user = await readOne<UserDoc>(this.db, COLLECTIONS.users, id);
     if (!user) throw new NotFoundException(`Membre ${id} introuvable`);
 
-    return user;
+    return this.presentDetail(user);
   }
 
   async update(id: string, dto: UpdateUserDto) {
@@ -159,35 +196,41 @@ export class UsersService {
       return this.demoPresent(user, true);
     }
 
-    await this.ensureExists(id);
+    const existing = await readOne<UserDoc>(this.db, COLLECTIONS.users, id);
+    if (!existing) throw new NotFoundException(`Membre ${id} introuvable`);
     await this.assertAgencyExists(dto.agencyId);
 
+    let email: string | undefined;
     if (dto.email) {
-      const email = dto.email.trim().toLowerCase();
-      const clash = await this.prisma.user.count({
-        where: { email, NOT: { id } },
-      });
-      if (clash > 0) {
+      email = dto.email.trim().toLowerCase();
+      const all = await readAll<UserDoc>(this.db, COLLECTIONS.users);
+      if (all.some((user) => user.email === email && user.id !== id)) {
         throw new ConflictException(`Un compte utilise déjà l'adresse ${email}`);
       }
     }
 
-    return this.prisma.user.update({
-      where: { id },
-      data: {
-        ...(dto.email ? { email: dto.email.trim().toLowerCase() } : {}),
-        ...(dto.fullName ? { fullName: dto.fullName } : {}),
-        ...(dto.phone !== undefined ? { phone: dto.phone ?? null } : {}),
-        ...(dto.role ? { role: dto.role } : {}),
-        ...(dto.agencyId !== undefined ? { agencyId: dto.agencyId ?? null } : {}),
-        ...(dto.countries
-          ? { countries: dto.countries.map((code) => code.toUpperCase()) }
-          : {}),
-        ...(dto.permissions ? { permissions: dto.permissions } : {}),
-        ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
-      },
-      select: USER_SELECT,
-    });
+    const patch: Record<string, unknown> = {
+      ...(email ? { email } : {}),
+      ...(dto.fullName ? { fullName: dto.fullName } : {}),
+      ...(dto.phone !== undefined ? { phone: dto.phone ?? null } : {}),
+      ...(dto.role ? { role: dto.role } : {}),
+      ...(dto.agencyId !== undefined ? { agencyId: dto.agencyId ?? null } : {}),
+      ...(dto.countries
+        ? { countries: dto.countries.map((code) => code.toUpperCase()) }
+        : {}),
+      ...(dto.permissions ? { permissions: dto.permissions } : {}),
+      ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
+      updatedAt: new Date(),
+    };
+
+    patch.searchKey = searchKey(
+      `${dto.fullName ?? existing.fullName} ${email ?? existing.email} ${
+        dto.phone !== undefined ? (dto.phone ?? '') : (existing.phone ?? '')
+      }`,
+    );
+
+    await patchOne(this.db, COLLECTIONS.users, id, patch);
+    return this.findOne(id);
   }
 
   /** Désactivation logique : un membre garde l'historique de ses colis. */
@@ -200,10 +243,13 @@ export class UsersService {
       return;
     }
 
-    await this.ensureExists(id);
-    await this.prisma.user.update({
-      where: { id },
-      data: { isActive: false, countries: [] },
+    const existing = await readOne<UserDoc>(this.db, COLLECTIONS.users, id);
+    if (!existing) throw new NotFoundException(`Membre ${id} introuvable`);
+
+    await patchOne(this.db, COLLECTIONS.users, id, {
+      isActive: false,
+      countries: [],
+      updatedAt: new Date(),
     });
   }
 
@@ -220,10 +266,7 @@ export class UsersService {
       );
     }
 
-    const users = await this.prisma.user.findMany({
-      select: { role: true, countries: true, isActive: true },
-    });
-
+    const users = await readAll<UserDoc>(this.db, COLLECTIONS.users);
     return this.buildOverview(users);
   }
 
@@ -257,6 +300,49 @@ export class UsersService {
   }
 
   // ---------------------------------------------------------------------------
+  // Sérialisation
+  // ---------------------------------------------------------------------------
+
+  private present(
+    user: UserDoc & { id: string },
+    agencyMap?: Map<string, AgencyLite>,
+  ) {
+    const agency = user.agencyId ? agencyMap?.get(user.agencyId) : undefined;
+    return {
+      ...user,
+      agency: agency
+        ? {
+            id: agency.id,
+            code: agency.code,
+            name: agency.name,
+            city: agency.city,
+            country: agency.country,
+          }
+        : null,
+    };
+  }
+
+  private async presentDetail(user: UserDoc & { id: string }) {
+    const db = this.db;
+    const [agencies, shipments] = await Promise.all([
+      readAll<AgencyLite>(db, COLLECTIONS.agencies),
+      readAll<{ courierId: string | null; status: string }>(db, COLLECTIONS.shipments),
+    ]);
+
+    const view = this.present(user, new Map(agencies.map((a) => [a.id, a])));
+
+    return {
+      ...view,
+      stats: {
+        assigned: shipments.filter((s) => s.courierId === user.id).length,
+        delivered: shipments.filter(
+          (s) => s.courierId === user.id && s.status === 'DELIVERED',
+        ).length,
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
   // Démonstration
   // ---------------------------------------------------------------------------
 
@@ -279,7 +365,8 @@ export class UsersService {
       ...(withActivity
         ? {
             stats: {
-              assigned: demoDb().shipments.filter((s) => s.courierId === user.id).length,
+              assigned: demoDb().shipments.filter((s) => s.courierId === user.id)
+                .length,
               delivered: demoDb().shipments.filter(
                 (s) => s.courierId === user.id && s.status === 'DELIVERED',
               ).length,
@@ -314,10 +401,9 @@ export class UsersService {
       );
     }
 
-    const order: Role[] = [Role.ADMIN, Role.MANAGER, Role.AGENT, Role.COURIER];
     items.sort(
       (a, b) =>
-        order.indexOf(a.role) - order.indexOf(b.role) ||
+        ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) ||
         a.fullName.localeCompare(b.fullName),
     );
 
@@ -334,14 +420,13 @@ export class UsersService {
   // Helpers
   // ---------------------------------------------------------------------------
 
-  private async ensureExists(id: string) {
-    const exists = await this.prisma.user.count({ where: { id } });
-    if (exists === 0) throw new NotFoundException(`Membre ${id} introuvable`);
-  }
-
   private async assertAgencyExists(agencyId?: string) {
     if (!agencyId) return;
-    const exists = await this.prisma.agency.count({ where: { id: agencyId } });
-    if (exists === 0) throw new NotFoundException(`Agence ${agencyId} introuvable`);
+    const agency = await readOne<AgencyLite>(
+      this.db,
+      COLLECTIONS.agencies,
+      agencyId,
+    );
+    if (!agency) throw new NotFoundException(`Agence ${agencyId} introuvable`);
   }
 }

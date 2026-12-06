@@ -8,32 +8,32 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 
-/** Erreurs de connexion remontées par `pg` / l'adaptateur Prisma. */
+/** Codes d'erreur réseau renvoyés par gRPC (client Firestore). */
 const CONNECTION_CODES = new Set([
+  14, // UNAVAILABLE
+  4, // DEADLINE_EXCEEDED
   'ECONNREFUSED',
   'ENOTFOUND',
   'ETIMEDOUT',
   'EHOSTUNREACH',
-  'P1001',
-  'P1002',
-  'P1003',
-  'P1010',
-  'P1017',
+  'app/invalid-credential',
+  'auth/invalid-credential',
 ]);
 
 function isConnectionError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
 
-  const candidate = error as { code?: string; message?: string; cause?: unknown };
-  if (candidate.code && CONNECTION_CODES.has(candidate.code)) return true;
-  if (candidate.message && /connect|connection|ECONNREFUSED/i.test(candidate.message)) {
+  const candidate = error as { code?: string | number; message?: string; cause?: unknown };
+  if (candidate.code !== undefined && CONNECTION_CODES.has(candidate.code)) return true;
+  if (candidate.message && /unavailable|credential|permission denied/i.test(candidate.message)) {
     return true;
   }
   return isConnectionError(candidate.cause);
 }
 
 /**
- * Transforme une base injoignable en 503 lisible au lieu d'un 500 opaque.
+ * Transforme une base injoignable (Firestore indisponible ou identifiants
+ * refusés) en 503 lisible au lieu d'un 500 opaque.
  */
 @Catch()
 export class DatabaseExceptionFilter implements ExceptionFilter {
@@ -50,20 +50,18 @@ export class DatabaseExceptionFilter implements ExceptionFilter {
       response
         .status(status)
         .json(
-          typeof body === 'string'
-            ? { statusCode: status, message: body }
-            : body,
+          typeof body === 'string' ? { statusCode: status, message: body } : body,
         );
       return;
     }
 
     if (isConnectionError(exception)) {
-      this.logger.error('Base de données injoignable');
+      this.logger.error('Firestore injoignable ou identifiants refusés');
       response.status(HttpStatus.SERVICE_UNAVAILABLE).json({
         statusCode: HttpStatus.SERVICE_UNAVAILABLE,
         error: 'Service Unavailable',
         message:
-          'La base de données est injoignable. Vérifiez DATABASE_URL et que la migration a été appliquée.',
+          'La base Firebase est injoignable. Vérifiez FIREBASE_SERVICE_ACCOUNT et les droits du compte de service.',
       });
       return;
     }

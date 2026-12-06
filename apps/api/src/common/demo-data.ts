@@ -1,11 +1,11 @@
-import { ShipmentStatus } from '../generated/prisma/enums.js';
+import { ShipmentStatus } from './enums.js';
 
 /**
  * Jeu de données de démonstration.
  *
- * Utilisé **uniquement** quand `DATABASE_URL` n'est pas configurée : cela
- * permet de tester l'interface en ligne sans base, avec un bandeau explicite.
- * Dès qu'une base est branchée, ces données ne sont plus servies.
+ * Utilisé **uniquement** quand Firebase n'est pas configuré : cela permet de
+ * tester l'interface en ligne sans base, avec un bandeau explicite. Ces mêmes
+ * données servent à amorcer Firestore (`firestore.seed.ts`).
  */
 
 const now = Date.now();
@@ -225,5 +225,11 @@ export const DEMO_EVENTS: Record<string, DemoEvent[]> = Object.fromEntries(
   built.map((b) => [b.shipment.id, b.events]),
 );
 
-/** Le mode démo est actif uniquement si aucune base n'est configurée. */
-export const isDemoMode = (): boolean => !process.env.DATABASE_URL;
+/**
+ * Le mode démo est actif uniquement si Firebase n'est pas configuré.
+ *
+ * `FirebaseModule` pose `MB_DATA_BACKEND=demo` au démarrage quand aucune
+ * clé de compte de service n'est exploitable.
+ */
+export const isDemoMode = (): boolean =>
+  process.env.MB_DATA_BACKEND !== 'firestore';

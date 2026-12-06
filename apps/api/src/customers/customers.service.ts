@@ -3,17 +3,49 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '../generated/prisma/client.js';
-import { CustomerType } from '../generated/prisma/enums.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { CustomerType } from '../common/enums.js';
+import { FirestoreService } from '../firebase/firestore.service.js';
+import { COLLECTIONS, searchKey, toPlain } from '../firebase/firestore.helpers.js';
+import {
+  matchesSearch,
+  newId,
+  patchOne,
+  readAll,
+  readOne,
+} from '../firebase/firestore.utils.js';
 import { paginated, parsePagination } from '../common/utils.js';
 import { isDemoMode } from '../common/demo-data.js';
-import { demoDb, newId, type DemoCustomer } from '../common/demo-store.js';
+import { demoDb, newId as demoNewId, type DemoCustomer } from '../common/demo-store.js';
 import { CreateCustomerDto, ListCustomersQueryDto, UpdateCustomerDto } from './customer.dto.js';
+
+type CustomerDoc = {
+  type: CustomerType;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  address: string | null;
+  city: string | null;
+  taxId: string | null;
+  notes: string | null;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  searchKey: string;
+};
+
+type ShipmentLite = {
+  senderId: string;
+  recipientId: string;
+  createdAt: Date;
+};
 
 @Injectable()
 export class CustomersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly firestore: FirestoreService) {}
+
+  private get db() {
+    return this.firestore.client;
+  }
 
   async create(dto: CreateCustomerDto) {
     if (isDemoMode()) {
@@ -25,7 +57,7 @@ export class CustomersService {
       }
       const now = new Date();
       const customer: DemoCustomer = {
-        id: newId(),
+        id: demoNewId(),
         type: dto.type ?? CustomerType.INDIVIDUAL,
         fullName: dto.fullName,
         phone: dto.phone,
@@ -42,41 +74,73 @@ export class CustomersService {
       return customer;
     }
 
-    return this.prisma.customer.create({ data: dto });
+    const now = new Date();
+    const record: CustomerDoc = {
+      type: dto.type ?? CustomerType.INDIVIDUAL,
+      fullName: dto.fullName,
+      phone: dto.phone,
+      email: dto.email ?? null,
+      address: dto.address ?? null,
+      city: dto.city ?? null,
+      taxId: dto.taxId ?? null,
+      notes: dto.notes ?? null,
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+      searchKey: searchKey(
+        `${dto.fullName} ${dto.phone} ${dto.email ?? ''} ${dto.city ?? ''}`,
+      ),
+    };
+
+    const id = newId();
+    await this.db
+      .collection(COLLECTIONS.customers)
+      .doc(id)
+      .set({ ...toPlain(record), id });
+
+    return { id, ...record };
   }
 
   async findAll(query: ListCustomersQueryDto) {
-    const { page, pageSize, skip, take } = parsePagination(
+    if (isDemoMode()) return this.demoFindAll(query);
+
+    const db = this.db;
+    const { page, pageSize } = parsePagination(
       query.page?.toString(),
       query.pageSize?.toString(),
     );
 
-    const where: Prisma.CustomerWhereInput = {
-      ...(query.type ? { type: query.type } : {}),
-      ...(query.search
-        ? {
-            OR: [
-              { fullName: { contains: query.search, mode: 'insensitive' } },
-              { phone: { contains: query.search } },
-              { email: { contains: query.search, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
-    };
-
-    if (isDemoMode()) return this.demoFindAll(query);
-
-    const [items, total] = await this.prisma.$transaction([
-      this.prisma.customer.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take,
-      }),
-      this.prisma.customer.count({ where }),
+    const [customers, shipments] = await Promise.all([
+      readAll<CustomerDoc>(db, COLLECTIONS.customers),
+      readAll<ShipmentLite>(db, COLLECTIONS.shipments),
     ]);
 
-    return paginated(items, total, page, pageSize);
+    let items = customers;
+
+    if (query.type) items = items.filter((customer) => customer.type === query.type);
+    if (query.search) {
+      items = items.filter((customer) => matchesSearch(customer, query.search!));
+    }
+
+    items.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+
+    const total = items.length;
+    const start = (page - 1) * pageSize;
+
+    return paginated(
+      items.slice(start, start + pageSize).map((customer) => ({
+        ...customer,
+        counts: {
+          sent: shipments.filter((s) => s.senderId === customer.id).length,
+          received: shipments.filter((s) => s.recipientId === customer.id).length,
+        },
+      })),
+      total,
+      page,
+      pageSize,
+    );
   }
 
   async findOne(id: string) {
@@ -99,19 +163,29 @@ export class CustomersService {
       };
     }
 
-    const customer = await this.prisma.customer.findUnique({
-      where: { id },
-      include: {
-        sentShipments: { take: 10, orderBy: { createdAt: 'desc' } },
-        receivedShipments: { take: 10, orderBy: { createdAt: 'desc' } },
+    const db = this.db;
+    const customer = await readOne<CustomerDoc>(db, COLLECTIONS.customers, id);
+    if (!customer) throw new NotFoundException(`Client ${id} introuvable`);
+
+    const shipments = await readAll<ShipmentLite & { trackingNumber: string }>(
+      db,
+      COLLECTIONS.shipments,
+    );
+    const related = shipments
+      .filter((s) => s.senderId === id || s.recipientId === id)
+      .sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      );
+
+    return {
+      ...customer,
+      sentShipments: related.filter((s) => s.senderId === id).slice(0, 10),
+      receivedShipments: related.filter((s) => s.recipientId === id).slice(0, 10),
+      counts: {
+        sent: related.filter((s) => s.senderId === id).length,
+        received: related.filter((s) => s.recipientId === id).length,
       },
-    });
-
-    if (!customer) {
-      throw new NotFoundException(`Client ${id} introuvable`);
-    }
-
-    return customer;
+    };
   }
 
   async update(id: string, dto: UpdateCustomerDto) {
@@ -122,8 +196,18 @@ export class CustomersService {
       return customer;
     }
 
-    await this.ensureExists(id);
-    return this.prisma.customer.update({ where: { id }, data: dto });
+    const existing = await readOne<CustomerDoc>(this.db, COLLECTIONS.customers, id);
+    if (!existing) throw new NotFoundException(`Client ${id} introuvable`);
+
+    const patch: Record<string, unknown> = { ...dto, updatedAt: new Date() };
+    patch.searchKey = searchKey(
+      `${dto.fullName ?? existing.fullName} ${dto.phone ?? existing.phone} ${
+        dto.email ?? existing.email ?? ''
+      } ${dto.city ?? existing.city ?? ''}`,
+    );
+
+    await patchOne(this.db, COLLECTIONS.customers, id, patch);
+    return this.findOne(id);
   }
 
   async remove(id: string) {
@@ -135,9 +219,14 @@ export class CustomersService {
       return;
     }
 
-    await this.ensureExists(id);
+    const existing = await readOne<CustomerDoc>(this.db, COLLECTIONS.customers, id);
+    if (!existing) throw new NotFoundException(`Client ${id} introuvable`);
+
     // Suppression logique : un client garde l'historique de ses expéditions.
-    return this.prisma.customer.update({ where: { id }, data: { isActive: false } });
+    await patchOne(this.db, COLLECTIONS.customers, id, {
+      isActive: false,
+      updatedAt: new Date(),
+    });
   }
 
   private demoFindAll(query: ListCustomersQueryDto) {
@@ -179,12 +268,5 @@ export class CustomersService {
       ),
       demo: true,
     };
-  }
-
-  private async ensureExists(id: string) {
-    const exists = await this.prisma.customer.count({ where: { id } });
-    if (exists === 0) {
-      throw new NotFoundException(`Client ${id} introuvable`);
-    }
   }
 }
