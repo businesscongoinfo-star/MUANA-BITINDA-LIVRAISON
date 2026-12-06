@@ -34,7 +34,10 @@ export function MemberEditor({
   const inherited = ROLE_PERMISSIONS[role] ?? [];
 
   return (
-    <form action={action} className="rounded-xl border border-line bg-surface p-5">
+    <form
+      action={action}
+      className="rounded-xl border border-line bg-surface p-5"
+    >
       <input type="hidden" name="id" value={member.id} />
       <h2 className="text-sm font-semibold">Rôle, pays et permissions</h2>
       <p className="mt-1 text-xs text-muted">
@@ -68,7 +71,9 @@ export function MemberEditor({
                     : "border-line text-muted hover:border-brand/40"
                 }`}
               >
-                <span className="block font-semibold">{ROLE_LABELS[option]}</span>
+                <span className="block font-semibold">
+                  {ROLE_LABELS[option]}
+                </span>
                 <span className="block text-[10px] opacity-80">
                   {ROLE_DESCRIPTIONS[option]}
                 </span>
@@ -110,7 +115,9 @@ export function MemberEditor({
           </legend>
           <div className="mt-1 space-y-1">
             {ALL_PERMISSIONS.map((permission) => {
-              const inheritedPermission = (inherited as string[]).includes(permission);
+              const inheritedPermission = (inherited as string[]).includes(
+                permission,
+              );
               return (
                 <label
                   key={permission}

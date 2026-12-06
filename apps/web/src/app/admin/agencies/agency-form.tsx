@@ -11,7 +11,10 @@ export function AgencyForm() {
   const [state, action, pending] = useActionState(submitAgency, initial);
 
   return (
-    <form action={action} className="rounded-xl border border-line bg-surface p-5">
+    <form
+      action={action}
+      className="rounded-xl border border-line bg-surface p-5"
+    >
       <h2 className="text-sm font-semibold">Ajouter une agence</h2>
 
       {state.error && (
@@ -38,7 +41,12 @@ export function AgencyForm() {
         </label>
         <label className="text-xs font-medium text-muted">
           Ville *
-          <input name="city" required placeholder="Goma" className={inputClass} />
+          <input
+            name="city"
+            required
+            placeholder="Goma"
+            className={inputClass}
+          />
         </label>
         <label className="text-xs font-medium text-muted sm:col-span-2">
           Nom *

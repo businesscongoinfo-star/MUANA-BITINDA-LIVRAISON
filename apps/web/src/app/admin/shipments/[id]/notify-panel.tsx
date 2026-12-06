@@ -2,7 +2,11 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ApiError, resendNotification, type NotificationEntry } from "@/lib/api";
+import {
+  ApiError,
+  resendNotification,
+  type NotificationEntry,
+} from "@/lib/api";
 import { currentIdToken } from "@/lib/auth-token";
 
 /**
@@ -50,7 +54,10 @@ export function NotifyPanel({
 
       if (sent.length > 0) {
         setMessage(`Envoyé au client : ${sent.join(" + ")}.`);
-      } else if (report.email?.status === "skipped" || report.sms?.status === "skipped") {
+      } else if (
+        report.email?.status === "skipped" ||
+        report.sms?.status === "skipped"
+      ) {
         setMessage(
           "Aucun transport configuré : l’envoi a été simulé (voir la configuration SMTP / Twilio).",
         );
@@ -64,7 +71,9 @@ export function NotifyPanel({
       startTransition(() => router.refresh());
     } catch (cause) {
       setError(
-        cause instanceof ApiError ? cause.message : "Envoi impossible pour le moment.",
+        cause instanceof ApiError
+          ? cause.message
+          : "Envoi impossible pour le moment.",
       );
     } finally {
       setBusy(null);
@@ -80,7 +89,9 @@ export function NotifyPanel({
             {done.length > 0
               ? `${done.length} message${done.length > 1 ? "s" : ""} envoyé${done.length > 1 ? "s" : ""} au client`
               : "Aucun message envoyé pour cette expédition"}
-            {last ? ` · dernier le ${new Date(last.createdAt).toLocaleString("fr-FR")}` : ""}
+            {last
+              ? ` · dernier le ${new Date(last.createdAt).toLocaleString("fr-FR")}`
+              : ""}
           </p>
         </div>
       </div>
@@ -102,7 +113,9 @@ export function NotifyPanel({
         </p>
       )}
       {error && (
-        <p className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">{error}</p>
+        <p className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">
+          {error}
+        </p>
       )}
 
       <div className="mt-3 flex flex-wrap gap-2">

@@ -42,7 +42,9 @@ export default async function MemberDetail({
     if (member) {
       [agencies, assigned] = await Promise.all([
         listAgencies({ pageSize: 100 }, session),
-        listShipments({ courierId: id, pageSize: 50 }, session).catch(() => null),
+        listShipments({ courierId: id, pageSize: 50 }, session).catch(
+          () => null,
+        ),
       ]);
     }
   } catch (cause) {
@@ -54,7 +56,10 @@ export default async function MemberDetail({
 
     return (
       <>
-        <Link href="/admin/team" className="text-sm text-muted hover:text-foreground">
+        <Link
+          href="/admin/team"
+          className="text-sm text-muted hover:text-foreground"
+        >
           ← Équipe
         </Link>
         <ApiErrorPanel problem={problem} />
@@ -117,9 +122,15 @@ export default async function MemberDetail({
       </div>
 
       <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Pays de travail" value={String(member.countries.length || "Tous")} />
+        <Stat
+          label="Pays de travail"
+          value={String(member.countries.length || "Tous")}
+        />
         <Stat label="Permissions" value={String(permissions.length)} />
-        <Stat label="Colis affectés" value={String(assigned?.meta.total ?? 0)} />
+        <Stat
+          label="Colis affectés"
+          value={String(assigned?.meta.total ?? 0)}
+        />
         <Stat label="Membre depuis" value={formatDate(member.createdAt)} />
       </div>
 
@@ -194,7 +205,8 @@ export default async function MemberDetail({
                           {shipment.trackingNumber}
                         </p>
                         <p className="text-[11px] text-muted">
-                          {shipment.originCity ?? "—"} → {shipment.destinationCity ?? "—"}
+                          {shipment.originCity ?? "—"} →{" "}
+                          {shipment.destinationCity ?? "—"}
                         </p>
                       </div>
                       <StatusBadge status={shipment.status} />
@@ -214,7 +226,9 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-line bg-surface p-4">
       <p className="text-[11px] text-muted">{label}</p>
-      <p className="mt-1 truncate text-sm font-semibold sm:text-base">{value}</p>
+      <p className="mt-1 truncate text-sm font-semibold sm:text-base">
+        {value}
+      </p>
     </div>
   );
 }

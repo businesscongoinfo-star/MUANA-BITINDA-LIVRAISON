@@ -1,5 +1,9 @@
 import { redirect } from "next/navigation";
-import { DemoBannerGate, SiteFooter, SiteHeader } from "@/components/site-chrome";
+import {
+  DemoBannerGate,
+  SiteFooter,
+  SiteHeader,
+} from "@/components/site-chrome";
 import { decodeSessionUser } from "@/lib/firebase-session";
 import { readSession } from "@/lib/server-api";
 import { AdminNav } from "./admin-nav";
