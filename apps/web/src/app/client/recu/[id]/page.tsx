@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Logo } from "@/components/logo";
 import { StatusBadge } from "@/components/status-badge";
 import {
   formatDate,
@@ -34,13 +35,11 @@ export default async function ReceiptPage({
       <article className="rounded-2xl border border-line bg-surface p-8 print:border-0 print:p-0">
         <header className="flex items-start justify-between gap-4 border-b border-line pb-5">
           <div className="flex items-center gap-3">
-            <span className="grid size-11 place-items-center rounded-xl bg-brand text-sm font-bold text-white">
-              MB
-            </span>
+            <Logo size="md" />
             <div>
-              <p className="text-sm font-semibold">Muana Bitinda Livraison</p>
+              <p className="text-sm font-semibold">Muana Bitinda Logistique</p>
               <p className="text-xs text-muted">
-                Kinshasa · Lubumbashi — RDC
+                Brazzaville &amp; Pointe-Noire
               </p>
             </div>
           </div>

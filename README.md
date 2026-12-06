@@ -100,6 +100,22 @@ npm run db:studio          # explorateur de données
   `GET /api/users/overview`.
 - Automatisations (`prisma/seed.ts`) : le compte admin garde tous les droits.
 
+## Identité visuelle
+
+Logo officiel : « Muana Bitinda Logistique — Stockage • Préparation • Livraison
+• Distribution — Brazzaville & Pointe-Noire ».
+
+| Fichier | Usage |
+|---|---|
+| `apps/web/public/brand/logo.png` | Logo complet détouré (fond transparent), 900 px |
+| `apps/web/public/brand/marque.svg` | Monogramme (cube jaune sur carré vert) — net à toutes les tailles, utilisé sous 64 px |
+| `apps/web/public/brand/logo-plaque.jpg` | Version sur plaque noire, 1024 px (partage social `og:image`) |
+| `apps/web/src/app/icon.png` | Favicon / icône d'application |
+| `apps/web/public/brand/icon-192.png`, `icon-512.png` | Icônes PWA (`manifest.webmanifest`) |
+
+Les composants `Logo` et `LogoLockup` (`apps/web/src/components/logo.tsx`)
+choisissent automatiquement le monogramme ou le logo complet selon la taille.
+
 ## Interface web
 
 | Page | Rôle |
