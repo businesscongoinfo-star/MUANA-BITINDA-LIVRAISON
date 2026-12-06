@@ -28,3 +28,6 @@ yarn-error.log*
 .pnpm-debug.log*
 coverage/
 .vercel/
+
+# aperçus générés localement (e-mails, reçus)
+.preview/
