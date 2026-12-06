@@ -11,7 +11,7 @@ import {
   type Profile,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
-import { SettingsForms } from "./forms";
+import { SettingsForms, TestEmailPanel } from "./forms";
 
 export const instant = false;
 
@@ -100,9 +100,11 @@ function IntegrationsCard({ settings }: { settings: IntegrationSettings }) {
               : "Non configurés : les messages sont seulement journalisés (dry-run)."
           }
           note={
-            settings.email.defaultEnabled
-              ? "Envoi actif par défaut à l'enregistrement d'un colis."
-              : "Envoi coupé par défaut (NOTIFY_EMAIL=0)."
+            settings.email.sandbox
+              ? "Bac à sable Resend : tant que le domaine n'est pas vérifié, seul le compte Resend reçoit les messages."
+              : settings.email.defaultEnabled
+                ? "Envoi actif par défaut à l'enregistrement d'un colis."
+                : "Envoi coupé par défaut (NOTIFY_EMAIL=0)."
           }
         />
         <StatusRow
@@ -131,6 +133,11 @@ function IntegrationsCard({ settings }: { settings: IntegrationSettings }) {
           note="Utilisée dans les e-mails (suivi et reçu)."
         />
       </div>
+
+      <TestEmailPanel
+        enabled={settings.email.configured}
+        defaultTo={settings.account?.email ?? ""}
+      />
     </section>
   );
 }

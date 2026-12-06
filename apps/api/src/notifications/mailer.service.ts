@@ -35,6 +35,12 @@ export type MailMessage = {
   attachments?: MailAttachment[];
 };
 
+/** Extrait l'adresse d'un champ « Nom <adresse@domaine> » ou « adresse ». */
+export function emailAddress(value: string): string {
+  const match = value.match(/<([^>\s]+@[^>\s]+)>/);
+  return (match?.[1] ?? value).trim();
+}
+
 export type DeliveryOutcome = {
   channel: 'email' | 'sms';
   status: 'sent' | 'skipped' | 'failed';
@@ -50,13 +56,32 @@ export class MailerService {
 
   constructor(private readonly firestore: FirestoreService) {}
 
-  /** Adresse d'expédition (par défaut celle du compte SMTP). */
+  /**
+   * Adresse d'expédition.
+   *
+   * Resend n'accepte que des domaines **vérifiés** dans le compte. Tant que
+   * `muana-bitinda.com` ne l'est pas, l'API refuse l'envoi avec un 403
+   * (« domain is not verified »). Deux variables permettent donc de corriger
+   * sans redéployer de code : `MAIL_FROM` (nom + adresse) et
+   * `RESEND_FROM` (repli explicite pour Resend).
+   */
   get from(): string {
     return (
       process.env.MAIL_FROM ??
+      process.env.RESEND_FROM ??
       process.env.SMTP_USER ??
-      'Muana Bitinda Logistique <no-reply@muana-bitinda.com>'
+      'Muana Bitinda Logistique <onboarding@resend.dev>'
     );
+  }
+
+  /** Adresse technique réellement utilisée comme expéditeur. */
+  get fromAddress(): string {
+    return emailAddress(this.from);
+  }
+
+  /** Vrai si l'expéditeur ressemble au bac à sable Resend (tests seulement). */
+  get usingResendSandbox(): boolean {
+    return this.fromAddress.endsWith('@resend.dev');
   }
 
   /** Vrai si un transport est configuré. */
@@ -141,6 +166,125 @@ export class MailerService {
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       this.logger.warn(`E-mail vers ${message.to} refusé : ${detail}`);
+      return {
+        channel: 'email',
+        status: 'failed',
+        provider: process.env.SMTP_HOST ? 'smtp' : 'resend',
+        error: detail,
+      };
+    }
+  }
+
+  /**
+   * E-mail de vérification, déclenché depuis l'onglet « Réglages ».
+   *
+   * Un « envoyé » ne prouve rien : seul le retour du fournisseur dit si le
+   * domaine est vérifié, si la clé est valide et si l'adresse source est
+   * acceptée. On renvoie donc le diagnostic brut plutôt qu'un simple booléen.
+   */
+  async sendTest(to: string): Promise<{
+    sent: boolean;
+    provider: 'smtp' | 'resend' | 'aucun';
+    from: string;
+    sandbox: boolean;
+    error?: string;
+    id?: string;
+  }> {
+    const provider = process.env.SMTP_HOST
+      ? 'smtp'
+      : process.env.RESEND_API_KEY
+        ? 'resend'
+        : 'aucun';
+
+    if (!this.configured) {
+      return {
+        sent: false,
+        provider,
+        from: this.from,
+        sandbox: false,
+        error:
+          'Aucun transport configuré : renseignez RESEND_API_KEY (ou les variables SMTP) dans Vercel, puis redéployez.',
+      };
+    }
+
+    const outcome = await this.sendDetailed({
+      to,
+      subject: 'Test d’envoi — Muana Bitinda Logistique',
+      text: 'Ce message confirme que les e-mails de suivi et de reçu peuvent partir.',
+      html: '<p>Ce message confirme que les e-mails de suivi et de reçu peuvent partir.</p>',
+    });
+
+    return {
+      sent: outcome.status === 'sent',
+      provider,
+      from: this.from,
+      sandbox: this.usingResendSandbox,
+      error: outcome.error,
+      id: outcome.id,
+    };
+  }
+
+  /**
+   * Envoi avec le détail du fournisseur (identifiant ou message d'erreur).
+   *
+   * `send()` reste l'entrée utilisée par le parcours métier ; celle-ci sert au
+   * diagnostic, où le message renvoyé par Resend doit être affiché tel quel.
+   */
+  private async sendDetailed(
+    message: MailMessage,
+  ): Promise<DeliveryOutcome & { id?: string }> {
+    if (!this.configured) {
+      return { channel: 'email', status: 'skipped', provider: 'aucun' };
+    }
+
+    try {
+      if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+        await this.smtp().sendMail({
+          from: this.from,
+          to: message.to,
+          subject: message.subject,
+          text: message.text,
+          html: message.html,
+        });
+        return { channel: 'email', status: 'sent', provider: 'smtp' };
+      }
+
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: this.from,
+          to: [message.to],
+          subject: message.subject,
+          html: message.html,
+          text: message.text,
+        }),
+      });
+
+      const body = (await response.json().catch(() => null)) as
+        | { id?: string; message?: string; error?: { message?: string } }
+        | null;
+
+      if (!response.ok) {
+        const detail =
+          body?.message ??
+          body?.error?.message ??
+          `Resend a répondu ${response.status}`;
+        throw new Error(detail);
+      }
+
+      return {
+        channel: 'email',
+        status: 'sent',
+        provider: 'resend',
+        id: body?.id,
+      };
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Test e-mail refusé : ${detail}`);
       return {
         channel: 'email',
         status: 'failed',

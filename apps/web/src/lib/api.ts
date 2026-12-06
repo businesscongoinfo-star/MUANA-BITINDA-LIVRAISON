@@ -749,6 +749,8 @@ export type IntegrationSettings = {
     configured: boolean;
     provider: "resend" | "smtp" | null;
     from: string;
+    /** Expéditeur du bac à sable Resend : seul le compte peut recevoir. */
+    sandbox?: boolean;
     defaultEnabled: boolean;
   };
   sms: { enabled: boolean; provider: "twilio" | null };
@@ -765,6 +767,29 @@ export async function getSettings(
     headers: authHeaders(session),
   });
   return parse<IntegrationSettings>(response);
+}
+
+export type TestEmailResult = {
+  to: string;
+  sent: boolean;
+  provider: "resend" | "smtp" | "aucun";
+  from: string;
+  sandbox: boolean;
+  error?: string;
+  id?: string;
+};
+
+/** Envoie un e-mail de vérification au compte connecté (Réglages). */
+export async function sendTestEmail(
+  to: string,
+  session: ApiSession = NO_SESSION,
+): Promise<TestEmailResult> {
+  const response = await fetch(`${API_URL}/notifications/test`, {
+    method: "POST",
+    cache: "no-store",
+    ...json({ to }, session),
+  });
+  return parse<TestEmailResult>(response);
 }
 
 export function formatRelative(value: string | null): string {

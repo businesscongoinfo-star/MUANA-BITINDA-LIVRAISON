@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import {
   ApiError,
   changePassword,
+  sendTestEmail,
   updateProfile,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
@@ -121,3 +122,50 @@ export async function submitPassword(
 }
 
 export const emptySettingsState = EMPTY;
+
+/**
+ * Test réel d'envoi d'e-mail depuis les Réglages.
+ *
+ * Le résultat brut du fournisseur est affiché : « envoyé » sans identifiant, ou
+ * le message exact de Resend (domaine non vérifié, clé refusée…).
+ */
+export async function testEmail(
+  _previous: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const to = text(formData.get("to"));
+
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) {
+    return { error: "Saisissez une adresse e-mail valide.", ok: null };
+  }
+
+  const session = await readSession();
+
+  try {
+    const result = await sendTestEmail(to, session);
+
+    if (!result.sent) {
+      return {
+        error: result.error
+          ? `Envoi refusé : ${result.error}`
+          : "Envoi refusé par le fournisseur.",
+        ok: null,
+      };
+    }
+
+    return {
+      error: null,
+      ok: result.sandbox
+        ? `Message envoyé à ${to} via Resend, en mode test : seul le compte Resend peut recevoir tant que le domaine n'est pas vérifié.`
+        : `Message envoyé à ${to} via Resend${result.id ? ` (id ${result.id})` : ""}.`,
+    };
+  } catch (cause) {
+    return {
+      error:
+        cause instanceof ApiError
+          ? `L'API a répondu ${cause.status} : ${cause.message}`
+          : "Impossible de joindre l'API.",
+      ok: null,
+    };
+  }
+}
