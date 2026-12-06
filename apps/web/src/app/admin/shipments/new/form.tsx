@@ -127,13 +127,28 @@ function PartyFields({
               ))}
             </select>
           </div>
-          {selected && (
+          <div className="sm:col-span-2">
+            <Label htmlFor={`${kind}Email`}>
+              E-mail du client (reçoit le message automatique)
+            </Label>
+            <input
+              id={`${kind}Email`}
+              name={`${kind}Email`}
+              type="email"
+              key={`${kind}-${selectedId}`}
+              defaultValue={selected?.email ?? ""}
+              placeholder="client@exemple.com"
+              className={inputClass}
+            />
+            <p className="mt-1 text-[11px] text-muted">
+              {selected?.email
+                ? "Adresse déjà au dossier : modifiez-la pour l’envoyer ailleurs, elle sera enregistrée sur la fiche."
+                : "Aucun e-mail au dossier : saisissez-le ici, il sera ajouté à la fiche client."}
+            </p>
+          </div>
+          {selected && (selected.address || selected.city) && (
             <p className="text-[11px] text-muted sm:col-span-2">
-              {selected.email
-                ? `E-mail : ${selected.email}`
-                : "Pas d'e-mail au dossier"}
-              {selected.address ? ` · ${selected.address}` : ""}
-              {selected.city ? ` · ${selected.city}` : ""}
+              {[selected.address, selected.city].filter(Boolean).join(" · ")}
             </p>
           )}
         </div>

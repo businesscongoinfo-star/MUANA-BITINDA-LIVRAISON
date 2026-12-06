@@ -181,8 +181,13 @@ complètes — nom, téléphone, e-mail, adresse, ville :
   la fiche par les 9 derniers chiffres du téléphone, sinon **crée** la fiche.
   Une fiche existante n'est **complétée que sur ses champs vides** : rien n'est
   écrasé.
-- `ownerEmail` : e-mail du **propriétaire du colis** (facultatif). C'est lui qui
-  reçoit le reçu ; sans lui, l'e-mail du destinataire est utilisé.
+- `ownerEmail` : e-mail du **propriétaire du colis** (facultatif), saisi dans le
+  formulaire web (« e-mail du client »).
+- **Qui reçoit le message automatique** : `ownerEmail`, sinon l'e-mail de
+  l'**expéditeur**, sinon celui du **destinataire**. Au guichet, l'e-mail du
+  client est donc collecté à chaque enregistrement : en mode « fiche
+  existante », le champ est pré-rempli avec l'adresse du dossier et une
+  modification est enregistrée sur la fiche (champs vides uniquement).
 - Le colis conserve une **copie figée** des contacts (`sender`, `recipient`) :
   les notifications et le reçu restent corrects même si la fiche évolue ensuite.
 

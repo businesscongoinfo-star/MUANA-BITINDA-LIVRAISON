@@ -49,17 +49,35 @@ export default async function AdminTeam({
   let agencies: Awaited<ReturnType<typeof listAgencies>> | null = null;
   let problem: AdminApiProblem | null = null;
 
-  try {
-    [team, agencies] = await Promise.all([
+  // Les trois appels sont indépendants : un échec partiel (par exemple l'aperçu)
+  // ne doit pas masquer la liste des membres, et inversement.
+  const [teamResult, agenciesResult, overviewResult] = await Promise.allSettled(
+    [
       listTeam({ search, role, country }, session),
       listAgencies({ pageSize: 100 }, session),
-    ]);
-    overview = await getTeamOverview(session).catch(() => null);
-  } catch (cause) {
-    problem = await describeApiProblem(cause);
-  }
+      getTeamOverview(session),
+    ],
+  );
 
-  if (!team || !agencies) {
+  if (teamResult.status === "fulfilled") team = teamResult.value;
+  if (agenciesResult.status === "fulfilled") agencies = agenciesResult.value;
+  if (overviewResult.status === "fulfilled") overview = overviewResult.value;
+
+  // La cause affichée est celle de la liste (le reste peut encore s'afficher).
+  const failure =
+    teamResult.status === "rejected"
+      ? teamResult.reason
+      : agenciesResult.status === "rejected"
+        ? agenciesResult.reason
+        : overviewResult.status === "rejected"
+          ? overviewResult.reason
+          : null;
+
+  if (failure) problem = await describeApiProblem(failure);
+
+  // Un écran partiel vaut mieux qu'un écran vide : si seule la liste échoue, le
+  // formulaire d'ajout reste utilisable (avec la liste des agences).
+  if (!agencies) {
     return (
       <>
         <div>
@@ -71,6 +89,7 @@ export default async function AdminTeam({
           </p>
         </div>
         {problem && <ApiErrorPanel problem={problem} />}
+        {team && <TeamList team={team} />}
       </>
     );
   }
@@ -155,12 +174,11 @@ export default async function AdminTeam({
 
       <div className="mt-6 grid gap-5 xl:grid-cols-[1.55fr_0.85fr]">
         <div className="space-y-2">
-          {team.data.map((member) => (
-            <MemberCard key={member.id} member={member} />
-          ))}
-          {team.data.length === 0 && (
+          {team ? (
+            <TeamList team={team} />
+          ) : (
             <div className="rounded-xl border border-dashed border-line bg-surface p-10 text-center text-sm text-muted">
-              Aucun membre ne correspond à ces critères.
+              La liste des membres n&apos;a pas pu être chargée.
             </div>
           )}
         </div>
@@ -195,6 +213,22 @@ export default async function AdminTeam({
           </div>
         </div>
       </div>
+    </>
+  );
+}
+
+/** Liste des membres (réutilisée quand seule une partie des données répond). */
+function TeamList({ team }: { team: { data: TeamMember[] } }) {
+  return (
+    <>
+      {team.data.map((member) => (
+        <MemberCard key={member.id} member={member} />
+      ))}
+      {team.data.length === 0 && (
+        <div className="rounded-xl border border-dashed border-line bg-surface p-10 text-center text-sm text-muted">
+          Aucun membre ne correspond à ces critères.
+        </div>
+      )}
     </>
   );
 }
