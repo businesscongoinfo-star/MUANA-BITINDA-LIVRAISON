@@ -324,6 +324,27 @@ node scripts/firebase-key.mjs --verifier
 > Firebase. Pour publier les règles fournies :
 > `node scripts/firebase-key.mjs --firestore-rules`
 
+### Créer le premier compte administrateur
+
+Normalement, la page **Créer un compte** du site suffit : la première
+connexion crée la fiche équipe ADMIN. Si l'inscription est refusée par la
+console Firebase (fournisseur désactivé, mot de passe trop court…), un
+amorçage par jeton évite tout blocage.
+
+1. Dans Vercel (projet api), définir `BOOTSTRAP_TOKEN` (une chaîne aléatoire
+   longue), `BOOTSTRAP_EMAIL`, `BOOTSTRAP_PASSWORD` et, si besoin,
+   `BOOTSTRAP_NAME`. Redéployer.
+2. `GET /api/auth/bootstrap` confirme que l'amorçage est disponible.
+3. Créer le compte :
+   ```bash
+   curl -X POST https://muana-bitinda-livraison-api.vercel.app/api/auth/bootstrap \
+     -H "x-bootstrap-token: <votre jeton>"
+   ```
+   La réponse indique l'adresse et le rôle créés. L'opération est idempotente :
+   relancée, elle ne modifie ni le mot de passe ni le rôle.
+4. **Supprimer `BOOTSTRAP_TOKEN`** dans Vercel et redéployer : la route redevient
+   inutilisable (503).
+
 ### Vérifier que la clé est bien prise en compte
 
 Une seule adresse, publique et sans secret :

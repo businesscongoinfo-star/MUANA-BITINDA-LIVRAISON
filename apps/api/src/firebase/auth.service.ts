@@ -225,6 +225,79 @@ export class FirebaseAuthService {
   }
 
   /**
+   * Crée un compte Firebase (e-mail / mot de passe) ou récupère son uid s'il
+   * existe déjà. Sert à l'amorçage : `POST /api/auth/bootstrap`.
+   */
+  async ensureAuthAccount(email: string, password: string): Promise<string> {
+    if (!this.projectId) {
+      throw new ServiceUnavailableException(
+        this.unavailable ?? 'Firebase n’est pas configuré sur le serveur.',
+      );
+    }
+
+    const { getAuth } = await import('firebase-admin/auth');
+    const auth = getAuth(getApps()[0]);
+
+    try {
+      const existing = await auth.getUserByEmail(email);
+      return existing.uid;
+    } catch {
+      // Compte absent : on le crée juste après.
+    }
+
+    try {
+      const created = await auth.createUser({ email, password });
+      return created.uid;
+    } catch (error) {
+      const code = (error as { code?: string }).code ?? '';
+      if (code === 'auth/email-already-exists') {
+        const existing = await auth.getUserByEmail(email);
+        return existing.uid;
+      }
+      throw new ServiceUnavailableException(
+        `Création du compte Firebase impossible : ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
+
+  /** Écrit une fiche membre (collection `users`) pour un compte Firebase. */
+  async createMemberRecord(input: {
+    uid: string;
+    email: string;
+    fullName: string;
+    role: string;
+    permissions: string[];
+  }): Promise<MemberRecord> {
+    const db = this.firestore.client;
+    const id = this.firestore.newId();
+    const now = new Date();
+
+    const record = {
+      email: input.email,
+      fullName: input.fullName,
+      phone: null,
+      role: input.role,
+      agencyId: null,
+      countries: [],
+      permissions: input.permissions,
+      isActive: true,
+      uid: input.uid,
+      lastConnectionAt: now,
+      createdAt: now,
+      updatedAt: now,
+      searchKey: `${input.fullName} ${input.email}`.toLowerCase(),
+    };
+
+    await db
+      .collection(COLLECTIONS.users)
+      .doc(id)
+      .set({ ...record, id });
+    return { id, ...record };
+  }
+
+  /**
    * Met à jour la dernière connexion, au plus une fois par minute.
    * Un échec d'écriture ne doit jamais faire échouer la requête.
    */
