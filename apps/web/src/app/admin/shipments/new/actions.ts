@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { isSameParty } from "@mb/shared";
 import { redirect } from "next/navigation";
 import { ApiError, createShipment } from "@/lib/api";
 import { explainOutdatedApi, unknownProperties } from "@/lib/api-compat";
@@ -63,8 +64,6 @@ function readParty(
 const isEmail = (value: string | undefined) =>
   Boolean(value) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value ?? "");
 
-const digits = (value: string | undefined) =>
-  (value ?? "").replace(/\D/g, "").slice(-9);
 
 export async function submitShipment(
   _previous: FormState,
@@ -86,15 +85,21 @@ export async function submitShipment(
   if (recipient.email && !isEmail(recipient.email)) {
     return { error: "L'adresse e-mail du destinataire est invalide." };
   }
+  if (sender.id && recipient.id && sender.id === recipient.id) {
+    return {
+      error:
+        "L'expéditeur et le destinataire désignent la même fiche client : choisissez deux fiches différentes.",
+    };
+  }
+  // Même nom et même numéro : c'est la même personne. Un numéro partagé avec
+  // un nom différent reste accepté (ligne familiale ou de bureau).
   if (
-    (sender.id && sender.id === recipient.id) ||
-    (!sender.id &&
-      !recipient.id &&
-      digits(sender.phone) &&
-      digits(sender.phone) === digits(recipient.phone))
+    (!sender.id || !recipient.id) &&
+    isSameParty(sender, recipient)
   ) {
     return {
-      error: "L'expéditeur et le destinataire doivent être différents.",
+      error:
+        "L'expéditeur et le destinataire seraient la même personne (même nom et même numéro). Si le numéro est partagé, indiquez le nom de l'autre personne.",
     };
   }
 

@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { FieldValue } from 'firebase-admin/firestore';
+import { phoneDigits } from '../common/phone.js';
 import { ShipmentStatus, TERMINAL_STATUSES } from '../common/enums.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import {
@@ -222,15 +223,29 @@ export class ShipmentsService {
     // Deux fiches distinctes peuvent porter le même numéro (doublon créé au
     // guichet) : on compare aussi les téléphones pour ne pas enregistrer un
     // colis où l'expéditeur est son propre destinataire.
-    const senderDigits = (sender.phone ?? '').replace(/\D/g, '').slice(-9);
-    const recipientDigits = (recipient.phone ?? '').replace(/\D/g, '').slice(-9);
+    const senderDigits = phoneDigits(sender.phone);
+    const recipientDigits = phoneDigits(recipient.phone);
 
-    if (
-      sender.id === recipient.id ||
-      (senderDigits.length === 9 && senderDigits === recipientDigits)
-    ) {
+    if (sender.id === recipient.id) {
       throw new BadRequestException(
-        'L’expéditeur et le destinataire doivent être deux personnes différentes.',
+        `L'expéditeur et le destinataire désignent la même fiche client ` +
+          `(${sender.fullName}). Choisissez deux fiches différentes, ou ` +
+          `saisissez le destinataire en « Nouveau client ».`,
+      );
+    }
+    if (
+      senderDigits.length === 9 &&
+      senderDigits === recipientDigits &&
+      nameKey(sender.fullName) === nameKey(recipient.fullName)
+    ) {
+      // Même numéro **et** même nom : c'est bien la même personne (numéro
+      // ressaisi faute d'avoir trouvé la fiche). Un numéro partagé avec un nom
+      // différent reste autorisé : une famille, un bureau ou un point de vente
+      // n'ont souvent qu'une seule ligne, et bloquer ce cas empêchait
+      // d'enregistrer des expéditions parfaitement valides.
+      throw new BadRequestException(
+        `« ${sender.fullName} » (${sender.phone}) est à la fois expéditeur et ` +
+          `destinataire. Choisissez une autre personne pour le destinataire.`,
       );
     }
     this.assertAgencies(agencies, dto.originAgencyId, dto.destinationAgencyId);
@@ -791,17 +806,45 @@ export class ShipmentsService {
       );
     }
 
-    const digits = party.phone.replace(/\D/g, '').slice(-9);
-    const existing = customers.find(
+    const digits = phoneDigits(party.phone);
+    const sameNumber = customers.filter(
       (customer) =>
         customer.isActive !== false &&
-        digits.length >= 9 &&
-        (customer.phone ?? '').replace(/\D/g, '').endsWith(digits),
+        digits.length >= 6 &&
+        phoneDigits(customer.phone).endsWith(digits),
     );
 
-    if (existing) {
-      await this.completeCustomer(existing, party);
-      return { ...existing, ...stripEmpty(party) };
+    // Même numéro, même personne : on complète la fiche existante.
+    const key = nameKey(party.fullName);
+    const known = sameNumber.find((customer) => nameKey(customer.fullName) === key);
+    if (known) {
+      await this.completeCustomer(known, party);
+      // Le nom enregistré fait foi : la copie figée sur le colis ne doit pas
+      // différer de la fiche par une simple majuscule.
+      return { ...known, ...stripEmpty(party), fullName: known.fullName };
+    }
+
+    // Même numéro mais un autre nom : c'est un autre client (ligne partagée
+    // dans une famille, un bureau, un même point de vente). Fusionner les deux
+    // fiches faisait échouer l'enregistrement avec « l'expéditeur et le
+    // destinataire doivent être deux personnes différentes » alors que la
+    // saisie était correcte. On crée donc une fiche distincte : un doublon
+    // visible se corrige à l'écran Clients, une fusion silencieuse non.
+    return this.createCustomerDocument(party);
+  }
+
+  /** Crée une fiche client à partir d'une saisie libre (sans rapprochement). */
+  private async createCustomerDocument(
+    party: CustomerLite & { id: string } | {
+      fullName?: string;
+      phone?: string;
+      email?: string;
+      address?: string;
+      city?: string;
+    },
+  ): Promise<CustomerLite & { id: string }> {
+    if (!party.phone || !party.fullName) {
+      throw new BadRequestException('Renseignez le nom et le téléphone du client.');
     }
 
     // Nouveau client : mêmes règles que l'écran Clients (téléphone unique).
@@ -1457,4 +1500,20 @@ export class ShipmentsService {
         throw new NotFoundException(`Agence ${id} introuvable`);
     }
   }
+}
+
+/**
+ * Clé de comparaison des noms : accents, casse et ponctuation ignorés.
+ *
+ * Deux fiches ne sont fusionnées que si le nom saisi rejoint exactement la
+ * même personne (« Business Congo » = « business congo »), jamais sur une
+ * simple ressemblance.
+ */
+function nameKey(value: string | null | undefined): string {
+  return (value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 }

@@ -17,6 +17,7 @@ import { paginated, parsePagination } from '../common/utils.js';
 import { isDemoMode } from '../common/demo-data.js';
 import { demoDb, newId as demoNewId, type DemoCustomer } from '../common/demo-store.js';
 import { CreateCustomerDto, ListCustomersQueryDto, UpdateCustomerDto } from './customer.dto.js';
+import { phoneDigits } from '../common/phone.js';
 
 type CustomerDoc = {
   type: CustomerType;
@@ -124,10 +125,10 @@ export class CustomersService {
     if (query.phone) {
       // Comparaison sur les 9 derniers chiffres : « 06 123 45 67 » et
       // « +242 06 123 45 67 » désignent le même client.
-      const digits = query.phone.replace(/\D/g, '').slice(-9);
+      const digits = phoneDigits(query.phone);
       if (digits.length >= 6) {
         items = items.filter((customer) =>
-          (customer.phone ?? '').replace(/\D/g, '').endsWith(digits),
+          phoneDigits(customer.phone).endsWith(digits),
         );
       }
     }
@@ -313,10 +314,10 @@ export class CustomersService {
       );
     }
     if (query.phone) {
-      const digits = query.phone.replace(/\D/g, '').slice(-9);
+      const digits = phoneDigits(query.phone);
       if (digits.length >= 6) {
         items = items.filter((c) =>
-          (c.phone ?? '').replace(/\D/g, '').endsWith(digits),
+          phoneDigits(c.phone).endsWith(digits),
         );
       }
     }
