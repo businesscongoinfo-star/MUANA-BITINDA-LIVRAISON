@@ -184,6 +184,10 @@ export type Shipment = {
     city: string;
   } | null;
   courier: { id: string; fullName: string; phone: string | null } | null;
+  /** E-mail saisi au guichet comme propriétaire du colis. */
+  ownerEmail?: string | null;
+  /** Adresse qui a réellement reçu le message automatique. */
+  notifyEmail?: string | null;
   events?: TrackingEvent[];
   demo?: boolean;
 };

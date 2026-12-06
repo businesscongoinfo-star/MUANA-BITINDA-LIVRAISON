@@ -20,11 +20,17 @@ export function NotifyPanel({
   history,
   recipientEmail,
   recipientPhone,
+  ownerEmail,
+  notifyEmail,
 }: {
   shipmentId: string;
   history: NotificationEntry[];
   recipientEmail: string | null;
   recipientPhone: string;
+  /** E-mail du propriétaire saisi au dépôt. */
+  ownerEmail?: string | null;
+  /** Adresse qui a réellement reçu le message automatique. */
+  notifyEmail?: string | null;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<"email" | "sms" | "both" | null>(null);
@@ -106,6 +112,16 @@ export function NotifyPanel({
           <dt className="font-medium">Téléphone :</dt>
           <dd>{recipientPhone}</dd>
         </div>
+        <div className="flex gap-1">
+          <dt className="font-medium">Propriétaire :</dt>
+          <dd>{ownerEmail ?? "non renseigné au dépôt"}</dd>
+        </div>
+        {notifyEmail && (
+          <div className="flex gap-1">
+            <dt className="font-medium">Message automatique parti vers :</dt>
+            <dd className="min-w-0 break-all">{notifyEmail}</dd>
+          </div>
+        )}
       </dl>
 
       {message && (

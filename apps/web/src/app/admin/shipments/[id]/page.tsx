@@ -147,6 +147,8 @@ export default async function ShipmentDetail({
             history={notifications}
             recipientEmail={shipment.recipient.email ?? null}
             recipientPhone={shipment.recipient.phone}
+            ownerEmail={shipment.ownerEmail ?? null}
+            notifyEmail={shipment.notifyEmail ?? null}
           />
 
           <section className="rounded-xl border border-line bg-surface p-5">
