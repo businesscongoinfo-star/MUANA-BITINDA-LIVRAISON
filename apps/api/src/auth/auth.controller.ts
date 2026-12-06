@@ -17,6 +17,7 @@ import { FirebaseAccountsService } from '../firebase/firebase-accounts.service.j
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
 import { Role } from '../common/enums.js';
+import { UsersService } from '../users/users.service.js';
 import { ALL_PERMISSIONS, effectivePermissions } from '../common/permissions.js';
 import {
   ChangePasswordDto,
@@ -38,13 +39,30 @@ export class AuthController {
     private readonly auth: FirebaseAuthService,
     private readonly accounts: FirebaseAccountsService,
     private readonly firestore: FirestoreService,
+    private readonly users: UsersService,
   ) {}
 
   @Get('me')
   @UseGuards(FirebaseAuthGuard)
   async me(@Req() request: AuthenticatedRequest) {
     const user = request.user!;
-    const member = await this.auth.findMember(user.uid);
+    let member = await this.auth.findMember(user.uid);
+
+    // Fiche absente (compte créé hors de l'application) : on la crée plutôt que
+    // de laisser les Réglages sans identité à éditer.
+    if (!member && user.role !== null) {
+      try {
+        await this.users.ensureSelf({
+          uid: user.uid,
+          email: user.email ?? null,
+          name: user.name ?? null,
+        });
+        member = await this.auth.findMember(user.uid);
+      } catch {
+        // Une fiche impossible à créer ne doit pas empêcher l'affichage du
+        // profil : le rôle du jeton (garde) reste la source de vérité.
+      }
+    }
 
     const role = (member?.role ?? Role.AGENT) as Role;
     const extras = member?.permissions ?? [];
