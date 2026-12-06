@@ -1,5 +1,6 @@
 import { FirebaseAuthService } from './auth.service.js';
 import type { FirestoreService } from './firestore.service.js';
+import type { FirebaseAccountsService } from './firebase-accounts.service.js';
 
 /** Firestore « prêt » factice : la vérification des jetons ne l'utilise pas. */
 const firestoreStub = {
@@ -28,7 +29,10 @@ describe('FirebaseAuthService — lecture du jeton', () => {
     process.env.FIREBASE_PRIVATE_KEY =
       '-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----';
     delete process.env.FIREBASE_SERVICE_ACCOUNT;
-    service = new FirebaseAuthService(firestoreStub);
+    service = new FirebaseAuthService(
+      firestoreStub,
+      {} as FirebaseAccountsService,
+    );
   });
 
   afterAll(() => {
