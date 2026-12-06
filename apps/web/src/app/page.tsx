@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { Logo } from "@/components/logo";
 import { StatusBadge } from "@/components/status-badge";
 import {
   IconArrowRight,
@@ -62,13 +63,16 @@ export default async function Home() {
           <div className="hero-dots pointer-events-none absolute inset-0 opacity-60" />
           <div className="relative mx-auto grid w-full max-w-7xl gap-12 px-4 pb-14 pt-12 sm:px-6 sm:pb-16 sm:pt-16 lg:grid-cols-[1.02fr_0.98fr] lg:items-center lg:gap-16 lg:pb-20 lg:pt-20">
             <div className="rise">
-              <span className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-3 py-1 text-[11px] font-medium text-brand-dark sm:text-xs">
-                <span className="relative flex size-1.5">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand opacity-60" />
-                  <span className="relative inline-flex size-1.5 rounded-full bg-brand" />
+              <div className="flex items-center gap-3">
+                <Logo size="xl" priority />
+                <span className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-3 py-1 text-[11px] font-medium text-brand-dark sm:text-xs">
+                  <span className="relative flex size-1.5">
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand opacity-60" />
+                    <span className="relative inline-flex size-1.5 rounded-full bg-brand" />
+                  </span>
+                  Brazzaville · Pointe-Noire
                 </span>
-                Kinshasa · Lubumbashi — RDC
-              </span>
+              </div>
 
               <h1 className="mt-5 text-[2rem] font-semibold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.4rem]">
                 Vos colis suivis,
@@ -550,6 +554,45 @@ export default async function Home() {
                   </li>
                 )}
               </ul>
+            </div>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------------ */}
+        {/* Marque                                                             */}
+        {/* ------------------------------------------------------------------ */}
+        <section className="px-4 pb-16 sm:px-6">
+          <div className="mx-auto grid w-full max-w-7xl items-center gap-8 overflow-hidden rounded-3xl border border-line bg-surface p-6 sm:p-8 lg:grid-cols-[auto_1fr] lg:gap-12 lg:p-10">
+            <div className="flex justify-center">
+              <div className="relative">
+                <div className="absolute -inset-6 -z-10 rounded-full bg-gradient-to-br from-brand/15 via-amber-200/25 to-red-500/10 blur-2xl" />
+                <Logo size="hero" />
+              </div>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
+                Notre marque
+              </p>
+              <h2 className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">
+                Muana Bitinda Logistique
+              </h2>
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
+                Stockage • Préparation • Livraison • Distribution — votre
+                partenaire logistique au Congo, à Brazzaville et Pointe-Noire.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {["Entrepôt & stockage", "Préparation de commandes", "Livraison urbaine", "Distribution"].map(
+                  (item) => (
+                    <span
+                      key={item}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-line bg-background px-3 py-1 text-xs font-medium text-muted"
+                    >
+                      <IconCheck className="size-3.5 text-brand" />
+                      {item}
+                    </span>
+                  ),
+                )}
+              </div>
             </div>
           </div>
         </section>

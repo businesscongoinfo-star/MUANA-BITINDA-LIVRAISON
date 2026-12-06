@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MobileNav } from "./mobile-nav";
+import { Logo, LogoLockup } from "./logo";
 import { IconArrowRight, IconPhone } from "./icons";
 
 export type Section = "suivi" | "client" | "admin";
@@ -24,18 +25,8 @@ export function SiteHeader({ active }: { active?: Section }) {
   return (
     <header className="sticky top-0 z-30 border-b border-line/80 bg-surface/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4 sm:px-6">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5">
-          <span className="grid size-9 place-items-center rounded-xl bg-brand text-sm font-bold text-white shadow-sm">
-            MB
-          </span>
-          <span className="flex flex-col leading-tight">
-            <span className="text-sm font-semibold tracking-tight">
-              Muana Bitinda
-            </span>
-            <span className="text-[10px] uppercase tracking-[0.14em] text-muted">
-              Livraison
-            </span>
-          </span>
+        <Link href="/" className="flex shrink-0 items-center" aria-label="Accueil — Muana Bitinda Logistique">
+          <LogoLockup size="xs" priority subtitle="Logistique" />
         </Link>
 
         <nav className="ml-3 hidden flex-1 items-center gap-1 md:flex">
@@ -97,19 +88,17 @@ export function SiteFooter() {
       <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.3fr_1fr_1fr]">
         <div>
           <div className="flex items-center gap-2.5">
-            <span className="grid size-9 place-items-center rounded-xl bg-brand text-sm font-bold text-white">
-              MB
-            </span>
+            <Logo size="sm" />
             <span className="flex flex-col leading-tight">
               <span className="text-sm font-semibold">Muana Bitinda</span>
               <span className="text-[10px] uppercase tracking-[0.14em] text-muted">
-                Livraison
+                Logistique
               </span>
             </span>
           </div>
           <p className="mt-3 max-w-xs text-xs leading-relaxed text-muted">
-            Transport et livraison de colis en République Démocratique du
-            Congo. Kinshasa · Lubumbashi, et bientôt d&apos;autres villes.
+            Stockage, préparation, livraison et distribution de colis au
+            Congo. Brazzaville &amp; Pointe-Noire, et bientôt d&apos;autres villes.
           </p>
         </div>
 
@@ -141,8 +130,8 @@ export function SiteFooter() {
             Contact
           </p>
           <ul className="mt-3 space-y-2 text-sm text-muted">
-            <li>Kinshasa · Avenue du Commerce, Gombe</li>
-            <li>Lubumbashi · Avenue Mobutu, Centre-ville</li>
+            <li>Brazzaville · Agence centrale</li>
+            <li>Pointe-Noire · Agence portuaire</li>
             <li>
               <a href="tel:+243810000001" className="hover:text-foreground">
                 +243 810 000 001
@@ -154,7 +143,7 @@ export function SiteFooter() {
       <div className="border-t border-line">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-1 px-4 py-4 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span>© Muana Bitinda Livraison</span>
-          <span>Kinshasa · Lubumbashi — RDC</span>
+          <span>Brazzaville &amp; Pointe-Noire — Congo</span>
         </div>
       </div>
     </footer>
