@@ -4,6 +4,7 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import {
   ApiError,
   formatDate,
+  getPublicLatest,
   getTracking,
   STATUS_FLOW,
   STATUS_LABELS,
@@ -22,6 +23,18 @@ export default async function TrackingPage({
 
   let shipment: PublicTracking | null = null;
   let error: string | null = null;
+
+  // Numéro d'exemple : la vraie dernière expédition en cours, pour que le
+  // lien proposé fonctionne (les anciens numéros codés en dur n'existaient
+  // que dans le jeu de démonstration).
+  let latest: PublicTracking | null = null;
+  if (!numero) {
+    try {
+      latest = await getPublicLatest();
+    } catch {
+      latest = null;
+    }
+  }
 
   if (numero) {
     try {
@@ -88,27 +101,22 @@ export default async function TrackingPage({
 
         {shipment && <TrackingResult shipment={shipment} />}
 
-        {!numero && (
+        {!numero && latest && (
           <div className="mt-8">
             <p className="text-xs uppercase tracking-wider text-muted">
-              Exemples à essayer
+              Dernier colis en cours
             </p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {[
-                "MB-2026-000001",
-                "MB-2026-000002",
-                "MB-2026-000003",
-                "MB-2026-000005",
-              ].map((number) => (
-                <Link
-                  key={number}
-                  href={`/suivi?numero=${number}`}
-                  className="rounded-full border border-line bg-surface px-3 py-1.5 font-mono text-[11px] transition hover:border-brand hover:text-brand-dark"
-                >
-                  {number}
-                </Link>
-              ))}
-            </div>
+            <Link
+              href={`/suivi?numero=${latest.trackingNumber}`}
+              className="mt-2 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 font-mono text-[11px] transition hover:border-brand hover:text-brand-dark"
+            >
+              {latest.trackingNumber}
+              <span className="font-sans text-muted">
+                {latest.originCity ?? ""}
+                {latest.originCity && latest.destinationCity ? " → " : ""}
+                {latest.destinationCity ?? ""}
+              </span>
+            </Link>
           </div>
         )}
       </main>
@@ -159,10 +167,7 @@ function TrackingResult({ shipment }: { shipment: PublicTracking }) {
             label="Livraison prévue"
             value={formatDate(shipment.expectedAt)}
           />
-          <Field
-            label="Livré le"
-            value={formatDate(shipment.deliveredAt)}
-          />
+          <Field label="Livré le" value={formatDate(shipment.deliveredAt)} />
         </dl>
       </section>
 
@@ -197,7 +202,10 @@ function TrackingResult({ shipment }: { shipment: PublicTracking }) {
         <h2 className="text-sm font-semibold">Historique</h2>
         <ol className="mt-4 space-y-4">
           {[...shipment.events].reverse().map((event, index) => (
-            <li key={`${event.status}-${event.createdAt}-${index}`} className="flex gap-3">
+            <li
+              key={`${event.status}-${event.createdAt}-${index}`}
+              className="flex gap-3"
+            >
               <div className="flex flex-col items-center">
                 <span
                   className={`mt-1 size-2.5 shrink-0 rounded-full ${
@@ -209,7 +217,9 @@ function TrackingResult({ shipment }: { shipment: PublicTracking }) {
                 )}
               </div>
               <div className="pb-1">
-                <p className="text-sm font-medium">{STATUS_LABELS[event.status]}</p>
+                <p className="text-sm font-medium">
+                  {STATUS_LABELS[event.status]}
+                </p>
                 {event.note && (
                   <p className="text-sm text-muted">{event.note}</p>
                 )}

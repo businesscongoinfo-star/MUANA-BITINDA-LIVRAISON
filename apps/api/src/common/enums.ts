@@ -65,6 +65,8 @@ export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod];
 export const Currency = {
   USD: 'USD',
   CDF: 'CDF',
+  /** Franc CFA (Congo-Brazzaville, Cameroun, Gabon…). */
+  XAF: 'XAF',
 } as const;
 
 export type Currency = (typeof Currency)[keyof typeof Currency];

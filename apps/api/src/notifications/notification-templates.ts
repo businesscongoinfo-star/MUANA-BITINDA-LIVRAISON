@@ -56,7 +56,7 @@ const money = (amount: number | null, currency: string): string =>
     ? '—'
     : new Intl.NumberFormat('fr-FR', {
         style: 'currency',
-        currency: currency === 'CDF' ? 'CDF' : 'USD',
+        currency: ['CDF', 'XAF', 'USD'].includes(currency) ? currency : 'USD',
         maximumFractionDigits: 2,
       }).format(amount);
 

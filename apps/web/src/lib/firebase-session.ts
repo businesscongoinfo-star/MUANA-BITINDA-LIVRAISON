@@ -30,10 +30,7 @@ export function decodeSessionUser(
       user_id?: string;
       email?: string;
       name?: string;
-      exp?: number;
     };
-
-    if (claims.exp && claims.exp * 1000 < Date.now()) return null;
 
     const uid = claims.sub ?? claims.user_id;
     if (!uid) return null;

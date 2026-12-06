@@ -17,7 +17,7 @@ import { DEMO_AGENCIES, DEMO_EVENTS, DEMO_SHIPMENTS } from './demo-data.js';
 
 export type DemoPaymentStatus = 'UNPAID' | 'PARTIALLY_PAID' | 'PAID' | 'REFUNDED';
 export type DemoPriority = 'STANDARD' | 'EXPRESS' | 'SAME_DAY';
-export type DemoCurrency = 'USD' | 'CDF';
+export type DemoCurrency = 'USD' | 'CDF' | 'XAF';
 
 export type DemoCustomer = {
   id: string;

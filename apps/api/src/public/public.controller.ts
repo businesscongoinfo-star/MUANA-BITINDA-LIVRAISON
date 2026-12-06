@@ -103,13 +103,13 @@ export class PublicController {
       throw new BadRequestException('Numéro de téléphone invalide.');
     }
 
-    // Firestore n'a pas de recherche « fin de chaîne » : on compare les
-    // chiffres significatifs en mémoire (le carnet d'adresses reste petit).
-    const matches = await this.customers.findAll({ pageSize: 100 });
+    // Firestore n'a pas de recherche « fin de chaîne » : la comparaison se fait
+    // en mémoire côté service, sur **tous** les clients (et non sur la
+    // première page, sinon les clients les plus récents devenaient
+    // introuvables dès que le carnet dépassait 100 fiches).
+    const matches = await this.customers.findAll({ phone, pageSize: 5 });
 
-    const customer = matches.data.find(
-      (item) => item.isActive && item.phone.replace(/\D/g, '').endsWith(digits),
-    );
+    const customer = matches.data.find((item) => item.isActive);
 
     if (!customer) return { customer: null, shipments: [] };
 

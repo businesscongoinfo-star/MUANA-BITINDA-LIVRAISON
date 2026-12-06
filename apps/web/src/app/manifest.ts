@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Muana Bitinda Logistique",
     short_name: "Muana Bitinda",
     description:
-      "Logistique et livraison de colis : stockage, préparation, livraison et distribution — Brazzaville & Pointe-Noire.",
+      "Expédition internationale et suivi de colis : Chine, Turquie, Nigeria, Cameroun, RDC — livraison à Brazzaville et Pointe-Noire.",
     lang: "fr",
     start_url: "/",
     display: "standalone",

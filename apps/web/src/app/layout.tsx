@@ -6,20 +6,20 @@ const SITE = "Muana Bitinda Logistique";
 export const metadata: Metadata = {
   metadataBase: new URL("https://muana-bitinda-livraison-web.vercel.app"),
   title: {
-    default: `${SITE} — Suivi de colis`,
+    default: `${SITE} — Expédition mondiale et suivi de colis`,
     template: `%s · ${SITE}`,
   },
   description:
-    "Logistique et livraison de colis : stockage, préparation, livraison et distribution. Brazzaville & Pointe-Noire.",
+    "Fret aérien et routier depuis la Chine, la Turquie, les Émirats, le Nigeria et le Cameroun vers le Congo : dédouanement, livraison à Brazzaville et Pointe-Noire, suivi en ligne.",
   applicationName: SITE,
   manifest: "/manifest.webmanifest",
   openGraph: {
     type: "website",
     locale: "fr_FR",
     siteName: SITE,
-    title: `${SITE} — Votre partenaire logistique`,
+    title: `${SITE} — Expédition mondiale`,
     description:
-      "Stockage • Préparation • Livraison • Distribution — Brazzaville & Pointe-Noire.",
+      "Chine, Turquie, Émirats, Nigeria, Cameroun, RDC… : fret, dédouanement et livraison au Congo, avec suivi en ligne.",
     images: [
       {
         url: "/brand/logo-plaque.jpg",
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: `${SITE} — Votre partenaire logistique`,
+    title: `${SITE} — Expédition mondiale`,
     images: ["/brand/logo-plaque.jpg"],
   },
 };

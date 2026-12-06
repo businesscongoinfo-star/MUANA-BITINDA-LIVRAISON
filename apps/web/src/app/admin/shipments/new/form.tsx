@@ -617,6 +617,7 @@ export function ShipmentForm({
             <Label htmlFor="currency">Devise</Label>
             <select id="currency" name="currency" className={inputClass}>
               <option value="USD">USD</option>
+              <option value="XAF">FCFA (XAF)</option>
               <option value="CDF">CDF</option>
             </select>
           </div>

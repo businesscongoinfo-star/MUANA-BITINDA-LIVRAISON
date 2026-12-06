@@ -29,7 +29,7 @@ export type ShipmentStatus =
 
 export type ShipmentPriority = "STANDARD" | "EXPRESS" | "SAME_DAY";
 export type PaymentStatus = "UNPAID" | "PARTIALLY_PAID" | "PAID" | "REFUNDED";
-export type Currency = "USD" | "CDF";
+export type Currency = "USD" | "CDF" | "XAF";
 
 export const STATUS_LABELS: Record<ShipmentStatus, string> = {
   PENDING: "Enregistrée",
