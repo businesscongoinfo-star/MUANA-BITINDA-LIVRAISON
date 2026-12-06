@@ -14,6 +14,11 @@ import {
   STATUS_LABELS,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import {
+  ApiErrorPanel,
+  describeApiProblem,
+  type AdminApiProblem,
+} from "@/components/admin-api-error";
 import { NotifyPanel } from "./notify-panel";
 import { StatusForm } from "./status-form";
 
@@ -28,8 +33,33 @@ export default async function ShipmentDetail({
   const justCreated = query.created === "1";
 
   const session = await readSession();
-  const shipment = await getShipment(id, session);
-  if (!shipment) notFound();
+
+  let shipment: Awaited<ReturnType<typeof getShipment>> | null = null;
+  let problem: AdminApiProblem | null = null;
+
+  try {
+    shipment = await getShipment(id, session);
+  } catch (cause) {
+    // Une panne d'API ne signifie pas « expédition introuvable » : afficher la
+    // cause plutôt qu'une 404 trompeuse.
+    problem = await describeApiProblem(cause);
+  }
+
+  if (!shipment) {
+    if (!problem) notFound();
+
+    return (
+      <>
+        <Link
+          href="/admin/shipments"
+          className="text-sm text-muted hover:text-foreground"
+        >
+          ← Expéditions
+        </Link>
+        <ApiErrorPanel problem={problem} />
+      </>
+    );
+  }
 
   const notifications = await getShipmentNotifications(id, session).catch(
     () => [],

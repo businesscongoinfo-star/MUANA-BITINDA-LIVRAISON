@@ -63,20 +63,30 @@ export class FirebaseAuthService {
   private readonly logger = new Logger('FirebaseAuthService');
   private keys?: JWTVerifyGetKey;
   private projectId: string | null = null;
+  /** Raison lisible quand la vérification n'est pas possible. */
+  private unavailable: string | null = null;
 
   constructor(private readonly firestore: FirestoreService) {
-    if (!this.firestore.enabled) return;
+    if (!this.firestore.enabled) {
+      this.unavailable =
+        'FIREBASE_SERVICE_ACCOUNT n’est pas définie sur le serveur : impossible de vérifier les sessions.';
+      return;
+    }
 
     try {
       const app: App = getApps()[0] ?? this.createApp();
       this.projectId =
         app.options.projectId ?? process.env.FIREBASE_PROJECT_ID ?? null;
+
+      if (!this.projectId) {
+        this.unavailable =
+          'Le projet Firebase n’a pas pu être déterminé (project_id absent de la clé de compte de service).';
+      }
     } catch (error) {
-      this.logger.error(
-        `Authentification Firebase indisponible : ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
+      this.unavailable = `Configuration Firebase invalide : ${
+        error instanceof Error ? error.message : String(error)
+      }`;
+      this.logger.error(`Authentification Firebase indisponible : ${this.unavailable}`);
     }
   }
 
@@ -113,8 +123,11 @@ export class FirebaseAuthService {
    */
   async verifyIdToken(token: string): Promise<DecodedIdToken> {
     if (!this.projectId) {
+      // Le service de vérification n'existe pas : ce n'est pas la session de
+      // l'utilisateur qui est en cause (401), mais la configuration serveur.
       throw new ServiceUnavailableException(
-        'Firebase Authentication n’est pas configuré sur le serveur.',
+        this.unavailable ??
+          'Firebase Authentication n’est pas configuré sur le serveur.',
       );
     }
 

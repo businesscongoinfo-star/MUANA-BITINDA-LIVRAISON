@@ -67,16 +67,27 @@ export class FirebaseAuthGuard implements CanActivate {
       throw error;
     }
 
-    if (member && member.isActive === false) {
+    // Aucune fiche équipe : le compte Firebase existe, mais il n'est pas membre
+    // de l'entreprise. On refuse explicitement (403) au lieu de l'admettre
+    // silencieusement comme administrateur.
+    if (!member) {
+      throw new ForbiddenException(
+        this.firestore.ready
+          ? 'Ce compte n’a pas accès à l’espace d’administration.'
+          : 'Base de données non configurée sur le serveur : impossible de vérifier les accès.',
+      );
+    }
+
+    if (member.isActive === false) {
       throw new ForbiddenException('Ce compte a été désactivé.');
     }
 
     request.user = {
       uid: decoded.uid,
       email: decoded.email,
-      name: decoded.name ?? member?.fullName,
-      role: member?.role ?? 'ADMIN',
-      permissions: member?.permissions ?? [],
+      name: decoded.name ?? member.fullName,
+      role: member.role ?? 'AGENT',
+      permissions: member.permissions ?? [],
     };
 
     // Rattrapage non bloquant de la date de dernière connexion.

@@ -16,6 +16,11 @@ import {
   type TeamMember,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import {
+  ApiErrorPanel,
+  describeApiProblem,
+  type AdminApiProblem,
+} from "@/components/admin-api-error";
 import { MemberForm } from "./member-form";
 
 export const instant = false;
@@ -38,11 +43,37 @@ export default async function AdminTeam({
   const country = first(params.country) ?? "";
 
   const session = await readSession();
-  const [team, overview, agencies] = await Promise.all([
-    listTeam({ search, role, country }, session),
-    getTeamOverview(session).catch(() => null),
-    listAgencies({ pageSize: 100 }, session),
-  ]);
+
+  let team: Awaited<ReturnType<typeof listTeam>> | null = null;
+  let overview: Awaited<ReturnType<typeof getTeamOverview>> | null = null;
+  let agencies: Awaited<ReturnType<typeof listAgencies>> | null = null;
+  let problem: AdminApiProblem | null = null;
+
+  try {
+    [team, agencies] = await Promise.all([
+      listTeam({ search, role, country }, session),
+      listAgencies({ pageSize: 100 }, session),
+    ]);
+    overview = await getTeamOverview(session).catch(() => null);
+  } catch (cause) {
+    problem = await describeApiProblem(cause);
+  }
+
+  if (!team || !agencies) {
+    return (
+      <>
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            Équipe
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            Rôles, pays de travail et permissions de chaque membre.
+          </p>
+        </div>
+        {problem && <ApiErrorPanel problem={problem} />}
+      </>
+    );
+  }
 
   return (
     <>
