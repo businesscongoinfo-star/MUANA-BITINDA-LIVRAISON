@@ -271,15 +271,83 @@ describe('ShipmentsService — enregistrement des parties', () => {
     });
   });
 
-  it('refuse un expéditeur identique au destinataire', async () => {
+  it('crée une fiche distincte quand le numéro est partagé mais pas la personne', async () => {
+    const { service, customerDocs } = serviceWith();
+
+    // Cas réel du guichet : le même numéro est saisi pour deux clients
+    // différents (une entreprise et son gérant, par exemple).
+    await service.create({
+      sender: { fullName: 'Business Congo', phone: '+242 06 000 00 33' },
+      recipient: { fullName: 'Pharmaflow', phone: '+242 06 000 00 33' },
+      description: 'Cartons',
+    } as never);
+
+    expect(customerDocs).toHaveLength(2);
+    expect(customerDocs.map((doc) => doc.fullName)).toEqual([
+      'Business Congo',
+      'Pharmaflow',
+    ]);
+  });
+
+  it('réutilise la fiche existante pour la même personne au même numéro', async () => {
+    const existing = {
+      id: 'client-1',
+      type: 'COMPANY',
+      fullName: 'Business Congo',
+      phone: '+242060000044',
+      email: null,
+      address: null,
+      city: null,
+      isActive: true,
+    };
+    const created: Record<string, any>[] = [];
+    const client = {
+      runTransaction: async (handler: (tx: any) => Promise<unknown>) =>
+        handler({
+          get: async () => ({ exists: false, data: () => undefined }),
+          set: async () => undefined,
+        }),
+      collection: (name: string) => ({
+        doc: (id: string) => ({
+          set: async (value: Record<string, any>) => {
+            if (name === 'shipments') created.push({ ...value, id });
+          },
+          get: async () => ({ exists: false, id, data: () => undefined }),
+        }),
+        get: async () => ({ docs: [{ id: existing.id, data: () => existing }] }),
+      }),
+    };
+    const fake = {
+      client,
+      ready: true,
+      enabled: true,
+      newId: () => 'nouvelle-fiche',
+    } as unknown as FirestoreService;
+
+    const service = new ShipmentsService(
+      fake,
+      notifications as unknown as ConstructorParameters<typeof ShipmentsService>[1],
+    );
+
+    await service.create({
+      sender: { fullName: 'business congo', phone: '060000044' },
+      recipient: { fullName: 'Sarah Ilunga', phone: '+242 06 000 00 22' },
+      description: 'Cartons',
+    } as never);
+
+    expect(created[0]).toMatchObject({ senderId: 'client-1' });
+    expect(created[0]?.sender).toMatchObject({ fullName: 'Business Congo' });
+  });
+
+  it('refuse la même personne des deux côtés (même nom, même numéro)', async () => {
     const { service } = serviceWith();
 
     await expect(
       service.create({
         sender: { fullName: 'Sarah Ilunga', phone: '+242 06 000 00 22' },
-        recipient: { fullName: 'Sarah Ilunga', phone: '+242 06 000 00 22' },
+        recipient: { fullName: 'sarah ilunga', phone: '06 000 00 22' },
         description: 'Cartons',
       } as never),
-    ).rejects.toThrow(/différent/);
+    ).rejects.toThrow(/à la fois expéditeur et destinataire/);
   });
 });

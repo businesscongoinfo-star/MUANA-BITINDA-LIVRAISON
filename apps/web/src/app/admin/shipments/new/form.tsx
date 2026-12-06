@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { dialCode, getCountry } from "@mb/shared";
+import { dialCode, getCountry, isSameParty } from "@mb/shared";
 import { CountrySelect } from "@/components/country-select";
 import { flag } from "@/lib/flag";
 import type { Agency, Courier, Customer } from "@/lib/api";
@@ -66,6 +66,14 @@ function PartyFields({
 
   const selected = customers.find((customer) => customer.id === selectedId);
 
+  // Saisie libre : si le numéro tapé correspond déjà à une fiche, on le dit et
+  // on propose de la choisir. Avant, l'API réutilisait cette fiche en silence,
+  // et l'agent ne comprenait pas pourquoi deux parties « distinctes » à
+  // l'écran se retrouvaient sur la même personne.
+  const matching = customers.filter((customer) =>
+    isSameParty({ phone }, { fullName: customer.fullName, phone: customer.phone }),
+  );
+
   return (
     <div className="mt-4 rounded-lg border border-line/70 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -94,6 +102,17 @@ function PartyFields({
           ))}
         </div>
       </div>
+
+      {fullName.trim() !== "" && phone.trim() !== "" && matching.length > 0 && (
+        <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
+          <p>
+            Ce numéro appartient déjà à{" "}
+            <strong>{matching.map((c) => c.fullName).join(", ")}</strong>. La
+            fiche sera réutilisée si le nom est identique, sinon une fiche
+            distincte est créée pour ne pas mélanger deux clients.
+          </p>
+        </div>
+      )}
 
       {mode === "existing" ? (
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -334,18 +353,22 @@ export function ShipmentForm({
 
         {senderMode === "existing" &&
           recipientMode === "existing" &&
+          senderId !== "" &&
           senderId === recipientId && (
             <p className="mt-2 text-xs text-rose-700">
-              L&apos;expéditeur et le destinataire doivent être différents.
+              L&apos;expéditeur et le destinataire désignent la même fiche
+              client : choisissez deux fiches différentes.
             </p>
           )}
-        {senderMode === "new" &&
-          recipientMode === "new" &&
-          senderPhone.replace(/\D/g, "").slice(-9).length === 9 &&
-          senderPhone.replace(/\D/g, "").slice(-9) ===
-            recipientPhone.replace(/\D/g, "").slice(-9) && (
+        {(senderMode === "new" || recipientMode === "new") &&
+          isSameParty(
+            { fullName: senderName, phone: senderPhone },
+            { fullName: recipientName, phone: recipientPhone },
+          ) && (
             <p className="mt-2 text-xs text-rose-700">
-              L&apos;expéditeur et le destinataire doivent être différents.
+              Même nom et même numéro : l&apos;expéditeur et le destinataire
+              seraient la même personne. Si le numéro est partagé (famille,
+              bureau), indiquez le nom de l&apos;autre personne.
             </p>
           )}
       </section>
