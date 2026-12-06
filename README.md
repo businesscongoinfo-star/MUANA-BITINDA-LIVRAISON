@@ -293,6 +293,37 @@ manque, l'API répond en mode démonstration et les pages d'administration
 affichent un encadré « Serveur non configuré » avec la marche à suivre, au lieu
 d'une erreur serveur.
 
+### Préparer la clé depuis le fichier JSON
+
+Le fichier `serviceAccountKey.json` téléchargé depuis la console Firebase ne
+doit **jamais** être ajouté au dépôt (`.gitignore` exclut déjà
+`*service-account*.json` et `firebase-key*.json`). Un utilitaire affiche les
+valeurs exactes à recopier dans Vercel et teste la clé :
+
+```bash
+cd apps/api
+node scripts/firebase-key.mjs ~/Téléchargements/serviceAccountKey.json
+```
+
+Il affiche `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`,
+`FIREBASE_PRIVATE_KEY` (sur une ligne, `\n` conservés) et, en variante, la
+valeur compacte de `FIREBASE_SERVICE_ACCOUNT`. Il se connecte ensuite à
+Firestore pour confirmer que la clé fonctionne et indique si les collections
+de l'application contiennent déjà des données.
+
+Pour contrôler une configuration déjà en place (variables du shell ou
+`apps/api/.env`) :
+
+```bash
+node scripts/firebase-key.mjs --verifier
+```
+
+> Le SDK Admin utilise le rôle **propriétaire** du compte de service : il
+> contourne les règles de sécurité Firestore. Aucun accès direct à la base
+> n'est fait depuis le navigateur — tout passe par l'API, qui vérifie le jeton
+> Firebase. Pour publier les règles fournies :
+> `node scripts/firebase-key.mjs --firestore-rules`
+
 ### Vérifier que la clé est bien prise en compte
 
 Une seule adresse, publique et sans secret :
