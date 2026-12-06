@@ -101,12 +101,56 @@ function IntegrationsCard({ settings }: { settings: IntegrationSettings }) {
           }
           note={
             settings.email.sandbox
-              ? "Bac à sable Resend : tant que le domaine n'est pas vérifié, seul le compte Resend reçoit les messages."
+              ? "Bac à sable Resend : tant que le domaine d'envoi n'est pas vérifié, vos clients ne reçoivent rien."
               : settings.email.defaultEnabled
                 ? "Envoi actif par défaut à l'enregistrement d'un colis."
                 : "Envoi coupé par défaut (NOTIFY_EMAIL=0)."
           }
         />
+        {settings.email.sandbox && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900 sm:col-span-2">
+            <p className="font-semibold">
+              Les messages ne partent pas encore chez les clients
+            </p>
+            <p className="mt-1">
+              L’expéditeur actuel ({settings.email.from}) est l’adresse de test
+              de Resend. Tant qu’aucun domaine n’est vérifié, Resend n’accepte
+              d’envoyer qu’à l’adresse du compte : le message est donc redirigé
+              vers cette boîte, jamais vers le client.
+            </p>
+            <ol className="mt-2 list-decimal space-y-1 pl-4">
+              <li>
+                Sur{" "}
+                <a
+                  href="https://resend.com/domains"
+                  className="font-medium underline"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  resend.com/domains
+                </a>
+                , ajoutez <strong>muana-bitinda.com</strong> puis recopiez les
+                enregistrements DNS (SPF, DKIM) chez votre hébergeur.
+              </li>
+              <li>
+                Attendez l’état « Verified » (quelques minutes à quelques
+                heures).
+              </li>
+              <li>
+                Dans Vercel → API → Settings → Environment Variables, passez{" "}
+                <code>MAIL_FROM</code> à{" "}
+                <code>Muana Bitinda &lt;contact@muana-bitinda.com&gt;</code>,
+                puis redéployez.
+              </li>
+            </ol>
+            <p className="mt-2">
+              Jusque-là, « Tester l’envoi » et les notifications de colis
+              arrivent dans votre boîte avec un bandeau indiquant le
+              destinataire réel — de quoi vérifier la mise en page sans rien
+              envoyer à un client.
+            </p>
+          </div>
+        )}
         <StatusRow
           title="SMS"
           active={settings.sms.enabled}

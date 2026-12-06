@@ -8,6 +8,7 @@ import {
   updateProfile,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import { explainMailFailure } from "@/lib/mail-failure";
 
 export type SettingsState = {
   error: string | null;
@@ -145,19 +146,32 @@ export async function testEmail(
     const result = await sendTestEmail(to, session);
 
     if (!result.sent) {
+      const help = explainMailFailure({
+        reason: result.reason,
+        error: result.error,
+        to,
+        deliveredTo: result.deliveredTo,
+      });
       return {
-        error: result.error
-          ? `Envoi refusé : ${result.error}`
-          : "Envoi refusé par le fournisseur.",
+        error: `${help.title} — ${help.detail} ${help.action}`,
         ok: null,
+      };
+    }
+
+    // En bac à sable, Resend n'a livré qu'au compte : le dire franchement évite
+    // de croire que le client est prévenu.
+    if (result.reason === "sandbox_recipient") {
+      return {
+        error: null,
+        ok: `Message de test reçu dans ${result.deliveredTo ?? to} — mais il n'est PAS parti vers ${to}. ${explainMailFailure(
+          { reason: "sandbox_recipient", to, deliveredTo: result.deliveredTo },
+        ).action}`,
       };
     }
 
     return {
       error: null,
-      ok: result.sandbox
-        ? `Message envoyé à ${to} via Resend, en mode test : seul le compte Resend peut recevoir tant que le domaine n'est pas vérifié.`
-        : `Message envoyé à ${to} via Resend${result.id ? ` (id ${result.id})` : ""}.`,
+      ok: `Message envoyé à ${to} via Resend${result.id ? ` (id ${result.id})` : ""}.`,
     };
   } catch (cause) {
     return {
