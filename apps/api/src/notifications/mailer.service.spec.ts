@@ -64,6 +64,64 @@ describe('MailerService', () => {
     expect(result.error).toBe('The domain is not verified.');
   });
 
+  it('classe le refus « bac à sable » quand Resend n’accepte que le compte', async () => {
+    process.env.RESEND_API_KEY = 're_test';
+    process.env.MAIL_FROM = 'Muana Bitinda <onboarding@resend.dev>';
+    delete process.env.RESEND_ACCOUNT_EMAIL;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: false,
+        status: 403,
+        json: async () => ({
+          statusCode: 403,
+          message:
+            'You can only send testing emails to your own email address (businesscongo.info@gmail.com).',
+        }),
+      })),
+    );
+
+    const mailer = new MailerService(firestore);
+    const result = await mailer.sendTest('pharmaflowafrica@gmail.com');
+
+    expect(result.sent).toBe(false);
+    expect(result.reason).toBe('sandbox_recipient');
+    expect(result.error).toContain('own email address');
+  });
+
+  it('redirige vers le compte Resend et l’annonce, au lieu d’échouer', async () => {
+    process.env.RESEND_API_KEY = 're_test';
+    process.env.MAIL_FROM = 'Muana Bitinda <onboarding@resend.dev>';
+    process.env.RESEND_ACCOUNT_EMAIL = 'businesscongo.info@gmail.com';
+    const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { to: string[] };
+      if (body.to[0] === 'pharmaflowafrica@gmail.com') {
+        return {
+          ok: false,
+          status: 403,
+          json: async () => ({
+            message:
+              'You can only send testing emails to your own email address (businesscongo.info@gmail.com).',
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ id: 're_redirect' }) };
+    });
+    vi.stubGlobal('fetch', fetchMock as never);
+
+    const mailer = new MailerService(firestore);
+    const result = await mailer.sendTest('pharmaflowafrica@gmail.com');
+
+    expect(result.sent).toBe(true);
+    expect(result.deliveredTo).toBe('businesscongo.info@gmail.com');
+    expect(result.reason).toBe('sandbox_recipient');
+    expect(result.error).toMatch(/domaine d.envoi n.est pas vérifié/);
+    // Le second appel porte bien le bandeau qui prévient le destinataire.
+    const retry = JSON.parse(String((fetchMock.mock.calls[1] as unknown[] as [string, RequestInit])[1].body));
+    expect(retry.html).toContain('Message de test');
+    expect(retry.html).toContain('pharmaflowafrica@gmail.com');
+  });
+
   it('signale le bac à sable et renvoie l’identifiant d’envoi', async () => {
     process.env.RESEND_API_KEY = 're_test';
     process.env.MAIL_FROM = 'Muana Bitinda <onboarding@resend.dev>';

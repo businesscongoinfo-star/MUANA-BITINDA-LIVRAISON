@@ -655,6 +655,16 @@ export type NotificationOutcome = {
   status: "sent" | "skipped" | "failed";
   provider: string;
   error?: string;
+  /** Cause normalisée par l'API (bac à sable, domaine non vérifié…). */
+  reason?:
+    | "sandbox_recipient"
+    | "domain_unverified"
+    | "missing_transport"
+    | "invalid_key"
+    | "rate_limited"
+    | "unknown";
+  /** Adresse réellement servie quand elle diffère de celle demandée. */
+  to?: string;
 };
 
 export type NotificationReport = {
@@ -779,6 +789,16 @@ export type TestEmailResult = {
   provider: "resend" | "smtp" | "aucun";
   from: string;
   sandbox: boolean;
+  /** Adresse réellement servie (le compte Resend en bac à sable). */
+  deliveredTo?: string;
+  /** Cause normalisée : l'interface la traduit en action concrète. */
+  reason?:
+    | "sandbox_recipient"
+    | "domain_unverified"
+    | "missing_transport"
+    | "invalid_key"
+    | "rate_limited"
+    | "unknown";
   error?: string;
   id?: string;
 };

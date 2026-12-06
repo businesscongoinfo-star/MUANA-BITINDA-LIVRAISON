@@ -8,6 +8,7 @@ import {
   type NotificationEntry,
 } from "@/lib/api";
 import { currentIdToken } from "@/lib/auth-token";
+import { explainMailFailure, mailFailureReason } from "@/lib/mail-failure";
 
 /**
  * Notifications client d'une expédition.
@@ -69,9 +70,15 @@ export function NotifyPanel({
           "Aucun transport configuré : l’envoi a été simulé (voir la configuration SMTP / Twilio).",
         );
       } else {
+        const help = explainMailFailure({
+          reason: report.email?.reason,
+          error: report.email?.error,
+          to: recipientEmail,
+          deliveredTo: report.email?.to,
+        });
         setError(
-          report.email?.error ??
-            report.sms?.error ??
+          `${help.title} — ${help.detail} ${help.action}` ||
+            report.sms?.error ||
             "L’envoi a échoué. Vérifiez les coordonnées du client.",
         );
       }
@@ -161,20 +168,29 @@ export function NotifyPanel({
         </p>
       )}
 
-      {failed && (
-        <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-[11px] leading-relaxed text-rose-800">
-          <strong>Dernier échec :</strong>{" "}
-          {failed.error ?? "raison non communiquée"}
-          {failed.provider === "resend" ? (
-            <>
-              {" "}
-              — si le message indique un domaine non vérifié, l’envoi ne part
-              que vers l’adresse du compte Resend tant que le domaine
-              d’expédition n’est pas validé.
-            </>
-          ) : null}
-        </p>
-      )}
+      {failed && (() => {
+        const help = explainMailFailure({
+          error: failed.error,
+          to: failed.recipient,
+        });
+        return (
+          <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-[11px] leading-relaxed text-rose-800">
+            <p className="font-semibold">{help.title}</p>
+            <p className="mt-1">{help.detail}</p>
+            <p className="mt-1.5">
+              <span className="font-semibold">Pour corriger :</span> {help.action}
+            </p>
+            <details className="mt-1.5">
+              <summary className="cursor-pointer text-rose-700/80">
+                Réponse brute du fournisseur
+              </summary>
+              <code className="mt-1 block whitespace-pre-wrap break-words text-[10px] text-rose-900/70">
+                {failed.error ?? "aucune réponse"}
+              </code>
+            </details>
+          </div>
+        );
+      })()}
 
       {history.length > 0 && (
         <ul className="mt-4 divide-y divide-line border-t border-line pt-2 text-[11px]">
@@ -198,7 +214,10 @@ export function NotifyPanel({
                   ? "envoyé"
                   : entry.status === "skipped"
                     ? "simulé"
-                    : "échec"}
+                    : mailFailureReason(null, entry.error) ===
+                        "sandbox_recipient"
+                      ? "non délivré"
+                      : "échec"}
               </span>
             </li>
           ))}
