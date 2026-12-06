@@ -3,6 +3,7 @@ import { AccountMenu } from "./account-menu";
 import { MobileNav } from "./mobile-nav";
 import { Logo, LogoLockup } from "./logo";
 import { IconArrowRight, IconPhone } from "./icons";
+import { CONTACT } from "@/lib/contact";
 import { getStats } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 
@@ -65,11 +66,11 @@ export function SiteHeader({ active }: { active?: Section }) {
 
         <div className="ml-auto flex items-center gap-2">
           <a
-            href="tel:+242060000001"
+            href={CONTACT.phoneHref}
             className="hidden items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium text-muted transition-colors hover:border-brand hover:text-brand-dark lg:flex"
           >
             <IconPhone className="size-4" />
-            +242 06 000 00 01
+            {CONTACT.phone}
           </a>
           <Link
             href="/suivi"
@@ -181,10 +182,26 @@ export function SiteFooter() {
           </p>
           <ul className="mt-3 space-y-2 text-sm text-muted">
             <li>Brazzaville · Agence centrale</li>
+            <li>
+              <a href={CONTACT.phoneHref} className="hover:text-foreground">
+                {CONTACT.phone}
+              </a>
+            </li>
             <li>Pointe-Noire · Agence portuaire</li>
             <li>
-              <a href="tel:+242060000001" className="hover:text-foreground">
-                +242 06 000 00 01
+              <a
+                href={CONTACT.phoneSouthHref}
+                className="hover:text-foreground"
+              >
+                {CONTACT.phoneSouth}
+              </a>
+            </li>
+            <li>
+              <a
+                href={`mailto:${CONTACT.email}`}
+                className="break-all hover:text-foreground"
+              >
+                {CONTACT.email}
               </a>
             </li>
           </ul>

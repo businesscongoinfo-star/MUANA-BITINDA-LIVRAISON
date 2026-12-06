@@ -22,7 +22,7 @@ import {
 } from "@/lib/destinations";
 
 export const metadata: Metadata = {
-  title: "Destinations internationales — Muana Bitinda Logistique",
+  title: "Destinations internationales",
   description:
     "Expéditions depuis Brazzaville et Pointe-Noire vers la Chine, la Turquie, les Émirats, le Nigeria, le Cameroun, la RDC et d’autres pays.",
 };
@@ -236,13 +236,13 @@ export default function DestinationsPage() {
                 destination ? Écrivez-nous : nous étudions chaque demande.
               </p>
             </div>
-            <Link
-              href="/#contact"
+            <a
+              href={CONTACT.phoneHref}
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-dark"
             >
               Demander une destination
               <IconArrowRight className="size-4" />
-            </Link>
+            </a>
           </div>
 
           <div className="mt-8 space-y-10">
@@ -259,7 +259,7 @@ export default function DestinationsPage() {
                       {group.title}
                     </h3>
                     <span className="rounded-full bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-muted">
-                      {items.length} {items.length > 1 ? "pays" : "pays"}
+                      {items.length} pays
                     </span>
                   </div>
                   <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted">

@@ -108,6 +108,18 @@ export class ListCustomersQueryDto {
   @MaxLength(80)
   search?: string;
 
+  /**
+   * Recherche exacte par téléphone (9 derniers chiffres comparés).
+   *
+   * Utilisée par l'espace client public : parcourir les pages ne suffirait
+   * pas, la recherche doit porter sur **tous** les clients, pas seulement sur
+   * la première page.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  phone?: string;
+
   @IsOptional()
   @IsEnum(CustomerType)
   type?: CustomerType;

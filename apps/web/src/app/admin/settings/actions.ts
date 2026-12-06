@@ -5,7 +5,6 @@ import {
   ApiError,
   changePassword,
   updateProfile,
-  type Profile,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 

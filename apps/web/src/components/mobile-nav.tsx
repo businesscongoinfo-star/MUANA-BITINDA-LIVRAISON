@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { IconClose, IconMenu } from "./icons";
+import { CONTACT } from "@/lib/contact";
 
 type Item = { href: string; label: string; key: string; hint: string };
 
@@ -52,10 +53,10 @@ export function MobileNav({
             ))}
           </ul>
           <a
-            href="tel:+242060000001"
+            href={CONTACT.phoneHref}
             className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-muted"
           >
-            Appeler l&apos;agence · +242 06 000 00 01
+            Appeler l&apos;agence · {CONTACT.phone}
           </a>
         </div>
       )}

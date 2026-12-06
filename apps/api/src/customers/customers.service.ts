@@ -121,6 +121,16 @@ export class CustomersService {
     if (query.search) {
       items = items.filter((customer) => matchesSearch(customer, query.search!));
     }
+    if (query.phone) {
+      // Comparaison sur les 9 derniers chiffres : « 06 123 45 67 » et
+      // « +242 06 123 45 67 » désignent le même client.
+      const digits = query.phone.replace(/\D/g, '').slice(-9);
+      if (digits.length >= 6) {
+        items = items.filter((customer) =>
+          (customer.phone ?? '').replace(/\D/g, '').endsWith(digits),
+        );
+      }
+    }
 
     items.sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
@@ -301,6 +311,14 @@ export class CustomersService {
           (c.email ?? '').toLowerCase().includes(needle) ||
           (c.city ?? '').toLowerCase().includes(needle),
       );
+    }
+    if (query.phone) {
+      const digits = query.phone.replace(/\D/g, '').slice(-9);
+      if (digits.length >= 6) {
+        items = items.filter((c) =>
+          (c.phone ?? '').replace(/\D/g, '').endsWith(digits),
+        );
+      }
     }
 
     const shipments = demoDb().shipments;

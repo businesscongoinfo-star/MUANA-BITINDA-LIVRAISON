@@ -6,11 +6,7 @@ import {
   WorldRoutesIllustration,
 } from "@/components/illustrations";
 import { CONTACT } from "@/lib/contact";
-import {
-  DESTINATIONS,
-  destinationCities,
-  destinationFlag,
-} from "@/lib/destinations";
+import { DESTINATIONS, destinationFlag } from "@/lib/destinations";
 import { Logo } from "@/components/logo";
 import { StatusBadge } from "@/components/status-badge";
 import {
@@ -672,10 +668,10 @@ export default async function Home() {
                     Notre réseau s&apos;installe ville par ville. Contactez-nous
                     au{" "}
                     <a
-                      href="tel:+242060000001"
+                      href={CONTACT.phoneHref}
                       className="font-semibold text-brand hover:underline"
                     >
-                      +242 06 000 00 01
+                      {CONTACT.phone}
                     </a>{" "}
                     pour déposer ou retirer un colis.
                   </div>
