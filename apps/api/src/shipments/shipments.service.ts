@@ -129,6 +129,15 @@ type ShipmentDoc = {
   ownerEmail?: string | null;
   /** Date du dernier message client envoyé (e-mail ou SMS). */
   clientNotifiedAt?: Date | null;
+  /**
+   * Adresse e-mail qui a réellement reçu le message automatique.
+   *
+   * `ownerEmail` est saisi au guichet ; l'adresse utilisée est ensuite
+   * `ownerEmail` → e-mail expéditeur → e-mail destinataire. L'agent doit voir
+   * laquelle a servi, sinon il ne peut pas répondre au « le client dit qu'il
+   * n'a rien reçu ».
+   */
+  notifyEmail?: string | null;
 };
 
 type AgencyLite = {
@@ -949,6 +958,17 @@ export class ShipmentsService {
           },
         },
       );
+
+      if (owner?.email) {
+        record.notifyEmail = owner.email;
+        // Mémorisé pour l'affichage dans la fiche ; jamais bloquant.
+        await patchOne(
+          this.db,
+          COLLECTIONS.shipments,
+          shipmentId,
+          { notifyEmail: owner.email },
+        ).catch(() => undefined);
+      }
 
       await this.notifications.markNotified(shipmentId, report);
     } catch (error) {
