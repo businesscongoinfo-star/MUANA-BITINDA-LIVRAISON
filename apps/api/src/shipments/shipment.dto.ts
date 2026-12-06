@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsIn,
   IsInt,
@@ -134,6 +135,14 @@ export class CreateShipmentDto {
   @IsString()
   @MaxLength(1000)
   notes?: string;
+
+  /**
+   * Prévenir le client par e-mail (et SMS si activé) dès l'enregistrement.
+   * Par défaut : vrai. Passer `false` pour saisir un colis sans notification.
+   */
+  @IsOptional()
+  @IsBoolean()
+  notifyClient?: boolean;
 }
 
 export class UpdateShipmentDto {
@@ -242,6 +251,7 @@ export class UpdateShipmentStatusDto {
   @IsOptional()
   @IsUUID()
   createdById?: string;
+
 }
 
 export class ListShipmentsQueryDto {

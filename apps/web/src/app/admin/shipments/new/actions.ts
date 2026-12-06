@@ -60,6 +60,7 @@ export async function submitShipment(
         paymentMethod: text(formData.get("paymentMethod")),
         expectedAt: expectedAt ? new Date(expectedAt).toISOString() : undefined,
         notes: text(formData.get("notes")),
+        notifyClient: formData.get("notifyClient") !== null,
       },
       session,
     );

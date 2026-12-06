@@ -25,6 +25,24 @@ export class CustomersController {
     return this.customers.create(dto);
   }
 
+  /**
+   * Met à jour une fiche client.
+   *
+   * Les expéditions portent une copie du nom et du téléphone au moment du
+   * dépôt : quand l'e-mail ou le nom change, on propose de les reporter sur les
+   * colis liés (`syncShipments`, vrai par défaut) pour que les notifications
+   * partent vers la bonne adresse.
+   */
+  @Patch(':id')
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('customers.manage'))
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateCustomerDto,
+    @Query('syncShipments') syncShipments?: string,
+  ) {
+    return this.customers.update(id, dto, syncShipments !== 'false');
+  }
+
   @Get()
   @UseGuards(FirebaseAuthGuard)
   findAll(@Query() query: ListCustomersQueryDto) {
@@ -35,12 +53,6 @@ export class CustomersController {
   @UseGuards(FirebaseAuthGuard)
   findOne(@Param('id') id: string) {
     return this.customers.findOne(id);
-  }
-
-  @Patch(':id')
-  @UseGuards(FirebaseAuthGuard, ManagerGuard('customers.manage'))
-  update(@Param('id') id: string, @Body() dto: UpdateCustomerDto) {
-    return this.customers.update(id, dto);
   }
 
   @Delete(':id')

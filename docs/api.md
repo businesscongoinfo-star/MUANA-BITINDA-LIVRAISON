@@ -56,6 +56,31 @@ La fiche `users` est créée au premier appel authentifié (rattachement par
 e-mail si un administrateur l'avait déjà créée ; sinon le **premier compte du
 projet devient ADMIN**).
 
+## Notifications client — `/api/notifications`
+
+| Méthode | Route | Accès | Description |
+|---|---|---|---|
+| `GET` | `/notifications/status` | session | Transports configurés (e-mail, SMS) et valeurs par défaut |
+| `GET` | `/notifications/shipments/:id` | session | Journal des messages d'une expédition |
+| `POST` | `/notifications/shipments/:id` | gestion / `shipments.status` | Renvoi manuel : `{ "channel": "email" \| "sms" \| "both" }` |
+
+Réponse d'un envoi :
+
+```json
+{
+  "email": { "channel": "email", "status": "sent", "provider": "smtp" },
+  "sms": { "channel": "sms", "status": "skipped", "provider": "aucun" }
+}
+```
+
+`status` : `sent` (parti), `skipped` (aucun transport configuré — message
+journalisé), `failed` (refus du fournisseur, `error` détaillé).
+
+À la création d'un colis, `notifyClient` (booléen, **vrai par défaut**) décide si
+le destinataire est prévenu. Les changements de statut notifient toujours, selon
+les canaux activés (`NOTIFY_EMAIL`, `NOTIFY_SMS`). Une erreur d'envoi n'échoue
+jamais la requête métier.
+
 ## Espace public — `/api/public`
 
 | Méthode | Route | Description |

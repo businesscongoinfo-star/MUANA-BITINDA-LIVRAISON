@@ -1,0 +1,249 @@
+import { PAYMENT_STATUS_LABELS } from './labels.js';
+
+/**
+ * Modèles de messages client (français, texte + HTML sobre).
+ *
+ * Les liens pointent vers le site public (suivi et reçu) : aucun compte n'est
+ * nécessaire pour le destinataire.
+ */
+
+export type ShipmentForMessage = {
+  id: string;
+  trackingNumber: string;
+  status: string;
+  priority: string;
+  description: string | null;
+  price: number | null;
+  currency: string;
+  paymentStatus: string;
+  quantity: number;
+  expectedAt: Date | null;
+  createdAt: Date;
+  originCity: string | null;
+  destinationCity: string | null;
+  originAgencyName?: string | null;
+  destinationAgencyName?: string | null;
+  recipientName: string;
+  recipientPhone: string;
+  senderName: string;
+};
+
+export type ClientContact = {
+  fullName: string;
+  email: string | null;
+  phone: string;
+};
+
+const SITE =
+  process.env.PUBLIC_SITE_URL ?? 'https://muana-bitinda-livraison-web.vercel.app';
+const BRAND = 'Muana Bitinda Logistique';
+const GREEN = '#024809';
+
+const money = (amount: number | null, currency: string): string =>
+  amount === null
+    ? '—'
+    : new Intl.NumberFormat('fr-FR', {
+        style: 'currency',
+        currency: currency === 'CDF' ? 'CDF' : 'USD',
+        maximumFractionDigits: 2,
+      }).format(amount);
+
+const date = (value: Date | null): string =>
+  value
+    ? new Intl.DateTimeFormat('fr-FR', {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      }).format(value)
+    : 'à confirmer';
+
+const firstName = (fullName: string): string =>
+  fullName.trim().split(/\s+/)[0] ?? fullName;
+
+/** Petit gabarit HTML : une carte, le numéro de suivi, deux boutons. */
+export function emailLayout(options: {
+  title: string;
+  intro: string;
+  rows: { label: string; value: string }[];
+  trackingNumber: string;
+  receiptUrl: string;
+  footer?: string;
+}): string {
+  const rows = options.rows
+    .map(
+      (row) => `
+        <tr>
+          <td style="padding:6px 0;color:#64748b;font-size:13px;">${row.label}</td>
+          <td style="padding:6px 0;color:#14181f;font-size:13px;text-align:right;font-weight:600;">${row.value}</td>
+        </tr>`,
+    )
+    .join('');
+
+  return `<!doctype html>
+<html lang="fr">
+  <body style="margin:0;padding:24px;background:#f7f8fa;font-family:ui-sans-serif,system-ui,'Segoe UI',Arial,sans-serif;color:#14181f;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e3e7ec;border-radius:14px;">
+      <tr>
+        <td style="padding:22px 24px;border-bottom:1px solid #e3e7ec;">
+          <p style="margin:0;font-size:15px;font-weight:700;color:${GREEN};">${BRAND}</p>
+          <p style="margin:2px 0 0;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748b;">Brazzaville &amp; Pointe-Noire</p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:24px;">
+          <h1 style="margin:0 0 10px;font-size:19px;line-height:1.3;">${options.title}</h1>
+          <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#334155;">${options.intro}</p>
+
+          <div style="border:1px solid #e3e7ec;border-radius:12px;padding:14px 16px;margin-bottom:20px;">
+            <p style="margin:0 0 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748b;">Numéro de suivi</p>
+            <p style="margin:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:18px;font-weight:700;letter-spacing:.04em;">${options.trackingNumber}</p>
+          </div>
+
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e3e7ec;border-bottom:1px solid #e3e7ec;">
+            ${rows}
+          </table>
+
+          <p style="margin:22px 0 10px;">
+            <a href="${SITE}/suivi?numero=${encodeURIComponent(options.trackingNumber)}"
+               style="display:inline-block;background:${GREEN};color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 18px;border-radius:10px;">
+              Suivre le colis
+            </a>
+            <a href="${options.receiptUrl}"
+               style="display:inline-block;margin-left:8px;border:1px solid #e3e7ec;color:#14181f;text-decoration:none;font-size:14px;font-weight:600;padding:11px 18px;border-radius:10px;">
+              Voir le reçu
+            </a>
+          </p>
+
+          <p style="margin:18px 0 0;font-size:12px;line-height:1.6;color:#64748b;">
+            ${options.footer ?? 'Conservez ce numéro : il suffit pour suivre votre colis à tout moment.'}
+          </p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:16px 24px;border-top:1px solid #e3e7ec;background:#fafbfc;">
+          <p style="margin:0;font-size:11px;color:#64748b;">
+            ${BRAND} — stockage, préparation, livraison et distribution de colis.<br />
+            Brazzaville &amp; Pointe-Noire, Congo · +243 810 000 001
+          </p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
+
+export function shipmentEmail(shipment: ShipmentForMessage, recipient: ClientContact) {
+  const receiptUrl = `${SITE}/client/recu/${shipment.id}?tel=${encodeURIComponent(
+    recipient.phone,
+  )}`;
+
+  const rows = [
+    {
+      label: 'Expéditeur',
+      value: shipment.senderName,
+    },
+    {
+      label: 'Trajet',
+      value: `${shipment.originCity ?? '—'} → ${shipment.destinationCity ?? '—'}`,
+    },
+    {
+      label: 'Contenu',
+      value: shipment.description ?? `${shipment.quantity} colis`,
+    },
+    {
+      label: 'Livraison prévue',
+      value: date(shipment.expectedAt),
+    },
+    {
+      label: 'Montant',
+      value: `${money(shipment.price, shipment.currency)} · ${
+        PAYMENT_STATUS_LABELS[shipment.paymentStatus] ?? shipment.paymentStatus
+      }`,
+    },
+  ];
+
+  const subject = `Votre colis ${shipment.trackingNumber} est enregistré — ${BRAND}`;
+  const intro =
+    `Bonjour ${firstName(recipient.fullName)}, ` +
+    `votre colis a bien été enregistré dans nos dépôts. Voici les informations de suivi. ` +
+    `Vous pouvez suivre son avancement à tout moment avec le numéro ci-dessous.`;
+
+  const text = [
+    `Bonjour ${recipient.fullName},`,
+    '',
+    `Votre colis ${shipment.trackingNumber} est enregistré.`,
+    ...rows.map((row) => `${row.label} : ${row.value}`),
+    '',
+    `Suivi : ${SITE}/suivi?numero=${encodeURIComponent(shipment.trackingNumber)}`,
+    `Reçu : ${receiptUrl}`,
+    '',
+    `${BRAND} — Brazzaville & Pointe-Noire · +243 810 000 001`,
+  ].join('\n');
+
+  return {
+    subject,
+    text,
+    html: emailLayout({
+      title: 'Votre colis est enregistré ✅',
+      intro,
+      rows,
+      trackingNumber: shipment.trackingNumber,
+      receiptUrl,
+    }),
+  };
+}
+
+export function shipmentSms(shipment: ShipmentForMessage, recipient: ClientContact) {
+  return (
+    `${BRAND}: bonjour ${firstName(recipient.fullName)}, ` +
+    `votre colis ${shipment.trackingNumber} est enregistré ` +
+    `(${shipment.originCity ?? '—'} → ${shipment.destinationCity ?? '—'}). ` +
+    `Suivi: ${SITE}/suivi?numero=${encodeURIComponent(shipment.trackingNumber)}`
+  );
+}
+
+export function statusEmail(
+  shipment: ShipmentForMessage,
+  recipient: ClientContact,
+  statusLabel: string,
+) {
+  const receiptUrl = `${SITE}/client/recu/${shipment.id}?tel=${encodeURIComponent(
+    recipient.phone,
+  )}`;
+
+  const subject = `Colis ${shipment.trackingNumber} — ${statusLabel}`;
+  const text = [
+    `Bonjour ${recipient.fullName},`,
+    '',
+    `Le statut de votre colis ${shipment.trackingNumber} a changé : ${statusLabel}.`,
+    '',
+    `Suivi : ${SITE}/suivi?numero=${encodeURIComponent(shipment.trackingNumber)}`,
+    `Reçu : ${receiptUrl}`,
+    '',
+    `${BRAND}`,
+  ].join('\n');
+
+  return {
+    subject,
+    text,
+    html: emailLayout({
+      title: `Colis ${shipment.trackingNumber} : ${statusLabel}`,
+      intro: `Bonjour ${firstName(recipient.fullName)}, le statut de votre colis vient d'être mis à jour.`,
+      rows: [
+        { label: 'Nouveau statut', value: statusLabel },
+        { label: 'Trajet', value: `${shipment.originCity ?? '—'} → ${shipment.destinationCity ?? '—'}` },
+        { label: 'Livraison prévue', value: date(shipment.expectedAt) },
+      ],
+      trackingNumber: shipment.trackingNumber,
+      receiptUrl,
+    }),
+  };
+}
+
+export function statusSms(
+  shipment: ShipmentForMessage,
+  recipient: ClientContact,
+  statusLabel: string,
+) {
+  return `${BRAND}: votre colis ${shipment.trackingNumber} est maintenant « ${statusLabel} ». Suivi: ${SITE}/suivi?numero=${encodeURIComponent(shipment.trackingNumber)}`;
+}

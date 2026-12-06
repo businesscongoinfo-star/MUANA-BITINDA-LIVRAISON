@@ -162,8 +162,20 @@ export type Shipment = {
   pickedUpAt?: string | null;
   deliveredAt: string | null;
   cancelledAt?: string | null;
-  sender: { id: string; fullName: string; phone: string; city: string | null };
-  recipient: { id: string; fullName: string; phone: string; city: string | null };
+  sender: {
+    id: string;
+    fullName: string;
+    phone: string;
+    city: string | null;
+    email?: string | null;
+  };
+  recipient: {
+    id: string;
+    fullName: string;
+    phone: string;
+    city: string | null;
+    email?: string | null;
+  };
   originAgency: { id: string; code: string; name: string; city: string } | null;
   destinationAgency: {
     id: string;
@@ -596,6 +608,84 @@ export async function getPublicReceipt(
   );
   if (response.status === 404) return null;
   return parse<Shipment>(response);
+}
+
+// ---------------------------------------------------------------------------
+// Notifications client
+// ---------------------------------------------------------------------------
+
+export type NotificationEntry = {
+  id: string;
+  shipmentId: string;
+  trackingNumber: string;
+  channel: "email" | "sms";
+  recipient: string;
+  recipientName: string | null;
+  template: string;
+  subject: string | null;
+  body: string | null;
+  status: "sent" | "skipped" | "failed";
+  provider: string;
+  error: string | null;
+  createdAt: string;
+};
+
+export type NotificationOutcome = {
+  channel?: "email" | "sms";
+  status: "sent" | "skipped" | "failed";
+  provider: string;
+  error?: string;
+};
+
+export type NotificationReport = {
+  email?: NotificationOutcome;
+  sms?: NotificationOutcome;
+};
+
+export type NotificationStatus = {
+  email: {
+    configured: boolean;
+    provider: string | null;
+    from: string;
+    enabledByDefault: boolean;
+  };
+  sms: { configured: boolean; provider: string | null; enabledByDefault: boolean };
+};
+
+/** Transport configuré ou non (affichage dans l'administration). */
+export async function getNotificationStatus(
+  session: ApiSession = NO_SESSION,
+): Promise<NotificationStatus> {
+  const response = await fetch(`${API_URL}/notifications/status`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<NotificationStatus>(response);
+}
+
+/** Journal des messages envoyés pour une expédition. */
+export async function getShipmentNotifications(
+  id: string,
+  session: ApiSession = NO_SESSION,
+): Promise<NotificationEntry[]> {
+  const response = await fetch(`${API_URL}/notifications/shipments/${id}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<NotificationEntry[]>(response);
+}
+
+/** Renvoi manuel au client (e-mail, SMS ou les deux). */
+export async function resendNotification(
+  id: string,
+  channel: "email" | "sms" | "both",
+  session: ApiSession = NO_SESSION,
+): Promise<NotificationReport> {
+  const response = await fetch(`${API_URL}/notifications/shipments/${id}`, {
+    method: "POST",
+    ...json({ channel }, session),
+  });
+  return parse<NotificationReport>(response);
 }
 
 /** Profil du compte connecté (rôle, permissions) — session obligatoire. */

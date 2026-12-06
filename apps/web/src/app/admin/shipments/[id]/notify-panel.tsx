@@ -1,0 +1,163 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { ApiError, resendNotification, type NotificationEntry } from "@/lib/api";
+import { currentIdToken } from "@/lib/auth-token";
+
+/**
+ * Notifications client d'une expédition.
+ *
+ * - résume ce qui est parti (e-mail / SMS, succès, échec, simulation) ;
+ * - permet de renvoyer manuellement au client, par e-mail ou par SMS.
+ */
+export function NotifyPanel({
+  shipmentId,
+  history,
+  recipientEmail,
+  recipientPhone,
+}: {
+  shipmentId: string;
+  history: NotificationEntry[];
+  recipientEmail: string | null;
+  recipientPhone: string;
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<"email" | "sms" | "both" | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+
+  const done = history.filter((entry) => entry.status === "sent");
+  const last = history[0];
+
+  async function resend(channel: "email" | "sms" | "both") {
+    setBusy(channel);
+    setError(null);
+    setMessage(null);
+    try {
+      const token = await currentIdToken();
+      if (!token) {
+        setError("Session expirée : reconnectez-vous.");
+        return;
+      }
+
+      const report = await resendNotification(shipmentId, channel, { token });
+      const sent = [
+        report.email?.status === "sent" ? "e-mail" : null,
+        report.sms?.status === "sent" ? "SMS" : null,
+      ].filter(Boolean);
+
+      if (sent.length > 0) {
+        setMessage(`Envoyé au client : ${sent.join(" + ")}.`);
+      } else if (report.email?.status === "skipped" || report.sms?.status === "skipped") {
+        setMessage(
+          "Aucun transport configuré : l’envoi a été simulé (voir la configuration SMTP / Twilio).",
+        );
+      } else {
+        setError(
+          report.email?.error ??
+            report.sms?.error ??
+            "L’envoi a échoué. Vérifiez les coordonnées du client.",
+        );
+      }
+      startTransition(() => router.refresh());
+    } catch (cause) {
+      setError(
+        cause instanceof ApiError ? cause.message : "Envoi impossible pour le moment.",
+      );
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-line bg-surface p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold">Notifications client</h2>
+          <p className="mt-0.5 text-xs text-muted">
+            {done.length > 0
+              ? `${done.length} message${done.length > 1 ? "s" : ""} envoyé${done.length > 1 ? "s" : ""} au client`
+              : "Aucun message envoyé pour cette expédition"}
+            {last ? ` · dernier le ${new Date(last.createdAt).toLocaleString("fr-FR")}` : ""}
+          </p>
+        </div>
+      </div>
+
+      <dl className="mt-3 grid gap-1 text-[11px] text-muted">
+        <div className="flex gap-1">
+          <dt className="font-medium">E-mail :</dt>
+          <dd>{recipientEmail ?? "non renseigné dans la fiche client"}</dd>
+        </div>
+        <div className="flex gap-1">
+          <dt className="font-medium">Téléphone :</dt>
+          <dd>{recipientPhone}</dd>
+        </div>
+      </dl>
+
+      {message && (
+        <p className="mt-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">
+          {message}
+        </p>
+      )}
+      {error && (
+        <p className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">{error}</p>
+      )}
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={busy !== null || !recipientEmail}
+          onClick={() => resend("email")}
+          className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium hover:border-brand disabled:opacity-50"
+        >
+          {busy === "email" ? "Envoi…" : "Renvoyer par e-mail"}
+        </button>
+        <button
+          type="button"
+          disabled={busy !== null}
+          onClick={() => resend("sms")}
+          className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium hover:border-brand disabled:opacity-50"
+        >
+          {busy === "sms" ? "Envoi…" : "Envoyer un SMS"}
+        </button>
+      </div>
+
+      {!recipientEmail && (
+        <p className="mt-2 text-[11px] leading-relaxed text-amber-800">
+          Renseignez l’e-mail du client dans sa fiche pour activer l’envoi par
+          e-mail.
+        </p>
+      )}
+
+      {history.length > 0 && (
+        <ul className="mt-4 divide-y divide-line border-t border-line pt-2 text-[11px]">
+          {history.slice(0, 5).map((entry) => (
+            <li key={entry.id} className="flex items-center gap-2 py-1.5">
+              <span className="font-medium uppercase tracking-wide text-muted">
+                {entry.channel === "email" ? "E-mail" : "SMS"}
+              </span>
+              <span className="min-w-0 flex-1 truncate">{entry.recipient}</span>
+              <span
+                className={
+                  entry.status === "sent"
+                    ? "text-emerald-700"
+                    : entry.status === "skipped"
+                      ? "text-amber-700"
+                      : "text-rose-700"
+                }
+              >
+                {entry.status === "sent"
+                  ? "envoyé"
+                  : entry.status === "skipped"
+                    ? "simulé"
+                    : "échec"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

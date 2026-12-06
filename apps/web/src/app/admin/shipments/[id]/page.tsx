@@ -9,10 +9,12 @@ import {
   formatDate,
   formatMoney,
   getShipment,
+  getShipmentNotifications,
   STATUS_FLOW,
   STATUS_LABELS,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import { NotifyPanel } from "./notify-panel";
 import { StatusForm } from "./status-form";
 
 export const instant = false;
@@ -28,6 +30,10 @@ export default async function ShipmentDetail({
   const session = await readSession();
   const shipment = await getShipment(id, session);
   if (!shipment) notFound();
+
+  const notifications = await getShipmentNotifications(id, session).catch(
+    () => [],
+  );
 
   const currentIndex = STATUS_FLOW.indexOf(shipment.status);
   const terminal = ["CANCELLED", "RETURNED"].includes(shipment.status);
@@ -104,6 +110,13 @@ export default async function ShipmentDetail({
             id={shipment.id}
             current={shipment.status}
             defaultLocation={shipment.destinationAgency?.city ?? ""}
+          />
+
+          <NotifyPanel
+            shipmentId={shipment.id}
+            history={notifications}
+            recipientEmail={shipment.recipient.email ?? null}
+            recipientPhone={shipment.recipient.phone}
           />
 
           <section className="rounded-xl border border-line bg-surface p-5">

@@ -9,6 +9,7 @@ import { CustomersModule } from './customers/customers.module.js';
 import { ShipmentsModule } from './shipments/shipments.module.js';
 import { UsersModule } from './users/users.module.js';
 import { PublicModule } from './public/public.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -29,6 +30,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ShipmentsModule,
     UsersModule,
     PublicModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

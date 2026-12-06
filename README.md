@@ -143,6 +143,40 @@ npx -y firebase-tools@latest deploy --only firestore:rules   # firestore.rules
 propre* fiche (`users/{id}` où `uid == request.auth.uid`) ; aucune écriture
 directe n'est permise.
 
+## Notifications client (e-mail + SMS)
+
+À l'enregistrement d'un colis, le **destinataire** reçoit automatiquement un
+message avec son numéro de suivi, le trajet, le montant, un lien de suivi et un
+lien vers son reçu (protégé par son téléphone). Chaque changement de statut
+envoie ensuite une mise à jour courte.
+
+| Canal | Transport | Variables |
+|---|---|---|
+| E-mail | SMTP (Gmail + mot de passe d'application, Brevo, Mailgun, OVH…) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` |
+| E-mail | API Resend (alternative en un seul secret) | `RESEND_API_KEY`, `MAIL_FROM` |
+| SMS | Twilio | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM` |
+
+- **E-mail activé par défaut**, **SMS désactivé** (`NOTIFY_SMS=1` pour l'activer :
+  chaque SMS est facturé). `NOTIFY_EMAIL=0` coupe les e-mails.
+- Sans transport configuré, les messages sont **simulés** et journalisés
+  (`[mail:dry-run]`, `[sms:dry-run]`) : l'application reste utilisable.
+- L'envoi est **non bloquant** : une panne SMTP/SMS ne fait jamais échouer
+  l'enregistrement du colis.
+- Chaque tentative est tracée dans la collection Firestore `notifications`
+  (statut `sent` / `skipped` / `failed`, fournisseur, erreur).
+- La fiche expédition affiche **Notifications client** : dernier envoi, adresse
+  et téléphone utilisés, boutons « Renvoyer par e-mail » / « Envoyer un SMS ».
+- Le formulaire de création porte la case **Prévenir le client** (cochée par
+  défaut, `notifyClient: false` dans l'API pour la décocher).
+- L'e-mail du destinataire se renseigne dans **sa fiche client** ; quand elle
+  change, les coordonnées sont reportées sur ses colis (`PATCH /customers/:id`).
+- Les numéros saisis en local (`06…`) reçoivent l'indicatif
+  `SMS_DEFAULT_COUNTRY_CODE` (par défaut `242`).
+
+Endpoints associés : `GET /api/notifications/status`,
+`GET /api/notifications/shipments/:id`, `POST /api/notifications/shipments/:id`
+(`{ "channel": "email" | "sms" | "both" }`).
+
 ## Multi-pays et équipe
 
 - **Pays** : chaque agence et chaque expédition porte un pays (ISO 3166-1
@@ -231,6 +265,10 @@ L'API est exposée via `apps/api/api/index.js` (handler Vercel) qui délègue à
 Sur le projet **api** :
 
 - `FIREBASE_SERVICE_ACCOUNT` — JSON de la clé de compte de service, **une seule ligne**
+- `PUBLIC_SITE_URL` — URL publique du site (liens des e-mails/SMS)
+- `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` — e-mail client
+- `NOTIFY_EMAIL` (`1` par défaut) et `NOTIFY_SMS` (`1` pour activer les SMS)
+- `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_SMS_FROM` — SMS
 - `MB_SEED_IF_EMPTY` — `1` pour amorcer le jeu de démonstration (optionnel)
 - `CORS_ORIGINS` — ex. `https://muana-bitinda-livraison-web.vercel.app`
 - `OBSERVE_APP_KEY` / `OBSERVE_APP_SECRET` (optionnel)

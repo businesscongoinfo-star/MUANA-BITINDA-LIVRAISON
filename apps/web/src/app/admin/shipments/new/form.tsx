@@ -403,6 +403,24 @@ export function ShipmentForm({
         </div>
       </section>
 
+      <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-xl border border-brand/25 bg-brand/5 p-3.5">
+        <input
+          type="checkbox"
+          name="notifyClient"
+          defaultChecked
+          className="mt-0.5 size-4 rounded border-line accent-[var(--brand)]"
+        />
+        <span className="text-xs leading-relaxed">
+          <span className="block text-sm font-medium">
+            Prévenir le client à l&apos;enregistrement
+          </span>
+          <span className="text-muted">
+            Un e-mail avec le numéro de suivi et le reçu part au destinataire
+            (SMS si activé). Laissez coché pour un envoi automatique.
+          </span>
+        </span>
+      </label>
+
       <div className="flex items-center gap-3">
         <button
           type="submit"

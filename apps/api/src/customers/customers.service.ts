@@ -188,7 +188,14 @@ export class CustomersService {
     };
   }
 
-  async update(id: string, dto: UpdateCustomerDto) {
+  /**
+   * Met à jour une fiche client.
+   *
+   * Quand `syncShipments` est vrai et que le nom ou l'e-mail change, la copie
+   * stockée sur chaque expédition du client est alignée : c'est elle que lisent
+   * les notifications (`recipient.email`).
+   */
+  async update(id: string, dto: UpdateCustomerDto, syncShipments = true) {
     if (isDemoMode()) {
       const customer = demoDb().customers.find((c) => c.id === id);
       if (!customer) throw new NotFoundException(`Client ${id} introuvable`);
@@ -207,7 +214,54 @@ export class CustomersService {
     );
 
     await patchOne(this.db, COLLECTIONS.customers, id, patch);
+
+    if (syncShipments && ('email' in dto || 'phone' in dto)) {
+      await this.syncShipmentContacts(id, {
+        fullName: dto.fullName ?? existing.fullName,
+        phone: dto.phone ?? existing.phone,
+        email: dto.email ?? existing.email ?? null,
+        city: dto.city ?? existing.city ?? null,
+      });
+    }
+
     return this.findOne(id);
+  }
+
+  /** Reporte les coordonnées du client sur ses colis (copie dénormalisée). */
+  private async syncShipmentContacts(
+    customerId: string,
+    contact: { fullName: string; phone: string; email: string | null; city: string | null },
+  ): Promise<void> {
+    try {
+      const snapshot = await this.db
+        .collection(COLLECTIONS.shipments)
+        .where('senderId', '==', customerId)
+        .get();
+
+      const asRecipient = await this.db
+        .collection(COLLECTIONS.shipments)
+        .where('recipientId', '==', customerId)
+        .get();
+
+      const contactCopy = {
+        fullName: contact.fullName,
+        phone: contact.phone,
+        email: contact.email,
+        city: contact.city,
+      };
+
+      // Copie dénormalisée : `sender` / `recipient` sur le document du colis.
+      await Promise.all([
+        ...snapshot.docs.map((doc) =>
+          doc.ref.set({ sender: contactCopy }, { merge: true }),
+        ),
+        ...asRecipient.docs.map((doc) =>
+          doc.ref.set({ recipient: contactCopy }, { merge: true }),
+        ),
+      ]);
+    } catch {
+      // Confort : la fiche client reste la source de vérité.
+    }
   }
 
   async remove(id: string) {

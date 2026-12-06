@@ -6,6 +6,7 @@ import { AgenciesService } from '../agencies/agencies.service.js';
 import { UsersService } from '../users/users.service.js';
 import { asFirestoreService, createFakeFirestore } from '../test/fake-firestore.js';
 import { seedFirestore } from './firestore.seed.js';
+import { notificationsFor } from '../test/notifications-stub.js';
 
 /**
  * Parcours complet sur Firestore (simulé) : amorçage, lecture, écriture,
@@ -23,7 +24,7 @@ describe('Firestore — parcours complet', () => {
     process.env.MB_DATA_BACKEND = 'firestore';
     fake = createFakeFirestore();
     const service = asFirestoreService(fake);
-    shipments = new ShipmentsService(service);
+    shipments = new ShipmentsService(service, notificationsFor(service));
     customers = new CustomersService(service);
     agencies = new AgenciesService(service);
     users = new UsersService(service);

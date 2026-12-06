@@ -54,8 +54,13 @@ export function CustomerForm() {
           <input name="city" className={inputClass} />
         </label>
         <label className="text-xs font-medium text-muted">
-          Email
-          <input name="email" type="email" className={inputClass} />
+          E-mail
+          <input
+            name="email"
+            type="email"
+            placeholder="pour recevoir les avis de dépôt"
+            className={inputClass}
+          />
         </label>
         <label className="text-xs font-medium text-muted sm:col-span-2">
           Adresse
