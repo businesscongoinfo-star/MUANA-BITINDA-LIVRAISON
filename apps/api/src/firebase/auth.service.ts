@@ -30,6 +30,28 @@ export type DecodedIdToken = {
 };
 
 /**
+ * Projet émetteur d'un jeton Firebase (`https://securetoken.google.com/<id>`),
+ * lu **sans** vérification de signature — il ne sert qu'à choisir les clés et
+ * l'audience attendues, la signature étant vérifiée juste après.
+ */
+function decodeIssuer(token: string): { projectId: string } | null {
+  try {
+    const payloadSegment = token.split('.')[1];
+    if (!payloadSegment) return null;
+    const payload = JSON.parse(
+      Buffer.from(payloadSegment, 'base64url').toString('utf8'),
+    ) as { iss?: unknown; aud?: unknown };
+    const iss = typeof payload.iss === 'string' ? payload.iss : '';
+    if (!iss.startsWith(ISSUER_PREFIX)) return null;
+    const projectId = iss.slice(ISSUER_PREFIX.length);
+    if (!projectId || projectId !== payload.aud) return null;
+    return { projectId };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Clés publiques de Firebase Authentication.
  *
  * On n'utilise **pas** `firebase-admin/auth` : il dépend de `jwks-rsa`, qui
@@ -74,22 +96,29 @@ export class FirebaseAuthService {
       return;
     }
 
+    // Le projet est déterminé à partir de la clé, avant toute initialisation :
+    // vérifier un jeton ne requiert que l'identifiant du projet et les clés
+    // publiques de Google, jamais la clé privée. Si l'initialisation du SDK
+    // échoue (clé privée abîmée, par exemple), la connexion reste donc
+    // possible et seul Firestore est indisponible.
+    const credentials = readServiceAccount();
+    this.projectId =
+      credentials?.project_id ?? process.env.FIREBASE_PROJECT_ID ?? null;
+
     try {
       const app: App = getApps()[0] ?? this.createApp();
-      this.projectId =
-        app.options.projectId ?? process.env.FIREBASE_PROJECT_ID ?? null;
-
-      if (!this.projectId) {
-        this.unavailable =
-          'Le projet Firebase n’a pas pu être déterminé (project_id absent de la clé de compte de service).';
-      }
+      this.projectId = app.options.projectId ?? this.projectId;
     } catch (error) {
-      this.unavailable = `Configuration Firebase invalide : ${
-        error instanceof Error ? error.message : String(error)
-      }`;
-      this.logger.error(
-        `Authentification Firebase indisponible : ${this.unavailable}`,
+      this.logger.warn(
+        `Initialisation de firebase-admin incomplète (vérification des jetons maintenue) : ${
+          error instanceof Error ? error.message : String(error)
+        }`,
       );
+    }
+
+    if (!this.projectId) {
+      this.unavailable =
+        'Le projet Firebase n’a pas pu être déterminé (project_id absent de la clé de compte de service).';
     }
   }
 
@@ -103,6 +132,16 @@ export class FirebaseAuthService {
       });
     }
     return initializeApp({ credential: applicationDefault() });
+  }
+
+  /** Identifiant du projet Firebase configuré côté serveur (diagnostic). */
+  get configuredProjectId(): string | null {
+    return this.projectId;
+  }
+
+  /** Raison lisible quand la vérification n'est pas possible. */
+  get unavailableReason(): string | null {
+    return this.unavailable;
   }
 
   /** Vrai si les jetons peuvent être vérifiés. */
@@ -138,9 +177,15 @@ export class FirebaseAuthService {
         throw new Error('algorithme de signature inattendu');
       }
 
+      // Clés et revendications attendues : celles du projet émetteur du jeton
+      // (identique au projet configuré, sauf si la clé vient d'un projet
+      // Firebase distinct).
+      const issuer = decodeIssuer(token);
+      const projectOfToken = issuer?.projectId ?? this.projectId;
+
       const { payload } = await jwtVerify(token, this.jwks(), {
-        issuer: `${ISSUER_PREFIX}${this.projectId}`,
-        audience: this.projectId,
+        issuer: `${ISSUER_PREFIX}${projectOfToken}`,
+        audience: projectOfToken,
         algorithms: ['RS256'],
       });
 
