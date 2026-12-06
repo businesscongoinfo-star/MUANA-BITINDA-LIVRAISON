@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, createShipment } from "@/lib/api";
+import { explainOutdatedApi, unknownProperties } from "@/lib/api-compat";
 import { readSession } from "@/lib/server-api";
 
 export type FormState = { error: string | null };
@@ -106,10 +107,15 @@ export async function submitShipment(
 
   const session = await readSession();
 
-  let shipment;
-  try {
-    shipment = await createShipment(
-      {
+  /**
+   * Corps de la requête, du plus récent au plus ancien.
+   *
+   * Les champs facultatifs récents (`ownerEmail`, parties libres) sont retirés
+   * un à un si l'API les refuse : mieux vaut enregistrer le colis sans e-mail
+   * que de bloquer l'agent au guichet. `senderId`/`recipientId` restent
+   * toujours présents, une API ancienne les exige.
+   */
+  const draft: Record<string, unknown> = {
         // `sender`/`recipient` remplacent les identifiants quand la fiche est
         // créée à la volée ; l'API résout elle-même la fiche et complète ses
         // champs vides (jamais d'écrasement).
@@ -138,19 +144,53 @@ export async function submitShipment(
         expectedAt: expectedAt ? new Date(expectedAt).toISOString() : undefined,
         notes: text(formData.get("notes")),
         notifyClient: formData.get("notifyClient") !== null,
-      },
-      session,
-    );
+  };
+
+  /** Champs déclarés par l'API en cours comme inconnus. */
+  const dropped: string[] = [];
+
+  let shipment;
+  try {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        shipment = await createShipment(draft, session);
+        break;
+      } catch (cause) {
+        if (!(cause instanceof ApiError)) throw cause;
+
+        const unknown = unknownProperties(cause.message).filter(
+          (name) => name in draft,
+        );
+        // Deux essais suffisent : ownerEmail puis les parties libres.
+        if (unknown.length === 0 || attempt >= 2) throw cause;
+
+        for (const name of unknown) {
+          delete draft[name];
+          dropped.push(name);
+        }
+      }
+    }
   } catch (cause) {
+    const message = cause instanceof ApiError ? cause.message : null;
     return {
       error:
-        cause instanceof ApiError
-          ? cause.message
-          : "Impossible de créer l'expédition pour le moment.",
+        (message ? explainOutdatedApi(message) : null) ??
+        message ??
+        "Impossible de créer l'expédition pour le moment.",
     };
   }
 
   revalidatePath("/admin");
   revalidatePath("/admin/shipments");
-  redirect(`/admin/shipments/${shipment.id}?created=1`);
+
+  // L'API a ignoré un champ récent (ownerEmail / parties) : l'agent doit
+  // savoir que le message automatique n'est pas parti, sans perdre le colis.
+  const notice =
+    dropped.includes("ownerEmail") || dropped.includes("sender")
+      ? "outdated-api"
+      : null;
+
+  redirect(
+    `/admin/shipments/${shipment.id}?created=1${notice ? `&notice=${notice}` : ""}`,
+  );
 }
