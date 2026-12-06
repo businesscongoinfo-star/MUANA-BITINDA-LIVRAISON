@@ -20,6 +20,189 @@ function Label({ children, htmlFor }: { children: string; htmlFor: string }) {
 const inputClass =
   "mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
 
+/**
+ * Bloc expéditeur / destinataire.
+ *
+ * Deux modes explicites : choisir une fiche existante (recherche par nom ou
+ * téléphone dans la liste chargée) ou saisir un nouveau client. En saisie
+ * libre, les champs alimentent `sender[...]`/`recipient[...]` ; l'API crée la
+ * fiche et renvoie ses identifiants.
+ */
+function PartyFields({
+  kind,
+  title,
+  mode,
+  onMode,
+  customers,
+  selectedId,
+  onSelect,
+  fullName,
+  onFullName,
+  phone,
+  onPhone,
+}: {
+  kind: "sender" | "recipient";
+  title: string;
+  mode: "existing" | "new";
+  onMode: (mode: "existing" | "new") => void;
+  customers: Customer[];
+  selectedId: string;
+  onSelect: (id: string) => void;
+  fullName: string;
+  onFullName: (value: string) => void;
+  phone: string;
+  onPhone: (value: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+
+  const needle = search.trim().toLowerCase();
+  const visible = needle
+    ? customers.filter(
+        (customer) =>
+          customer.fullName.toLowerCase().includes(needle) ||
+          customer.phone.replace(/\s/g, "").includes(needle.replace(/\s/g, "")),
+      )
+    : customers;
+
+  const selected = customers.find((customer) => customer.id === selectedId);
+
+  return (
+    <div className="mt-4 rounded-lg border border-line/70 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
+          {title}
+        </h3>
+        <div className="flex gap-1 rounded-lg bg-black/[0.04] p-0.5">
+          {(
+            [
+              ["existing", "Fiche existante"],
+              ["new", "Nouveau client"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => onMode(value)}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                mode === value
+                  ? "bg-surface text-foreground shadow-sm"
+                  : "text-muted hover:text-foreground"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {mode === "existing" ? (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div>
+            <Label htmlFor={`${kind}Search`}>Rechercher</Label>
+            <input
+              id={`${kind}Search`}
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Nom ou téléphone"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <Label htmlFor={`${kind}Id`}>{title}</Label>
+            <select
+              id={`${kind}Id`}
+              name={`${kind}Id`}
+              value={selectedId}
+              onChange={(event) => onSelect(event.target.value)}
+              className={inputClass}
+            >
+              {visible.length === 0 && (
+                <option value="">Aucune fiche trouvée</option>
+              )}
+              {visible.map((customer) => (
+                <option key={customer.id} value={customer.id}>
+                  {customer.fullName} — {customer.phone}
+                </option>
+              ))}
+            </select>
+          </div>
+          {selected && (
+            <p className="text-[11px] text-muted sm:col-span-2">
+              {selected.email
+                ? `E-mail : ${selected.email}`
+                : "Pas d'e-mail au dossier"}
+              {selected.address ? ` · ${selected.address}` : ""}
+              {selected.city ? ` · ${selected.city}` : ""}
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div>
+            <Label htmlFor={`${kind}FullName`}>Nom complet</Label>
+            <input
+              id={`${kind}FullName`}
+              name={`${kind}FullName`}
+              value={fullName}
+              onChange={(event) => onFullName(event.target.value)}
+              placeholder="Ex. Sarah Ilunga"
+              className={inputClass}
+              required
+            />
+          </div>
+          <div>
+            <Label htmlFor={`${kind}Phone`}>Téléphone</Label>
+            <input
+              id={`${kind}Phone`}
+              name={`${kind}Phone`}
+              type="tel"
+              value={phone}
+              onChange={(event) => onPhone(event.target.value)}
+              placeholder="+242 06 000 00 00"
+              className={inputClass}
+              required
+            />
+          </div>
+          <div>
+            <Label htmlFor={`${kind}Email`}>E-mail (optionnel)</Label>
+            <input
+              id={`${kind}Email`}
+              name={`${kind}Email`}
+              type="email"
+              placeholder="client@exemple.com"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <Label htmlFor={`${kind}City`}>Ville (optionnel)</Label>
+            <input
+              id={`${kind}City`}
+              name={`${kind}City`}
+              placeholder="Brazzaville"
+              className={inputClass}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <Label htmlFor={`${kind}Address`}>Adresse (optionnel)</Label>
+            <input
+              id={`${kind}Address`}
+              name={`${kind}Address`}
+              placeholder="Quartier, rue, numéro"
+              className={inputClass}
+            />
+          </div>
+          <p className="text-[11px] text-muted sm:col-span-2">
+            Une fiche est créée automatiquement. Si le numéro existe déjà, la
+            fiche existante est réutilisée et complétée (sans écraser ses
+            informations).
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ShipmentForm({
   customers,
   agencies,
@@ -30,8 +213,23 @@ export function ShipmentForm({
   couriers: Courier[];
 }) {
   const [state, action, pending] = useActionState(submitShipment, initial);
+
+  // Chaque partie peut être une fiche existante ou une saisie libre. La saisie
+  // libre est le cas courant au guichet : beaucoup de clients n'ont pas encore
+  // de fiche, et l'API la crée (ou retrouve par téléphone) à l'enregistrement.
+  const [senderMode, setSenderMode] = useState<"existing" | "new">(
+    customers.length >= 2 ? "existing" : "new",
+  );
+  const [recipientMode, setRecipientMode] = useState<"existing" | "new">(
+    customers.length >= 2 ? "existing" : "new",
+  );
   const [senderId, setSenderId] = useState(customers[0]?.id ?? "");
   const [recipientId, setRecipientId] = useState(customers[1]?.id ?? "");
+  const [senderName, setSenderName] = useState("");
+  const [senderPhone, setSenderPhone] = useState("");
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientPhone, setRecipientPhone] = useState("");
+  const [ownerEmail, setOwnerEmail] = useState("");
   const [price, setPrice] = useState("");
   const [weight, setWeight] = useState("");
   const [priority, setPriority] = useState("STANDARD");
@@ -66,45 +264,75 @@ export function ShipmentForm({
 
       <section className="rounded-xl border border-line bg-surface p-5">
         <h2 className="text-sm font-semibold">1. Parties</h2>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2">
-          <div>
-            <Label htmlFor="senderId">Expéditeur</Label>
-            <select
-              id="senderId"
-              name="senderId"
-              value={senderId}
-              onChange={(event) => setSenderId(event.target.value)}
-              className={inputClass}
-            >
-              {customers.map((customer) => (
-                <option key={customer.id} value={customer.id}>
-                  {customer.fullName} — {customer.phone}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <Label htmlFor="recipientId">Destinataire</Label>
-            <select
-              id="recipientId"
-              name="recipientId"
-              value={recipientId}
-              onChange={(event) => setRecipientId(event.target.value)}
-              className={inputClass}
-            >
-              {customers.map((customer) => (
-                <option key={customer.id} value={customer.id}>
-                  {customer.fullName} — {customer.phone}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        {senderId === recipientId && (
-          <p className="mt-2 text-xs text-rose-700">
-            L&apos;expéditeur et le destinataire doivent être différents.
+        <p className="mt-1 text-xs text-muted">
+          Le nom, le téléphone, l&apos;e-mail et l&apos;adresse sont enregistrés
+          sur la fiche client à l&apos;enregistrement du colis.
+        </p>
+
+        <PartyFields
+          kind="sender"
+          title="Expéditeur"
+          mode={senderMode}
+          onMode={setSenderMode}
+          customers={customers}
+          selectedId={senderId}
+          onSelect={setSenderId}
+          fullName={senderName}
+          onFullName={setSenderName}
+          phone={senderPhone}
+          onPhone={setSenderPhone}
+        />
+
+        <PartyFields
+          kind="recipient"
+          title="Destinataire"
+          mode={recipientMode}
+          onMode={setRecipientMode}
+          customers={customers}
+          selectedId={recipientId}
+          onSelect={setRecipientId}
+          fullName={recipientName}
+          onFullName={setRecipientName}
+          phone={recipientPhone}
+          onPhone={setRecipientPhone}
+        />
+
+        <div className="mt-4 rounded-lg border border-line/70 bg-black/[0.015] p-3">
+          <Label htmlFor="ownerEmail">
+            E-mail du propriétaire du colis (reçoit le reçu)
+          </Label>
+          <input
+            id="ownerEmail"
+            name="ownerEmail"
+            type="email"
+            value={ownerEmail}
+            onChange={(event) => setOwnerEmail(event.target.value)}
+            placeholder="client@exemple.com"
+            className={inputClass}
+          />
+          <p className="mt-1 text-[11px] text-muted">
+            Le reçu de dépôt (PDF) part à cette adresse. Laissez vide pour
+            utiliser l&apos;e-mail du destinataire, ou celui de
+            l&apos;expéditeur s&apos;il est renseigné.
           </p>
-        )}
+        </div>
+
+        {senderMode === "existing" &&
+          recipientMode === "existing" &&
+          senderId === recipientId && (
+            <p className="mt-2 text-xs text-rose-700">
+              L&apos;expéditeur et le destinataire doivent être différents.
+            </p>
+          )}
+        {senderMode === "new" &&
+          recipientMode === "new" &&
+          senderPhone.replace(/\D/g, "").slice(-9).length === 9 &&
+          senderPhone.replace(/\D/g, "").slice(-9) ===
+            recipientPhone.replace(/\D/g, "").slice(-9) && (
+            <p className="mt-2 text-xs text-rose-700">
+              L&apos;expéditeur et le destinataire doivent être différents.
+            </p>
+          )}
       </section>
 
       <section className="rounded-xl border border-line bg-surface p-5">
@@ -428,8 +656,8 @@ export function ShipmentForm({
             Prévenir le client à l&apos;enregistrement
           </span>
           <span className="text-muted">
-            Un e-mail avec le numéro de suivi et le reçu part au destinataire
-            (SMS si activé). Laissez coché pour un envoi automatique.
+            Un e-mail avec le numéro de suivi et le reçu PDF part au
+            propriétaire du colis (ou au destinataire). SMS si activé.
           </span>
         </span>
       </label>
@@ -437,7 +665,12 @@ export function ShipmentForm({
       <div className="flex items-center gap-3">
         <button
           type="submit"
-          disabled={pending || customers.length < 2 || senderId === recipientId}
+          disabled={
+            pending ||
+            (senderMode === "existing" &&
+              recipientMode === "existing" &&
+              (!senderId || !recipientId || senderId === recipientId))
+          }
           className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           {pending ? "Enregistrement…" : "Enregistrer l'expédition"}

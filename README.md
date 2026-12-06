@@ -147,12 +147,12 @@ npx -y firebase-tools@latest deploy --only firestore:rules   # firestore.rules
 propre_ fiche (`users/{id}` où `uid == request.auth.uid`) ; aucune écriture
 directe n'est permise.
 
-## Notifications client (e-mail + SMS)
+## Notifications client (e-mail + SMS) et reçu
 
-À l'enregistrement d'un colis, le **destinataire** reçoit automatiquement un
-message avec son numéro de suivi, le trajet, le montant, un lien de suivi et un
-lien vers son reçu (protégé par son téléphone). Chaque changement de statut
-envoie ensuite une mise à jour courte.
+À l'enregistrement d'un colis, le **propriétaire du colis** reçoit un e-mail avec
+son numéro de suivi, le trajet, le montant, un lien de suivi et **son reçu en
+pièce jointe (PDF)**. Chaque changement de statut envoie ensuite une mise à jour
+courte au destinataire.
 
 | Canal  | Transport                                                       | Variables                                                       |
 | ------ | --------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -170,12 +170,32 @@ envoie ensuite une mise à jour courte.
   (statut `sent` / `skipped` / `failed`, fournisseur, erreur).
 - La fiche expédition affiche **Notifications client** : dernier envoi, adresse
   et téléphone utilisés, boutons « Renvoyer par e-mail » / « Envoyer un SMS ».
-- Le formulaire de création porte la case **Prévenir le client** (cochée par
-  défaut, `notifyClient: false` dans l'API pour la décocher).
-- L'e-mail du destinataire se renseigne dans **sa fiche client** ; quand elle
-  change, les coordonnées sont reportées sur ses colis (`PATCH /customers/:id`).
-- Les numéros saisis en local (`06…`) reçoivent l'indicatif
-  `SMS_DEFAULT_COUNTRY_CODE` (par défaut `242`).
+
+### Expéditeur, destinataire et propriétaire
+
+À la création, les **deux parties** sont enregistrées avec leurs références
+complètes — nom, téléphone, e-mail, adresse, ville :
+
+- `senderId` / `recipientId` : fiche client existante **ou**
+- `sender` / `recipient` : coordonnées saisies au guichet. L'API retrouve alors
+  la fiche par les 9 derniers chiffres du téléphone, sinon **crée** la fiche.
+  Une fiche existante n'est **complétée que sur ses champs vides** : rien n'est
+  écrasé.
+- `ownerEmail` : e-mail du **propriétaire du colis** (facultatif). C'est lui qui
+  reçoit le reçu ; sans lui, l'e-mail du destinataire est utilisé.
+- Le colis conserve une **copie figée** des contacts (`sender`, `recipient`) :
+  les notifications et le reçu restent corrects même si la fiche évolue ensuite.
+
+### Reçu
+
+Le reçu existe sous trois formes, à partir des mêmes données :
+
+1. **PDF joint à l'e-mail** (`trackingNumber-recu.pdf`) — généré par l'API sans
+   dépendance (`src/notifications/receipt-pdf.ts`) ;
+2. **page imprimable** : `/client/recu/<id>?tel=…` (bouton « Imprimer ») ;
+3. **téléchargement PDF** : `/client/recu/<id>/pdf?tel=…`, servi par l'API via
+   `GET /api/public/receipt/:id/pdf?phone=…` — protégé par le téléphone du
+   client (expéditeur ou destinataire), comme le reçu JSON.
 
 Endpoints associés : `GET /api/notifications/status`,
 `GET /api/notifications/shipments/:id`, `POST /api/notifications/shipments/:id`
@@ -221,14 +241,16 @@ choisissent automatiquement le monogramme ou le logo complet selon la taille.
 | `/suivi?numero=MB-2026-000003` | Suivi public d'un colis (progression + historique)                               |
 | `/client`                      | **Espace client** : rechercher ses colis par téléphone, historique               |
 | `/client/recu/:id`             | **Reçu imprimable** d'une expédition                                             |
+| `/client/recu/:id/pdf`         | Téléchargement du même reçu en PDF (protégé par le téléphone)                    |
 | `/login`                       | **Connexion** e-mail / mot de passe (création de compte, mot de passe oublié)    |
 | `/admin`                       | **Tableau de bord** : indicateurs, répartition par statut, dernières expéditions |
 | `/admin/shipments`             | Liste filtrable, recherche, pagination                                           |
-| `/admin/shipments/new`         | Création d'expédition (client, trajet, colis, paiement)                          |
+| `/admin/shipments/new`         | Création d'expédition (parties, trajet, colis, paiement, reçu)                   |
 | `/admin/shipments/:id`         | Fiche expédition : changement de statut, historique, clients                     |
 | `/admin/customers` (+ `/:id`)  | Fichier clients, fiche client avec ses expéditions                               |
 | `/admin/team` (+ `/:id`)       | **Équipe** : rôles, pays de travail, permissions, colis affectés                 |
 | `/admin/agencies`              | Réseau d'agences, volumes départ / arrivée, création                             |
+| `/admin/settings`              | **Réglages** : profil, photo, mot de passe, état des notifications               |
 
 > **Mode démonstration** : si `FIREBASE_SERVICE_ACCOUNT` n'est pas définie, l'API sert un
 > jeu d'exemple en mémoire et accepte les écritures (création d'expédition,
@@ -249,6 +271,11 @@ choisissent automatiquement le monogramme ou le logo complet selon la taille.
 | `GET`   | `/api/shipments/stats`         | Indicateurs du tableau de bord                 |
 | `GET`   | `/api/shipments/couriers`      | Livreurs disponibles                           |
 | `GET`   | `/api/shipments?customerId=…`  | Expéditions d'un client (envoyées ou reçues)   |
+| `GET`   | `/api/public/receipt/:id/pdf`  | Reçu PDF (téléphone du client requis)          |
+| `GET`   | `/api/auth/me`                 | Profil du compte connecté (nom, photo, rôle)   |
+| `PATCH` | `/api/auth/me`                 | Modifier nom, téléphone, photo de profil       |
+| `PATCH` | `/api/auth/me/password`        | Changer son mot de passe (ancien exigé)        |
+| `GET`   | `/api/auth/settings`           | État des intégrations (e-mail, SMS, base)      |
 
 Documentation complète : [`docs/api.md`](docs/api.md).
 

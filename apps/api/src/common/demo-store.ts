@@ -96,6 +96,8 @@ export type DemoRecord = {
   deliveredAt: Date | null;
   pickedUpAt: Date | null;
   cancelledAt: Date | null;
+  /** Propriétaire du colis à notifier (e-mail du reçu). */
+  ownerEmail?: string | null;
   events: DemoEvent[];
 };
 

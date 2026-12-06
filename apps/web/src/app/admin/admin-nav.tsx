@@ -6,6 +6,7 @@ import {
   IconChart,
   IconGrid,
   IconPackage,
+  IconShield,
   IconUsers,
   IconWarehouse,
 } from "@/components/icons";
@@ -16,6 +17,7 @@ const LINKS = [
   { href: "/admin/customers", label: "Clients", icon: IconUsers },
   { href: "/admin/team", label: "Équipe", icon: IconGrid },
   { href: "/admin/agencies", label: "Agences", icon: IconWarehouse },
+  { href: "/admin/settings", label: "Réglages", icon: IconShield },
 ];
 
 /** Libellés lisibles des rôles de la fiche équipe. */
@@ -30,10 +32,12 @@ export function AdminNav({
   email,
   name,
   role,
+  avatarUrl,
 }: {
   email?: string | null;
   name?: string | null;
   role?: string | null;
+  avatarUrl?: string | null;
 } = {}) {
   const pathname = usePathname() ?? "/admin";
 
@@ -99,9 +103,23 @@ export function AdminNav({
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
                 Connecté
               </p>
-              <p className="mt-1 truncate text-xs font-semibold">
-                {name ?? email}
-              </p>
+              <div className="mt-1 flex items-center gap-2">
+                {avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={avatarUrl}
+                    alt=""
+                    className="size-7 shrink-0 rounded-full border border-line object-cover"
+                  />
+                ) : (
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[10px] font-semibold uppercase text-brand-dark">
+                    {(name ?? email ?? "?").slice(0, 2)}
+                  </span>
+                )}
+                <p className="min-w-0 truncate text-xs font-semibold">
+                  {name ?? email}
+                </p>
+              </div>
               {name && email && (
                 <p className="truncate text-[11px] text-muted">{email}</p>
               )}
@@ -110,6 +128,12 @@ export function AdminNav({
                   {ROLE_LABELS[role] ?? role}
                 </p>
               )}
+              <Link
+                href="/admin/settings"
+                className="mt-2 inline-block text-[11px] font-medium text-brand hover:underline"
+              >
+                Réglages du compte
+              </Link>
             </div>
           )}
         </div>

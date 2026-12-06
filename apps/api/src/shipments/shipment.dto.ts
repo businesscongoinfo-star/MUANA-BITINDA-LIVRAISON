@@ -1,6 +1,8 @@
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsEmail,
+  ValidateNested,
   IsEnum,
   IsIn,
   IsInt,
@@ -13,6 +15,7 @@ import {
   Max,
   MaxLength,
   Min,
+  MinLength,
 } from 'class-validator';
 import {
   Currency,
@@ -22,12 +25,63 @@ import {
   ShipmentStatus,
 } from '../common/enums.js';
 
-export class CreateShipmentDto {
-  @IsUUID()
-  senderId!: string;
+/**
+ * Coordonnées d'une partie (expéditeur ou destinataire), saisies au dépôt.
+ *
+ * Elles sont **toujours** recopiées sur l'expédition : le colis garde ainsi la
+ * trace exacte du contact au moment de l'enregistrement, même si la fiche
+ * client est modifiée plus tard (nouveau numéro, nouveau nom…).
+ */
+export class ShipmentPartyDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  fullName?: string;
 
+  @IsOptional()
+  @IsString()
+  @MinLength(6)
+  @MaxLength(32)
+  phone?: string;
+
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(160)
+  email?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(400)
+  address?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  city?: string;
+}
+
+export class CreateShipmentDto {
+  /** Client existant ; ignoré si `sender` est fourni et créé au vol. */
+  @IsOptional()
   @IsUUID()
-  recipientId!: string;
+  senderId?: string;
+
+  /** Client existant ; ignoré si `recipient` est fourni et créé au vol. */
+  @IsOptional()
+  @IsUUID()
+  recipientId?: string;
+
+  /** Expéditeur saisi à l'enregistrement (client créé ou mis à jour). */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ShipmentPartyDto)
+  sender?: ShipmentPartyDto;
+
+  /** Destinataire saisi à l'enregistrement (client créé ou mis à jour). */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ShipmentPartyDto)
+  recipient?: ShipmentPartyDto;
 
   @IsOptional()
   @IsUUID()
@@ -135,6 +189,18 @@ export class CreateShipmentDto {
   @IsString()
   @MaxLength(1000)
   notes?: string;
+
+  /**
+   * E-mail du **propriétaire du colis**, qui reçoit le reçu de dépôt.
+   *
+   * Il peut différer de l'e-mail de l'expéditeur (intermédiaire) et de celui du
+   * destinataire (client final) : c'est l'adresse à qui l'on rend des comptes.
+   * À défaut, `sender.email` puis `recipient.email` sont utilisés.
+   */
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(160)
+  ownerEmail?: string;
 
   /**
    * Prévenir le client par e-mail (et SMS si activé) dès l'enregistrement.
@@ -251,7 +317,6 @@ export class UpdateShipmentStatusDto {
   @IsOptional()
   @IsUUID()
   createdById?: string;
-
 }
 
 export class ListShipmentsQueryDto {

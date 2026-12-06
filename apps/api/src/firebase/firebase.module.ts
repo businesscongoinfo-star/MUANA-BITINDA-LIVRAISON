@@ -45,6 +45,11 @@ export class FirestoreBootstrap implements OnApplicationBootstrap {
     FirebaseAuthService,
     FirebaseAuthGuard,
   ],
-  exports: [FirestoreService, FirebaseAuthService, FirebaseAuthGuard],
+  exports: [
+    FirestoreService,
+    FirebaseAuthService,
+    FirebaseAuthGuard,
+    FirebaseAccountsService,
+  ],
 })
 export class FirebaseModule {}

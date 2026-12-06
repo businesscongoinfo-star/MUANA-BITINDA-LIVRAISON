@@ -7,8 +7,10 @@ import {
   statusEmail,
   statusSms,
   type ClientContact,
+  type NotificationTarget,
   type ShipmentForMessage,
 } from './notification-templates.js';
+import { buildReceiptPdf, type ReceiptData } from './receipt-pdf.js';
 import { SHIPMENT_STATUS_LABELS } from './labels.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
@@ -64,9 +66,24 @@ export class NotificationsService {
   async shipmentCreated(
     shipment: ShipmentForMessage,
     recipient: ClientContact,
-    options: { force?: 'email' | 'sms' | 'both' } = {},
+    options: {
+      force?: 'email' | 'sms' | 'both';
+      /**
+       * Propriétaire du colis à notifier à la place du destinataire.
+       * `receipt` fournit les données du reçu à joindre au format PDF.
+       */
+      owner?: NotificationTarget | null;
+      receipt?: ReceiptData | null;
+    } = {},
   ): Promise<NotificationReport> {
-    return this.dispatch(shipment, recipient, 'shipment_created', options.force);
+    return this.dispatch(
+      shipment,
+      recipient,
+      'shipment_created',
+      options.force,
+      options.owner,
+      options.receipt,
+    );
   }
 
   /** Prévient le client d'un changement de statut. */
@@ -123,28 +140,47 @@ export class NotificationsService {
     recipient: ClientContact,
     template: string,
     force?: 'email' | 'sms' | 'both',
+    owner?: NotificationTarget | null,
+    receipt?: ReceiptData | null,
   ): Promise<NotificationReport> {
     const report: NotificationReport = {};
 
+    // Le propriétaire déclaré prime : c'est lui qui a demandé à être notifié
+    // de la création et qui doit recevoir le reçu. À défaut, le destinataire.
+    const emailTarget: ClientContact = owner?.email ? owner : recipient;
+
     const wantsEmail =
       (force === 'email' || force === 'both' || (!force && this.emailEnabled)) &&
-      Boolean(recipient.email);
+      Boolean(emailTarget.email);
     const wantsSms =
       force === 'sms' || force === 'both' || (!force && this.smsEnabled);
 
-    if (wantsEmail && recipient.email) {
-      const message = shipmentEmail(shipment, recipient);
+    if (wantsEmail && emailTarget.email) {
+      const attachReceipt = Boolean(receipt);
+      const message = shipmentEmail(shipment, emailTarget as ClientContact, {
+        attachReceipt,
+      });
       const outcome = await this.mailer.send({
-        to: recipient.email,
+        to: emailTarget.email,
         ...message,
+        attachments:
+          attachReceipt && receipt
+            ? [
+                {
+                  filename: `${shipment.trackingNumber}-recu.pdf`,
+                  content: buildReceiptPdf(receipt),
+                  contentType: 'application/pdf',
+                },
+              ]
+            : undefined,
       });
       report.email = outcome;
       await this.mailer.record({
         shipmentId: shipment.id,
         trackingNumber: shipment.trackingNumber,
         channel: 'email',
-        recipient: recipient.email,
-        recipientName: recipient.fullName,
+        recipient: emailTarget.email,
+        recipientName: emailTarget.fullName,
         template,
         subject: message.subject,
         outcome,

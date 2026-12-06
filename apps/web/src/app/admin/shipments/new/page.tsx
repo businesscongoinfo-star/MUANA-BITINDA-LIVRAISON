@@ -68,27 +68,13 @@ export default async function NewShipmentPage() {
         </p>
       </div>
 
-      {customers.data.length < 2 ? (
-        <div className="mt-6 rounded-xl border border-dashed border-line bg-surface p-8 text-center">
-          <p className="text-sm font-medium">
-            Il faut au moins deux clients pour créer une expédition.
-          </p>
-          <Link
-            href="/admin/customers"
-            className="mt-3 inline-block rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white"
-          >
-            Ajouter un client
-          </Link>
-        </div>
-      ) : (
-        <div className="mt-5">
-          <ShipmentForm
-            customers={customers.data}
-            agencies={agencies.data}
-            couriers={couriers}
-          />
-        </div>
-      )}
+      <div className="mt-5">
+        <ShipmentForm
+          customers={customers.data}
+          agencies={agencies.data}
+          couriers={couriers}
+        />
+      </div>
     </>
   );
 }
