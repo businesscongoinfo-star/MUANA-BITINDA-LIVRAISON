@@ -22,6 +22,12 @@ export const metadata: Metadata = {
       "Chine, Turquie, Émirats, Nigeria, Cameroun, RDC… : fret, dédouanement et livraison au Congo, avec suivi en ligne.",
     images: [
       {
+        url: "/photos/hero-fret.jpg",
+        width: 1408,
+        height: 768,
+        alt: "Chargement de palettes de fret dans un avion-cargo",
+      },
+      {
         url: "/brand/logo-plaque.jpg",
         width: 1024,
         height: 1024,
@@ -32,7 +38,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: `${SITE} — Expédition mondiale`,
-    images: ["/brand/logo-plaque.jpg"],
+    images: ["/photos/hero-fret.jpg"],
   },
 };
 

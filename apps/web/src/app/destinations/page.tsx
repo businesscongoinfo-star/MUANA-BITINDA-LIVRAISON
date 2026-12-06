@@ -2,11 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CONTACT } from "@/lib/contact";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import {
-  AirFreightIllustration,
-  CargoIllustration,
-  WorldRoutesIllustration,
-} from "@/components/illustrations";
+import { Photo } from "@/components/photo";
 import {
   IconArrowRight,
   IconCheck,
@@ -134,7 +130,17 @@ export default function DestinationsPage() {
 
             <div className="rise-delay-1 relative">
               <div className="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-br from-brand/15 via-transparent to-amber-200/30 blur-2xl" />
-              <WorldRoutesIllustration className="w-full rounded-3xl border border-line bg-surface shadow-xl shadow-black/[0.05]" />
+              <Photo
+                name="hero-fret"
+                priority
+                sizes="(min-width: 1024px) 46vw, 100vw"
+                className="aspect-4/3 w-full border border-line shadow-xl shadow-black/[0.08]"
+              >
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-4 pb-3 pt-12 text-[11px] font-medium text-white">
+                  Du pays d’achat au dépôt de Brazzaville — un seul numéro de
+                  suivi.
+                </div>
+              </Photo>
             </div>
           </div>
         </section>
@@ -171,12 +177,34 @@ export default function DestinationsPage() {
           </div>
         </section>
 
-        {/* Illustrations fret */}
+        {/* Photographies de la chaîne logistique */}
         <section className="border-y border-line bg-surface">
           <div className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 py-14 sm:px-6 lg:grid-cols-2 lg:gap-12 lg:py-16">
             <div className="grid gap-4 sm:grid-cols-2">
-              <AirFreightIllustration className="w-full rounded-2xl border border-line" />
-              <CargoIllustration className="w-full rounded-2xl border border-line bg-background" />
+              <Photo
+                name="port-conteneurs"
+                rounded="rounded-2xl"
+                sizes="(min-width: 640px) 24vw, 50vw"
+                className="aspect-square w-full border border-line"
+              />
+              <Photo
+                name="entrepot-colis"
+                rounded="rounded-2xl"
+                sizes="(min-width: 640px) 24vw, 50vw"
+                className="aspect-square w-full border border-line"
+              />
+              <Photo
+                name="camion-livraison"
+                rounded="rounded-2xl"
+                sizes="(min-width: 640px) 24vw, 50vw"
+                className="aspect-square w-full border border-line"
+              />
+              <Photo
+                name="fret-aerien"
+                rounded="rounded-2xl"
+                sizes="(min-width: 640px) 24vw, 50vw"
+                className="aspect-square w-full border border-line"
+              />
             </div>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">

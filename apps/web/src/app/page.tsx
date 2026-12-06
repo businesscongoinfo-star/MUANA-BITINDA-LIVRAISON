@@ -1,10 +1,7 @@
+import Image from "next/image";
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import {
-  AirFreightIllustration,
-  CargoIllustration,
-  WorldRoutesIllustration,
-} from "@/components/illustrations";
+import { PHOTOS, Photo } from "@/components/photo";
 import { CONTACT } from "@/lib/contact";
 import { DESTINATIONS, destinationFlag } from "@/lib/destinations";
 import { Logo } from "@/components/logo";
@@ -71,21 +68,32 @@ function LatestPreview({ shipment }: { shipment: PublicTracking }) {
     shipment.destinationCity ?? shipment.destinationAgency?.city ?? null;
 
   return (
-    <div className="rounded-2xl border border-line bg-surface p-5 shadow-xl shadow-black/[0.04] sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-        <div>
-          <p className="text-[10px] uppercase tracking-wider text-muted">
-            Dernier colis en cours
-          </p>
-          <p className="font-mono text-sm font-semibold tracking-wide">
-            {shipment.trackingNumber}
-          </p>
-        </div>
-        <StatusBadge status={shipment.status} />
+    <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-xl shadow-black/[0.04]">
+      <div className="relative">
+        <Photo
+          name="camion-livraison"
+          rounded="rounded-none"
+          sizes="(min-width: 1024px) 40vw, 100vw"
+          className="aspect-16/9 w-full"
+        >
+          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 text-white">
+            <div>
+              <p className="text-[10px] uppercase tracking-wider text-white/70">
+                Dernier colis en cours
+              </p>
+              <p className="font-mono text-sm font-semibold tracking-wide">
+                {shipment.trackingNumber}
+              </p>
+            </div>
+            <StatusBadge status={shipment.status} />
+          </div>
+        </Photo>
       </div>
 
+      <div className="p-5 sm:p-6">
       {(origin || destination) && (
-        <div className="mt-4 flex items-center gap-3 text-xs">
+        <div className="flex items-center gap-3 text-xs">
           {origin && (
             <span className="flex items-center gap-1.5 font-medium">
               <IconPin className="size-4 text-brand" /> {origin}
@@ -154,6 +162,7 @@ function LatestPreview({ shipment }: { shipment: PublicTracking }) {
           Voir le suivi
           <IconArrowRight className="size-3.5" />
         </Link>
+      </div>
       </div>
     </div>
   );
@@ -254,22 +263,6 @@ export default async function Home() {
                 </button>
               </form>
 
-              {latest && (
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-muted sm:text-xs">
-                  <span>Essayer :</span>
-                  <Link
-                    href={`/suivi?numero=${latest.trackingNumber}`}
-                    className="group inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 font-mono transition hover:border-brand"
-                  >
-                    {latest.trackingNumber}
-                    <span className="size-1.5 rounded-full bg-amber-500" />
-                    <span className="hidden font-sans text-[11px] text-muted group-hover:text-brand-dark sm:inline">
-                      Votre colis
-                    </span>
-                  </Link>
-                </div>
-              )}
-
               <dl className="mt-9 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {kpis.map((kpi) => (
                   <div
@@ -295,10 +288,18 @@ export default async function Home() {
               {latest ? (
                 <LatestPreview shipment={latest} />
               ) : (
-                <div className="rounded-2xl border border-line bg-surface p-6 shadow-xl shadow-black/[0.04] sm:p-7">
-                  <p className="text-[10px] uppercase tracking-wider text-muted">
-                    Aucun colis en cours
-                  </p>
+                <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-xl shadow-black/[0.04]">
+                  <Photo
+                    name="camion-livraison"
+                    rounded="rounded-none"
+                    sizes="(min-width: 1024px) 40vw, 100vw"
+                    className="aspect-16/9 w-full"
+                  >
+                    <div className="absolute left-4 top-4 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-brand-dark backdrop-blur">
+                      Aucun colis en cours
+                    </div>
+                  </Photo>
+                  <div className="p-6 sm:p-7">
                   <h2 className="mt-2 text-lg font-semibold">
                     Le suivi est prêt, la base attend ses premiers colis.
                   </h2>
@@ -335,6 +336,7 @@ export default async function Home() {
                     >
                       Page de suivi
                     </Link>
+                  </div>
                   </div>
                 </div>
               )}
@@ -388,7 +390,21 @@ export default async function Home() {
               </div>
 
               <div className="order-1 lg:order-2">
-                <WorldRoutesIllustration className="w-full rounded-3xl border border-line shadow-xl shadow-black/[0.05]" />
+                <Photo
+                  name="port-conteneurs"
+                  priority
+                  sizes="(min-width: 1024px) 40vw, 100vw"
+                  className="aspect-4/3 w-full border border-line shadow-xl shadow-black/[0.08]"
+                >
+                  <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center gap-x-3 gap-y-1 bg-gradient-to-t from-black/75 to-transparent px-4 pb-3 pt-10 text-[11px] font-medium text-white">
+                    <span className="rounded-full bg-white/15 px-2 py-0.5 backdrop-blur">
+                      Port de Pointe-Noire
+                    </span>
+                    <span className="text-white/80">
+                      Fret aérien, routier et maritime
+                    </span>
+                  </div>
+                </Photo>
               </div>
             </div>
 
@@ -434,8 +450,28 @@ export default async function Home() {
             </div>
 
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <AirFreightIllustration className="w-full rounded-2xl border border-line" />
-              <CargoIllustration className="w-full rounded-2xl border border-line bg-background" />
+              <figure>
+                <Photo
+                  name="fret-aerien"
+                  rounded="rounded-2xl"
+                  sizes="(min-width: 640px) 45vw, 100vw"
+                  className="aspect-16/10 w-full border border-line"
+                />
+                <figcaption className="mt-2 text-[11px] text-muted">
+                  Fret aérien — départ groupé chaque semaine vers le Congo.
+                </figcaption>
+              </figure>
+              <figure>
+                <Photo
+                  name="entrepot-colis"
+                  rounded="rounded-2xl"
+                  sizes="(min-width: 640px) 45vw, 100vw"
+                  className="aspect-16/10 w-full border border-line"
+                />
+                <figcaption className="mt-2 text-[11px] text-muted">
+                  Réception, contrôle et étiquetage au dépôt de groupage.
+                </figcaption>
+              </figure>
             </div>
           </div>
         </section>
@@ -526,21 +562,31 @@ export default async function Home() {
             <div className="mt-8 grid gap-4 lg:grid-cols-2">
               <Link
                 href="/client"
-                className="group relative overflow-hidden rounded-2xl border border-line bg-background p-6 transition hover:border-brand/40 hover:shadow-lg sm:p-8"
+                className="group relative overflow-hidden rounded-2xl border border-line bg-background transition hover:border-brand/40 hover:shadow-lg"
               >
-                <div className="flex items-start gap-4">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand text-white shadow-sm">
-                    <IconPackage className="size-6" />
-                  </span>
-                  <div>
-                    <h3 className="text-lg font-semibold">Espace client</h3>
-                    <p className="text-xs text-muted">
-                      Pour les expéditeurs et les destinataires
-                    </p>
+                <div className="relative h-40 overflow-hidden border-b border-line sm:h-48">
+                  <Image
+                    src={PHOTOS["entrepot-colis"].src}
+                    alt="Colis contrôlés et étiquetés avant expédition"
+                    fill
+                    sizes="(min-width: 1024px) 42vw, 100vw"
+                    className="object-cover transition duration-500 group-hover:scale-[1.03]"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-4">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/95 text-brand-dark shadow-sm">
+                      <IconPackage className="size-5" />
+                    </span>
+                    <div className="text-white">
+                      <h3 className="text-base font-semibold">Espace client</h3>
+                      <p className="text-[11px] text-white/80">
+                        Pour les expéditeurs et les destinataires
+                      </p>
+                    </div>
                   </div>
                 </div>
-
-                <ul className="mt-6 grid gap-2.5 sm:grid-cols-2">
+                <div className="p-6 sm:p-8">
+                <ul className="grid gap-2.5 sm:grid-cols-2">
                   {[
                     {
                       icon: IconPhone,
@@ -570,6 +616,7 @@ export default async function Home() {
                   Ouvrir l&apos;espace client
                   <IconArrowRight className="size-4 transition-all" />
                 </span>
+                </div>
               </Link>
 
               <Link
@@ -640,6 +687,18 @@ export default async function Home() {
                 scannent chaque colis puis le redistribuent dans tout le pays.
                 Le réseau s’étend ensuite ville par ville.
               </p>
+
+              <Photo
+                name="agence-brazzaville"
+                rounded="rounded-2xl"
+                sizes="(min-width: 1024px) 46vw, 100vw"
+                className="mt-6 aspect-16/10 w-full border border-line shadow-sm"
+              >
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pb-3 pt-10 text-[11px] font-medium text-white">
+                  Pesée, encaissement et remise du reçu, au comptoir de
+                  l’agence.
+                </div>
+              </Photo>
 
               <div className="mt-6 space-y-3">
                 {(agencies?.data ?? []).map((agency) => (
@@ -764,18 +823,23 @@ export default async function Home() {
         <section className="px-4 pb-16 sm:px-6">
           <div className="mx-auto grid w-full max-w-7xl items-center gap-8 overflow-hidden rounded-3xl border border-line bg-surface p-6 sm:p-8 lg:grid-cols-[auto_1fr] lg:gap-12 lg:p-10">
             <div className="flex justify-center">
-              <div className="relative">
-                <div className="absolute -inset-6 -z-10 rounded-full bg-gradient-to-br from-brand/15 via-amber-200/25 to-red-500/10 blur-2xl" />
-                <Logo size="hero" />
-              </div>
+              <Photo
+                name="marque-atelier"
+                rounded="rounded-2xl"
+                sizes="(min-width: 1024px) 22rem, 80vw"
+                className="aspect-4/5 w-full max-w-[22rem] border border-line shadow-lg shadow-black/5"
+              />
             </div>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
                 Notre marque
               </p>
-              <h2 className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">
-                Muana Bitinda Logistique
-              </h2>
+              <div className="mt-2 flex items-center gap-3">
+                <Logo size="lg" />
+                <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
+                  Muana Bitinda Logistique
+                </h2>
+              </div>
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
                 Stockage • Fret aérien et routier • Dédouanement • Livraison —
                 votre partenaire logistique entre l’Afrique, l’Asie et l’Europe,
@@ -805,7 +869,18 @@ export default async function Home() {
         {/* Appel à l'action                                                   */}
         {/* ------------------------------------------------------------------ */}
         <section className="px-4 pb-16 sm:px-6">
-          <div className="mx-auto w-full max-w-7xl overflow-hidden rounded-3xl bg-gradient-to-br from-brand-dark via-brand to-emerald-700 px-6 py-10 text-white sm:px-10 sm:py-12">
+          <div className="relative isolate mx-auto w-full max-w-7xl overflow-hidden rounded-3xl bg-brand-dark px-6 py-10 text-white sm:px-10 sm:py-12">
+            <div className="absolute inset-0 -z-10">
+              <Image
+                src={PHOTOS["camion-livraison"].src}
+                alt=""
+                aria-hidden
+                fill
+                sizes="100vw"
+                className="object-cover object-center"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-brand-dark/95 via-brand-dark/85 to-brand-dark/50" />
+            </div>
             <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
               <div className="max-w-xl">
                 <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
