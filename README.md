@@ -284,6 +284,27 @@ Sur le projet **web** :
 Après avoir renseigné `FIREBASE_SERVICE_ACCOUNT`, redéployer : aucune migration
 n'est nécessaire, Firestore n'impose pas de schéma.
 
+### Dépannage : `500 FUNCTION_INVOCATION_FAILED` sur toutes les routes
+
+Un incident de ce type a eu lieu après le passage à l'authentification Firebase.
+Deux réflexes :
+
+1. `GET /api/health` (fonction autonome, sans NestJS) : si elle répond
+   `{"ok":true}`, la plateforme Vercel est saine et le problème vient du bundle.
+2. Si `/api/health` répond mais pas les autres routes, relire le message rendu par
+   `apps/api/api/index.js` : il renvoie l'erreur de démarrage (`BOOTSTRAP_FAILED`,
+   message + pile courte) au lieu d'un 500 opaque.
+
+**Cause rencontrée** : le runtime serverless de Vercel refuse `require()` d'un
+module ESM. `firebase-admin/auth` dépend de `jwks-rsa`, qui charge `jose` (ESM)
+avec `require()` → `ERR_REQUIRE_ESM` avant même le routage. La vérification des
+jetons se fait donc **directement avec `jose`** dans
+`apps/api/src/firebase/auth.service.ts` (`createRemoteJWKSet` sur le JWKS de
+`securetoken@system.gserviceaccount.com`, RS256, `issuer` + `audience` du projet).
+Corollaire : **ne pas réintroduire `firebase-admin/auth`** (ni un paquet qui
+`require()` un module ESM) ; pour vérifier localement, utiliser
+`node --no-experimental-require-module`, qui reproduit la contrainte de Vercel.
+
 ## Notes
 
 - `apps/api/.env` contient des secrets et n'est **pas** versionné ; utiliser `.env.example` comme modèle.
