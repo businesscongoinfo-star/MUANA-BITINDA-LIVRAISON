@@ -5,6 +5,7 @@ import {
   Headers,
   Logger,
   Post,
+  Query,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -49,6 +50,22 @@ export class BootstrapController {
           ? 'Firebase n’est pas configuré : la fiche équipe ne peut pas être créée.'
           : null,
     };
+  }
+
+  /**
+   * Diagnostic temporaire de la connexion (à retirer).
+   *
+   * Répond uniquement des booléens : le compte existe-t-il dans Firebase
+   * Authentication, et la clé d'API publique du projet est-elle acceptée ?
+   * Aucun mot de passe n'est transmis, aucune valeur de secret n'est renvoyée.
+   */
+  @Get('diagnostic')
+  async diagnostic(@Query('email') email?: string) {
+    if (!email || !email.includes('@')) {
+      throw new BadRequestException('Adresse e-mail requise.');
+    }
+
+    return this.auth.diagnoseAccount(email.trim().toLowerCase());
   }
 
   @Post()

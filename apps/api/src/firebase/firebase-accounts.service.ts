@@ -247,4 +247,47 @@ export class FirebaseAccountsService {
       'Impossible de récupérer la clé d’API publique du projet Firebase.',
     );
   }
+
+  /**
+   * Diagnostic de connexion, sans secret et sans mot de passe.
+   *
+   * Deux vérifications : le compte existe-t-il dans Firebase Authentication, et
+   * la clé d'API publique du projet est-elle acceptée par Identity Toolkit ?
+   * Un `409` sur une connexion à mot de passe vide est la réponse attendue :
+   * elle prouve que la clé est valide et que le contrôle des identifiants
+   * fonctionne. `400 API_KEY_INVALID` ou `403` désigne un problème de clé.
+   */
+  async diagnose(email: string): Promise<{
+    accountExists: boolean;
+    accountDisabled: boolean;
+    apiKeyAccepted: boolean;
+    detail: string;
+    token: boolean;
+  }> {
+    const accessToken = await this.accessToken();
+    const apiKey = await this.webApiKey(accessToken);
+
+    const response = await fetch(`${this.signInUri}?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password: '', returnSecureToken: true }),
+    });
+
+    const body = (await response.json().catch(() => ({}))) as {
+      localId?: string;
+      error?: { message?: string };
+    };
+    const code = body.error?.message ?? '';
+
+    return {
+      accountExists: code.startsWith('INVALID_PASSWORD'),
+      accountDisabled: code.startsWith('USER_DISABLED'),
+      apiKeyAccepted:
+        code.startsWith('INVALID_PASSWORD') ||
+        code.startsWith('USER_DISABLED') ||
+        code.startsWith('EMAIL_NOT_FOUND'),
+      detail: code || `HTTP ${response.status}`,
+      token: Boolean(accessToken),
+    };
+  }
 }

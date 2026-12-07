@@ -249,6 +249,16 @@ export class FirebaseAuthService {
     return this.accounts.createAccount({ email, password, displayName: name });
   }
 
+  /** Diagnostic de connexion (booléens seulement) — voir `FirebaseAccountsService`. */
+  async diagnoseAccount(email: string) {
+    if (!this.projectId) {
+      throw new ServiceUnavailableException(
+        this.unavailable ?? 'Firebase n’est pas configuré sur le serveur.',
+      );
+    }
+    return this.accounts.diagnose(email);
+  }
+
   /** Écrit une fiche membre (collection `users`) pour un compte Firebase. */
   async createMemberRecord(input: {
     uid: string;
