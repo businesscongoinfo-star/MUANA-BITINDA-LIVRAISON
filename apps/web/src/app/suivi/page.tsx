@@ -127,6 +127,9 @@ export default async function TrackingPage({
 }
 
 function TrackingResult({ shipment }: { shipment: PublicTracking }) {
+  const origin = shipment.originCity ?? shipment.originAgency?.city ?? null;
+  const destination =
+    shipment.destinationCity ?? shipment.destinationAgency?.city ?? null;
   const currentIndex = STATUS_FLOW.indexOf(shipment.status);
   const terminalIssue =
     shipment.status === "CANCELLED" || shipment.status === "RETURNED";
@@ -150,11 +153,12 @@ function TrackingResult({ shipment }: { shipment: PublicTracking }) {
           <Field
             label="Trajet"
             value={
-              shipment.originAgency && shipment.destinationAgency
-                ? `${shipment.originAgency.city} → ${shipment.destinationAgency.city}`
-                : (shipment.originAgency?.city ??
-                  shipment.destinationAgency?.city ??
-                  "Non précisé")
+              // Les villes saisies au dépôt passent avant les agences : un colis
+              // enregistré sans agence affichait « Non précisé » alors que son
+              // trajet était connu.
+              origin && destination
+                ? `${origin} → ${destination}`
+                : (origin ?? destination ?? "Non précisé")
             }
           />
           <Field label="Destinataire" value={shipment.recipient.fullName} />
