@@ -8,6 +8,15 @@ import { asFirestoreService, createFakeFirestore } from '../test/fake-firestore.
 import { seedFirestore } from './firestore.seed.js';
 import { notificationsFor } from '../test/notifications-stub.js';
 
+/** Comptes Firebase simulés : aucune création réelle pendant les tests. */
+function accountsStub() {
+  return {
+    ready: false,
+    createAccount: async () => ({ uid: '', created: false }),
+  } as never;
+}
+
+
 /**
  * Parcours complet sur Firestore (simulé) : amorçage, lecture, écriture,
  * filtres multi-pays et statistiques. Ces tests couvrent le chemin utilisé en
@@ -27,7 +36,7 @@ describe('Firestore — parcours complet', () => {
     shipments = new ShipmentsService(service, notificationsFor(service));
     customers = new CustomersService(service);
     agencies = new AgenciesService(service);
-    users = new UsersService(service);
+    users = new UsersService(service, accountsStub());
 
     await seedFirestore(service.client);
   });

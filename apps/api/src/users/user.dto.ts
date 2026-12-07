@@ -35,6 +35,18 @@ export class CreateUserDto {
   @MaxLength(160)
   email!: string;
 
+  /**
+   * Mot de passe initial, facultatif.
+   *
+   * S'il est absent, l'API en génère un et le renvoie **une seule fois** dans la
+   * réponse de création : sans lui, le membre ne pouvait pas se connecter.
+   */
+  @IsOptional()
+  @IsString()
+  @MinLength(8)
+  @MaxLength(72)
+  password?: string;
+
   @IsString()
   @MinLength(2)
   @MaxLength(120)

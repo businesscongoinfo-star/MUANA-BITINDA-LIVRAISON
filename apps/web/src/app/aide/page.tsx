@@ -1,0 +1,174 @@
+import Link from "next/link";
+import type { Metadata } from "next";
+import { getSiteSettings } from "@/lib/api";
+
+export const instant = false;
+
+export const metadata: Metadata = {
+  title: "Aide — Muana Bitinda Logistique",
+  description:
+    "Suivre un colis, préparer un envoi, comprendre les délais, joindre le support : toutes les réponses.",
+};
+
+const FAQ: { question: string; answer: string; href?: string; linkLabel?: string }[] = [
+  {
+    question: "Comment suivre mon colis ?",
+    answer:
+      "Saisissez le numéro de suivi reçu à l’enregistrement (format MB-AAAA-000000) sur la page « Suivre un colis ». L’historique affiche chaque étape : réception, départ, transit, arrivée, livraison.",
+    href: "/suivi",
+    linkLabel: "Ouvrir le suivi",
+  },
+  {
+    question: "Je n’ai pas reçu de numéro de suivi, que faire ?",
+    answer:
+      "Le numéro est remis au moment du dépôt et figure sur le reçu. S’il a été perdu, contactez le support avec le nom de l’expéditeur et la date du dépôt : nous le retrouvons dans le registre.",
+  },
+  {
+    question: "Comment sont calculés les délais ?",
+    answer:
+      "Les délais dépendent du pays de départ, du mode (aérien ou routier) et de la priorité choisie. La page Destinations donne les fourchettes habituelles ; une expédition Express est traitée en priorité dès son arrivée à l’agence.",
+    href: "/destinations",
+    linkLabel: "Voir les destinations",
+  },
+  {
+    question: "Puis-je modifier une expédition déjà enregistrée ?",
+    answer:
+      "Oui. Une erreur de poids, de ville, de prix ou de coordonnées client se corrige depuis la fiche de l’expédition (bouton « Modifier »). Le numéro de suivi et tout l’historique sont conservés.",
+  },
+  {
+    question: "Le destinataire peut-il récupérer le colis sans le reçu ?",
+    answer:
+      "Oui, avec une pièce d’identité et le numéro de suivi. Le reçu PDF reste disponible depuis l’espace client et peut être renvoyé par e-mail à tout moment.",
+  },
+  {
+    question: "Comment régler le transport ?",
+    answer:
+      "Le paiement s’effectue à l’agence de départ, en espèces ou par mobile money selon les agences. L’état du paiement (non payé, partiel, payé) apparaît sur la fiche de l’expédition.",
+  },
+  {
+    question: "Mon e-mail n’est pas arrivé, que vérifier ?",
+    answer:
+      "Vérifiez le dossier « courrier indésirable » puis l’adresse enregistrée sur la fiche client : une faute de frappe empêche la réception. L’agent peut renvoyer le message ou corriger l’adresse depuis l’espace d’administration.",
+  },
+  {
+    question: "Un colis est endommagé ou manquant, que faire ?",
+    answer:
+      "Signalez-le immédiatement au point de retrait, avant de quitter l’agence, en présentant le reçu. Un constat est établi et le dossier traité sous 72 heures ouvrées.",
+  },
+];
+
+export default async function HelpPage() {
+  const site = await getSiteSettings();
+
+  return (
+    <main className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand">
+        Centre d’aide
+      </p>
+      <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+        Comment pouvons-nous vous aider ?
+      </h1>
+      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
+        Suivi, délais, paiement, réclamation : les réponses aux questions les
+        plus fréquentes. Si votre cas n’y figure pas, le support répond{" "}
+        {site.hours.toLowerCase()}.
+      </p>
+
+      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        <a
+          href={`tel:${site.phone.replace(/[^\d+]/g, "")}`}
+          className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand"
+        >
+          <p className="text-[11px] uppercase tracking-wide text-muted">
+            Par téléphone
+          </p>
+          <p className="mt-1 font-semibold">{site.phone}</p>
+        </a>
+        <a
+          href={`https://wa.me/${site.whatsapp.replace(/\D/g, "")}`}
+          className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand"
+          target="_blank"
+          rel="noreferrer"
+        >
+          <p className="text-[11px] uppercase tracking-wide text-muted">
+            WhatsApp
+          </p>
+          <p className="mt-1 font-semibold">{site.whatsapp}</p>
+        </a>
+        <a
+          href={`mailto:${site.supportEmail}`}
+          className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand"
+        >
+          <p className="text-[11px] uppercase tracking-wide text-muted">
+            E-mail support
+          </p>
+          <p className="mt-1 break-all font-semibold">{site.supportEmail}</p>
+        </a>
+      </div>
+
+      <div className="mt-8 space-y-3">
+        {FAQ.map((item) => (
+          <details
+            key={item.question}
+            className="group rounded-xl border border-line bg-surface p-4"
+          >
+            <summary className="cursor-pointer list-none text-sm font-semibold marker:hidden">
+              <span className="flex items-start justify-between gap-3">
+                {item.question}
+                <span
+                  aria-hidden
+                  className="mt-0.5 shrink-0 text-muted transition-transform group-open:rotate-45"
+                >
+                  +
+                </span>
+              </span>
+            </summary>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              {item.answer}
+            </p>
+            {item.href && (
+              <Link
+                href={item.href}
+                className="mt-2 inline-block text-xs font-semibold text-brand hover:underline"
+              >
+                {item.linkLabel ?? "En savoir plus"} →
+              </Link>
+            )}
+          </details>
+        ))}
+      </div>
+
+      <section className="mt-8 rounded-xl border border-line bg-surface p-5">
+        <h2 className="text-sm font-semibold">Nous joindre</h2>
+        <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-[11px] uppercase tracking-wide text-muted">
+              Adresse
+            </dt>
+            <dd className="mt-0.5">
+              {site.address}, {site.city}, {site.country}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[11px] uppercase tracking-wide text-muted">
+              Horaires
+            </dt>
+            <dd className="mt-0.5">{site.hours}</dd>
+          </div>
+        </dl>
+        <p className="mt-3 text-xs text-muted">
+          Pour une réclamation, indiquez le numéro de suivi : le traitement est
+          plus rapide. Voir aussi la{" "}
+          <Link href="/confidentialite" className="text-brand hover:underline">
+            politique de confidentialité
+          </Link>{" "}
+          et les{" "}
+          <Link href="/conditions" className="text-brand hover:underline">
+            conditions d’utilisation
+          </Link>
+          .
+        </p>
+      </section>
+    </main>
+  );
+}

@@ -9,6 +9,7 @@ import {
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { explainMailFailure } from "@/lib/mail-failure";
+import { saveSiteSettings } from "@/lib/api";
 
 export type SettingsState = {
   error: string | null;
@@ -120,6 +121,78 @@ export async function submitPassword(
       ok: null,
     };
   }
+}
+
+/**
+ * Coordonnées publiques (pied de page, contact, aide, e-mails).
+ *
+ * Modifiables sans redéploiement : un nouveau numéro ou une adresse de support
+ * doit pouvoir être publié depuis le téléphone, en déplacement.
+ */
+export async function saveSite(
+  _previous: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const text_ = (key: string) => text(formData.get(key));
+
+  const email = text_("email");
+  const supportEmail = text_("supportEmail");
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  if (!emailPattern.test(email)) {
+    return { error: "L’adresse e-mail de contact est invalide.", ok: null };
+  }
+  if (supportEmail && !emailPattern.test(supportEmail)) {
+    return { error: "L’adresse de support est invalide.", ok: null };
+  }
+
+  const payload = {
+    brandName: text_("brandName"),
+    tagline: text_("tagline"),
+    email,
+    supportEmail: supportEmail || email,
+    phone: text_("phone"),
+    whatsapp: text_("whatsapp"),
+    address: text_("address"),
+    city: text_("city"),
+    country: text_("country"),
+    hours: text_("hours"),
+    facebook: text_("facebook"),
+    instagram: text_("instagram"),
+    linkedin: text_("linkedin"),
+  };
+
+  for (const [label, value] of [
+    ["WhatsApp", payload.whatsapp],
+    ["Téléphone", payload.phone],
+  ] as const) {
+    if (value && !/^\+?[\d\s().-]{6,}$/.test(value)) {
+      return {
+        error: `Le numéro ${label.toLowerCase()} contient des caractères inattendus.`,
+        ok: null,
+      };
+    }
+  }
+
+  const session = await readSession();
+
+  try {
+    await saveSiteSettings(payload, session);
+  } catch (cause) {
+    return {
+      error:
+        cause instanceof ApiError
+          ? cause.message
+          : "Coordonnées non enregistrées pour le moment.",
+      ok: null,
+    };
+  }
+
+  revalidatePath("/admin/settings");
+  revalidatePath("/");
+  revalidatePath("/contact");
+  revalidatePath("/aide");
+  return { error: null, ok: "Coordonnées publiques mises à jour." };
 }
 
 export const emptySettingsState = EMPTY;

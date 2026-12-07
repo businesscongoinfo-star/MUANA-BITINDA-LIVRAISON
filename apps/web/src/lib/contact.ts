@@ -11,7 +11,8 @@ export const CONTACT = {
   /** Numéro de l'agence de Pointe-Noire, pour les envois côtiers. */
   phoneSouth: "+242 06 000 00 02",
   phoneSouthHref: "tel:+242060000002",
-  email: "contact@muana-bitinda.com",
+  email: "contact@muanabitinda.site",
+  supportEmail: "contact@muanabitinda.site",
   address: "Avenue de la Paix, Centre-ville, Brazzaville",
   city: "Brazzaville",
   country: "Congo",

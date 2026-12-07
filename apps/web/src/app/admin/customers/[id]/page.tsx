@@ -15,6 +15,8 @@ import {
   type AdminApiProblem,
 } from "@/components/admin-api-error";
 
+import { CustomerEditForm } from "./edit-form";
+
 export const instant = false;
 
 export default async function CustomerDetail({
@@ -99,7 +101,11 @@ export default async function CustomerDetail({
         </Link>
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mt-5">
+        <CustomerEditForm customer={customer} />
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: "Expéditions envoyées", value: sent.length },
           { label: "Colis reçus", value: received.length },

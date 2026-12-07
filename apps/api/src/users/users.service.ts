@@ -19,6 +19,7 @@ import { paginated, parsePagination } from '../common/utils.js';
 import { isDemoMode } from '../common/demo-data.js';
 import { demoDb, newId as demoNewId } from '../common/demo-store.js';
 import { demoUsers, type DemoUser } from '../common/demo-users.js';
+import { FirebaseAccountsService } from '../firebase/firebase-accounts.service.js';
 import { CreateUserDto, ListUsersQueryDto, UpdateUserDto } from './user.dto.js';
 
 type AgencyLite = {
@@ -84,7 +85,10 @@ function listOfStrings(value: unknown): string[] {
 export class UsersService {
   private readonly logger = new Logger('UsersService');
 
-  constructor(private readonly firestore: FirestoreService) {}
+  constructor(
+    private readonly firestore: FirestoreService,
+    private readonly accounts: FirebaseAccountsService,
+  ) {}
 
   private get db() {
     return this.firestore.client;
@@ -140,12 +144,44 @@ export class UsersService {
     };
 
     const id = newId();
+
+    // Un membre ajouté sans compte Firebase ne pouvait pas se connecter : le
+    // formulaire d'équipe créait la fiche, jamais l'accès. On crée donc le
+    // compte avec un mot de passe initial, transmis à l'administrateur.
+    let initialPassword: string | undefined;
+    let uid: string | null = null;
+
+    if (this.accounts.ready) {
+      const password = dto.password?.trim() || generatePassword();
+      try {
+        const created = await this.accounts.createAccount({
+          email,
+          password,
+          displayName: dto.fullName,
+        });
+        if (created.created) {
+          uid = created.uid;
+          initialPassword = password;
+        }
+      } catch (error) {
+        this.logger.warn(
+          `Compte Firebase non créé pour ${email} : ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+
     await this.db
       .collection(COLLECTIONS.users)
       .doc(id)
-      .set({ ...toPlain(record), id });
+      .set({ ...toPlain(record), id, ...(uid ? { uid } : {}) });
 
-    return this.present({ id, ...record });
+    return {
+      ...this.present({ id, ...record }),
+      ...(initialPassword ? { initialPassword } : {}),
+      accountCreated: Boolean(initialPassword),
+    };
   }
 
   async findAll(query: ListUsersQueryDto) {
@@ -626,4 +662,22 @@ export class UsersService {
     );
     if (!agency) throw new NotFoundException(`Agence ${agencyId} introuvable`);
   }
+}
+
+/**
+ * Mot de passe initial lisible et solide.
+ *
+ * Il est affiché une seule fois à l'administrateur, qui le transmet au membre.
+ * Pas de caractères ambigus (0/O, 1/l) : il se dicte au téléphone.
+ */
+export function generatePassword(): string {
+  const letters = 'abcdefghjkmnpqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '!@#$%';
+  const pick = (alphabet: string) =>
+    alphabet[Math.floor(Math.random() * alphabet.length)];
+
+  const body = Array.from({ length: 8 }, () => pick(letters)).join('');
+  const tail = Array.from({ length: 3 }, () => pick(digits)).join('');
+  return `${body[0].toUpperCase()}${body.slice(1)}${tail}${pick(symbols)}`;
 }

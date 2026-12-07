@@ -40,8 +40,10 @@ export async function submitMember(
 
   const session = await readSession();
 
+  let created: Awaited<ReturnType<typeof createTeamMember>> | null = null;
+
   try {
-    await createTeamMember(
+    created = await createTeamMember(
       {
         email,
         fullName,
@@ -65,7 +67,21 @@ export async function submitMember(
 
   revalidatePath("/admin/team");
   revalidatePath("/admin");
-  return { error: null, ok: `${fullName} a rejoint l'équipe.` };
+
+  if (created?.initialPassword) {
+    return {
+      error: null,
+      ok:
+        `${fullName} a rejoint l'équipe. Mot de passe initial à lui transmettre ` +
+        `(affiché une seule fois) : ${created.initialPassword} — connexion avec ${email}. ` +
+        `Il peut le changer dans Réglages.`,
+    };
+  }
+
+  return {
+    error: null,
+    ok: `${fullName} a rejoint l'équipe. Aucun accès de connexion n'a pu être créé automatiquement : utilisez « Renvoyer un mot de passe » depuis sa fiche.`,
+  };
 }
 
 /** Met à jour rôle, pays, permissions et activation. */

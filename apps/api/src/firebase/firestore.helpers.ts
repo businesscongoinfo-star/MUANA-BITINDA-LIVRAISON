@@ -14,6 +14,7 @@ export const COLLECTIONS = {
   trackingCounters: 'tracking_counters',
   notifications: 'notifications',
   meta: 'meta',
+  audit: 'audit',
 } as const;
 
 /** Document `meta/seed` : trace l'amorçage des données de démonstration. */

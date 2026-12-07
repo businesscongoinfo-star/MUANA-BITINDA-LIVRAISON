@@ -538,6 +538,16 @@ export class ShipmentsService {
 
     await patchOne(db, COLLECTIONS.shipments, id, patch);
 
+    // Trace de la correction : qui a changé quoi, quand. Un prix ou un poids
+    // modifié après coup doit rester explicable au client.
+    const changed = Object.keys(dto).filter((key) => key !== 'expectedAt');
+    if (changed.length > 0) {
+      void this.appendAudit(db, existing.trackingNumber, {
+        action: 'shipment.update',
+        fields: changed,
+      });
+    }
+
     return this.findOne(id);
   }
 
@@ -872,6 +882,34 @@ export class ShipmentsService {
       });
 
     return document;
+  }
+
+  /**
+   * Journal des corrections (collection `audit`).
+   *
+   * Écrit après coup, sans bloquer la requête : une correction enregistrée ne
+   * doit jamais échouer parce que la trace n'a pas pu être écrite.
+   */
+  private async appendAudit(
+    db: { collection: (name: string) => any },
+    trackingNumber: string,
+    entry: { action: string; fields: string[] },
+  ): Promise<void> {
+    try {
+      const id = newId();
+      await db
+        .collection(COLLECTIONS.audit)
+        .doc(id)
+        .set({
+          id,
+          action: entry.action,
+          target: trackingNumber,
+          fields: entry.fields,
+          createdAt: new Date(),
+        });
+    } catch {
+      // Trace best-effort : jamais d'échec métier.
+    }
   }
 
   /** Complète les champs vides d'une fiche client, sans écraser l'existant. */
