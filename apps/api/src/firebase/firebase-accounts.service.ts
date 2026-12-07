@@ -267,27 +267,50 @@ export class FirebaseAccountsService {
     const accessToken = await this.accessToken();
     const apiKey = await this.webApiKey(accessToken);
 
-    const response = await fetch(`${this.signInUri}?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password: '', returnSecureToken: true }),
-    });
+    // Lecture administrative : aucun mot de passe, donc aucune tentative de
+    // connexion (pas de compteur d'échecs, pas de verrouillage possible).
+    const lookup = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/projects/${this.projectId}/accounts:lookup`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ email: [email] }),
+      },
+    );
 
-    const body = (await response.json().catch(() => ({}))) as {
-      localId?: string;
+    const found = (await lookup.json().catch(() => ({}))) as {
+      users?: { localId?: string; disabled?: boolean }[];
       error?: { message?: string };
     };
-    const code = body.error?.message ?? '';
+
+    // La clé d'API publique est validée par un appel sans identifiants : Firebase
+    // répond MISSING_PASSWORD quand la clé est bonne, API_KEY_INVALID sinon.
+    const keyCheck = await fetch(`${this.signInUri}?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, returnSecureToken: true }),
+    });
+    const keyBody = (await keyCheck.json().catch(() => ({}))) as {
+      error?: { message?: string };
+    };
+    const keyCode = keyBody.error?.message ?? '';
+
+    const user = found.users?.[0];
 
     return {
-      accountExists: code.startsWith('INVALID_PASSWORD'),
-      accountDisabled: code.startsWith('USER_DISABLED'),
+      accountExists: Boolean(user?.localId),
+      accountDisabled: Boolean(user?.disabled),
       apiKeyAccepted:
-        code.startsWith('INVALID_PASSWORD') ||
-        code.startsWith('USER_DISABLED') ||
-        code.startsWith('EMAIL_NOT_FOUND'),
-      detail: code || `HTTP ${response.status}`,
+        keyCode.startsWith('MISSING_PASSWORD') ||
+        keyCode.startsWith('INVALID_PASSWORD') ||
+        keyCode.startsWith('EMAIL_NOT_FOUND') ||
+        keyCode.startsWith('INVALID_LOGIN_CREDENTIALS'),
+      detail: found.error?.message ?? (keyCode || `HTTP ${lookup.status}`),
       token: Boolean(accessToken),
     };
   }
+
 }
