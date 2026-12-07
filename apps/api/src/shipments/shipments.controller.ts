@@ -32,6 +32,7 @@ const actorOf = (request: AuthenticatedRequest): ShipmentActor => {
     memberId: user?.memberId ?? null,
     agencyId: user?.agencyId ?? null,
     countries: user?.countries ?? [],
+    fullName: user?.fullName ?? user?.name ?? null,
   };
 };
 
@@ -87,8 +88,12 @@ export class ShipmentsController {
 
   @Patch(':id')
   @UseGuards(FirebaseAuthGuard, ManagerGuard('shipments.update'))
-  update(@Param('id') id: string, @Body() dto: UpdateShipmentDto) {
-    return this.shipments.update(id, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateShipmentDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.shipments.update(id, dto, actorOf(request));
   }
 
   /** Faire avancer une expédition — agents et livreurs autorisés. */

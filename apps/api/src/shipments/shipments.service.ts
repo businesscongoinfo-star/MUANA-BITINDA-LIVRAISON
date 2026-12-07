@@ -80,6 +80,8 @@ export type ShipmentActor = {
   memberId?: string | null;
   agencyId?: string | null;
   countries?: string[];
+  /** Nom affiché, repris dans l'historique (audit). */
+  fullName?: string | null;
 };
 
 /** Transitions autorisées du cycle de vie d'une expédition. */
@@ -596,7 +598,7 @@ export class ShipmentsService {
     };
   }
 
-  async update(id: string, dto: UpdateShipmentDto) {
+  async update(id: string, dto: UpdateShipmentDto, actor?: ShipmentActor | null) {
     if (isDemoMode()) return this.demoUpdate(id, dto);
 
     const db = this.db;
@@ -641,10 +643,11 @@ export class ShipmentsService {
       void this.appendAudit(db, existing.trackingNumber, {
         action: 'shipment.update',
         fields: changed,
+        actor,
       });
     }
 
-    return this.findOne(id);
+    return this.findOne(id, actor);
   }
 
   async updateStatus(
@@ -703,6 +706,13 @@ export class ShipmentsService {
     if (dto.status === ShipmentStatus.CANCELLED) patch.cancelledAt = now;
 
     await patchOne(db, COLLECTIONS.shipments, id, patch);
+
+    // Changement de statut tracé (qui, quand), en plus de l'événement du colis.
+    void this.appendAudit(db, shipment.trackingNumber, {
+      action: 'shipment.status',
+      fields: [dto.status],
+      actor,
+    });
 
     // Notification de changement de statut (best-effort, jamais bloquante).
     void this.notifyStatusChange(id, dto.status);
@@ -998,7 +1008,7 @@ export class ShipmentsService {
   private async appendAudit(
     db: { collection: (name: string) => any },
     trackingNumber: string,
-    entry: { action: string; fields: string[] },
+    entry: { action: string; fields: string[]; actor?: ShipmentActor | null },
   ): Promise<void> {
     try {
       const id = newId();
@@ -1010,6 +1020,11 @@ export class ShipmentsService {
           action: entry.action,
           target: trackingNumber,
           fields: entry.fields,
+          // Qui a fait quoi : sans l'auteur, l'historique ne permet pas de
+          // répondre à « qui a changé ce prix ? ».
+          actorId: entry.actor?.memberId ?? null,
+          actorName: entry.actor?.fullName ?? null,
+          actorRole: entry.actor?.role ?? null,
           createdAt: new Date(),
         });
     } catch {

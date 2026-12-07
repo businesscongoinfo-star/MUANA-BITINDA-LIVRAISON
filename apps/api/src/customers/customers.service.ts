@@ -226,6 +226,10 @@ export class CustomersService {
 
     await patchOne(this.db, COLLECTIONS.customers, id, patch);
 
+    // Trace de la modification (l'auteur est ajouté par le contrôleur quand il
+    // est connu) : modifier une fiche client change aussi les reçus liés.
+    void this.appendAudit(id, Object.keys(patch));
+
     if (syncShipments && ('email' in dto || 'phone' in dto)) {
       await this.syncShipmentContacts(id, {
         fullName: dto.fullName ?? existing.fullName,
@@ -341,5 +345,32 @@ export class CustomersService {
       ),
       demo: true,
     };
+  }
+
+  /** Trace best-effort d'une modification de fiche client. */
+  private async appendAudit(
+    customerId: string,
+    fields: string[],
+    actor?: { memberId?: string | null; fullName?: string | null; role?: string | null },
+  ): Promise<void> {
+    if (isDemoMode() || !this.firestore.ready || fields.length === 0) return;
+    try {
+      const id = newId();
+      await this.firestore.client
+        .collection(COLLECTIONS.audit)
+        .doc(id)
+        .set({
+          id,
+          action: 'customer.update',
+          target: customerId,
+          fields,
+          actorId: actor?.memberId ?? null,
+          actorName: actor?.fullName ?? null,
+          actorRole: actor?.role ?? null,
+          createdAt: new Date(),
+        });
+    } catch {
+      // Jamais bloquant.
+    }
   }
 }
