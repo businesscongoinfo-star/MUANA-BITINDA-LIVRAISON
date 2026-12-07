@@ -6,6 +6,20 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@mb/shared"],
   outputFileTracingRoot: path.join(process.cwd(), "../../"),
   /* config options here */
+  // Les écrans d'administration ne doivent jamais être indexés ni mis en
+  // cache par un intermédiaire (proxy d'entreprise, CDN) : ils contiennent
+  // noms de clients, téléphones et adresses.
+  async headers() {
+    return [
+      {
+        source: "/admin/:path*",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Cache-Control", value: "private, no-store, max-age=0" },
+        ],
+      },
+    ];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

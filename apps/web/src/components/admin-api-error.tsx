@@ -20,11 +20,14 @@ export function toApiProblem(cause: unknown): AdminApiProblem {
   if (cause instanceof ApiError) {
     return { status: cause.status, message: cause.message, notes: [] };
   }
-  return {
-    status: 0,
-    message: "Impossible de joindre l'API.",
-    notes: [],
-  };
+  // Erreur inattendue (réponse non JSON, forme de données inattendue) : sans le
+  // message d'origine, l'écran affichait « Impossible de joindre l'API » alors
+  // que l'API avait répondu — et le vrai motif restait invisible.
+  const detail =
+    cause instanceof Error && cause.message
+      ? `Réponse inattendue de l’API : ${cause.message}`
+      : "Impossible de joindre l'API.";
+  return { status: 0, message: detail, notes: [] };
 }
 
 /**
