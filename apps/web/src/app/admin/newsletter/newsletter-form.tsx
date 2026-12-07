@@ -2,7 +2,8 @@
 
 import { useActionState, useState } from "react";
 import type { Customer } from "@/lib/api";
-import { submitNewsletter, emptyNewsletterState } from "./actions";
+import { submitNewsletter } from "./actions";
+import { emptyNewsletterState } from "./newsletter-state";
 
 const inputClass =
   "mt-1 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";

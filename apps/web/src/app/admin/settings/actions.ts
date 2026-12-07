@@ -10,13 +10,15 @@ import {
 import { readSession } from "@/lib/server-api";
 import { explainMailFailure } from "@/lib/mail-failure";
 import { saveSiteSettings } from "@/lib/api";
+import type { ActionState } from "@/lib/action-state";
 
-export type SettingsState = {
-  error: string | null;
-  ok: string | null;
-};
-
-const EMPTY: SettingsState = { error: null, ok: null };
+/**
+ * État des formulaires de Réglages.
+ *
+ * La valeur initiale vit dans `@/lib/action-state` : un fichier `"use server"`
+ * ne peut exporter que des fonctions asynchrones.
+ */
+export type SettingsState = ActionState;
 
 function text(value: FormDataEntryValue | null): string {
   return typeof value === "string" ? value.trim() : "";
@@ -207,8 +209,6 @@ export async function saveSite(
   revalidatePath("/aide");
   return { error: null, ok: "Coordonnées publiques mises à jour." };
 }
-
-export const emptySettingsState = EMPTY;
 
 /**
  * Test réel d'envoi d'e-mail depuis les Réglages.

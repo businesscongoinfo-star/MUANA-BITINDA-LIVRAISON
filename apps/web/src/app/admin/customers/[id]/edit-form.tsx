@@ -2,7 +2,8 @@
 
 import { useActionState, useState } from "react";
 import type { Customer } from "@/lib/api";
-import { emptyEditState, saveCustomerEdits, type EditState } from "@/app/admin/edit-actions";
+import { saveCustomerEdits, type EditState } from "@/app/admin/edit-actions";
+import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 
 const inputClass =
   "mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
@@ -33,7 +34,7 @@ function Feedback({ state }: { state: EditState }) {
  * coordonnées sur les colis concernés.
  */
 export function CustomerEditForm({ customer }: { customer: Customer }) {
-  const [state, action, pending] = useActionState(saveCustomerEdits, emptyEditState);
+  const [state, action, pending] = useActionState(saveCustomerEdits, EMPTY_ACTION_STATE);
   const [open, setOpen] = useState(false);
 
   return (
