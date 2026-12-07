@@ -130,7 +130,7 @@ function LatestPreview({ shipment }: { shipment: PublicTracking }) {
                         : "border border-dashed border-line bg-surface text-muted"
                   }`}
                 >
-                  {index + 1}
+                  {step.done ? <IconCheck className="size-3.5" /> : index + 1}
                 </span>
                 {index < all.length - 1 && (
                   <span
@@ -693,9 +693,9 @@ export default async function Home() {
                 Brazzaville et Pointe-Noire, portes d’entrée du Congo
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-muted">
-                Nos deux agences réceptionnent le fret venu de l’étranger,
-                scannent chaque colis puis le redistribuent dans tout le pays.
-                Le réseau s’étend ensuite ville par ville.
+                Nos agences réceptionnent le fret venu de l’étranger, scannent
+                chaque colis puis le redistribuent dans tout le pays. Le réseau
+                s’étend ensuite ville par ville.
               </p>
 
               <Photo
