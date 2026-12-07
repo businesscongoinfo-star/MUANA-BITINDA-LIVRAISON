@@ -74,3 +74,20 @@ describe('shipmentEmail', () => {
     expect(mail.text).toContain('Reçu PDF joint');
   });
 });
+
+describe('présentation du message', () => {
+  it('intègre le QR code en image jointe (cid) à côté du numéro', () => {
+    const mail = shipmentEmail(shipment, recipient, { attachReceipt: true });
+
+    expect(mail.html).toContain('src="cid:qr"');
+    expect(mail.html).toContain('Scannez le QR code');
+  });
+
+  it('publie les coordonnées de support en pied de message', () => {
+    const mail = shipmentEmail(shipment, recipient, owner);
+
+    expect(mail.html).toContain('contact@muanabitinda.site');
+    expect(mail.html).toContain('/aide');
+    expect(mail.html).toContain('Agence centrale');
+  });
+});

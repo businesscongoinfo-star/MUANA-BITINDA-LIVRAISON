@@ -13,6 +13,8 @@ import {
   STATUS_FLOW,
   STATUS_LABELS,
 } from "@/lib/api";
+import { flag } from "@/lib/flag";
+import { countryName } from "@mb/shared";
 import { readSession } from "@/lib/server-api";
 import {
   ApiErrorPanel,
@@ -238,24 +240,39 @@ export default async function ShipmentDetail({
 
           <section className="rounded-xl border border-line bg-surface p-5">
             <h2 className="text-sm font-semibold">Trajet</h2>
-            <div className="mt-3 flex items-center gap-3 text-sm">
-              <div className="flex-1">
+            {/* Le trajet vient de la ville saisie au dépôt, l'agence n'est
+                qu'un complément : un colis « Guangzhou → Brazzaville » sans
+                agence de départ affichait deux tirets. */}
+            <div className="mt-3 flex items-start gap-3 text-sm">
+              <div className="min-w-0 flex-1">
                 <p className="text-xs text-muted">Départ</p>
-                <p className="font-medium">
-                  {shipment.originAgency?.city ?? "—"}
+                <p className="flex items-center gap-1.5 font-medium">
+                  <span aria-hidden>{flag(shipment.originCountry)}</span>
+                  <span className="truncate">
+                    {shipment.originCity ?? shipment.originAgency?.city ?? "—"}
+                  </span>
                 </p>
                 <p className="text-xs text-muted">
-                  {shipment.originAgency?.name ?? ""}
+                  {shipment.originCity
+                    ? countryName(shipment.originCountry)
+                    : (shipment.originAgency?.name ?? "—")}
                 </p>
               </div>
-              <span className="text-muted">→</span>
-              <div className="flex-1 text-right">
+              <span className="pt-4 text-muted">→</span>
+              <div className="min-w-0 flex-1 text-right">
                 <p className="text-xs text-muted">Arrivée</p>
-                <p className="font-medium">
-                  {shipment.destinationAgency?.city ?? "—"}
+                <p className="flex items-center justify-end gap-1.5 font-medium">
+                  <span className="truncate">
+                    {shipment.destinationCity ??
+                      shipment.destinationAgency?.city ??
+                      "—"}
+                  </span>
+                  <span aria-hidden>{flag(shipment.destinationCountry)}</span>
                 </p>
                 <p className="text-xs text-muted">
-                  {shipment.destinationAgency?.name ?? ""}
+                  {shipment.destinationCity
+                    ? countryName(shipment.destinationCountry)
+                    : (shipment.destinationAgency?.name ?? "—")}
                 </p>
               </div>
             </div>

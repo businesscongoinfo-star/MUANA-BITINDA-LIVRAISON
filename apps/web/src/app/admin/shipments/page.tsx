@@ -10,6 +10,7 @@ import {
   ApiError,
   formatDate,
   formatMoney,
+  getProfile,
   listShipments,
   STATUS_LABELS,
   type ShipmentStatus,
@@ -45,10 +46,13 @@ export default async function AdminShipments({
   const page = Number.parseInt(first(params.page) ?? "1", 10) || 1;
 
   let result: Awaited<ReturnType<typeof listShipments>> | null = null;
+  let canCreate = false;
   let error: string | null = null;
 
   try {
     const session = await readSession();
+    const profile = await getProfile(session).catch(() => null);
+    canCreate = (profile?.effectivePermissions ?? []).includes("shipments.create");
     result = await listShipments(
       {
         status,
@@ -75,15 +79,17 @@ export default async function AdminShipments({
             Expéditions
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Créez, recherchez et faites avancer les colis.
+            Créez, recherchez et faites avancer les colis de votre périmètre.
           </p>
         </div>
-        <Link
-          href="/admin/shipments/new"
-          className="rounded-xl bg-brand px-4 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
-        >
-          + Nouvelle expédition
-        </Link>
+        {canCreate && (
+          <Link
+            href="/admin/shipments/new"
+            className="rounded-xl bg-brand px-4 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
+          >
+            + Nouvelle expédition
+          </Link>
+        )}
       </div>
 
       <form

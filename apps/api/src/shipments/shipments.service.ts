@@ -67,6 +67,21 @@ function eventList(events: unknown): ShipmentEvent[] {
   return Array.isArray(events) ? (events as ShipmentEvent[]) : [];
 }
 
+/**
+ * Identité de l'appelant, telle que vérifiée par `FirebaseAuthGuard`.
+ *
+ * Elle décide de ce que l'on a le droit de voir : un livreur ne voit que ses
+ * colis, un agent ceux de son agence, un responsable ceux de ses pays. Sans
+ * identité (suivi public, tests), aucune restriction n'est appliquée — les
+ * contrôleurs concernés sont déjà protégés par le garde d'authentification.
+ */
+export type ShipmentActor = {
+  role: string | null;
+  memberId?: string | null;
+  agencyId?: string | null;
+  countries?: string[];
+};
+
 /** Transitions autorisées du cycle de vie d'une expédition. */
 const ALLOWED_TRANSITIONS: Record<ShipmentStatus, ShipmentStatus[]> = {
   PENDING: ['CONFIRMED', 'CANCELLED'],
@@ -112,6 +127,8 @@ type ShipmentDoc = {
   originAgencyId: string | null;
   destinationAgencyId: string | null;
   courierId: string | null;
+  /** Fiche du membre qui a enregistré le colis (périmètre de l'agent). */
+  createdById?: string | null;
   expectedAt: Date | null;
   deliveredAt: Date | null;
   pickedUpAt: Date | null;
@@ -140,6 +157,75 @@ type ShipmentDoc = {
    */
   notifyEmail?: string | null;
 };
+
+/** Ce dont le périmètre a besoin — commun aux documents réels et de démo. */
+export type ScopeFields = {
+  status?: string;
+  originCountry: string;
+  destinationCountry: string;
+  originAgencyId?: string | null;
+  destinationAgencyId?: string | null;
+  courierId?: string | null;
+  createdById?: string | null;
+};
+
+/**
+ * Restreint les expéditions au périmètre du rôle.
+ *
+ * - ADMIN / MANAGER : tout (le responsable reste limité aux pays assignés
+ *   quand il en a) ;
+ * - AGENT : les colis de son agence, plus ceux qu'il a enregistrés ;
+ * - COURIER : les colis qui lui sont affectés.
+ *
+ * Le filtrage est fait côté serveur, jamais dans l'interface : masquer une
+ * ligne ne protège rien si l'API la renvoie.
+ */
+export function scopeShipments<T extends ScopeFields>(
+  shipments: T[],
+  actor?: ShipmentActor | null,
+): T[] {
+  if (!actor || !actor.role) return shipments;
+
+  if (actor.role === 'ADMIN') return shipments;
+
+  if (actor.role === 'MANAGER') {
+    const countries = actor.countries ?? [];
+    if (countries.length === 0) return shipments;
+    const allowed = new Set(countries.map((code) => code.toUpperCase()));
+    return shipments.filter(
+      (shipment) =>
+        allowed.has(shipment.originCountry) ||
+        allowed.has(shipment.destinationCountry),
+    );
+  }
+
+  if (actor.role === 'COURIER') {
+    if (!actor.memberId) return [];
+    return shipments.filter((shipment) => shipment.courierId === actor.memberId);
+  }
+
+  // AGENT (et tout rôle opérationnel non listé) : son agence et ses saisies.
+  return shipments.filter(
+    (shipment) =>
+      (actor.agencyId
+        ? shipment.originAgencyId === actor.agencyId ||
+          shipment.destinationAgencyId === actor.agencyId
+        : false) ||
+      (actor.memberId ? shipment.createdById === actor.memberId : false),
+  );
+}
+
+/**
+ * Vérifie qu'une expédition appartient au périmètre de l'appelant.
+ * Lève 404 (et non 403) pour ne pas confirmer l'existence d'un colis d'autrui.
+ */
+export function assertShipmentInScope(
+  shipment: ScopeFields & { id: string },
+  actor?: ShipmentActor | null,
+): void {
+  if (scopeShipments([shipment], actor).length === 1) return;
+  throw new NotFoundException(`Expédition ${shipment.id} introuvable`);
+}
 
 type AgencyLite = {
   id: string;
@@ -188,9 +274,9 @@ export class ShipmentsService {
     return this.firestore.client;
   }
 
-  async create(dto: CreateShipmentDto) {
+  async create(dto: CreateShipmentDto, actor?: ShipmentActor | null) {
     if (isDemoMode()) {
-      const created = this.demoCreate(dto);
+      const created = this.demoCreate(dto, actor?.memberId ?? null);
       // En mode démonstration, l'e-mail/SMS part réellement s'il est configuré :
       // c'est le seul moyen de tester le parcours avant la mise en production.
       if (dto.notifyClient !== false) void this.notifyDemo(created);
@@ -308,10 +394,12 @@ export class ShipmentsService {
           location: origin?.city ?? null,
           note: 'Expédition enregistrée',
           createdAt: now,
-          createdById: null,
+          createdById: actor?.memberId ?? null,
         },
       ],
       searchKey: searchKey(trackingNumber),
+      // Traçabilité : qui a enregistré ce colis, pour le périmètre de l'agent.
+      createdById: actor?.memberId ?? null,
     };
 
     const id = newId();
@@ -331,8 +419,8 @@ export class ShipmentsService {
     return view;
   }
 
-  async findAll(query: ListShipmentsQueryDto) {
-    if (isDemoMode()) return this.demoFindAll(query);
+  async findAll(query: ListShipmentsQueryDto, actor?: ShipmentActor | null) {
+    if (isDemoMode()) return this.demoFindAll(query, actor);
 
     const db = this.db;
     const { page, pageSize } = parsePagination(
@@ -405,6 +493,10 @@ export class ShipmentsService {
         (asc ? 1 : -1),
     );
 
+    // Périmètre du rôle : appliqué avant la pagination, sinon le total et le
+    // nombre de pages seraient faux.
+    items = scopeShipments(items, actor);
+
     const total = items.length;
     const start = (page - 1) * pageSize;
     const pageItems = items.slice(start, start + pageSize);
@@ -423,7 +515,7 @@ export class ShipmentsService {
     );
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, actor?: ShipmentActor | null) {
     if (isDemoMode()) {
       const demo = demoDb().shipments.find((s) => s.id === id);
       if (!demo) throw new NotFoundException(`Expédition ${id} introuvable`);
@@ -438,6 +530,10 @@ export class ShipmentsService {
     if (!shipment) {
       throw new NotFoundException(`Expédition ${id} introuvable`);
     }
+
+    // Un colis hors périmètre est « introuvable » : on ne révèle pas son
+    // existence à un membre qui n'y a pas accès.
+    assertShipmentInScope({ ...shipment, id }, actor);
 
     return this.presentDetail(shipment);
   }
@@ -551,12 +647,17 @@ export class ShipmentsService {
     return this.findOne(id);
   }
 
-  async updateStatus(id: string, dto: UpdateShipmentStatusDto) {
+  async updateStatus(
+    id: string,
+    dto: UpdateShipmentStatusDto,
+    actor?: ShipmentActor | null,
+  ) {
     if (isDemoMode()) return this.demoUpdateStatus(id, dto);
 
     const db = this.db;
     const shipment = await readOne<ShipmentDoc>(db, COLLECTIONS.shipments, id);
     if (!shipment) throw new NotFoundException(`Expédition ${id} introuvable`);
+    assertShipmentInScope({ ...shipment, id }, actor);
 
     if (shipment.status === dto.status) {
       throw new ConflictException(
@@ -610,8 +711,8 @@ export class ShipmentsService {
   }
 
   /** Statistiques agrégées pour le tableau de bord d'administration. */
-  async stats() {
-    if (isDemoMode()) return this.demoStats();
+  async stats(actor?: ShipmentActor | null) {
+    if (isDemoMode()) return this.demoStats(actor);
 
     const db = this.db;
     const [shipments, customers, agencies] = await Promise.all([
@@ -620,22 +721,26 @@ export class ShipmentsService {
       readAll<AgencyLite>(db, COLLECTIONS.agencies),
     ]);
 
+    // Les indicateurs suivent le même périmètre que la liste : un livreur ne
+    // doit pas lire le chiffre d'affaires de toute l'entreprise.
+    const scoped = scopeShipments(shipments, actor);
+
     const byStatus = Object.fromEntries(
       Object.values(ShipmentStatus).map((status) => [
         status,
-        shipments.filter((s) => s.status === status).length,
+        scoped.filter((s) => s.status === status).length,
       ]),
     ) as Record<ShipmentStatus, number>;
 
-    const active = shipments.filter(
+    const active = scoped.filter(
       (s) => !TERMINAL_STATUSES.has(s.status),
     ).length;
-    const revenue = shipments
+    const revenue = scoped
       .filter((s) => s.status !== ShipmentStatus.CANCELLED)
       .reduce((sum, s) => sum + (s.price ?? 0), 0);
 
     return {
-      total: shipments.length,
+      total: scoped.length,
       active,
       delivered: byStatus.DELIVERED,
       cancelled: byStatus.CANCELLED,
@@ -643,7 +748,7 @@ export class ShipmentsService {
       customers: customers.length,
       agencies: agencies.length,
       byStatus,
-      byCountry: this.countByCountry(shipments),
+      byCountry: this.countByCountry(scoped),
     };
   }
 
@@ -1209,7 +1314,7 @@ export class ShipmentsService {
   // Mode démonstration (aucune base configurée)
   // -------------------------------------------------------------------------
 
-  private demoFindAll(query: ListShipmentsQueryDto) {
+  private demoFindAll(query: ListShipmentsQueryDto, actor?: ShipmentActor | null) {
     const { page, pageSize } = parsePagination(
       query.page?.toString(),
       query.pageSize?.toString(),
@@ -1265,6 +1370,8 @@ export class ShipmentsService {
       });
     }
 
+    items = scopeShipments(items, actor);
+
     const total = items.length;
     const start = (page - 1) * pageSize;
     const pageItems = sortDemoShipments(items, query.order).slice(
@@ -1312,7 +1419,7 @@ export class ShipmentsService {
     };
   }
 
-  private demoCreate(dto: CreateShipmentDto) {
+  private demoCreate(dto: CreateShipmentDto, memberId: string | null = null) {
     const db = demoDb();
     const sender = db.customers.find((c) => c.id === dto.senderId);
     const recipient = db.customers.find((c) => c.id === dto.recipientId);
@@ -1350,6 +1457,7 @@ export class ShipmentsService {
     const record: DemoRecord = {
       id: demoNewId(),
       trackingNumber: nextTrackingNumber(),
+      createdById: memberId,
       status: ShipmentStatus.PENDING,
       priority: dto.priority ?? 'STANDARD',
       originCountry: (dto.originCountry ?? 'CD').toUpperCase(),
@@ -1447,25 +1555,26 @@ export class ShipmentsService {
   }
 
   /** Statistiques du tableau de bord (mode démo uniquement). */
-  demoStats() {
+  demoStats(actor?: ShipmentActor | null) {
     const db = demoDb();
+    const scoped = scopeShipments(db.shipments, actor);
     const byStatus = Object.fromEntries(
       Object.values(ShipmentStatus).map((status) => [
         status,
-        db.shipments.filter((s) => s.status === status).length,
+        scoped.filter((s) => s.status === status).length,
       ]),
     ) as Record<ShipmentStatus, number>;
 
-    const active = db.shipments.filter(
+    const active = scoped.filter(
       (s) => !['DELIVERED', 'RETURNED', 'CANCELLED'].includes(s.status),
     ).length;
 
-    const revenue = db.shipments
+    const revenue = scoped
       .filter((s) => s.status !== 'CANCELLED')
       .reduce((sum, s) => sum + (s.price ?? 0), 0);
 
     return {
-      total: db.shipments.length,
+      total: scoped.length,
       active,
       delivered: byStatus.DELIVERED,
       cancelled: byStatus.CANCELLED,
@@ -1473,7 +1582,7 @@ export class ShipmentsService {
       customers: db.customers.length,
       agencies: db.agencies.length,
       byStatus,
-      byCountry: this.countByCountry(demoDb().shipments),
+      byCountry: this.countByCountry(scoped),
       demo: true,
     };
   }

@@ -14,6 +14,7 @@ import {
   type Stats,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import { getProfile, type Profile } from "@/lib/api";
 
 export const instant = false;
 
@@ -30,10 +31,14 @@ export default async function AdminDashboard() {
   let stats: Stats | null = null;
   let recent: Awaited<ReturnType<typeof listShipments>> | null = null;
   let team: Awaited<ReturnType<typeof getTeamOverview>> | null = null;
+  let profile: Profile | null = null;
   let error: string | null = null;
 
   try {
     const session = await readSession();
+    // Le rôle décide de la lecture du tableau de bord : les chiffres affichés
+    // sont déjà restreints par l'API, l'interface ne fait que choisir l'angle.
+    profile = await getProfile(session).catch(() => null);
     [stats, recent, team] = await Promise.all([
       getStats(session),
       listShipments({ pageSize: 8 }, session),
@@ -46,19 +51,58 @@ export default async function AdminDashboard() {
         : "Impossible de joindre l'API.";
   }
 
+  const role = profile?.role ?? null;
+
+  /** Angle de lecture propre à chaque métier (les chiffres sont déjà filtrés). */
+  const VIEWS: Record<
+    string,
+    { title: string; subtitle: string; hints: [string, string, string, string] }
+  > = {
+    ADMIN: {
+      title: "Tableau de bord",
+      subtitle: "Vue d'ensemble des opérations et accès rapides.",
+      hints: ["au total", "à traiter", "terminées", "hors annulées"],
+    },
+    MANAGER: {
+      title: "Tableau de bord",
+      subtitle:
+        "Pilotage des expéditions et de l'équipe sur vos pays assignés.",
+      hints: ["sur vos pays", "à traiter", "terminées", "sur vos pays"],
+    },
+    AGENT: {
+      title: "Mon agence",
+      subtitle:
+        "Les colis de votre agence et ceux que vous avez enregistrés.",
+      hints: ["dans votre périmètre", "à faire avancer", "livrés", "recettes suivies"],
+    },
+    COURIER: {
+      title: "Mes livraisons",
+      subtitle: "Les colis qui vous sont affectés, à livrer et à clôturer.",
+      hints: ["affectés", "en cours", "livrés", "valeur suivie"],
+    },
+  };
+
+  const view = VIEWS[role ?? "ADMIN"] ?? VIEWS.ADMIN;
+
+  // Un livreur n'enregistre pas d'expédition : son bouton principal serait un
+  // cul-de-sac (l'API refuserait la création).
+  const canCreate = (profile?.effectivePermissions ?? []).includes(
+    "shipments.create",
+  );
+
   const cards = stats
     ? [
-        { label: "Expéditions", value: String(stats.total), hint: "au total" },
-        { label: "En cours", value: String(stats.active), hint: "à traiter" },
+        { label: "Expéditions", value: String(stats.total), hint: view.hints[0] },
+        { label: "En cours", value: String(stats.active), hint: view.hints[1] },
         {
           label: "Livrées",
           value: String(stats.delivered),
-          hint: "terminées",
+          hint: view.hints[2],
         },
         {
           label: "Recettes",
           value: formatMoney(stats.revenue),
-          hint: "hors annulées",
+          hint: view.hints[3],
         },
       ]
     : [];
@@ -68,19 +112,19 @@ export default async function AdminDashboard() {
       <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-            Tableau de bord
+            {view.title}
           </h1>
-          <p className="mt-1 text-sm text-muted">
-            Vue d&apos;ensemble des opérations et accès rapides.
-          </p>
+          <p className="mt-1 text-sm text-muted">{view.subtitle}</p>
         </div>
         <div className="flex gap-2">
-          <Link
-            href="/admin/shipments/new"
-            className="flex-1 rounded-xl bg-brand px-4 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-brand-dark sm:flex-none"
-          >
-            + Nouvelle expédition
-          </Link>
+          {canCreate && (
+            <Link
+              href="/admin/shipments/new"
+              className="flex-1 rounded-xl bg-brand px-4 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-brand-dark sm:flex-none"
+            >
+              + Nouvelle expédition
+            </Link>
+          )}
           <Link
             href="/admin/shipments"
             className="flex-1 rounded-xl border border-line bg-surface px-4 py-2.5 text-center text-sm font-semibold transition-colors hover:border-brand sm:flex-none"

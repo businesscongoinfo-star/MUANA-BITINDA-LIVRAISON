@@ -17,7 +17,10 @@ import { DEMO_AGENCIES, DEMO_EVENTS, DEMO_SHIPMENTS } from './demo-data.js';
 
 export type DemoPaymentStatus = 'UNPAID' | 'PARTIALLY_PAID' | 'PAID' | 'REFUNDED';
 export type DemoPriority = 'STANDARD' | 'EXPRESS' | 'SAME_DAY';
-export type DemoCurrency = 'USD' | 'CDF' | 'XAF';
+/** Les devises réelles du guichet (voir `common/enums.ts`). */
+export type DemoCurrency =
+  | 'USD' | 'EUR' | 'GBP' | 'CNY' | 'AED' | 'TRY' | 'NGN' | 'ZAR'
+  | 'XAF' | 'XOF' | 'CDF' | 'AOA' | 'RWF' | 'KES' | 'MAD';
 
 export type DemoCustomer = {
   id: string;
@@ -30,6 +33,8 @@ export type DemoCustomer = {
   taxId: string | null;
   notes: string | null;
   isActive: boolean;
+  /** `true` quand le client s'est désinscrit de la newsletter. */
+  newsletterOptOut?: boolean;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -90,6 +95,8 @@ export type DemoRecord = {
   originAgencyId: string | null;
   destinationAgencyId: string | null;
   courierId: string | null;
+  /** Membre qui a enregistré le colis (périmètre des agents). */
+  createdById?: string | null;
   expectedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -151,7 +158,12 @@ function seedStore(): Store {
         type,
         fullName: person.fullName,
         phone: person.phone,
-        email: null,
+        // Adresse de démonstration : sans elle, ni reçu par e-mail ni
+        // newsletter ne peuvent être essayés avant la mise en production.
+        email:
+          (person as { email?: string | null }).email ??
+          `client.${seen.size + 1}@example.com`,
+        newsletterOptOut: false,
         address: null,
         city: person.city,
         taxId: null,

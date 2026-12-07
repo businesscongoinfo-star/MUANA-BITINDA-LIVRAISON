@@ -24,6 +24,12 @@ export type MailAttachment = {
   filename: string;
   content: Buffer;
   contentType: string;
+  /**
+   * Identifiant d'image intégrée (`cid`), référencé dans le HTML par
+   * `src="cid:qr"`. Gmail et Outlook n'affichent une image que si elle est
+   * réellement jointe au message : les images distantes sont bloquées.
+   */
+  cid?: string;
 };
 
 export type MailMessage = {
@@ -197,6 +203,7 @@ export class MailerService {
             filename: file.filename,
             content: file.content,
             contentType: file.contentType,
+            cid: file.cid,
           })),
         });
         return {
@@ -290,6 +297,8 @@ export class MailerService {
         attachments: message.attachments?.map((file) => ({
           filename: file.filename,
           content: file.content.toString('base64'),
+          // Resend exige `content_id` pour une image référencée par `cid:`.
+          content_id: file.cid,
         })),
       }),
     });

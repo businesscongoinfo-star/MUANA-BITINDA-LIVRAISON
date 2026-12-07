@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import {
+  CURRENCY_OPTIONS,
   PRIORITY_LABELS,
   PAYMENT_LABELS,
   type Shipment,
@@ -134,10 +135,11 @@ export function ShipmentEditForm({ shipment }: { shipment: Shipment }) {
                 defaultValue={shipment.currency}
                 className={inputClass}
               >
-                <option value="CDF">CDF — franc congolais</option>
-                <option value="XAF">XAF — franc CFA</option>
-                <option value="USD">USD — dollar</option>
-                <option value="EUR">EUR — euro</option>
+                {CURRENCY_OPTIONS.map((option) => (
+                  <option key={option.code} value={option.code}>
+                    {option.code} — {option.label.replace(/ \([A-Z]{3}\)$/, "")}
+                  </option>
+                ))}
               </select>
             </div>
 

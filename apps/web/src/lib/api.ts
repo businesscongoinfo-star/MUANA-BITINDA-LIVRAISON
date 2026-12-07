@@ -29,7 +29,28 @@ export type ShipmentStatus =
 
 export type ShipmentPriority = "STANDARD" | "EXPRESS" | "SAME_DAY";
 export type PaymentStatus = "UNPAID" | "PARTIALLY_PAID" | "PAID" | "REFUNDED";
-export type Currency = "USD" | "CDF" | "XAF";
+/**
+ * Devises proposées au guichet — miroir de `apps/api/src/common/enums.ts`.
+ * L'entreprise travaille avec la Chine, la Turquie, les Émirats, le Nigeria,
+ * l'Afrique centrale et de l'Ouest : une seule devise obligerait à convertir
+ * à la main et fausserait les recettes.
+ */
+export type Currency =
+  | "USD"
+  | "EUR"
+  | "GBP"
+  | "CNY"
+  | "AED"
+  | "TRY"
+  | "NGN"
+  | "ZAR"
+  | "XAF"
+  | "XOF"
+  | "CDF"
+  | "AOA"
+  | "RWF"
+  | "KES"
+  | "MAD";
 
 export const STATUS_LABELS: Record<ShipmentStatus, string> = {
   PENDING: "Enregistrée",
@@ -540,6 +561,60 @@ export async function getTeamOverview(
   return parse<TeamOverview>(response);
 }
 
+/** Résultat d'un envoi de newsletter (simulation ou réel). */
+export type NewsletterResult = {
+  campaignId: string;
+  audience?: number;
+  sent: number;
+  failed: number;
+  simulated: boolean;
+  failures?: { email: string; error: string }[];
+};
+
+/** Aperçu de l'audience : nombre de clients joignables. */
+export async function getNewsletterAudience(
+  ids: string[] = [],
+  session: ApiSession = NO_SESSION,
+): Promise<{ total: number; truncated: boolean }> {
+  const query = ids.length ? `?ids=${encodeURIComponent(ids.join(","))}` : "";
+  const response = await fetch(`${API_URL}/newsletter/audience${query}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<{ total: number; truncated: boolean }>(response);
+}
+
+/** Aperçu du message (HTML réellement envoyé), sans envoi. */
+export async function previewNewsletter(
+  input: { subject: string; body: string; recipientIds?: string[] },
+  session: ApiSession = NO_SESSION,
+): Promise<{ audience: number; subject: string; html: string; text: string }> {
+  const response = await fetch(`${API_URL}/newsletter/preview`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<{ audience: number; subject: string; html: string; text: string }>(
+    response,
+  );
+}
+
+/** Envoi réel (`send: false` = simulation chiffrée). */
+export async function sendNewsletter(
+  input: {
+    subject: string;
+    body: string;
+    recipientIds?: string[];
+    send: boolean;
+  },
+  session: ApiSession = NO_SESSION,
+): Promise<NewsletterResult> {
+  const response = await fetch(`${API_URL}/newsletter/send`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<NewsletterResult>(response);
+}
+
 export async function createTeamMember(
   input: Record<string, unknown>,
   session: ApiSession = NO_SESSION,
@@ -607,6 +682,25 @@ export type Profile = {
   memberId: string | null;
   availablePermissions: string[];
 };
+
+/** Libellés de devise, du plus courant au plus rare au guichet. */
+export const CURRENCY_OPTIONS: { code: Currency; label: string }[] = [
+  { code: "USD", label: "Dollar américain (USD)" },
+  { code: "EUR", label: "Euro (EUR)" },
+  { code: "XAF", label: "Franc CFA — Afrique centrale (XAF)" },
+  { code: "XOF", label: "Franc CFA — Afrique de l'Ouest (XOF)" },
+  { code: "CDF", label: "Franc congolais (CDF)" },
+  { code: "CNY", label: "Yuan chinois (CNY)" },
+  { code: "AED", label: "Dirham des Émirats (AED)" },
+  { code: "TRY", label: "Livre turque (TRY)" },
+  { code: "NGN", label: "Naira nigérian (NGN)" },
+  { code: "GBP", label: "Livre sterling (GBP)" },
+  { code: "ZAR", label: "Rand sud-africain (ZAR)" },
+  { code: "AOA", label: "Kwanza angolais (AOA)" },
+  { code: "RWF", label: "Franc rwandais (RWF)" },
+  { code: "KES", label: "Shilling kényan (KES)" },
+  { code: "MAD", label: "Dirham marocain (MAD)" },
+];
 
 /** Chiffres publics de la page d'accueil. */
 export async function getPublicStats(): Promise<PublicStats> {

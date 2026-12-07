@@ -1,5 +1,9 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { MailerService, type DeliveryOutcome } from './mailer.service.js';
+import {
+  MailerService,
+  type DeliveryOutcome,
+  type MailAttachment,
+} from './mailer.service.js';
 import { SmsService } from './sms.service.js';
 import {
   shipmentEmail,
@@ -11,9 +15,11 @@ import {
   type ShipmentForMessage,
 } from './notification-templates.js';
 import { buildReceiptPdf, type ReceiptData } from './receipt-pdf.js';
+import { encodeQrPng } from './qr-png.js';
 import { SHIPMENT_STATUS_LABELS } from './labels.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
-import { COLLECTIONS } from '../firebase/firestore.helpers.js';
+import { SiteService, type SiteSettings } from '../site/site.service.js';
+import { COLLECTIONS, toPlain } from '../firebase/firestore.helpers.js';
 import { patchOne, readOne } from '../firebase/firestore.utils.js';
 
 /**
@@ -45,7 +51,36 @@ export class NotificationsService {
     private readonly mailer: MailerService,
     private readonly sms: SmsService,
     private readonly firestore: FirestoreService,
+    private readonly site: SiteService,
   ) {}
+
+  /**
+   * En-tête et pied du reçu : coordonnées réellement publiées sur le site.
+   *
+   * Elles se règlent dans Réglages ; le reçu imprimé doit porter le numéro que
+   * le client peut appeler, pas une constante compilée dans le code.
+   */
+  private async receiptChrome(): Promise<
+    Pick<ReceiptData, 'siteUrl' | 'contactEmail' | 'contactPhone' | 'contactAddress'>
+  > {
+    let settings: SiteSettings | null = null;
+    try {
+      settings = await this.site.read();
+    } catch {
+      settings = null;
+    }
+
+    const cityLine = [settings?.address, settings?.city, settings?.country]
+      .filter((part): part is string => Boolean(part && part.trim()))
+      .join(', ');
+
+    return {
+      siteUrl: process.env.PUBLIC_SITE_URL ?? 'https://muanabitinda.site',
+      contactEmail: settings?.supportEmail ?? settings?.email ?? null,
+      contactPhone: settings?.phone ?? null,
+      contactAddress: cityLine || null,
+    };
+  }
 
   /** Un e-mail part-il par défaut ? (`NOTIFY_EMAIL`, activé par défaut) */
   private get emailEnabled(): boolean {
@@ -97,7 +132,12 @@ export class NotificationsService {
 
     if (this.emailEnabled && recipient.email) {
       const message = statusEmail(shipment, recipient, label);
-      const outcome = await this.mailer.send({ to: recipient.email, ...message });
+      const qr = qrAttachment(shipment.trackingNumber);
+      const outcome = await this.mailer.send({
+        to: recipient.email,
+        ...message,
+        attachments: qr ? [qr] : undefined,
+      });
       report.email = outcome;
       await this.mailer.record({
         shipmentId: shipment.id,
@@ -160,19 +200,23 @@ export class NotificationsService {
       const message = shipmentEmail(shipment, emailTarget as ClientContact, {
         attachReceipt,
       });
+      const chrome = await this.receiptChrome();
+      const qr = qrAttachment(shipment.trackingNumber);
       const outcome = await this.mailer.send({
         to: emailTarget.email,
         ...message,
-        attachments:
-          attachReceipt && receipt
+        attachments: [
+          ...(qr ? [qr] : []),
+          ...(attachReceipt && receipt
             ? [
                 {
                   filename: `${shipment.trackingNumber}-recu.pdf`,
-                  content: buildReceiptPdf(receipt),
+                  content: buildReceiptPdf({ ...receipt, ...chrome }),
                   contentType: 'application/pdf',
                 },
               ]
-            : undefined,
+            : []),
+        ],
       });
       report.email = outcome;
       await this.mailer.record({
@@ -267,8 +311,9 @@ export class NotificationsService {
       .where('shipmentId', '==', shipmentId)
       .get();
 
-    return snapshot.docs
-      .map((doc) => doc.data())
+    // `toPlain` convertit les `Timestamp` Firestore en `Date` : sans cela,
+    // l'interface affichait « Invalid Date » sous le compteur de messages.
+    return toPlain<Record<string, unknown>[]>(snapshot.docs.map((doc) => doc.data()))
       .sort(
         (a, b) =>
           new Date(b.createdAt as Date).getTime() -
@@ -357,5 +402,26 @@ export class NotificationsService {
       recipientPhone: '',
       senderName: await customerName(doc.senderId),
     };
+  }
+}
+
+/**
+ * Image QR intégrée au corps de l'e-mail (`cid:qr`).
+ *
+ * Gmail et Outlook bloquent les images distantes mais affichent une image
+ * jointe : c'est le seul moyen fiable de faire scanner le colis depuis le
+ * téléphone. Un échec d'encodage ne doit jamais empêcher l'envoi.
+ */
+function qrAttachment(trackingNumber: string): MailAttachment | null {
+  try {
+    const link = `${(process.env.PUBLIC_SITE_URL ?? 'https://muanabitinda.site').replace(/\/+$/, '')}/suivi?numero=${encodeURIComponent(trackingNumber)}`;
+    return {
+      filename: `qr-${trackingNumber}.png`,
+      content: encodeQrPng(link),
+      contentType: 'image/png',
+      cid: 'qr',
+    };
+  } catch {
+    return null;
   }
 }

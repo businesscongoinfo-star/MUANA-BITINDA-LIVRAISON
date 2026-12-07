@@ -59,6 +59,10 @@ const GREEN = '#024809';
  * règle maintenant par `CONTACT_PHONE`, comme le reste du site.
  */
 const CONTACT_PHONE = process.env.CONTACT_PHONE ?? '+242 06 000 00 01';
+const CONTACT_EMAIL =
+  process.env.CONTACT_EMAIL ?? process.env.SUPPORT_EMAIL ?? 'contact@muanabitinda.site';
+const CONTACT_ADDRESS =
+  process.env.CONTACT_ADDRESS ?? 'Agence centrale, Brazzaville, Congo';
 const CONTACT_PHONE_E164 = `+${CONTACT_PHONE.replace(/\D/g, '')}`;
 
 const money = (amount: number | null, currency: string): string =>
@@ -66,7 +70,10 @@ const money = (amount: number | null, currency: string): string =>
     ? '—'
     : new Intl.NumberFormat('fr-FR', {
         style: 'currency',
-        currency: ['CDF', 'XAF', 'USD'].includes(currency) ? currency : 'USD',
+        // Toute devise ISO connue est acceptée (le guichet facture en yuan,
+        // dirham, naira…) ; une valeur inconnue retombe sur le dollar plutôt
+        // que de faire échouer l'e-mail.
+        currency: /^[A-Z]{3}$/.test(currency) ? currency : 'USD',
         maximumFractionDigits: 2,
       }).format(amount);
 
@@ -90,6 +97,8 @@ export function emailLayout(options: {
   trackingNumber: string;
   receiptUrl: string;
   footer?: string;
+  /** `true` pour afficher le QR code intégré (`cid:qr`) à côté du numéro. */
+  withQr?: boolean;
 }): string {
   const rows = options.rows
     .map(
@@ -116,10 +125,27 @@ export function emailLayout(options: {
           <h1 style="margin:0 0 10px;font-size:19px;line-height:1.3;">${options.title}</h1>
           <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#334155;">${options.intro}</p>
 
-          <div style="border:1px solid #e3e7ec;border-radius:12px;padding:14px 16px;margin-bottom:20px;">
-            <p style="margin:0 0 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748b;">Numéro de suivi</p>
-            <p style="margin:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:18px;font-weight:700;letter-spacing:.04em;">${options.trackingNumber}</p>
-          </div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e7ec;border-radius:12px;margin-bottom:20px;">
+            <tr>
+              <td style="padding:14px 16px;vertical-align:middle;">
+                <p style="margin:0 0 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748b;">Numéro de suivi</p>
+                <p style="margin:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:18px;font-weight:700;letter-spacing:.04em;">${options.trackingNumber}</p>
+                ${
+                  options.withQr
+                    ? '<p style="margin:8px 0 0;font-size:11px;line-height:1.5;color:#64748b;">Scannez le QR code avec votre téléphone pour ouvrir le suivi.</p>'
+                    : ''
+                }
+              </td>
+              ${
+                options.withQr
+                  ? `<td style="padding:12px 16px 12px 0;width:104px;text-align:right;vertical-align:middle;">
+                       <img src="cid:qr" width="96" height="96" alt="QR code de suivi ${options.trackingNumber}"
+                            style="display:block;border:0;width:96px;height:96px;" />
+                     </td>`
+                  : ''
+              }
+            </tr>
+          </table>
 
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e3e7ec;border-bottom:1px solid #e3e7ec;">
             ${rows}
@@ -143,9 +169,21 @@ export function emailLayout(options: {
       </tr>
       <tr>
         <td style="padding:16px 24px;border-top:1px solid #e3e7ec;background:#fafbfc;">
-          <p style="margin:0;font-size:11px;color:#64748b;">
+          <p style="margin:0 0 6px;font-size:11px;color:#64748b;">
             ${BRAND} — fret international, dédouanement et livraison.<br />
-            Brazzaville &amp; Pointe-Noire, Congo · <a href="tel:${CONTACT_PHONE_E164}" style="color:${GREEN};text-decoration:none;">${CONTACT_PHONE}</a>
+            ${CONTACT_ADDRESS}
+          </p>
+          <p style="margin:0;font-size:11px;color:#64748b;">
+            <a href="tel:${CONTACT_PHONE_E164}" style="color:${GREEN};text-decoration:none;">${CONTACT_PHONE}</a>
+            &nbsp;·&nbsp;
+            <a href="mailto:${CONTACT_EMAIL}" style="color:${GREEN};text-decoration:none;">${CONTACT_EMAIL}</a>
+            &nbsp;·&nbsp;
+            <a href="${SITE}/suivi" style="color:${GREEN};text-decoration:none;">Suivre un colis</a>
+            &nbsp;·&nbsp;
+            <a href="${SITE}/aide" style="color:${GREEN};text-decoration:none;">Aide</a>
+          </p>
+          <p style="margin:6px 0 0;font-size:10px;color:#94a3b8;">
+            Vous recevez ce message parce que votre colis est suivi par ${BRAND}.
           </p>
         </td>
       </tr>
@@ -222,6 +260,7 @@ export function shipmentEmail(
       rows,
       trackingNumber: shipment.trackingNumber,
       receiptUrl,
+      withQr: true,
       footer: options.attachReceipt
         ? `${RECEIPT_ATTACHMENT_NOTE} Une copie reste consultable et imprimable en ligne avec le bouton « Voir le reçu ».`
         : undefined,
@@ -272,6 +311,7 @@ export function statusEmail(
       ],
       trackingNumber: shipment.trackingNumber,
       receiptUrl,
+      withQr: true,
     }),
   };
 }

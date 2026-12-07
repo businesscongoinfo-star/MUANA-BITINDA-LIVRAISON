@@ -11,6 +11,7 @@ import { UsersModule } from './users/users.module.js';
 import { PublicModule } from './public/public.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { SiteModule } from './site/site.module.js';
+import { NewsletterModule } from './newsletter/newsletter.module.js';
 import { StatusController } from './status/status.controller.js';
 import { BootstrapController } from './auth/bootstrap.controller.js';
 
@@ -35,6 +36,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PublicModule,
     NotificationsModule,
     SiteModule,
+    NewsletterModule,
   ],
   controllers: [AppController, StatusController, BootstrapController],
   providers: [AppService],

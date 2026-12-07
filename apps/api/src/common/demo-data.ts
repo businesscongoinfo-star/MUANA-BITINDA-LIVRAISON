@@ -41,24 +41,28 @@ const CUSTOMERS = [
   {
     id: '33333333-3333-4333-8333-333333333331',
     fullName: 'Etablissement Mbuyi SARL',
+    email: 'mbuyi@example.com',
     phone: '+243 810 000 020',
     city: 'Kinshasa',
   },
   {
     id: '33333333-3333-4333-8333-333333333332',
     fullName: 'Sarah Ilunga',
+    email: 'sarah.ilunga@example.com',
     phone: '+243 810 000 021',
     city: 'Lubumbashi',
   },
   {
     id: '33333333-3333-4333-8333-333333333333',
     fullName: 'Joseph Kabeya',
+    email: 'joseph.kabeya@example.com',
     phone: '+243 810 000 022',
     city: 'Kinshasa',
   },
   {
     id: '33333333-3333-4333-8333-333333333334',
     fullName: 'Coopérative Katanga Café',
+    email: 'katanga.cafe@example.com',
     phone: '+243 810 000 023',
     city: 'Lubumbashi',
   },
@@ -76,7 +80,9 @@ export type DemoShipment = {
   quantity: number;
   weightKg: number | null;
   price: number | null;
-  currency: 'USD' | 'CDF' | 'XAF';
+  currency:
+    | 'USD' | 'EUR' | 'GBP' | 'CNY' | 'AED' | 'TRY' | 'NGN' | 'ZAR'
+    | 'XAF' | 'XOF' | 'CDF' | 'AOA' | 'RWF' | 'KES' | 'MAD';
   paymentStatus: 'UNPAID' | 'PARTIALLY_PAID' | 'PAID' | 'REFUNDED';
   createdAt: Date;
   expectedAt: Date | null;

@@ -62,11 +62,33 @@ export const PaymentMethod = {
 
 export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod];
 
+/**
+ * Devises de facturation.
+ *
+ * Les opérations partent de Chine, de Turquie, des Émirats, du Nigeria, du
+ * Cameroun et desservent le monde : se limiter au dollar et aux deux francs
+ * obligeait l'agent à convertir de tête et faussait les recettes. La liste
+ * couvre les monnaies réellement rencontrées au guichet ; elle s'étend ici,
+ * sans migration de données (le code ISO est stocké tel quel).
+ */
 export const Currency = {
   USD: 'USD',
-  CDF: 'CDF',
+  EUR: 'EUR',
+  GBP: 'GBP',
+  CNY: 'CNY',
+  AED: 'AED',
+  TRY: 'TRY',
+  NGN: 'NGN',
+  ZAR: 'ZAR',
   /** Franc CFA (Congo-Brazzaville, Cameroun, Gabon…). */
   XAF: 'XAF',
+  /** Franc CFA (Afrique de l'Ouest : Sénégal, Côte d'Ivoire…). */
+  XOF: 'XOF',
+  CDF: 'CDF',
+  AOA: 'AOA',
+  RWF: 'RWF',
+  KES: 'KES',
+  MAD: 'MAD',
 } as const;
 
 export type Currency = (typeof Currency)[keyof typeof Currency];

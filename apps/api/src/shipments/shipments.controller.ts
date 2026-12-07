@@ -6,6 +6,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { ShipmentsService } from './shipments.service.js';
@@ -15,7 +16,24 @@ import {
   UpdateShipmentDto,
   UpdateShipmentStatusDto,
 } from './shipment.dto.js';
-import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
+import {
+  FirebaseAuthGuard,
+  ManagerGuard,
+  type AuthenticatedRequest,
+  type RequestUser,
+} from '../firebase/auth.guard.js';
+import type { ShipmentActor } from './shipments.service.js';
+
+/** L'acteur vient du jeton vérifié, jamais d'un paramètre de requête. */
+const actorOf = (request: AuthenticatedRequest): ShipmentActor => {
+  const user: RequestUser | undefined = request.user;
+  return {
+    role: user?.role ?? null,
+    memberId: user?.memberId ?? null,
+    agencyId: user?.agencyId ?? null,
+    countries: user?.countries ?? [],
+  };
+};
 
 @Controller('shipments')
 export class ShipmentsController {
@@ -24,22 +42,28 @@ export class ShipmentsController {
   /** Créer une expédition — gestion. */
   @Post()
   @UseGuards(FirebaseAuthGuard, ManagerGuard('shipments.create'))
-  create(@Body() dto: CreateShipmentDto) {
-    return this.shipments.create(dto);
+  create(
+    @Body() dto: CreateShipmentDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.shipments.create(dto, actorOf(request));
   }
 
   /** Liste des expéditions — session requise. */
   @Get()
   @UseGuards(FirebaseAuthGuard)
-  findAll(@Query() query: ListShipmentsQueryDto) {
-    return this.shipments.findAll(query);
+  findAll(
+    @Query() query: ListShipmentsQueryDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.shipments.findAll(query, actorOf(request));
   }
 
   /** Indicateurs du tableau de bord — session requise. */
   @Get('stats')
   @UseGuards(FirebaseAuthGuard)
-  stats() {
-    return this.shipments.stats();
+  stats(@Req() request: AuthenticatedRequest) {
+    return this.shipments.stats(actorOf(request));
   }
 
   /** Livreurs disponibles — session requise. */
@@ -57,8 +81,8 @@ export class ShipmentsController {
 
   @Get(':id')
   @UseGuards(FirebaseAuthGuard)
-  findOne(@Param('id') id: string) {
-    return this.shipments.findOne(id);
+  findOne(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    return this.shipments.findOne(id, actorOf(request));
   }
 
   @Patch(':id')
@@ -70,7 +94,11 @@ export class ShipmentsController {
   /** Faire avancer une expédition — agents et livreurs autorisés. */
   @Patch(':id/status')
   @UseGuards(FirebaseAuthGuard, ManagerGuard('shipments.status'))
-  updateStatus(@Param('id') id: string, @Body() dto: UpdateShipmentStatusDto) {
-    return this.shipments.updateStatus(id, dto);
+  updateStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateShipmentStatusDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.shipments.updateStatus(id, dto, actorOf(request));
   }
 }
