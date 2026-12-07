@@ -70,6 +70,7 @@ export type MemberRecord = {
   permissions?: string[];
   isActive?: boolean;
   countries?: string[];
+  agencyId?: string | null;
   email?: string | null;
   fullName?: string;
   lastConnectionAt?: Date;

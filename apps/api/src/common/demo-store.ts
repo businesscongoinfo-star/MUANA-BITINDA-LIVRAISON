@@ -90,6 +90,8 @@ export type DemoRecord = {
   originAgencyId: string | null;
   destinationAgencyId: string | null;
   courierId: string | null;
+  /** Membre qui a enregistré le colis (périmètre des agents). */
+  createdById?: string | null;
   expectedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;

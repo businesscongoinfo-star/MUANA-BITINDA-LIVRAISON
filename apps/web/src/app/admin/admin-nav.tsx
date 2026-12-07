@@ -11,14 +11,52 @@ import {
   IconWarehouse,
 } from "@/components/icons";
 
+/**
+ * Entrées de navigation, avec le rôle minimal qui y donne accès.
+ *
+ * Masquer un lien n'est pas une protection — l'API applique déjà les
+ * permissions — mais un livreur n'a rien à faire dans « Équipe » ou
+ * « Agences » : ces écrans ne lui renverraient que des refus.
+ */
 const LINKS = [
-  { href: "/admin", label: "Tableau de bord", icon: IconChart, exact: true },
-  { href: "/admin/shipments", label: "Expéditions", icon: IconPackage },
-  { href: "/admin/customers", label: "Clients", icon: IconUsers },
-  { href: "/admin/team", label: "Équipe", icon: IconGrid },
-  { href: "/admin/agencies", label: "Agences", icon: IconWarehouse },
-  { href: "/admin/settings", label: "Réglages", icon: IconShield },
+  {
+    href: "/admin",
+    label: "Tableau de bord",
+    icon: IconChart,
+    exact: true,
+    roles: ["ADMIN", "MANAGER", "AGENT", "COURIER"],
+  },
+  {
+    href: "/admin/shipments",
+    label: "Expéditions",
+    icon: IconPackage,
+    roles: ["ADMIN", "MANAGER", "AGENT", "COURIER"],
+  },
+  {
+    href: "/admin/customers",
+    label: "Clients",
+    icon: IconUsers,
+    roles: ["ADMIN", "MANAGER", "AGENT"],
+  },
+  { href: "/admin/team", label: "Équipe", icon: IconGrid, roles: ["ADMIN", "MANAGER"] },
+  {
+    href: "/admin/agencies",
+    label: "Agences",
+    icon: IconWarehouse,
+    roles: ["ADMIN", "MANAGER"],
+  },
+  {
+    href: "/admin/settings",
+    label: "Réglages",
+    icon: IconShield,
+    roles: ["ADMIN", "MANAGER", "AGENT", "COURIER"],
+  },
 ];
+
+/** Libellé du premier écran pour un livreur : ses livraisons. */
+const ROLE_HOME: Record<string, string> = {
+  COURIER: "Mes livraisons",
+};
 
 /** Libellés lisibles des rôles de la fiche équipe. */
 const ROLE_LABELS: Record<string, string> = {
@@ -44,6 +82,15 @@ export function AdminNav({
   const isActive = (href: string, exact?: boolean) =>
     exact ? pathname === href : pathname.startsWith(href);
 
+  // Sans rôle connu (profil momentanément indisponible), on n'affiche que le
+  // strict minimum plutôt que d'exposer des écrans inaccessibles.
+  const links = LINKS.filter((link) =>
+    role ? link.roles.includes(role) : link.roles.includes("ADMIN"),
+  );
+
+  const labelOf = (link: (typeof LINKS)[number]) =>
+    link.exact ? (ROLE_HOME[role ?? ""] ?? link.label) : link.label;
+
   return (
     <>
       {/* Ordinateur : barre latérale */}
@@ -53,7 +100,7 @@ export function AdminNav({
             Administration
           </p>
           <nav className="mt-2 space-y-1">
-            {LINKS.map((link) => {
+            {links.map((link) => {
               const active = isActive(link.href, link.exact);
               return (
                 <Link
@@ -66,18 +113,20 @@ export function AdminNav({
                   }`}
                 >
                   <link.icon className="size-4 shrink-0" />
-                  {link.label}
+                  {labelOf(link)}
                 </Link>
               );
             })}
           </nav>
 
-          <Link
-            href="/admin/shipments/new"
-            className="mt-4 flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-brand/40 bg-brand/5 px-3 py-2.5 text-sm font-semibold text-brand-dark transition-colors hover:bg-brand/10"
-          >
-            + Nouvelle expédition
-          </Link>
+          {role !== "COURIER" && (
+            <Link
+              href="/admin/shipments/new"
+              className="mt-4 flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-brand/40 bg-brand/5 px-3 py-2.5 text-sm font-semibold text-brand-dark transition-colors hover:bg-brand/10"
+            >
+              + Nouvelle expédition
+            </Link>
+          )}
 
           <div className="mt-4 rounded-lg border border-line bg-surface p-3">
             <div className="flex items-center gap-2 text-[11px] font-medium text-muted">
@@ -142,7 +191,7 @@ export function AdminNav({
       {/* Mobile / tablette : onglets défilants */}
       <div className="-mx-4 overflow-x-auto px-4 lg:hidden">
         <nav className="flex w-max items-center gap-1.5 rounded-xl border border-line bg-surface p-1">
-          {LINKS.map((link) => {
+          {links.map((link) => {
             const active = isActive(link.href, link.exact);
             return (
               <Link
@@ -155,7 +204,7 @@ export function AdminNav({
                 }`}
               >
                 <link.icon className="size-4" />
-                {link.label}
+                {labelOf(link)}
               </Link>
             );
           })}

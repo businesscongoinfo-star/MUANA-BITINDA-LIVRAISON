@@ -18,6 +18,11 @@ export type RequestUser = {
   name?: string;
   role: string | null;
   permissions: string[];
+  /** Fiche `users` du membre (identifiant et agence de rattachement). */
+  memberId?: string | null;
+  agencyId?: string | null;
+  countries?: string[];
+  fullName?: string | null;
 };
 
 /** Requête enrichie de l'utilisateur authentifié. */
@@ -88,6 +93,10 @@ export class FirebaseAuthGuard implements CanActivate {
       name: decoded.name ?? member.fullName,
       role: member.role ?? 'AGENT',
       permissions: member.permissions ?? [],
+      memberId: member.id,
+      agencyId: member.agencyId ?? null,
+      countries: member.countries ?? [],
+      fullName: member.fullName ?? null,
     };
 
     // Rattrapage non bloquant de la date de dernière connexion.
