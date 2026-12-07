@@ -1,0 +1,188 @@
+import Link from "next/link";
+import { AUDIT_LABELS, getAuditLog, type AuditEntry } from "@/lib/api";
+import { readSession } from "@/lib/server-api";
+import {
+  ApiErrorPanel,
+  describeApiProblem,
+  type AdminApiProblem,
+} from "@/components/admin-api-error";
+
+export const instant = false;
+
+const ROLE_LABELS: Record<string, string> = {
+  ADMIN: "Administrateur",
+  MANAGER: "Responsable",
+  AGENT: "Agent",
+  COURIER: "Livreur",
+};
+
+/**
+ * Historique des modifications.
+ *
+ * L'admin (et le responsable) retrouve ici qui a corrigé une expédition, changé
+ * un statut ou modifié une fiche client : la réponse à « ce prix a bougé, qui
+ * l'a changé ? » sans fouiller la base.
+ */
+export default async function AdminHistory({
+  searchParams,
+}: {
+  searchParams: Promise<{ search?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const search = first(params.search) ?? "";
+
+  const session = await readSession();
+
+  let log: { entries: AuditEntry[]; total: number; demo: boolean } | null = null;
+  let problem: AdminApiProblem | null = null;
+
+  try {
+    log = await getAuditLog({ search, limit: 200 }, session);
+  } catch (cause) {
+    problem = await describeApiProblem(cause);
+  }
+
+  return (
+    <>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            Historique
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            Qui a modifié quoi : corrections d’expéditions, changements de
+            statut et fiches clients.
+          </p>
+        </div>
+        <Link
+          href="/admin/shipments"
+          className="rounded-xl border border-line bg-surface px-4 py-2.5 text-center text-sm font-semibold"
+        >
+          Expéditions
+        </Link>
+      </div>
+
+      <form
+        action="/admin/history"
+        className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center"
+      >
+        <input
+          name="search"
+          defaultValue={search}
+          placeholder="Numéro de suivi, membre, champ modifié…"
+          className="h-11 flex-1 rounded-xl border border-line bg-surface px-4 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
+        />
+        <button
+          type="submit"
+          className="h-11 rounded-xl bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark"
+        >
+          Rechercher
+        </button>
+        {search && (
+          <Link
+            href="/admin/history"
+            className="grid h-11 place-items-center rounded-xl border border-line bg-surface px-4 text-sm"
+          >
+            Réinitialiser
+          </Link>
+        )}
+      </form>
+
+      {problem && <ApiErrorPanel problem={problem} />}
+
+      {log && log.demo && (
+        <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          Mode démonstration : les données sont reconstruites à chaque
+          démarrage, l’historique ne conserve donc rien. En production, chaque
+          correction est enregistrée avec son auteur.
+        </div>
+      )}
+
+      {log && !log.demo && log.entries.length === 0 && (
+        <div className="mt-5 rounded-xl border border-dashed border-line bg-surface p-10 text-center text-sm text-muted">
+          {search
+            ? "Aucune modification ne correspond à cette recherche."
+            : "Aucune modification enregistrée pour le moment. Les corrections d’expéditions et de fiches clients apparaîtront ici."}
+        </div>
+      )}
+
+      {log && log.entries.length > 0 && (
+        <>
+          <p className="mt-5 text-xs text-muted">
+            {log.total} entrée{log.total > 1 ? "s" : ""}
+            {log.entries.length < log.total
+              ? ` · ${log.entries.length} plus récentes affichées`
+              : ""}
+          </p>
+
+          <div className="mt-3 overflow-hidden rounded-xl border border-line bg-surface">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line text-xs uppercase tracking-wider text-muted">
+                <tr>
+                  <th className="px-4 py-2.5 font-medium">Quand</th>
+                  <th className="px-3 py-2.5 font-medium">Action</th>
+                  <th className="px-3 py-2.5 font-medium">Cible</th>
+                  <th className="hidden px-3 py-2.5 font-medium sm:table-cell">
+                    Champs
+                  </th>
+                  <th className="px-3 py-2.5 font-medium">Auteur</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {log.entries.map((entry) => (
+                  <tr key={entry.id}>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs text-muted">
+                      {whenLabel(entry.createdAt)}
+                    </td>
+                    <td className="px-3 py-3">
+                      <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand-dark">
+                        {AUDIT_LABELS[entry.action] ?? entry.action}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 font-mono text-xs">
+                      {entry.target ?? "—"}
+                    </td>
+                    <td className="hidden px-3 py-3 text-xs text-muted sm:table-cell">
+                      {entry.fields.length > 0 ? entry.fields.join(", ") : "—"}
+                    </td>
+                    <td className="px-3 py-3 text-xs">
+                      {entry.actorName ?? "—"}
+                      {entry.actorRole && (
+                        <span className="ml-1 text-muted">
+                          ({ROLE_LABELS[entry.actorRole] ?? entry.actorRole})
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Date lisible et relative, tolérante aux valeurs manquantes. */
+function whenLabel(value: string | null): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "date inconnue";
+
+  const minutes = Math.round((Date.now() - date.getTime()) / 60_000);
+  if (minutes < 1) return "à l’instant";
+  if (minutes < 60) return `il y a ${minutes} min`;
+  if (minutes < 24 * 60) return `il y a ${Math.round(minutes / 60)} h`;
+  if (minutes < 7 * 24 * 60) return `il y a ${Math.round(minutes / 1440)} j`;
+  return date.toLocaleDateString("fr-FR", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function first(value: string | string[] | undefined): string | null {
+  if (Array.isArray(value)) return value[0] ?? null;
+  return value ?? null;
+}

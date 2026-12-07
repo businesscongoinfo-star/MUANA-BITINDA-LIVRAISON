@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   IconChart,
+  IconClock,
   IconGrid,
   IconMail,
   IconPackage,
@@ -43,6 +44,12 @@ const LINKS = [
     href: "/admin/newsletter",
     label: "Newsletter",
     icon: IconMail,
+    roles: ["ADMIN", "MANAGER"],
+  },
+  {
+    href: "/admin/history",
+    label: "Historique",
+    icon: IconClock,
     roles: ["ADMIN", "MANAGER"],
   },
   { href: "/admin/team", label: "Équipe", icon: IconGrid, roles: ["ADMIN", "MANAGER"] },

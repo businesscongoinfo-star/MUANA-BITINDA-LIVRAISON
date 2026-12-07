@@ -561,6 +561,44 @@ export async function getTeamOverview(
   return parse<TeamOverview>(response);
 }
 
+/** Ligne d'historique (collection `audit` de l'API). */
+export type AuditEntry = {
+  id: string;
+  action: string;
+  target: string | null;
+  fields: string[];
+  actorId?: string | null;
+  actorName?: string | null;
+  actorRole?: string | null;
+  createdAt: string | null;
+};
+
+/** Libellés lisibles des actions d'historique. */
+export const AUDIT_LABELS: Record<string, string> = {
+  "shipment.update": "Correction d’expédition",
+  "shipment.status": "Changement de statut",
+  "customer.update": "Modification de fiche client",
+  "user.create": "Création de membre",
+  "user.update": "Modification de membre",
+  "site.update": "Mise à jour des informations du site",
+};
+
+/** Historique des modifications (admin et responsables). */
+export async function getAuditLog(
+  params: { search?: string; limit?: number } = {},
+  session: ApiSession = NO_SESSION,
+): Promise<{ entries: AuditEntry[]; total: number; demo: boolean }> {
+  const query = new URLSearchParams();
+  if (params.search) query.set("search", params.search);
+  if (params.limit) query.set("limit", String(params.limit));
+
+  const response = await fetch(`${API_URL}/audit?${query}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<{ entries: AuditEntry[]; total: number; demo: boolean }>(response);
+}
+
 /** Résultat d'un envoi de newsletter (simulation ou réel). */
 export type NewsletterResult = {
   campaignId: string;
