@@ -1,0 +1,373 @@
+import { Test, type TestingModule } from '@nestjs/testing';
+import { UnauthorizedException } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
+import { ValidationPipe } from '@nestjs/common';
+import request from 'supertest';
+import { describe, expect, it, beforeAll, afterAll } from 'vitest';
+import { AppModule } from './../src/app.module.js';
+import { FirebaseAuthService } from './../src/firebase/auth.service.js';
+import { demoUsers } from './../src/common/demo-users.js';
+import { demoDb } from './../src/common/demo-store.js';
+
+/**
+ * Parcours HTTP par rôle — le référentiel d'accès de la plateforme.
+ *
+ * Les tests unitaires vérifient les services, pas les décisions d'accès : quel
+ * garde protège quelle route, quel code de retour, quelles données sont
+ * filtrées. Ce fichier démarre l'application complète, **avec le même
+ * `ValidationPipe` que `main.ts`** et le préfixe `api`, puis la joue avec
+ * chaque rôle de démonstration, comme le ferait le navigateur.
+ *
+ * `FirebaseAuthService.verifyIdToken` est remplacé : vérifier une signature
+ * Firebase exigerait les vraies clés ; la vérification cryptographique a ses
+ * propres tests (`auth.service.spec.ts`).
+ *
+ * Rôles couverts :
+ * - ADMIN   : tout, sur tous les pays ;
+ * - MANAGER : expéditions et équipe de ses pays, pas les réglages publics ;
+ * - AGENT   : les colis de son agence, création et statut, pas de gestion ;
+ * - COURIER : uniquement les colis qui lui sont affectés.
+ */
+type Member = ReturnType<typeof demoUsers>[number];
+
+const app = { current: null as INestApplication | null };
+
+const TOKENS = {
+  ADMIN: 'token-admin',
+  MANAGER: 'token-manager',
+  AGENT: 'token-agent',
+  COURIER: 'token-courier',
+  DISABLED: 'token-disabled',
+} as const;
+
+const EMAIL_TO_TOKEN: Record<string, string> = {
+  'admin@muanabitinda.cd': TOKENS.ADMIN,
+  'manager@muanabitinda.cd': TOKENS.MANAGER,
+  'agent.lubumbashi@muanabitinda.cd': TOKENS.AGENT,
+  'livreur@muanabitinda.cd': TOKENS.COURIER,
+  'agent.douala@muanabitinda.cd': TOKENS.DISABLED,
+};
+
+const auth = (role: keyof typeof TOKENS) => ({ Authorization: `Bearer ${TOKENS[role]}` });
+const http = () => request(app.current!.getHttpServer());
+const listOf = (body: unknown) =>
+  (Array.isArray(body) ? body : ((body as { data?: unknown[] }).data ?? [])) as Record<
+    string,
+    unknown
+  >[];
+
+function memberFor(token: string): Member {
+  const email = Object.entries(EMAIL_TO_TOKEN).find(([, value]) => value === token)?.[0];
+  const member = demoUsers().find((user) => user.email === email);
+  if (!member) throw new Error(`Utilisateur de démonstration introuvable pour ${token}`);
+  return member;
+}
+
+beforeAll(async () => {
+  const moduleFixture: TestingModule = await Test.createTestingModule({
+    imports: [AppModule],
+  })
+    .overrideProvider(FirebaseAuthService)
+    .useValue({
+      verifyIdToken: async (token: string) => {
+        if (!Object.values(TOKENS).includes(token as never)) {
+          throw new UnauthorizedException('Session expirée ou jeton invalide.');
+        }
+        const member = memberFor(token);
+        return { uid: member.id, email: member.email, name: member.fullName };
+      },
+      findMember: async (uid: string) => {
+        const member = demoUsers().find((user) => user.id === uid);
+        return member ? { ...member } : null;
+      },
+      touchLastConnection: async () => undefined,
+    })
+    .compile();
+
+  const instance = moduleFixture.createNestApplication();
+  // Configuration identique à `main.ts` : c'est elle qui valide les entrées.
+  instance.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      transformOptions: { enableImplicitConversion: false },
+    }),
+  );
+  instance.setGlobalPrefix('api', { exclude: ['health'] });
+  await instance.init();
+  app.current = instance;
+});
+
+afterAll(async () => {
+  await app.current?.close();
+});
+
+describe('Routes publiques (sans session)', () => {
+  it('GET /api/status renvoie 503 en mode démonstration, 200 en production', async () => {
+    // 503 signale « base non branchée » à la supervision : ce n'est pas une
+    // erreur applicative, les deux codes sont donc acceptés ici.
+    const res = await http().get('/api/status');
+    expect([200, 503]).toContain(res.status);
+    expect(res.body).toHaveProperty('database');
+    expect(res.body).toHaveProperty('configured');
+  });
+
+  it('les agences, les statistiques et les derniers colis sont publics', async () => {
+    const agencies = await http().get('/api/public/agencies').expect(200);
+    expect(listOf(agencies.body).length).toBeGreaterThan(0);
+    await http().get('/api/public/stats').expect(200);
+    await http().get('/api/public/latest').expect(200);
+  });
+
+  it('le suivi d’un colis fonctionne sans session et ne divulgue pas les contacts', async () => {
+    const latest = await http().get('/api/public/latest').expect(200);
+    const tracking = latest.body.shipment.trackingNumber;
+    const res = await http().get(`/api/shipments/track/${encodeURIComponent(tracking)}`).expect(200);
+    expect(res.body.trackingNumber).toBe(tracking);
+    expect(JSON.stringify(res.body)).not.toContain('+243 810 000 02');
+  });
+
+  it('un numéro inconnu renvoie 404', async () => {
+    await http().get('/api/shipments/track/MB-0000-000000').expect(404);
+  });
+
+  it('les routes de gestion refusent une requête sans jeton (401)', async () => {
+    for (const path of ['/api/shipments', '/api/customers', '/api/users', '/api/audit']) {
+      const res = await http().get(path);
+      expect(res.status, `${path} sans jeton`).toBe(401);
+    }
+  });
+});
+
+describe('Session et comptes', () => {
+  it('GET /api/auth/me décrit le rôle et les permissions', async () => {
+    const res = await http().get('/api/auth/me').set(auth('MANAGER')).expect(200);
+    expect(res.body.role).toBe('MANAGER');
+    expect(Array.isArray(res.body.permissions)).toBe(true);
+  });
+
+  it('un compte désactivé est refusé (403), jamais traité comme un invité', async () => {
+    await http().get('/api/shipments').set(auth('DISABLED')).expect(403);
+  });
+
+  it('un jeton inconnu est rejeté (401)', async () => {
+    await http().get('/api/shipments').set({ Authorization: 'Bearer inconnu' }).expect(401);
+  });
+});
+
+describe('ADMIN — accès complet', () => {
+  it('lit toutes les familles de données', async () => {
+    for (const path of [
+      '/api/shipments',
+      '/api/shipments/stats',
+      '/api/customers',
+      '/api/agencies',
+      '/api/users',
+      '/api/users/overview',
+      '/api/audit',
+      '/api/newsletter/audience',
+      '/api/site',
+      '/api/notifications/status',
+    ]) {
+      const res = await http().get(path).set(auth('ADMIN'));
+      expect(res.status, `${path} (ADMIN)`).toBe(200);
+    }
+  });
+
+  it('crée un client, le retrouve, puis le supprime', async () => {
+    const unique = Date.now().toString().slice(-7);
+    const created = await http()
+      .post('/api/customers')
+      .set(auth('ADMIN'))
+      .send({ fullName: `Client Test ${unique}`, phone: `+243810${unique}` });
+
+    expect([200, 201]).toContain(created.status);
+    const id = created.body.id as string;
+    expect(id).toBeTruthy();
+
+    const fetched = await http().get(`/api/customers/${id}`).set(auth('ADMIN')).expect(200);
+    expect(fetched.body.fullName).toContain('Client Test');
+
+    await http().delete(`/api/customers/${id}`).set(auth('ADMIN')).expect(204);
+  });
+
+  it('rejette une charge invalide (400) au lieu de créer une fiche vide', async () => {
+    const res = await http().post('/api/customers').set(auth('ADMIN')).send({});
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.body)).toMatch(/fullName|phone/);
+  });
+
+  it('rejette un champ inconnu (400) — pas de pollution silencieuse', async () => {
+    const res = await http()
+      .post('/api/customers')
+      .set(auth('ADMIN'))
+      .send({ fullName: 'Test', phone: '+243810000099', role: 'ADMIN' });
+    expect(res.status).toBe(400);
+  });
+
+  it('fait avancer un colis dans l’ordre des statuts autorisés', async () => {
+    const list = await http().get('/api/shipments').set(auth('ADMIN')).expect(200);
+    const pending = listOf(list.body).find((s) => s.status === 'PENDING');
+    expect(pending).toBeDefined();
+
+    const id = pending!.id as string;
+
+    // Sauter une étape est refusé : PENDING ne mène qu'à CONFIRMED ou CANCELLED.
+    const skipped = await http()
+      .patch(`/api/shipments/${id}/status`)
+      .set(auth('ADMIN'))
+      .send({ status: 'DELIVERED' });
+    expect(skipped.status).toBe(400);
+
+    for (const status of ['CONFIRMED', 'PICKED_UP', 'IN_TRANSIT']) {
+      const changed = await http()
+        .patch(`/api/shipments/${id}/status`)
+        .set(auth('ADMIN'))
+        .send({ status });
+      expect([200, 201], `transition vers ${status}`).toContain(changed.status);
+    }
+
+    const detail = await http().get(`/api/shipments/${id}`).set(auth('ADMIN')).expect(200);
+    expect(detail.body.status).toBe('IN_TRANSIT');
+
+    const audit = await http().get('/api/audit?limit=50').set(auth('ADMIN')).expect(200);
+    expect(Array.isArray(audit.body.entries)).toBe(true);
+  });
+});
+
+describe('MANAGER — responsable de pays', () => {
+  it('lit expéditions, clients, équipe et historique', async () => {
+    for (const path of ['/api/shipments', '/api/customers', '/api/users', '/api/audit']) {
+      const res = await http().get(path).set(auth('MANAGER'));
+      expect(res.status, `${path} (MANAGER)`).toBe(200);
+    }
+  });
+
+  it('ne voit que les colis de ses pays (CD, CG, RW)', async () => {
+    const res = await http().get('/api/shipments?pageSize=100').set(auth('MANAGER')).expect(200);
+    const items = listOf(res.body);
+    expect(items.length).toBeGreaterThan(0);
+    for (const shipment of items) {
+      const countries = [shipment.originCountry, shipment.destinationCountry];
+      expect(countries.some((c) => ['CD', 'CG', 'RW'].includes(c as string))).toBe(true);
+    }
+  });
+
+  it('ne modifie pas les réglages publics du site (403)', async () => {
+    await http()
+      .patch('/api/site')
+      .set(auth('MANAGER'))
+      .send({ brandName: 'Test' })
+      .expect(403);
+  });
+
+  it('peut envoyer la newsletter (simulation)', async () => {
+    const res = await http().post('/api/newsletter/send').set(auth('MANAGER')).send({
+      subject: 'Test interne',
+      body: 'Ceci est une simulation de test, aucun message ne part.',
+      send: false,
+    });
+    expect([200, 201]).toContain(res.status);
+  });
+});
+
+describe('AGENT — son agence', () => {
+  it('lit ses colis, les clients et les agences (pour le guichet)', async () => {
+    for (const path of ['/api/shipments', '/api/shipments/stats', '/api/customers', '/api/agencies']) {
+      const res = await http().get(path).set(auth('AGENT'));
+      expect(res.status, `${path} (AGENT)`).toBe(200);
+    }
+  });
+
+  it('ne gère ni l’équipe, ni les agences, ni l’historique, ni les réglages', async () => {
+    await http().get('/api/audit').set(auth('AGENT')).expect(403);
+    // La lecture des réglages est publique (le site en affiche les coordonnées),
+    // mais leur modification est réservée à l'administrateur.
+    await http().get('/api/site').expect(200);
+    await http()
+      .patch('/api/site')
+      .set(auth('AGENT'))
+      .send({ brandName: 'Test agent' })
+      .expect(403);
+    await http()
+      .patch('/api/agencies/11111111-1111-4111-8111-111111111111')
+      .set(auth('AGENT'))
+      .send({ name: 'Agence renommée par un agent' })
+      .expect(403);
+  });
+
+  it('ne peut pas modifier une expédition (pas de permission shipments.update)', async () => {
+    const list = await http().get('/api/shipments').set(auth('AGENT')).expect(200);
+    const shipment = listOf(list.body)[0];
+    await http()
+      .patch(`/api/shipments/${shipment.id as string}`)
+      .set(auth('AGENT'))
+      .send({ description: 'modifié par un agent' })
+      .expect(403);
+  });
+
+  it('ne voit pas les colis d’une autre agence : la fiche détaillée répond 404', async () => {
+    const adminList = await http().get('/api/shipments?pageSize=100').set(auth('ADMIN')).expect(200);
+    const agentList = await http().get('/api/shipments?pageSize=100').set(auth('AGENT')).expect(200);
+    const visible = new Set(listOf(agentList.body).map((s) => s.id));
+
+    const outside = listOf(adminList.body).find((s) => !visible.has(s.id));
+    if (outside) {
+      await http().get(`/api/shipments/${outside.id as string}`).set(auth('AGENT')).expect(404);
+    }
+  });
+});
+
+describe('COURIER — ses livraisons', () => {
+  it('ne voit que les colis qui lui sont affectés', async () => {
+    const member = memberFor(TOKENS.COURIER);
+    const res = await http().get('/api/shipments?pageSize=100').set(auth('COURIER')).expect(200);
+    const items = listOf(res.body);
+    expect(items.length).toBeGreaterThan(0);
+    for (const shipment of items) {
+      const courier = shipment.courier as { id?: string } | null | undefined;
+      expect(courier?.id).toBe(member.id);
+    }
+  });
+
+  it('ouvre la fiche d’un de ses colis, mais pas celle d’un autre', async () => {
+    const mine = await http().get('/api/shipments?pageSize=100').set(auth('COURIER')).expect(200);
+    const own = listOf(mine.body)[0];
+    if (own) {
+      await http().get(`/api/shipments/${own.id as string}`).set(auth('COURIER')).expect(200);
+    }
+
+    const all = await http().get('/api/shipments?pageSize=100').set(auth('ADMIN')).expect(200);
+    const ids = new Set(listOf(mine.body).map((s) => s.id));
+    const other = listOf(all.body).find((s) => !ids.has(s.id));
+    if (other) {
+      await http().get(`/api/shipments/${other.id as string}`).set(auth('COURIER')).expect(404);
+    }
+  });
+
+  it('ne peut ni créer un colis, ni gérer les clients (403)', async () => {
+    await http().post('/api/shipments').set(auth('COURIER')).send({}).expect(403);
+    await http().get('/api/audit').set(auth('COURIER')).expect(403);
+    await http()
+      .post('/api/customers')
+      .set(auth('COURIER'))
+      .send({ fullName: 'Test', phone: '+243810000001' })
+      .expect(403);
+  });
+});
+
+describe('Cohérence des données de démonstration', () => {
+  it('le magasin de démonstration contient des colis affectés à un livreur', () => {
+    const withCourier = demoDb().shipments.filter((s) => s.courierId);
+    expect(withCourier.length).toBeGreaterThan(0);
+    expect(withCourier.some((s) => s.courierId === '55555555-5555-4555-8555-555555555555')).toBe(
+      true,
+    );
+  });
+
+  it('chaque colis a un numéro de suivi unique', () => {
+    const numbers = demoDb().shipments.map((s) => s.trackingNumber);
+    expect(new Set(numbers).size).toBe(numbers.length);
+  });
+});

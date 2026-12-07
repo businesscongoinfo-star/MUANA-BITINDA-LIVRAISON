@@ -19,7 +19,7 @@ export class SiteController {
   }
 
   @Patch()
-  @UseGuards(FirebaseAuthGuard, ManagerGuard('users.manage'))
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('settings.manage'))
   update(@Body() dto: SiteSettingsDto) {
     return this.site.update(dto);
   }

@@ -65,7 +65,14 @@ export default async function SettingsPage() {
       {profile ? (
         <div className="mt-5 space-y-5">
           <SettingsForms profile={profile} />
-          <SiteForm site={site} />
+          {/* Les réglages publics (nom, téléphone, adresse imprimés sur les
+              reçus) sont réservés à l'administrateur : le responsable les voit
+              en lecture, il ne peut pas les modifier. */}
+          {profile.role === "ADMIN" ? (
+            <SiteForm site={site} />
+          ) : (
+            <SiteSettingsReadOnly site={site} />
+          )}
           {settings ? (
             <>
               <IntegrationsCard settings={settings} />
@@ -81,6 +88,7 @@ export default async function SettingsPage() {
         )
       )}
 
+      {profile?.role === "ADMIN" || profile?.role === "MANAGER" ? (
       <p className="mt-6 text-xs text-muted">
         Besoin de gérer l&apos;équipe ou les agences ?{" "}
         <Link
@@ -97,7 +105,52 @@ export default async function SettingsPage() {
           Agences
         </Link>
       </p>
+      ) : null}
     </>
+  );
+}
+
+/**
+ * Réglages publics en lecture seule.
+ *
+ * Un responsable ne peut pas les modifier (permission `settings.manage` côté
+ * API) : plutôt que de lui montrer un formulaire qui échouerait, on affiche les
+ * valeurs telles qu'elles apparaissent sur le site et les reçus.
+ */
+function SiteSettingsReadOnly({
+  site,
+}: {
+  site: Awaited<ReturnType<typeof getSiteSettings>>;
+}) {
+  const rows: [string, string | null | undefined][] = [
+    ["Nom affiché", site?.brandName],
+    ["Accroche", site?.tagline],
+    ["Téléphone", site?.phone],
+    ["WhatsApp", site?.whatsapp],
+    ["E-mail", site?.email],
+    ["Adresse", site?.address],
+    ["Ville", site?.city],
+    ["Pays", site?.country],
+  ];
+
+  return (
+    <section className="rounded-xl border border-line bg-surface p-5">
+      <h2 className="text-sm font-semibold">Coordonnées publiques du site</h2>
+      <p className="mt-1 text-xs text-muted">
+        Ces informations apparaissent sur le site et sur les reçus. Seul un
+        administrateur peut les modifier.
+      </p>
+      <dl className="mt-4 grid gap-2 text-xs sm:grid-cols-2">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex flex-col gap-0.5">
+            <dt className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+              {label}
+            </dt>
+            <dd className={value ? "" : "text-muted"}>{value || "—"}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 

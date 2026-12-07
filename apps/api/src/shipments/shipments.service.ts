@@ -521,6 +521,10 @@ export class ShipmentsService {
     if (isDemoMode()) {
       const demo = demoDb().shipments.find((s) => s.id === id);
       if (!demo) throw new NotFoundException(`Expédition ${id} introuvable`);
+      // Même règle qu'avec Firestore : un colis hors périmètre répond 404, on
+      // ne révèle pas son existence. Sans ce contrôle, la mode
+      // démonstration contournait `scopeShipments` sur la fiche détaillée.
+      assertShipmentInScope({ ...demo, id }, actor);
       return presentShipmentDetail(demo);
     }
 
