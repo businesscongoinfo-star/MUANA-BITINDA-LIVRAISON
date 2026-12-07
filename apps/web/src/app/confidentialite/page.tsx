@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getSiteSettings } from "@/lib/api";
+import { getSiteSettings, postalAddress } from "@/lib/api";
 
 export const instant = false;
 
@@ -28,7 +28,7 @@ export default async function PrivacyPage() {
         <section>
           <h2>Qui traite vos données</h2>
           <p>
-            {site.brandName}, {site.address}, {site.city}, {site.country}. Le
+            {site.brandName}, {postalAddress(site)}. Le
             responsable du traitement est joignable à{" "}
             <a className="text-brand hover:underline" href={`mailto:${site.supportEmail}`}>
               {site.supportEmail}

@@ -1083,3 +1083,28 @@ export function formatMoney(
     maximumFractionDigits: 2,
   }).format(amount);
 }
+
+/**
+ * Adresse postale en une ligne, sans répétition.
+ *
+ * Les champs saisis depuis Réglages sont libres : « Agence centrale,
+ * Brazzaville » alors que la ville est déjà Brazzaville donnait
+ * « Agence centrale, Brazzaville, Brazzaville, Congo ».
+ */
+export function postalAddress(site: Pick<SiteSettings, "address" | "city" | "country">): string {
+  const parts = [site.address, site.city, site.country]
+    .map((part) => (part ?? "").trim())
+    .filter(Boolean)
+    .filter(
+      (part, index, all) =>
+        all.findIndex((other) => other.toLowerCase() === part.toLowerCase()) === index,
+    );
+
+  // Ville ou pays déjà présents dans la ligne d'adresse : on ne les répète pas.
+  return parts.reduce<string[]>((kept, part) => {
+    const alreadyThere = kept.some((entry) =>
+      entry.toLowerCase().split(/[,\s]+/).includes(part.toLowerCase()),
+    );
+    return alreadyThere ? kept : [...kept, part];
+  }, []).join(", ");
+}

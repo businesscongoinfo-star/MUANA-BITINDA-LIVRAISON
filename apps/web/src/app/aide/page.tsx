@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getSiteSettings } from "@/lib/api";
+import { getSiteSettings, postalAddress } from "@/lib/api";
 
 export const instant = false;
 
@@ -146,7 +146,7 @@ export default async function HelpPage() {
               Adresse
             </dt>
             <dd className="mt-0.5">
-              {site.address}, {site.city}, {site.country}
+              {postalAddress(site)}
             </dd>
           </div>
           <div>
