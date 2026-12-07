@@ -46,7 +46,33 @@ describe('buildReceiptPdf', () => {
   it('porte le numéro de suivi et les deux parties', () => {
     expect(text).toContain('MB-2026-000042');
     expect(text).toContain('Sarah Ilunga');
-    expect(text).toContain('Etablissement Mbuyi SARL');
+    // Accents conservés en Latin-1 (WinAnsi), pas translittérés.
+    expect(text).toContain('Établissement Mbuyi SARL');
+  });
+
+  it('imprime les accents (WinAnsi) au lieu de les perdre', () => {
+    const french = buildReceiptPdf({
+      ...data,
+      originCity: 'Brazzaville',
+      description: 'Colis fragiles — dédouanement',
+    }).toString('latin1');
+
+    expect(french).toContain('REÇU DE DÉPÔT');
+    expect(french).toContain('EXPÉDITEUR');
+    expect(french).toContain('dédouanement');
+  });
+
+  it('dessine le QR code de suivi et le lien en clair', () => {
+    const withQr = buildReceiptPdf({
+      ...data,
+      siteUrl: 'https://muanabitinda.site',
+    }).toString('latin1');
+
+    // Une centaine de modules noirs au moins : le QR n'est pas un carré vide.
+    expect([...withQr.matchAll(/ re f/g)].length).toBeGreaterThan(100);
+    expect(withQr).toContain(
+      'https://muanabitinda.site/suivi?numero=MB-2026-000042',
+    );
   });
 
   it('échappe les parenthèses d’une description libre', () => {
