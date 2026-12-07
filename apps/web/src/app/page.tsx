@@ -109,44 +109,54 @@ function LatestPreview({ shipment }: { shipment: PublicTracking }) {
       )}
 
       <ol className="mt-5 space-y-0">
-        {steps.map((step, index, all) => (
-          <li key={step.label} className="flex gap-3">
-            <div className="flex flex-col items-center">
-              <span
-                className={`mt-1 grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-semibold ${
-                  step.current
-                    ? "bg-brand text-white ring-4 ring-brand/15"
-                    : step.done
-                      ? "bg-brand text-white"
-                      : "border border-dashed border-line bg-surface text-muted"
-                }`}
-              >
-                {step.done ? <IconCheck className="size-3.5" /> : index + 1}
-              </span>
-              {index < all.length - 1 && (
+        {steps.map((step, index, all) => {
+          // L'historique contient une entrée par changement de statut, pas une
+          // par étape du parcours : on associe la date à l'étape correspondante
+          // plutôt qu'à la position, sinon un colis déjà avancé affiche la
+          // première date sur la première étape et aucune sur les suivantes.
+          const event = [...(shipment.events ?? [])]
+            .reverse()
+            .find((entry) => entry.status === STATUS_FLOW[index]);
+
+          return (
+            <li key={step.label} className="flex gap-3">
+              <div className="flex flex-col items-center">
                 <span
-                  className={`my-1 h-9 w-px ${
-                    step.done ? "bg-brand/40" : "bg-line"
+                  className={`mt-1 grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-semibold ${
+                    step.current
+                      ? "bg-brand text-white ring-4 ring-brand/15"
+                      : step.done
+                        ? "bg-brand text-white"
+                        : "border border-dashed border-line bg-surface text-muted"
                   }`}
-                />
-              )}
-            </div>
-            <div className="pb-2">
-              <p
-                className={`text-sm ${step.done ? "font-medium" : "text-muted"}`}
-              >
-                {step.label}
-              </p>
-              {shipment.events[index] && (
-                <p className="text-[11px] text-muted">
-                  {shipment.events[index].location ?? ""}
-                  {shipment.events[index].location ? " · " : ""}
-                  {dateLabel(shipment.events[index].createdAt)}
+                >
+                  {index + 1}
+                </span>
+                {index < all.length - 1 && (
+                  <span
+                    className={`my-1 h-9 w-px ${
+                      step.done ? "bg-brand/40" : "bg-line"
+                    }`}
+                  />
+                )}
+              </div>
+              <div className="pb-2">
+                <p
+                  className={`text-sm ${step.done ? "font-medium" : "text-muted"}`}
+                >
+                  {step.label}
                 </p>
-              )}
-            </div>
-          </li>
-        ))}
+                {event && (
+                  <p className="text-[11px] text-muted">
+                    {event.location ?? ""}
+                    {event.location ? " · " : ""}
+                    {dateLabel(event.createdAt)}
+                  </p>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ol>
 
       <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-4">
