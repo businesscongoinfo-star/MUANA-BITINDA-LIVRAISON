@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { FirebaseAuthService, type MemberRecord } from './auth.service.js';
+import { effectivePermissions } from '../common/permissions.js';
 import { FirestoreService } from './firestore.service.js';
 import { COLLECTIONS } from './firestore.helpers.js';
 
@@ -61,6 +62,12 @@ export class FirebaseAuthGuard implements CanActivate {
 
     const decoded = await this.auth.verifyIdToken(token);
     let member: MemberRecord | null = null;
+
+    // Un jeton signé mais dont l'utilisateur n'est pas résolu (compte supprimé
+    // côté Firebase, `sub` incohérent) n'est pas une session : 401, jamais 500.
+    if (!decoded.uid) {
+      throw new UnauthorizedException('Session expirée ou jeton invalide.');
+    }
 
     member = await this.auth.findMember(decoded.uid);
     if (!member && this.firestore.ready) {
@@ -187,9 +194,14 @@ export const ManagerGuard = (permission?: string): Type<CanActivate> => {
 
       if (!user) throw new UnauthorizedException('Authentification requise.');
 
+      // Avec une permission explicite, la permission fait foi : c'est elle qui
+      // distingue un responsable d'un administrateur (les agences restent par
+      // exemple réservées à l'administrateur, voir `common/permissions.ts`).
+      // Sans permission, un rôle de gestion suffit.
       const allowed =
-        (user.role !== null && MANAGING_ROLES.has(user.role)) ||
-        (permission !== undefined && user.permissions.includes(permission));
+        permission !== undefined
+          ? effectivePermissions(user.role as never, user.permissions).includes(permission)
+          : user.role !== null && MANAGING_ROLES.has(user.role);
 
       if (!allowed) {
         throw new ForbiddenException(

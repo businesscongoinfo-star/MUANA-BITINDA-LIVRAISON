@@ -12,12 +12,17 @@ export const ALL_PERMISSIONS = [
   'customers.manage',
   'agencies.manage',
   'users.manage',
+  'settings.manage',
 ] as const;
 
 export type Permission = (typeof ALL_PERMISSIONS)[number];
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   ADMIN: [...ALL_PERMISSIONS],
+  // Le responsable pilote les colis, les clients et son équipe. La création ou
+  // la modification d'une agence, comme les réglages publics du site (nom,
+  // téléphone, adresse imprimés sur les reçus), restent des décisions
+  // d'administrateur.
   MANAGER: [
     'shipments.create',
     'shipments.status',
@@ -30,6 +35,9 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
 };
 
 /** Permissions effectives = rôle + permissions supplémentaires accordées. */
-export function effectivePermissions(role: Role, extras: string[] = []): string[] {
-  return [...new Set([...(ROLE_PERMISSIONS[role] ?? []), ...extras])];
+export function effectivePermissions(
+  role: Role | undefined | null,
+  extras: string[] = [],
+): string[] {
+  return [...new Set([...(role ? (ROLE_PERMISSIONS[role] ?? []) : []), ...extras])];
 }

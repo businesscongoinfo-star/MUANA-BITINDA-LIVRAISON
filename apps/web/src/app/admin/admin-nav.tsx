@@ -67,6 +67,38 @@ const LINKS = [
   },
 ];
 
+/**
+ * Écrans auxquels le rôle n'a pas droit.
+ *
+ * La navigation masque déjà les liens, mais l'URL reste devinable et le
+ * « retour arrière » du navigateur peut la rouvrir. Ces listes servent à
+ * expliquer le refus (`AccessNotice`) au lieu d'afficher un écran vide criblé
+ * d'erreurs 403.
+ */
+const DENIED: Record<string, { pattern: RegExp; screen: string }[]> = {
+  ADMIN: [],
+  MANAGER: [{ pattern: /^\/admin\/settings/, screen: "Réglages" }],
+  AGENT: [
+    { pattern: /^\/admin\/agencies/, screen: "Agences" },
+    { pattern: /^\/admin\/team/, screen: "Équipe" },
+    { pattern: /^\/admin\/newsletter/, screen: "Newsletter" },
+    { pattern: /^\/admin\/history/, screen: "Historique" },
+  ],
+  COURIER: [
+    { pattern: /^\/admin\/agencies/, screen: "Agences" },
+    { pattern: /^\/admin\/team/, screen: "Équipe" },
+    { pattern: /^\/admin\/newsletter/, screen: "Newsletter" },
+    { pattern: /^\/admin\/history/, screen: "Historique" },
+    { pattern: /^\/admin\/customers/, screen: "Clients" },
+  ],
+};
+
+/** Écran demandé mais interdit au rôle courant, s'il y en a un. */
+export function deniedScreen(pathname: string, role?: string | null) {
+  if (!role) return null;
+  return DENIED[role]?.find((entry) => entry.pattern.test(pathname))?.screen ?? null;
+}
+
 /** Libellé du premier écran pour un livreur : ses livraisons. */
 const ROLE_HOME: Record<string, string> = {
   COURIER: "Mes livraisons",

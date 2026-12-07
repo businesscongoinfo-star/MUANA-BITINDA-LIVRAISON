@@ -19,7 +19,7 @@ export async function getSessionToken(): Promise<string | null> {
 /** Décodage *non vérifié* de la charge utile, pour l'affichage uniquement. */
 export function decodeSessionUser(
   token: string | null,
-): { uid: string; email?: string; name?: string } | null {
+): { uid: string; email?: string; name?: string; role?: string } | null {
   if (!token) return null;
 
   try {
@@ -30,12 +30,19 @@ export function decodeSessionUser(
       user_id?: string;
       email?: string;
       name?: string;
+      /** Revendication personnalisée `role` (facultative côté Firebase). */
+      role?: string;
     };
 
     const uid = claims.sub ?? claims.user_id;
     if (!uid) return null;
 
-    return { uid, email: claims.email, name: claims.name };
+    return {
+      uid,
+      email: claims.email,
+      name: claims.name,
+      role: typeof claims.role === "string" ? claims.role : undefined,
+    };
   } catch {
     return null;
   }

@@ -46,6 +46,16 @@ export type NotificationTarget = ClientContact & {
   attachReceipt?: boolean;
 };
 
+/**
+ * Société destinataire du reçu joint (`shipmentEmail`).
+ *
+ * Les coordonnées imprimées dans le message viennent des Réglages du site
+ * (`CONTACT_*`), pas de ces champs : ils ne servent qu'à décider de l'envoi.
+ * Le type les rend donc facultatifs — les tests et les appels historiques
+ * peuvent transmettre l'objet complet du réglage sans erreur.
+ */
+export type ReceiptOwner = Partial<ClientContact> & { attachReceipt?: boolean };
+
 const SITE =
   process.env.PUBLIC_SITE_URL ?? 'https://muana-bitinda-livraison-web.vercel.app';
 const BRAND = 'Muana Bitinda Logistique';
@@ -199,8 +209,11 @@ export const RECEIPT_ATTACHMENT_NOTE =
 export function shipmentEmail(
   shipment: ShipmentForMessage,
   recipient: ClientContact,
-  options: { attachReceipt?: boolean } = {},
+  owner: ReceiptOwner = {},
 ) {
+  const options = {
+    attachReceipt: owner.attachReceipt === true,
+  };
   const receiptUrl = `${SITE}/client/recu/${shipment.id}?tel=${encodeURIComponent(
     recipient.phone,
   )}`;

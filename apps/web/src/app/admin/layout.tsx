@@ -8,6 +8,7 @@ import { decodeSessionUser } from "@/lib/firebase-session";
 import { readSession } from "@/lib/server-api";
 import { getProfile } from "@/lib/api";
 import { AdminNav } from "./admin-nav";
+import { AccessGate } from "./access-notice";
 
 export const instant = false;
 
@@ -29,7 +30,11 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   // chaque écran affiche déjà son propre diagnostic.
   const profile = await getProfile(session).catch(() => null);
   const displayName = profile?.fullName ?? user.name ?? null;
-  const role = profile?.role ?? null;
+  // Le rôle vient de l'API (source de vérité). À défaut — API momentanément
+  // injoignable — on retombe sur la revendication du jeton, puis sur
+  // « inconnu » : la porte d'accès explique alors le problème au lieu de
+  // laisser deviner.
+  const role = profile?.role ?? user.role ?? null;
 
   return (
     <>
@@ -43,7 +48,9 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
           role={role}
           avatarUrl={profile?.avatarUrl ?? null}
         />
-        <main className="min-w-0 flex-1">{children}</main>
+        <main className="min-w-0 flex-1">
+          <AccessGate role={role}>{children}</AccessGate>
+        </main>
       </div>
 
       <SiteFooter />
