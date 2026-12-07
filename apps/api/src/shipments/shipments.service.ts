@@ -191,6 +191,18 @@ export function scopeShipments<T extends ScopeFields>(
   if (actor.role === 'ADMIN') return shipments;
 
   if (actor.role === 'MANAGER') {
+    // Un responsable rattaché à une agence (créé avec elle depuis « Agences »)
+    // pilote son dépôt, pas ceux des autres : sans cette borne, il verrait
+    // l'activité de tout le pays.
+    if (actor.agencyId) {
+      return shipments.filter(
+        (shipment) =>
+          shipment.originAgencyId === actor.agencyId ||
+          shipment.destinationAgencyId === actor.agencyId ||
+          (actor.memberId ? shipment.createdById === actor.memberId : false),
+      );
+    }
+
     const countries = actor.countries ?? [];
     if (countries.length === 0) return shipments;
     const allowed = new Set(countries.map((code) => code.toUpperCase()));

@@ -272,6 +272,71 @@ describe('MANAGER — responsable de pays', () => {
   });
 });
 
+describe('ADMIN — créer une agence avec son pays et son responsable', () => {
+  it('enregistre le pays demandé et rattache le responsable à l’agence', async () => {
+    const unique = Date.now().toString().slice(-7);
+    const res = await http()
+      .post('/api/agencies')
+      .set(auth('ADMIN'))
+      .send({
+        code: `T${unique.slice(-4)}`,
+        name: `Agence Test ${unique}`,
+        city: 'Goma',
+        country: 'cd',
+        phone: '+243 900 000 000',
+        address: 'Avenue du Lac, Goma',
+        admin: {
+          fullName: `Responsable Test ${unique}`,
+          email: `responsable.${unique}@muanabitinda.test`,
+          phone: '+243 900 000 001',
+          password: 'motdepasse123',
+        },
+      });
+
+    expect([200, 201]).toContain(res.status);
+    // Le pays est normalisé en majuscules : « cd » devient « CD ».
+    expect(res.body.country).toBe('CD');
+    expect(res.body.admin).toBeTruthy();
+    expect(res.body.admin.email).toBe(`responsable.${unique}@muanabitinda.test`);
+
+    // La fiche équipe existe, rattachée à la nouvelle agence.
+    const team = await http().get('/api/users?pageSize=100').set(auth('ADMIN')).expect(200);
+    const member = listOf(team.body).find(
+      (user) => user.email === `responsable.${unique}@muanabitinda.test`,
+    );
+    expect(member).toBeTruthy();
+    expect(member!.agencyId).toBe(res.body.id);
+    expect(member!.role).toBe('MANAGER');
+    expect(member!.countries).toEqual(['CD']);
+  });
+
+  it('refuse une agence sans pays (400)', async () => {
+    const unique = Date.now().toString().slice(-7);
+    const res = await http().post('/api/agencies').set(auth('ADMIN')).send({
+      code: `X${unique.slice(-4)}`,
+      name: `Agence sans pays ${unique}`,
+      city: 'Goma',
+      country: 'Congo',
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('refuse un responsable sans e-mail valide (400)', async () => {
+    const unique = Date.now().toString().slice(-7);
+    const res = await http()
+      .post('/api/agencies')
+      .set(auth('ADMIN'))
+      .send({
+        code: `Y${unique.slice(-4)}`,
+        name: `Agence test ${unique}`,
+        city: 'Goma',
+        country: 'CD',
+        admin: { fullName: 'Sans email', email: 'pas-un-email' },
+      });
+    expect(res.status).toBe(400);
+  });
+});
+
 describe('AGENT — son agence', () => {
   it('lit ses colis, les clients et les agences (pour le guichet)', async () => {
     for (const path of ['/api/shipments', '/api/shipments/stats', '/api/customers', '/api/agencies']) {

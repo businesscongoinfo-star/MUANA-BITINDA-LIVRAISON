@@ -35,7 +35,7 @@ describe('Firestore — parcours complet', () => {
     const service = asFirestoreService(fake);
     shipments = new ShipmentsService(service, notificationsFor(service));
     customers = new CustomersService(service);
-    agencies = new AgenciesService(service);
+    agencies = new AgenciesService(service, users);
     users = new UsersService(service, accountsStub());
 
     await seedFirestore(service.client);
