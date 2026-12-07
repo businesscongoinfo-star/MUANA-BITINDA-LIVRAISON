@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { getCountry } from "@mb/shared";
+import { CountrySelect } from "@/components/country-select";
 import { submitAgency, type FormState } from "./actions";
 
 const initial: FormState = { error: null, ok: null };
@@ -9,6 +11,7 @@ const inputClass =
 
 export function AgencyForm() {
   const [state, action, pending] = useActionState(submitAgency, initial);
+  const [country, setCountry] = useState("CG");
 
   return (
     <form
@@ -16,14 +19,18 @@ export function AgencyForm() {
       className="rounded-xl border border-line bg-surface p-5"
     >
       <h2 className="text-sm font-semibold">Ajouter une agence</h2>
+      <p className="mt-1 text-xs text-muted">
+        Le pays situe le dépôt ; le responsable, lui, gère l&apos;agence, son
+        équipe et les colis qui y passent.
+      </p>
 
       {state.error && (
-        <p className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">
+        <p className="mt-3 whitespace-pre-line rounded-lg bg-rose-50 p-2 text-xs text-rose-800">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="mt-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">
+        <p className="mt-3 whitespace-pre-line rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">
           {state.ok}
         </p>
       )}
@@ -48,6 +55,23 @@ export function AgencyForm() {
             className={inputClass}
           />
         </label>
+        <div className="text-xs font-medium text-muted sm:col-span-2">
+          <span>Pays *</span>
+          <CountrySelect
+            name="country"
+            value={country}
+            onChange={setCountry}
+            label="Pays de l'agence"
+            placeholder="Choisir le pays"
+            required
+          />
+          <p className="mt-1 text-[11px] font-normal text-muted">
+            {country
+              ? `Agence au ${getCountry(country)?.name ?? country}. Le responsable ` +
+                `sera rattaché à ce pays.`
+              : "Sans pays, l'agence ne peut pas être située sur le réseau."}
+          </p>
+        </div>
         <label className="text-xs font-medium text-muted sm:col-span-2">
           Nom *
           <input
@@ -58,13 +82,58 @@ export function AgencyForm() {
           />
         </label>
         <label className="text-xs font-medium text-muted">
-          Téléphone
+          Téléphone de l&apos;agence
           <input name="phone" className={inputClass} />
         </label>
         <label className="text-xs font-medium text-muted">
           Adresse
           <input name="address" className={inputClass} />
         </label>
+      </div>
+
+      <div className="mt-5 rounded-lg border border-line/80 bg-black/[0.015] p-3">
+        <h3 className="text-xs font-semibold">Responsable de l&apos;agence</h3>
+        <p className="mt-1 text-[11px] text-muted">
+          Il reçoit un accès de connexion avec le rôle Responsable, rattaché à
+          cette agence : il en gère les colis, les clients et son équipe.
+        </p>
+
+        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          <label className="text-xs font-medium text-muted">
+            Nom complet *
+            <input
+              name="adminName"
+              required
+              placeholder="Nom du responsable"
+              className={inputClass}
+            />
+          </label>
+          <label className="text-xs font-medium text-muted">
+            E-mail *
+            <input
+              name="adminEmail"
+              type="email"
+              required
+              placeholder="responsable@exemple.com"
+              className={inputClass}
+            />
+          </label>
+          <label className="text-xs font-medium text-muted">
+            Téléphone
+            <input name="adminPhone" className={inputClass} />
+          </label>
+          <label className="text-xs font-medium text-muted">
+            Mot de passe initial
+            <input
+              name="adminPassword"
+              type="text"
+              minLength={8}
+              maxLength={72}
+              placeholder="Laisser vide : généré"
+              className={inputClass}
+            />
+          </label>
+        </div>
       </div>
 
       <button

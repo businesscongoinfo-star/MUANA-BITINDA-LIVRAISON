@@ -82,6 +82,17 @@ describe('scopeShipments', () => {
     ).toEqual(['s1']);
   });
 
+  it('borne le responsable rattaché à une agence à son dépôt', () => {
+    // Un responsable créé avec son agence (écran « Agences ») ne doit voir que
+    // l'activité de ce dépôt, pas celle de tout le pays.
+    expect(
+      scopeShipments(
+        ALL,
+        actor({ role: 'MANAGER', agencyId: 'agence-brazza', countries: ['CG'] }),
+      ).map((s) => s.id),
+    ).toEqual(['s1']);
+  });
+
   it('ne restreint pas le responsable sans pays assigné', () => {
     expect(scopeShipments(ALL, actor({ role: 'MANAGER' }))).toHaveLength(3);
   });

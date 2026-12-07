@@ -14,8 +14,10 @@ import {
   readOne,
 } from '../firebase/firestore.utils.js';
 import { paginated, parsePagination } from '../common/utils.js';
+import { UsersService } from '../users/users.service.js';
 import { isDemoMode } from '../common/demo-data.js';
 import { demoDb, newId as demoNewId, type DemoAgency } from '../common/demo-store.js';
+import { Role } from '../common/enums.js';
 import { CreateAgencyDto, ListAgenciesQueryDto, UpdateAgencyDto } from './agency.dto.js';
 
 type AgencyDoc = {
@@ -40,7 +42,10 @@ type ShipmentLite = {
 export class AgenciesService {
   private readonly logger = new Logger('AgenciesService');
 
-  constructor(private readonly firestore: FirestoreService) {}
+  constructor(
+    private readonly firestore: FirestoreService,
+    private readonly users: UsersService,
+  ) {}
 
   /**
    * Lecture des agences avec diagnostic explicite.
@@ -84,7 +89,8 @@ export class AgenciesService {
         updatedAt: now,
       };
       db.agencies.push(agency);
-      return agency;
+      const admin = await this.createAgencyAdmin(agency.id, agency, dto);
+      return { ...agency, ...(admin ? { admin } : {}) };
     }
 
     const code = dto.code.toUpperCase();
@@ -113,7 +119,61 @@ export class AgenciesService {
       .doc(id)
       .set({ ...toPlain(record), id });
 
-    return { id, ...record };
+    const admin = await this.createAgencyAdmin(id, record, dto);
+
+    return { id, ...record, ...(admin ? { admin } : {}) };
+  }
+
+  /**
+   * Crée le responsable de l'agence et le rattache au dépôt.
+   *
+   * Un échec ici ne doit pas annuler l'agence (elle existe déjà dans
+   * Firestore) : on renvoie l'erreur dans la réponse pour que l'écran puisse
+   * l'afficher, et l'administrateur peut réessayer depuis Équipe.
+   */
+  private async createAgencyAdmin(
+    agencyId: string,
+    agency: Pick<AgencyDoc, 'code' | 'name' | 'country'>,
+    dto: CreateAgencyDto,
+  ) {
+    if (!dto.admin) return undefined;
+
+    const admin = dto.admin;
+    try {
+      const created = await this.users.create({
+        email: admin.email,
+        fullName: admin.fullName,
+        phone: admin.phone,
+        password: admin.password,
+        role: Role.MANAGER,
+        agencyId,
+        countries: [agency.country],
+        // Le responsable gère son dépôt : agences, équipe, colis et clients.
+        permissions: ['agencies.manage', 'users.manage'],
+      });
+
+      // `create()` ajoute le mot de passe initial hors du type de la fiche.
+      const extra = created as { initialPassword?: string; accountCreated?: boolean };
+      return {
+        id: created.id,
+        email: created.email,
+        fullName: created.fullName,
+        ...(extra.initialPassword ? { initialPassword: extra.initialPassword } : {}),
+        accountCreated: Boolean(extra.accountCreated),
+      };
+    } catch (error) {
+      this.logger.warn(
+        `Responsable non créé pour l'agence ${agency.code} : ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return {
+        error:
+          error instanceof Error
+            ? error.message
+            : `Le responsable de ${agency.name} n'a pas pu être créé.`,
+      };
+    }
   }
 
   async findAll(query: ListAgenciesQueryDto) {

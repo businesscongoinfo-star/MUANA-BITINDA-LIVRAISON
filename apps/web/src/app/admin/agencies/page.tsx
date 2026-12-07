@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { listAgencies, listShipments } from "@/lib/api";
+import { countryName } from "@mb/shared";
+import { listAgencies, listShipments, listTeam } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import {
   ApiErrorPanel,
   describeApiProblem,
   type AdminApiProblem,
 } from "@/components/admin-api-error";
+import { flag } from "@/lib/flag";
 import { AgencyForm } from "./agency-form";
 
 export const instant = false;
@@ -15,12 +17,14 @@ export default async function AdminAgencies() {
 
   let agencies: Awaited<ReturnType<typeof listAgencies>> | null = null;
   let shipments: Awaited<ReturnType<typeof listShipments>> | null = null;
+  let team: Awaited<ReturnType<typeof listTeam>> | null = null;
   let problem: AdminApiProblem | null = null;
 
   try {
-    [agencies, shipments] = await Promise.all([
+    [agencies, shipments, team] = await Promise.all([
       listAgencies({ pageSize: 100 }, session),
       listShipments({ pageSize: 100 }, session).catch(() => null),
+      listTeam({}, session).catch(() => null),
     ]);
   } catch (cause) {
     problem = await describeApiProblem(cause);
@@ -43,6 +47,16 @@ export default async function AdminAgencies() {
   }
 
   const items = shipments?.data ?? [];
+  const members = team?.data ?? [];
+
+  /** Responsables (rôle MANAGER, actifs) rattachés à une agence. */
+  const managerOf = (agencyId: string) =>
+    members.filter(
+      (member) =>
+        member.agencyId === agencyId &&
+        member.isActive &&
+        (member.role === "MANAGER" || member.role === "ADMIN"),
+    );
 
   return (
     <>
@@ -95,9 +109,39 @@ export default async function AdminAgencies() {
                     <div>
                       <p className="text-sm font-semibold">{agency.name}</p>
                       <p className="text-xs text-muted">
+                        <span aria-hidden>{flag(agency.country)} </span>
                         {agency.city}
+                        {agency.country
+                          ? ` · ${countryName(agency.country)}`
+                          : ""}
                         {agency.address ? ` · ${agency.address}` : ""}
                       </p>
+                      {(() => {
+                        const managers = managerOf(agency.id);
+                        if (managers.length === 0) {
+                          return (
+                            <p className="mt-1 text-[11px] text-amber-700">
+                              Aucun responsable : personne ne gère encore cette
+                              agence.
+                            </p>
+                          );
+                        }
+                        return (
+                          <p className="mt-1 text-[11px] text-muted">
+                            Responsable :{" "}
+                            <Link
+                              href={`/admin/team/${managers[0].id}`}
+                              className="font-medium text-brand hover:underline"
+                            >
+                              {managers[0].fullName}
+                            </Link>{" "}
+                            · {managers[0].email}
+                            {managers.length > 1
+                              ? ` (+${managers.length - 1})`
+                              : ""}
+                          </p>
+                        );
+                      })()}
                     </div>
                   </div>
                   <span

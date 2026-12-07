@@ -501,15 +501,32 @@ export async function listAgencies(
   return parse<Paginated<Agency>>(response);
 }
 
+export type AgencyAdminInput = {
+  fullName: string;
+  email: string;
+  phone?: string;
+  password?: string;
+};
+
+/** Crée l'agence et, s'il est fourni, son responsable (créé avec elle). */
+export type AgencyAdminResult = {
+  id?: string;
+  fullName?: string;
+  email?: string;
+  initialPassword?: string;
+  accountCreated?: boolean;
+  error?: string;
+};
+
 export async function createAgency(
-  input: Record<string, unknown>,
+  input: Record<string, unknown> & { admin?: AgencyAdminInput },
   session: ApiSession = NO_SESSION,
-) {
+): Promise<Agency & { admin?: AgencyAdminResult }> {
   const response = await fetch(`${API_URL}/agencies`, {
     method: "POST",
     ...json(input, session),
   });
-  return parse<Agency>(response);
+  return parse<Agency & { admin?: AgencyAdminResult }>(response);
 }
 
 // ---------------------------------------------------------------------------
