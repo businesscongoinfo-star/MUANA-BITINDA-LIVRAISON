@@ -16,10 +16,14 @@ import { useEffect } from "react";
  */
 export default function GlobalError({
   error,
+  retry,
   reset,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  /** Relance la récupération des données (recommandé par Next.js). */
+  retry?: () => void;
+  /** Re-rend sans recharger les données. */
+  reset?: () => void;
 }) {
   useEffect(() => {
     console.error(error);
@@ -48,7 +52,7 @@ export default function GlobalError({
       <div className="mt-6 flex flex-wrap gap-3">
         <button
           type="button"
-          onClick={reset}
+          onClick={() => (retry ?? reset)?.()}
           className="rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
         >
           Réessayer
