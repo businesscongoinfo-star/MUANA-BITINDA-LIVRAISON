@@ -350,7 +350,7 @@ export class MailerService {
     error?: string;
     id?: string;
   }> {
-    const provider = process.env.SMTP_HOST
+    const provider = this.smtpConfigured
       ? 'smtp'
       : process.env.RESEND_API_KEY
         ? 'resend'
@@ -369,12 +369,37 @@ export class MailerService {
       };
     }
 
-    const outcome = await this.sendDetailed({
-      to,
-      subject: 'Test d’envoi — Muana Bitinda Logistique',
-      text: 'Ce message confirme que les e-mails de suivi et de reçu peuvent partir.',
-      html: '<p>Ce message confirme que les e-mails de suivi et de reçu peuvent partir.</p>',
-    });
+    // Une adresse mal saisie (espace, virgule, guillemet) ne doit jamais faire
+    // tomber la page Réglages : on répond une erreur lisible.
+    if (!isPlausibleAddress(to)) {
+      return {
+        sent: false,
+        provider,
+        from: this.from,
+        sandbox: this.usingResendSandbox,
+        deliveredTo: to,
+        reason: 'invalid_key',
+        error: `« ${to} » n’est pas une adresse e-mail valide.`,
+      };
+    }
+
+    let outcome: (DeliveryOutcome & { id?: string }) | undefined;
+    try {
+      outcome = await this.sendDetailed({
+        to,
+        subject: 'Test d’envoi — Muana Bitinda Logistique',
+        text: 'Ce message confirme que les e-mails de suivi et de reçu peuvent partir.',
+        html: '<p>Ce message confirme que les e-mails de suivi et de reçu peuvent partir.</p>',
+      });
+    } catch (error) {
+      outcome = {
+        channel: 'email',
+        status: 'failed',
+        provider,
+        error: error instanceof Error ? error.message : String(error),
+        reason: 'unknown',
+      };
+    }
 
     return {
       sent: outcome.status === 'sent',
@@ -521,4 +546,12 @@ function escapeHtml(value: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+/** Vérifie grossièrement une adresse avant de solliciter le fournisseur. */
+export function isPlausibleAddress(value: string | null | undefined): boolean {
+  if (!value) return false;
+  const trimmed = value.trim();
+  if (/[\s,;<>"]/.test(trimmed)) return false;
+  return /^[^@]+@[^@.]+\.[^@]{2,}$/.test(trimmed);
 }

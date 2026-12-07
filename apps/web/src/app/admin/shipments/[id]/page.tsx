@@ -20,6 +20,7 @@ import {
   type AdminApiProblem,
 } from "@/components/admin-api-error";
 import { NotifyPanel } from "./notify-panel";
+import { ShipmentEditForm } from "./edit-form";
 import { StatusForm } from "./status-form";
 
 export const instant = false;
@@ -158,6 +159,8 @@ export default async function ShipmentDetail({
             current={shipment.status}
             defaultLocation={shipment.destinationAgency?.city ?? ""}
           />
+
+          <ShipmentEditForm shipment={shipment} />
 
           <NotifyPanel
             shipmentId={shipment.id}

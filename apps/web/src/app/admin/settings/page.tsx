@@ -7,11 +7,13 @@ import {
 import {
   getProfile,
   getSettings,
+  getSiteSettings,
   type IntegrationSettings,
   type Profile,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { SettingsForms, TestEmailPanel } from "./forms";
+import { SiteForm } from "./site-form";
 
 export const instant = false;
 
@@ -22,13 +24,29 @@ export default async function SettingsPage() {
   let settings: IntegrationSettings | null = null;
   let problem: AdminApiProblem | null = null;
 
-  try {
-    [profile, settings] = await Promise.all([
-      getProfile(session),
-      getSettings(session),
-    ]);
-  } catch (cause) {
-    problem = await describeApiProblem(cause);
+  // Chaque appel est isolé : une panne de `/auth/settings` ne doit pas rendre
+  // toute la page inaccessible (profil, mot de passe et photo restent utiles).
+  const [profileResult, settingsResult, site] = await Promise.all([
+    getProfile(session).then(
+      (value) => ({ ok: true as const, value }),
+      (reason: unknown) => ({ ok: false as const, reason }),
+    ),
+    getSettings(session).then(
+      (value) => ({ ok: true as const, value }),
+      (reason: unknown) => ({ ok: false as const, reason }),
+    ),
+    getSiteSettings(),
+  ]);
+
+  if (profileResult.ok) profile = profileResult.value;
+  if (settingsResult.ok) {
+    settings = settingsResult.value;
+  } else {
+    problem = await describeApiProblem(settingsResult.reason);
+  }
+
+  if (!profile && !profileResult.ok) {
+    problem = problem ?? (await describeApiProblem(profileResult.reason));
   }
 
   return (
@@ -44,11 +62,16 @@ export default async function SettingsPage() {
 
       {problem && <ApiErrorPanel problem={problem} />}
 
-      {profile && settings ? (
+      {profile ? (
         <div className="mt-5 space-y-5">
           <SettingsForms profile={profile} />
-          <IntegrationsCard settings={settings} />
-          <AccountCard profile={profile} settings={settings} />
+          <SiteForm site={site} />
+          {settings ? (
+            <>
+              <IntegrationsCard settings={settings} />
+              <AccountCard profile={profile} settings={settings} />
+            </>
+          ) : null}
         </div>
       ) : (
         !problem && (

@@ -347,6 +347,19 @@ export async function createShipment(
   return parse<Shipment>(response);
 }
 
+/** Corrige une expédition (trajet, poids, prix, notes, échéance…). */
+export async function updateShipment(
+  id: string,
+  input: Record<string, unknown>,
+  session: ApiSession = NO_SESSION,
+): Promise<Shipment> {
+  const response = await fetch(`${API_URL}/shipments/${id}`, {
+    method: "PATCH",
+    ...json(input, session),
+  });
+  return parse<Shipment>(response);
+}
+
 export async function updateStatus(
   id: string,
   body: { status: ShipmentStatus; location?: string; note?: string },
@@ -419,6 +432,19 @@ export async function createCustomer(
 ) {
   const response = await fetch(`${API_URL}/customers`, {
     method: "POST",
+    ...json(input, session),
+  });
+  return parse<Customer>(response);
+}
+
+/** Corrige la fiche d'un client (nom, téléphone, e-mail, ville, adresse…). */
+export async function updateCustomer(
+  id: string,
+  input: Record<string, unknown>,
+  session: ApiSession = NO_SESSION,
+): Promise<Customer> {
+  const response = await fetch(`${API_URL}/customers/${id}`, {
+    method: "PATCH",
     ...json(input, session),
   });
   return parse<Customer>(response);
@@ -517,12 +543,16 @@ export async function getTeamOverview(
 export async function createTeamMember(
   input: Record<string, unknown>,
   session: ApiSession = NO_SESSION,
-) {
+): Promise<
+  TeamMember & { initialPassword?: string; accountCreated?: boolean }
+> {
   const response = await fetch(`${API_URL}/users`, {
     method: "POST",
     ...json(input, session),
   });
-  return parse<TeamMember>(response);
+  return parse<TeamMember & { initialPassword?: string; accountCreated?: boolean }>(
+    response,
+  );
 }
 
 export async function updateTeamMember(
@@ -771,6 +801,64 @@ export type IntegrationSettings = {
   site: string | null;
   account: { email: string | null; provider: string };
 };
+
+/** Informations publiques du site, modifiables depuis Réglages. */
+export type SiteSettings = {
+  brandName: string;
+  tagline: string;
+  email: string;
+  supportEmail: string;
+  phone: string;
+  whatsapp: string;
+  address: string;
+  city: string;
+  country: string;
+  hours: string;
+  facebook: string;
+  instagram: string;
+  linkedin: string;
+};
+
+export const FALLBACK_SITE: SiteSettings = {
+  brandName: "Muana Bitinda Logistique",
+  tagline:
+    "Fret aérien et routier vers le Congo et toute l’Afrique centrale.",
+  email: "contact@muanabitinda.site",
+  supportEmail: "contact@muanabitinda.site",
+  phone: "+242 06 000 00 01",
+  whatsapp: "+242 06 000 00 01",
+  address: "Agence centrale, Brazzaville",
+  city: "Brazzaville",
+  country: "Congo",
+  hours: "Lundi – samedi, 8h – 18h",
+  facebook: "",
+  instagram: "",
+  linkedin: "",
+};
+
+/** Coordonnées publiques : jamais d'erreur, valeurs de repli sinon. */
+export async function getSiteSettings(): Promise<SiteSettings> {
+  try {
+    const response = await fetch(`${API_URL}/site`, { next: { revalidate: 60 } });
+    if (!response.ok) return FALLBACK_SITE;
+    const data = (await response.json()) as Partial<SiteSettings>;
+    return { ...FALLBACK_SITE, ...data };
+  } catch {
+    return FALLBACK_SITE;
+  }
+}
+
+/** Enregistre les coordonnées publiques (administrateur). */
+export async function saveSiteSettings(
+  input: Partial<SiteSettings>,
+  session: ApiSession = NO_SESSION,
+): Promise<SiteSettings> {
+  const response = await fetch(`${API_URL}/site`, {
+    method: "PATCH",
+    ...json(input, session),
+  });
+  return parse<SiteSettings>(response);
+}
 
 /** État des intégrations (e-mail, SMS, base) — sans secret. */
 export async function getSettings(

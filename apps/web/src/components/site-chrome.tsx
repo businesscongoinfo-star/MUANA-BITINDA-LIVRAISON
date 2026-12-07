@@ -169,6 +169,11 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
+              <Link href="/aide" className="text-muted hover:text-foreground">
+                Aide &amp; questions fréquentes
+              </Link>
+            </li>
+            <li>
               <Link href="/admin" className="text-muted hover:text-foreground">
                 Espace administration
               </Link>
@@ -210,7 +215,20 @@ export function SiteFooter() {
       <div className="border-t border-line">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-1 px-4 py-4 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span>© Muana Bitinda Livraison</span>
-          <span>Brazzaville &amp; Pointe-Noire — expédition mondiale</span>
+          <span className="flex flex-wrap gap-x-3 gap-y-1">
+            <Link href="/aide" className="hover:text-foreground">
+              Aide
+            </Link>
+            <Link href="/confidentialite" className="hover:text-foreground">
+              Confidentialité
+            </Link>
+            <Link href="/conditions" className="hover:text-foreground">
+              Conditions d’utilisation
+            </Link>
+            <a href={`mailto:${CONTACT.supportEmail}`} className="hover:text-foreground">
+              {CONTACT.supportEmail}
+            </a>
+          </span>
         </div>
       </div>
     </footer>

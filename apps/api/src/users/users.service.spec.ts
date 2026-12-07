@@ -3,6 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UsersService } from './users.service.js';
 import { asFirestoreService, createFakeFirestore } from '../test/fake-firestore.js';
 
+/** Comptes Firebase simulés : aucune création réelle pendant les tests. */
+function accountsStub() {
+  return {
+    ready: false,
+    createAccount: async () => ({ uid: '', created: false }),
+  } as never;
+}
+
+
 /**
  * L'écran « Équipe » a renvoyé un 500 en production alors que l'agence et les
  * expéditions s'affichaient. Ces tests verrouillent la lecture de la collection
@@ -62,7 +71,7 @@ describe('UsersService — lecture tolérante des fiches', () => {
         },
       ] as never,
     });
-    return { fake, service: new UsersService(asFirestoreService(fake)) };
+    return { fake, service: new UsersService(asFirestoreService(fake), accountsStub()) };
   };
 
   it('liste toutes les fiches, même incomplètes', async () => {
@@ -130,7 +139,7 @@ describe('UsersService — lecture tolérante des fiches', () => {
         },
       ] as never,
     });
-    const service = new UsersService(asFirestoreService(fake));
+    const service = new UsersService(asFirestoreService(fake), accountsStub());
 
     const result = await service.findAll({ pageSize: '100' } as never);
     const emails = result.data.map((member) => member.email);
