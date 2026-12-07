@@ -9,12 +9,13 @@ import {
   ROLE_PERMISSIONS,
   type Role,
 } from "@mb/shared";
+import { STAFF_ROLE_OPTIONS } from "@/lib/roles";
 import { CountryMultiSelect } from "@/components/country-select";
 import type { Agency, TeamMember } from "@/lib/api";
 import { saveMember, type FormState } from "../actions";
 
 const initial: FormState = { error: null, ok: null };
-const ROLES: Role[] = ["ADMIN", "MANAGER", "AGENT", "COURIER"];
+const ROLES: Role[] = STAFF_ROLE_OPTIONS;
 const inputClass =
   "mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15";
 

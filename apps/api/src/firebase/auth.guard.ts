@@ -176,8 +176,17 @@ export function isDemoIdentity(email: unknown): boolean {
   return typeof email === 'string' && email.endsWith('@muanabitinda.cd');
 }
 
-/** Rôles autorisés à modifier les données de l'entreprise. */
-const MANAGING_ROLES = new Set(['ADMIN', 'MANAGER']);
+/**
+ * Rôles autorisés à modifier les données de l'entreprise (sans permission
+ * explicite). Les rôles ajoutés au modèle international (direction pays,
+ * responsable logistique…) passent par la permission, jamais par ce repli.
+ */
+const MANAGING_ROLES = new Set([
+  'SUPER_ADMIN',
+  'ADMIN',
+  'COUNTRY_ADMIN',
+  'MANAGER',
+]);
 
 /**
  * Exige un rôle de gestion (ADMIN/MANAGER) ou une permission explicite.

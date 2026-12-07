@@ -7,7 +7,32 @@
  * toujours fait par l'API (`scopeShipments`).
  */
 
-export type Role = "ADMIN" | "MANAGER" | "AGENT" | "COURIER";
+import {
+  ROLE_KIND,
+  ROLES,
+  type Role as SharedRole,
+} from "@mb/shared";
+
+/**
+ * Les rôles ne sont plus définis ici.
+ *
+ * Le modèle vit dans `@mb/shared` (19 rôles, 17 permissions), partagé avec
+ * l'API : une seule liste, donc aucun risque de voir un rôle accepté par le
+ * serveur et absent de l'interface. `Role` est ré-exporté pour ne pas casser
+ * les imports existants.
+ */
+export type Role = SharedRole;
+
+/**
+ * Rôles proposés dans les formulaires de l'écran Équipe.
+ *
+ * Les partenaires et les clients n'y figurent pas : ils s'obtiennent par un
+ * compte d'un autre type (espace partenaire, espace client), pas par une fiche
+ * créée à la main par un administrateur.
+ */
+export const STAFF_ROLE_OPTIONS: Role[] = ROLES.filter(
+  (role) => ROLE_KIND[role] === "STAFF",
+);
 
 export type Capability =
   /** Voir le tableau de bord et les expéditions. */
@@ -31,12 +56,7 @@ export type Capability =
   /** Modifier les réglages publics du site. */
   | "settings.manage";
 
-export const ROLE_LABELS: Record<Role, string> = {
-  ADMIN: "Administrateur",
-  MANAGER: "Responsable",
-  AGENT: "Agent d’agence",
-  COURIER: "Livreur",
-};
+export { ROLE_LABELS } from "@mb/shared";
 
 /**
  * Capacités par rôle.
@@ -52,7 +72,12 @@ export const ROLE_LABELS: Record<Role, string> = {
  *   pour affecter un livreur), mais seule la gestion modifie un rôle, un pays
  *   ou un statut.
  */
-export const ROLE_CAPABILITIES: Record<Role, Capability[]> = {
+/**
+ * Les rôles ajoutés par la refonte (19 rôles) n'ont pas de ligne ici : ils
+ * héritent des capacités de leur famille, par défaut celles d'un agent — le
+ * serveur reste l'autorité, ces capacités ne servent qu'à l'affichage.
+ */
+export const ROLE_CAPABILITIES: Partial<Record<Role, Capability[]>> = {
   ADMIN: [
     "shipments.read",
     "shipments.create",
@@ -86,7 +111,7 @@ export const ROLE_CAPABILITIES: Record<Role, Capability[]> = {
 };
 
 export function capabilitiesOf(role: Role): Capability[] {
-  return ROLE_CAPABILITIES[role] ?? [];
+  return ROLE_CAPABILITIES[role] ?? ROLE_CAPABILITIES.AGENT ?? [];
 }
 
 export function can(role: Role | null | undefined, capability: Capability): boolean {

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   IconChart,
   IconClock,
+  IconGlobe,
   IconGrid,
   IconMail,
   IconPackage,
@@ -20,50 +21,89 @@ import {
  * permissions — mais un livreur n'a rien à faire dans « Équipe » ou
  * « Agences » : ces écrans ne lui renverraient que des refus.
  */
+/**
+ * Familles de rôles.
+ *
+ * Le modèle compte désormais 19 rôles métier (voir `packages/shared`). Ces
+ * listes évitent d'oublier un rôle dans une entrée de menu : les ajouter ici
+ * suffit.
+ */
+const GOVERNANCE_ROLES = [
+  "SUPER_ADMIN",
+  "ADMIN",
+  "COUNTRY_ADMIN",
+  "MANAGER",
+  "LOGISTICS_MANAGER",
+  "IMPORT_EXPORT_MANAGER",
+  "WAREHOUSE_MANAGER",
+  "DELIVERY_MANAGER",
+  "FINANCE_MANAGER",
+  "SALES_MANAGER",
+];
+
+const OPS_ROLES = [
+  ...GOVERNANCE_ROLES,
+  "AGENT",
+  "TRACKING_AGENT",
+  "CUSTOMER_SERVICE",
+  "STOCK_KEEPER",
+  "DRIVER",
+  "COURIER",
+];
+
+/** Tout le personnel (hors partenaires et clients). */
+const STAFF_ROLES = [...OPS_ROLES];
+
 const LINKS = [
   {
     href: "/admin",
     label: "Tableau de bord",
     icon: IconChart,
     exact: true,
-    roles: ["ADMIN", "MANAGER", "AGENT", "COURIER"],
+    roles: STAFF_ROLES,
   },
   {
     href: "/admin/shipments",
     label: "Expéditions",
     icon: IconPackage,
-    roles: ["ADMIN", "MANAGER", "AGENT", "COURIER"],
+    roles: OPS_ROLES,
   },
   {
     href: "/admin/customers",
     label: "Clients",
     icon: IconUsers,
-    roles: ["ADMIN", "MANAGER", "AGENT"],
+    roles: [...GOVERNANCE_ROLES, "AGENT", "TRACKING_AGENT", "CUSTOMER_SERVICE"],
   },
   {
     href: "/admin/newsletter",
     label: "Newsletter",
     icon: IconMail,
-    roles: ["ADMIN", "MANAGER"],
+    roles: GOVERNANCE_ROLES,
   },
   {
     href: "/admin/history",
     label: "Historique",
     icon: IconClock,
-    roles: ["ADMIN", "MANAGER"],
+    roles: GOVERNANCE_ROLES,
   },
-  { href: "/admin/team", label: "Équipe", icon: IconGrid, roles: ["ADMIN", "MANAGER"] },
+  { href: "/admin/team", label: "Équipe", icon: IconGrid, roles: GOVERNANCE_ROLES },
   {
     href: "/admin/agencies",
     label: "Agences",
     icon: IconWarehouse,
-    roles: ["ADMIN", "MANAGER"],
+    roles: GOVERNANCE_ROLES,
+  },
+  {
+    href: "/admin/network",
+    label: "Réseau",
+    icon: IconGlobe,
+    roles: [...GOVERNANCE_ROLES, "MANAGER"],
   },
   {
     href: "/admin/settings",
     label: "Réglages",
     icon: IconShield,
-    roles: ["ADMIN", "MANAGER", "AGENT", "COURIER"],
+    roles: [...STAFF_ROLES],
   },
 ];
 
@@ -77,6 +117,7 @@ const LINKS = [
  */
 const DENIED: Record<string, { pattern: RegExp; screen: string }[]> = {
   ADMIN: [],
+  SUPER_ADMIN: [],
   MANAGER: [{ pattern: /^\/admin\/settings/, screen: "Réglages" }],
   AGENT: [
     { pattern: /^\/admin\/agencies/, screen: "Agences" },
@@ -106,10 +147,25 @@ const ROLE_HOME: Record<string, string> = {
 
 /** Libellés lisibles des rôles de la fiche équipe. */
 const ROLE_LABELS: Record<string, string> = {
+  SUPER_ADMIN: "Super Administrateur",
   ADMIN: "Administrateur",
+  COUNTRY_ADMIN: "Administrateur pays",
   MANAGER: "Responsable",
+  LOGISTICS_MANAGER: "Resp. logistique",
+  IMPORT_EXPORT_MANAGER: "Resp. import-export",
+  WAREHOUSE_MANAGER: "Resp. entrepôt",
+  DELIVERY_MANAGER: "Resp. livraisons",
+  FINANCE_MANAGER: "Resp. financier",
+  SALES_MANAGER: "Resp. commercial",
   AGENT: "Agent",
+  TRACKING_AGENT: "Agent de suivi",
+  CUSTOMER_SERVICE: "Service client",
+  STOCK_KEEPER: "Gestion de stock",
+  DRIVER: "Chauffeur",
   COURIER: "Livreur",
+  PARTNER: "Partenaire",
+  CUSTOMER_COMPANY: "Client entreprise",
+  CUSTOMER_INDIVIDUAL: "Client particulier",
 };
 
 export function AdminNav({

@@ -9,6 +9,7 @@ import {
   type Permission,
   type Role,
 } from "@mb/shared";
+import { STAFF_ROLE_OPTIONS } from "@/lib/roles";
 import { CountryMultiSelect } from "@/components/country-select";
 import type { Agency } from "@/lib/api";
 import { submitMember, type FormState } from "./actions";
@@ -17,7 +18,7 @@ const initial: FormState = { error: null, ok: null };
 const inputClass =
   "mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15";
 
-const ROLES: Role[] = ["ADMIN", "MANAGER", "AGENT", "COURIER"];
+const ROLES: Role[] = STAFF_ROLE_OPTIONS;
 
 export function MemberForm({ agencies }: { agencies: Agency[] }) {
   const [state, action, pending] = useActionState(submitMember, initial);

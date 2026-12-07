@@ -1,0 +1,116 @@
+import {
+  HttpException,
+  HttpStatus,
+  Injectable,
+  type CallHandler,
+  type ExecutionContext,
+  type NestInterceptor,
+} from '@nestjs/common';
+import type { Request } from 'express';
+
+/**
+ * Limitation de débit en mémoire.
+ *
+ * L'audit a relevé une absence totale de limitation sur les routes publiques :
+ * `/public/client?phone=…` (9 chiffres au Congo) et `/auth/bootstrap` pouvaient
+ * être essayés en boucle. Ce garde compte les requêtes par fenêtre glissante,
+ * par adresse IP, avec un quota par défaut large pour ne pas gêner l'usage
+ * normal (un agent enchaîne les scans).
+ *
+ * Ce n'est pas un pare-feu : en serverless, chaque instance a son propre
+ * compteur. C'est une première barrière efficace contre l'énumération naïve ;
+ * un pare-feu en amont (Vercel WAF / Cloudflare) reste recommandé en
+ * production. Le compteur est purgé régulièrement pour ne pas fuir en mémoire.
+ */
+
+type Bucket = { count: number; resetAt: number };
+
+/** Route normalisée → quota (requêtes par fenêtre). */
+const QUOTAS: { pattern: RegExp; limit: number; windowMs: number; key: string }[] = [
+  // Le téléphone est la seule preuve d'identité de l'espace client actuel :
+  // on limite fortement les essais.
+  { pattern: /^\/api\/public\/client/, limit: 20, windowMs: 60_000, key: 'public-client' },
+  // Suivi public : généreux (un client peut recharger), mais borné.
+  { pattern: /^\/api\/public\/(track|receipt)/, limit: 60, windowMs: 60_000, key: 'public-track' },
+  // Amorçage : le jeton de service doit rester difficile à deviner par force brute.
+  { pattern: /^\/api\/auth\/bootstrap/, limit: 5, windowMs: 60_000, key: 'bootstrap' },
+  // Écritures publiques (newsletter) : anti-spam basique.
+  { pattern: /^\/api\/newsletter/, limit: 20, windowMs: 60_000, key: 'newsletter' },
+];
+
+/** Quota par défaut de l'API authentifiée (par IP). */
+const DEFAULT_LIMIT = 600;
+const DEFAULT_WINDOW_MS = 60_000;
+
+const buckets = new Map<string, Bucket>();
+let lastSweep = Date.now();
+
+function sweep(now: number) {
+  // Purge au plus une fois par minute : pas de coût par requête.
+  if (now - lastSweep < 60_000) return;
+  lastSweep = now;
+  for (const [key, bucket] of buckets) {
+    if (bucket.resetAt <= now) buckets.delete(key);
+  }
+}
+
+function clientKey(request: Request): string {
+  const forwarded = request.headers['x-forwarded-for'];
+  const raw = Array.isArray(forwarded) ? forwarded[0] : forwarded;
+  const ip =
+    (typeof raw === 'string' && raw.split(',')[0]?.trim()) ||
+    request.socket.remoteAddress ||
+    'inconnu';
+  return ip;
+}
+
+@Injectable()
+export class RateLimitInterceptor implements NestInterceptor {
+  intercept(context: ExecutionContext, next: CallHandler) {
+    if (context.getType() !== 'http') return next.handle();
+
+    const request = context.switchToHttp().getRequest<Request>();
+    const path = (request.originalUrl ?? request.url ?? '').split('?')[0];
+    const rule = QUOTAS.find((candidate) => candidate.pattern.test(path));
+
+    const limit = rule?.limit ?? DEFAULT_LIMIT;
+    const windowMs = rule?.windowMs ?? DEFAULT_WINDOW_MS;
+    const scope = rule?.key ?? 'api';
+
+    const now = Date.now();
+    sweep(now);
+
+    // Route publique : quota par IP. Route authentifiée : quota par IP + API,
+    // ce qui évite qu'un poste partagé (cybercafé) bloque toute une agence.
+    const key = `${scope}:${clientKey(request)}`;
+    let bucket = buckets.get(key);
+
+    if (!bucket || bucket.resetAt <= now) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      buckets.set(key, bucket);
+    }
+
+    bucket.count += 1;
+
+    if (bucket.count > limit) {
+      const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.TOO_MANY_REQUESTS,
+          message:
+            'Trop de requêtes : patientez quelques secondes avant de réessayer.',
+          retryAfter,
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    return next.handle();
+  }
+}
+
+/** Remet les compteurs à zéro (tests). */
+export function resetRateLimits(): void {
+  buckets.clear();
+  lastSweep = Date.now();
+}

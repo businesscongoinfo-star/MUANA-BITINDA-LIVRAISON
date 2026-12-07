@@ -1,5 +1,33 @@
-export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api";
+import type { Role } from "@mb/shared";
+
+/**
+ * Adresse de base de l'API.
+ *
+ * Au navigateur : `NEXT_PUBLIC_API_URL` (chemin relatif `/api-proxy` en
+ * prévisualisation, URL Vercel en production).
+ *
+ * Sur le serveur Next.js, un chemin relatif ne peut pas être appelé par
+ * `fetch` (Node exige une URL absolue). C'est pourtant le cas en
+ * prévisualisation, où le rendu serveur passait par `localhost`, injoignable
+ * depuis l'extérieur. On résout donc ici vers le relais interne
+ * (`API_PROXY_TARGET`, 127.0.0.1:3001 par défaut) : le chemin reste identique
+ * côté navigateur et côté serveur, seule l'origine change.
+ */
+function resolveApiUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api";
+  if (!configured.startsWith("/")) return configured;
+
+  const origin =
+    process.env.API_PROXY_TARGET ??
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    "http://127.0.0.1:3001";
+
+  // `configured` vaut `/api-proxy` (préfixe du relais) : côté serveur on parle
+  // directement à l'API NestJS, dont les routes sont préfixées par `/api`.
+  return `${origin.replace(/\/$/, "")}/api`;
+}
+
+export const API_URL = resolveApiUrl();
 
 /**
  * Session courante transportée jusqu'à l'API.
@@ -124,7 +152,14 @@ export type PublicTracking = {
   demo?: boolean;
 };
 
-export type UserRole = "ADMIN" | "MANAGER" | "AGENT" | "COURIER";
+/**
+ * Rôle d'une fiche équipe.
+ *
+ * Le type vient du paquet partagé (`@mb/shared`) : une seule définition pour
+ * l'API, l'interface et les tests. Les quatre rôles d'origine gardent leur
+ * sens, les quinze autres précisent un métier.
+ */
+export type UserRole = Role;
 
 export type TeamMember = {
   id: string;
@@ -153,7 +188,7 @@ export type TeamOverview = {
   total: number;
   active: number;
   inactive: number;
-  byRole: Record<UserRole, number>;
+  byRole: Partial<Record<UserRole, number>>;
   byCountry: { code: string; count: number }[];
 };
 
@@ -527,6 +562,148 @@ export async function createAgency(
     ...json(input, session),
   });
   return parse<Agency & { admin?: AgencyAdminResult }>(response);
+}
+
+// ---------------------------------------------------------------------------
+// Réseau international (pays, villes, sites, zones)
+// ---------------------------------------------------------------------------
+
+export type NetworkCountry = {
+  id: string;
+  code: string;
+  name: string;
+  dialCode: string | null;
+  currency: string | null;
+  isActive: boolean;
+  notes: string | null;
+};
+
+export type SiteType =
+  | "HEADQUARTERS"
+  | "OFFICE"
+  | "AGENCY"
+  | "WAREHOUSE"
+  | "COLLECTION_POINT"
+  | "TRANSIT_HUB";
+
+export const SITE_TYPE_LABELS: Record<SiteType, string> = {
+  HEADQUARTERS: "Siège",
+  OFFICE: "Bureau international",
+  AGENCY: "Agence",
+  WAREHOUSE: "Entrepôt",
+  COLLECTION_POINT: "Point de collecte",
+  TRANSIT_HUB: "Centre de transit",
+};
+
+export type NetworkCity = {
+  id: string;
+  country: string;
+  name: string;
+  region: string | null;
+  isActive: boolean;
+};
+
+export type NetworkSite = Agency & {
+  type: SiteType;
+  region?: string | null;
+  email?: string | null;
+  managerId?: string | null;
+  parentId?: string | null;
+  managers?: { id: string; fullName: string; email: string }[];
+};
+
+export type NetworkZone = {
+  id: string;
+  name: string;
+  country: string;
+  city: string | null;
+  agencyId: string | null;
+  surcharge: number;
+  isActive: boolean;
+};
+
+export type NetworkOverview = {
+  countries: { total: number; active: number };
+  cities: number;
+  sites: { total: number; byType: Partial<Record<SiteType, number>> };
+  zones: number;
+  agenciesWithoutManager: number;
+};
+
+export async function getNetworkOverview(
+  session: ApiSession = NO_SESSION,
+): Promise<NetworkOverview> {
+  const response = await fetch(`${API_URL}/network/overview`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<NetworkOverview>(response);
+}
+
+export async function listNetworkCountries(
+  session: ApiSession = NO_SESSION,
+): Promise<NetworkCountry[]> {
+  const response = await fetch(`${API_URL}/network/countries`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return (await parse<{ data: NetworkCountry[] }>(response)).data;
+}
+
+export async function listNetworkCities(
+  params: { country?: string } = {},
+  session: ApiSession = NO_SESSION,
+): Promise<NetworkCity[]> {
+  const query = new URLSearchParams();
+  if (params.country) query.set("country", params.country);
+  const response = await fetch(`${API_URL}/network/cities?${query}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return (await parse<{ data: NetworkCity[] }>(response)).data;
+}
+
+export async function listNetworkSites(
+  params: { country?: string; city?: string; type?: string; search?: string } = {},
+  session: ApiSession = NO_SESSION,
+): Promise<NetworkSite[]> {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value) query.set(key, value);
+  }
+  const response = await fetch(`${API_URL}/network/sites?${query}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return (await parse<{ data: NetworkSite[] }>(response)).data;
+}
+
+export async function listNetworkZones(
+  params: { country?: string; city?: string } = {},
+  session: ApiSession = NO_SESSION,
+): Promise<NetworkZone[]> {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value) query.set(key, value);
+  }
+  const response = await fetch(`${API_URL}/network/zones?${query}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return (await parse<{ data: NetworkZone[] }>(response)).data;
+}
+
+/** Crée un pays, une ville, un site ou une zone depuis le tableau de bord. */
+export async function createNetworkItem(
+  kind: "countries" | "cities" | "sites" | "zones",
+  input: Record<string, unknown>,
+  session: ApiSession = NO_SESSION,
+) {
+  const response = await fetch(`${API_URL}/network/${kind}`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<Record<string, unknown>>(response);
 }
 
 // ---------------------------------------------------------------------------

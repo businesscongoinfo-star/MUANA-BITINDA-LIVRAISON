@@ -108,11 +108,48 @@ export type DemoRecord = {
   events: DemoEvent[];
 };
 
+export type DemoCountry = {
+  id: string;
+  code: string;
+  name: string;
+  dialCode: string | null;
+  currency: string | null;
+  isActive: boolean;
+  notes: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type DemoCity = {
+  id: string;
+  country: string;
+  name: string;
+  region: string | null;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type DemoZone = {
+  id: string;
+  name: string;
+  country: string;
+  city: string | null;
+  agencyId: string | null;
+  surcharge: number;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 type Store = {
   agencies: DemoAgency[];
   customers: DemoCustomer[];
   users: DemoUser[];
   shipments: DemoRecord[];
+  countries: DemoCountry[];
+  cities: DemoCity[];
+  zones: DemoZone[];
   counter: number;
 };
 
@@ -219,11 +256,69 @@ function seedStore(): Store {
     return Number.isFinite(sequence) ? Math.max(max, sequence) : max;
   }, 0);
 
+  const now = new Date();
+  const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000);
+
+  const agencies = DEMO_AGENCIES.map((agency) => ({
+    ...agency,
+    country: 'CD',
+  }));
+
+  const countries: DemoCountry[] = [
+    {
+      id: 'country-cd',
+      code: 'CD',
+      name: 'Congo-Kinshasa (RDC)',
+      dialCode: '+243',
+      currency: 'CDF',
+      isActive: true,
+      notes: null,
+      createdAt: hoursAgo(720),
+      updatedAt: hoursAgo(720),
+    },
+    {
+      id: 'country-cg',
+      code: 'CG',
+      name: 'Congo-Brazzaville',
+      dialCode: '+242',
+      currency: 'XAF',
+      isActive: true,
+      notes: null,
+      createdAt: hoursAgo(720),
+      updatedAt: hoursAgo(720),
+    },
+  ];
+
+  const cities: DemoCity[] = agencies.map((agency) => ({
+    id: `city-${agency.code.toLowerCase()}`,
+    country: agency.country,
+    name: agency.city,
+    region: null,
+    isActive: true,
+    createdAt: hoursAgo(720),
+    updatedAt: hoursAgo(720),
+  }));
+
+  const zones: DemoZone[] = agencies.slice(0, 1).map((agency) => ({
+    id: `zone-${agency.code.toLowerCase()}`,
+    name: `Centre-ville ${agency.city}`,
+    country: agency.country,
+    city: agency.city,
+    agencyId: agency.id,
+    surcharge: 0,
+    isActive: true,
+    createdAt: hoursAgo(720),
+    updatedAt: hoursAgo(720),
+  }));
+
   return {
-    agencies: DEMO_AGENCIES.map((agency) => ({ ...agency, country: 'CD' })),
+    agencies,
     customers,
     users: COURIERS.map((courier) => ({ ...courier })),
     shipments,
+    countries,
+    cities,
+    zones,
     counter: highest,
   };
 }
