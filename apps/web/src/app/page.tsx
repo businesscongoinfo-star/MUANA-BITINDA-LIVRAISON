@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { PHOTOS, Photo } from "@/components/photo";
-import { CONTACT } from "@/lib/contact";
 import { DESTINATIONS, destinationFlag } from "@/lib/destinations";
 import { Logo } from "@/components/logo";
 import { StatusBadge } from "@/components/status-badge";
@@ -26,6 +25,7 @@ import {
   getPublicAgencies,
   getPublicLatest,
   getPublicStats,
+  getSiteSettings,
   STATUS_FLOW,
   type PublicTracking,
 } from "@/lib/api";
@@ -179,6 +179,11 @@ function LatestPreview({ shipment }: { shipment: PublicTracking }) {
 }
 
 export default async function Home() {
+  // Coordonnées publiées depuis Réglages : un nouveau numéro doit apparaître
+  // ici sans redéploiement.
+  const site = await getSiteSettings();
+  const phoneHref = `tel:${site.phone.replace(/[^\d+]/g, "")}`;
+
   let stats: Awaited<ReturnType<typeof getPublicStats>> | null = null;
   let agencies: Awaited<ReturnType<typeof getPublicAgencies>> | null = null;
 
@@ -737,10 +742,10 @@ export default async function Home() {
                     Notre réseau s&apos;installe ville par ville. Contactez-nous
                     au{" "}
                     <a
-                      href={CONTACT.phoneHref}
+                      href={phoneHref}
                       className="font-semibold text-brand hover:underline"
                     >
-                      {CONTACT.phone}
+                      {site.phone}
                     </a>{" "}
                     pour déposer ou retirer un colis.
                   </div>
@@ -910,11 +915,11 @@ export default async function Home() {
                   <IconArrowRight className="size-4" />
                 </Link>
                 <a
-                  href={CONTACT.phoneHref}
+                  href={phoneHref}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/30 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
                 >
                   <IconPhone className="size-4" />
-                  {CONTACT.phone}
+                  {site.phone}
                 </a>
               </div>
             </div>

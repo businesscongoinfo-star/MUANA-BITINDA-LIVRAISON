@@ -19,6 +19,8 @@ export class SiteSettingsDto {
   @IsOptional() @IsEmail() @MaxLength(160) supportEmail?: string;
   @IsOptional() @IsString() @MaxLength(32) phone?: string;
   @IsOptional() @IsString() @MaxLength(32) whatsapp?: string;
+  /** Numéro de l'agence de Pointe-Noire, affiché dans le pied de page. */
+  @IsOptional() @IsString() @MaxLength(32) phoneSouth?: string;
   @IsOptional() @IsString() @MaxLength(200) address?: string;
   @IsOptional() @IsString() @MaxLength(80) city?: string;
   @IsOptional() @IsString() @MaxLength(80) country?: string;
@@ -38,6 +40,7 @@ export const DEFAULT_SITE: SiteSettings = {
   supportEmail: 'contact@muanabitinda.site',
   phone: '+242 06 000 00 01',
   whatsapp: '+242 06 000 00 01',
+  phoneSouth: '+242 06 000 00 02',
   address: 'Agence centrale, Brazzaville',
   city: 'Brazzaville',
   country: 'Congo',
@@ -78,12 +81,21 @@ export class SiteService {
 
     const merged = { ...DEFAULT_SITE } as SiteSettings;
     for (const [key, value] of Object.entries(stored)) {
-      if (typeof value === 'string' && value.trim() !== '') {
-        merged[key as keyof SiteSettings] = value.trim();
-      }
+      if (!(key in DEFAULT_SITE)) continue;
+      if (typeof value !== 'string') continue;
+      // Une valeur vidée depuis Réglages doit rester vidée : sinon un lien
+      // social supprimé réapparaîtrait à chaque lecture.
+      merged[key as keyof SiteSettings] = value.trim();
     }
 
-    // Une adresse de support vaut par défaut l'adresse de contact.
+    // Les champs indispensables au fonctionnement (identité, adresses servant
+    // aux e-mails et au suivi) ne peuvent pas être vides : ils reprennent leur
+    // valeur par défaut plutôt que de laisser un site sans contact.
+    for (const key of ['brandName', 'email', 'phone'] as const) {
+      if (!merged[key]) merged[key] = DEFAULT_SITE[key];
+    }
+
+    // Une adresse de support vide vaut l'adresse de contact.
     if (!merged.supportEmail) merged.supportEmail = merged.email;
     return merged;
   }

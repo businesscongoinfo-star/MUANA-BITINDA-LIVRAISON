@@ -105,6 +105,19 @@ export function SiteForm({ site }: { site: SiteSettings }) {
             />
           </div>
 
+          <div>
+            <label htmlFor="phoneSouth" className="text-xs font-medium text-muted">
+              Téléphone · Pointe-Noire
+            </label>
+            <input
+              id="phoneSouth"
+              name="phoneSouth"
+              type="tel"
+              defaultValue={site.phoneSouth}
+              className={inputClass}
+            />
+          </div>
+
           <div className="sm:col-span-2">
             <label htmlFor="address" className="text-xs font-medium text-muted">
               Adresse

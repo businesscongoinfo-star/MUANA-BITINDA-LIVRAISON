@@ -3,16 +3,18 @@
 import Link from "next/link";
 import { useState } from "react";
 import { IconClose, IconMenu } from "./icons";
-import { CONTACT } from "@/lib/contact";
 
 type Item = { href: string; label: string; key: string; hint: string };
 
 export function MobileNav({
   items,
   active,
+  phone,
 }: {
   items: Item[];
   active?: string;
+  /** Numéro publié depuis Réglages (voir `SiteHeader`). */
+  phone: string;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -53,10 +55,10 @@ export function MobileNav({
             ))}
           </ul>
           <a
-            href={CONTACT.phoneHref}
+            href={`tel:${phone.replace(/[^\d+]/g, "")}`}
             className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-muted"
           >
-            Appeler l&apos;agence · {CONTACT.phone}
+            Appeler l&apos;agence · {phone}
           </a>
         </div>
       )}

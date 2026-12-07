@@ -126,11 +126,13 @@ function SiteSettingsReadOnly({
     ["Nom affiché", site?.brandName],
     ["Accroche", site?.tagline],
     ["Téléphone", site?.phone],
+    ["Téléphone · Pointe-Noire", site?.phoneSouth],
     ["WhatsApp", site?.whatsapp],
     ["E-mail", site?.email],
     ["Adresse", site?.address],
     ["Ville", site?.city],
     ["Pays", site?.country],
+    ["Horaires", site?.hours],
   ];
 
   return (

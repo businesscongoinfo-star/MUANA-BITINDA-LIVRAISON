@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CONTACT } from "@/lib/contact";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { Photo } from "@/components/photo";
 import {
@@ -16,6 +15,7 @@ import {
   type Destination,
   type DestinationMode,
 } from "@/lib/destinations";
+import { getSiteSettings } from "@/lib/api";
 
 export const metadata: Metadata = {
   title: "Destinations internationales",
@@ -69,7 +69,11 @@ const MODES: { mode: DestinationMode; label: string; body: string }[] = [
   },
 ];
 
-export default function DestinationsPage() {
+export default async function DestinationsPage() {
+  // Numéro publié depuis Réglages, comme sur l'accueil et le pied de page.
+  const site = await getSiteSettings();
+  const phoneHref = `tel:${site.phone.replace(/[^\d+]/g, "")}`;
+
   return (
     <>
       <SiteHeader active="destinations" />
@@ -106,7 +110,7 @@ export default function DestinationsPage() {
                   Suivre un colis
                 </Link>
                 <a
-                  href={CONTACT.phoneHref}
+                  href={phoneHref}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-5 py-3 text-sm font-semibold transition hover:border-brand"
                 >
                   <IconPhone className="size-4" />
@@ -265,7 +269,7 @@ export default function DestinationsPage() {
               </p>
             </div>
             <a
-              href={CONTACT.phoneHref}
+              href={phoneHref}
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-dark"
             >
               Demander une destination
@@ -373,11 +377,11 @@ export default function DestinationsPage() {
               </div>
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                 <a
-                  href={CONTACT.phoneHref}
+                  href={phoneHref}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-brand-dark transition hover:bg-white/90"
                 >
                   <IconPhone className="size-4" />
-                  {CONTACT.phone}
+                  {site.phone}
                 </a>
                 <Link
                   href="/client"
