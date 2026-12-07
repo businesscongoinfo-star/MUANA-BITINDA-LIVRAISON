@@ -21,7 +21,19 @@ export default async function AdminNewsletter() {
 
   try {
     const result = await listCustomers({ pageSize: 100 }, session);
-    customers = result.data.filter((customer) => Boolean(customer.email));
+    // Une réponse sans `data` (API plus ancienne, panne partielle) faisait
+    // planter la page entière : on isole le cas et on l'explique.
+    customers = Array.isArray(result?.data)
+      ? result.data.filter((customer) => Boolean(customer.email))
+      : [];
+    if (!Array.isArray(result?.data)) {
+      problem = {
+        status: 0,
+        message:
+          "L’API a répondu sans la liste des clients : actualisez la page. Si cela persiste, l’API déployée est plus ancienne que le site.",
+        notes: [],
+      };
+    }
   } catch (cause) {
     problem = await describeApiProblem(cause);
   }
