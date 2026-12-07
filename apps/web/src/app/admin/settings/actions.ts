@@ -146,12 +146,24 @@ export async function saveSite(
     return { error: "L’adresse de support est invalide.", ok: null };
   }
 
+  // Un champ obligatoire vidé doit être signalé ici : l'API refuserait de son
+  // côté de publier un site sans adresse de contact.
+  for (const [label, value] of [
+    ["Le nom de la marque", text_("brandName")],
+    ["Le téléphone", text_("phone")],
+  ] as const) {
+    if (!value) {
+      return { error: `${label} ne peut pas être vide.`, ok: null };
+    }
+  }
+
   const payload = {
     brandName: text_("brandName"),
     tagline: text_("tagline"),
     email,
     supportEmail: supportEmail || email,
     phone: text_("phone"),
+    phoneSouth: text_("phoneSouth"),
     whatsapp: text_("whatsapp"),
     address: text_("address"),
     city: text_("city"),
@@ -165,6 +177,7 @@ export async function saveSite(
   for (const [label, value] of [
     ["WhatsApp", payload.whatsapp],
     ["Téléphone", payload.phone],
+    ["Téléphone de Pointe-Noire", payload.phoneSouth],
   ] as const) {
     if (value && !/^\+?[\d\s().-]{6,}$/.test(value)) {
       return {

@@ -3,8 +3,7 @@ import { AccountMenu } from "./account-menu";
 import { MobileNav } from "./mobile-nav";
 import { Logo, LogoLockup } from "./logo";
 import { IconArrowRight, IconPhone } from "./icons";
-import { CONTACT } from "@/lib/contact";
-import { getStats } from "@/lib/api";
+import { getSiteSettings, getStats, type SiteSettings } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 
 export type Section = "suivi" | "client" | "admin" | "destinations";
@@ -36,7 +35,26 @@ const NAV: { href: string; label: string; key: Section; hint: string }[] = [
   },
 ];
 
-export function SiteHeader({ active }: { active?: Section }) {
+/** Lien téléphonique normalisé (`tel:` sans espaces ni parenthèses). */
+function telHref(value: string): string {
+  return `tel:${value.replace(/[^\d+]/g, "")}`;
+}
+
+/**
+ * Coordonnées publiées depuis Réglages.
+ *
+ * L'en-tête et le pied de page lisent les valeurs enregistrées (`GET /api/site`)
+ * plutôt que la constante figée : changer un numéro dans Réglages met le site à
+ * jour sans redéploiement.
+ */
+export async function SiteHeader({
+  active,
+  site,
+}: {
+  active?: Section;
+  site?: SiteSettings;
+}) {
+  const contact = site ?? (await getSiteSettings());
   return (
     <header className="sticky top-0 z-30 border-b border-line/80 bg-surface/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4 sm:px-6">
@@ -66,11 +84,11 @@ export function SiteHeader({ active }: { active?: Section }) {
 
         <div className="ml-auto flex items-center gap-2">
           <a
-            href={CONTACT.phoneHref}
+            href={telHref(contact.phone)}
             className="hidden items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium text-muted transition-colors hover:border-brand hover:text-brand-dark lg:flex"
           >
             <IconPhone className="size-4" />
-            {CONTACT.phone}
+            {contact.phone}
           </a>
           <Link
             href="/suivi"
@@ -80,7 +98,7 @@ export function SiteHeader({ active }: { active?: Section }) {
             <IconArrowRight className="size-4" />
           </Link>
           <AccountMenu />
-          <MobileNav items={NAV} active={active} />
+          <MobileNav items={NAV} active={active} phone={contact.phone} />
         </div>
       </div>
     </header>
@@ -124,7 +142,8 @@ export async function DemoBannerGate({ scope }: { scope?: string }) {
   return demo ? <DemoBanner scope={scope} /> : null;
 }
 
-export function SiteFooter() {
+export async function SiteFooter({ site }: { site?: SiteSettings }) {
+  const contact = site ?? (await getSiteSettings());
   return (
     <footer className="mt-auto border-t border-line bg-surface">
       <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.3fr_1fr_1fr]">
@@ -186,27 +205,33 @@ export function SiteFooter() {
             Contact
           </p>
           <ul className="mt-3 space-y-2 text-sm text-muted">
-            <li>Brazzaville · Agence centrale</li>
             <li>
-              <a href={CONTACT.phoneHref} className="hover:text-foreground">
-                {CONTACT.phone}
-              </a>
-            </li>
-            <li>Pointe-Noire · Agence portuaire</li>
-            <li>
-              <a
-                href={CONTACT.phoneSouthHref}
-                className="hover:text-foreground"
-              >
-                {CONTACT.phoneSouth}
-              </a>
+              {contact.city} · {contact.address}
             </li>
             <li>
+              <a href={telHref(contact.phone)} className="hover:text-foreground">
+                {contact.phone}
+              </a>
+            </li>
+            {contact.phoneSouth && (
+              <>
+                <li>Pointe-Noire · Agence portuaire</li>
+                <li>
+                  <a
+                    href={telHref(contact.phoneSouth)}
+                    className="hover:text-foreground"
+                  >
+                    {contact.phoneSouth}
+                  </a>
+                </li>
+              </>
+            )}
+            <li>
               <a
-                href={`mailto:${CONTACT.email}`}
+                href={`mailto:${contact.email}`}
                 className="break-all hover:text-foreground"
               >
-                {CONTACT.email}
+                {contact.email}
               </a>
             </li>
           </ul>
@@ -225,8 +250,11 @@ export function SiteFooter() {
             <Link href="/conditions" className="hover:text-foreground">
               Conditions d’utilisation
             </Link>
-            <a href={`mailto:${CONTACT.supportEmail}`} className="hover:text-foreground">
-              {CONTACT.supportEmail}
+            <a
+              href={`mailto:${contact.supportEmail || contact.email}`}
+              className="hover:text-foreground"
+            >
+              {contact.supportEmail || contact.email}
             </a>
           </span>
         </div>

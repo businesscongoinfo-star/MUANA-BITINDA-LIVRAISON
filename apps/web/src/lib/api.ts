@@ -941,6 +941,8 @@ export type SiteSettings = {
   email: string;
   supportEmail: string;
   phone: string;
+  /** Numéro de l'agence de Pointe-Noire (pied de page). */
+  phoneSouth: string;
   whatsapp: string;
   address: string;
   city: string;
@@ -958,6 +960,7 @@ export const FALLBACK_SITE: SiteSettings = {
   email: "contact@muanabitinda.site",
   supportEmail: "contact@muanabitinda.site",
   phone: "+242 06 000 00 01",
+  phoneSouth: "+242 06 000 00 02",
   whatsapp: "+242 06 000 00 01",
   address: "Agence centrale, Brazzaville",
   city: "Brazzaville",
