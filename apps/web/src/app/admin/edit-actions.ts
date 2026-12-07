@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { ApiError, updateCustomer, updateShipment } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import type { ActionState } from "@/lib/action-state";
 
 /**
  * Corrections après coup.
@@ -11,9 +12,13 @@ import { readSession } from "@/lib/server-api";
  * ville, un numéro mal tapé. Sans ces actions, la seule issue était de créer
  * un doublon ou de laisser l'erreur partir sur le reçu.
  */
-export type EditState = { error: string | null; ok: string | null };
-
-const EMPTY: EditState = { error: null, ok: null };
+/**
+ * État des formulaires de correction.
+ *
+ * La valeur initiale vit dans `@/lib/action-state` : un fichier `"use server"`
+ * ne peut exporter que des fonctions asynchrones.
+ */
+export type EditState = ActionState;
 
 function text(value: FormDataEntryValue | null): string {
   return typeof value === "string" ? value.trim() : "";
@@ -149,5 +154,3 @@ export async function saveCustomerEdits(
   revalidatePath("/admin/shipments");
   return { error: null, ok: "Fiche client mise à jour." };
 }
-
-export const emptyEditState = EMPTY;

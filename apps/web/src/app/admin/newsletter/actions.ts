@@ -3,18 +3,19 @@
 import { revalidatePath } from "next/cache";
 import { readSession } from "@/lib/server-api";
 import { sendNewsletter, type NewsletterResult } from "@/lib/api";
+import type { ActionState } from "@/lib/action-state";
 
-export type NewsletterState = {
-  error: string | null;
+/**
+ * État du formulaire de campagne.
+ *
+ * `needsConfirmation` reste dans le module client : voir
+ * `newsletter/newsletter-state.ts` (un fichier `"use server"` ne peut exporter
+ * que des fonctions asynchrones).
+ */
+export type NewsletterState = Pick<ActionState, "error"> & {
   result: NewsletterResult | null;
   /** `true` quand l'envoi a été simulé : l'agent doit confirmer. */
   needsConfirmation: boolean;
-};
-
-export const emptyNewsletterState: NewsletterState = {
-  error: null,
-  result: null,
-  needsConfirmation: false,
 };
 
 /**
