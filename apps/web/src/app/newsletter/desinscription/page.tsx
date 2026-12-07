@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 // Page de données : elle lit `searchParams` et interroge l'API, donc rendue à
 // la requête (pas de pré-rendu statique).
@@ -25,6 +26,10 @@ export default async function UnsubscribePage({
   const params = await searchParams;
   const client = first(params.client);
   const campagne = first(params.campagne);
+
+  // L'annuaire Vercel renvoie l'API à cette adresse : sans cette redirection,
+  // un client qui ouvre `/newsletter/desinscription?client=…` lirait du JSON.
+  if (!client) redirect("/");
 
   let status: "ok" | "missing" | "error" = "missing";
 
@@ -64,8 +69,6 @@ export default async function UnsubscribePage({
           )}
           {status === "error" &&
             "Le service n’a pas répondu. Réessayez dans quelques instants, ou écrivez-nous : nous vous retirons de la liste manuellement."}
-          {status === "missing" &&
-            "Ce lien ne contient pas les informations nécessaires. Utilisez le lien « Se désinscrire » présent au bas de nos e-mails."}
         </p>
 
         <div className="mt-6 flex flex-wrap justify-center gap-2">
