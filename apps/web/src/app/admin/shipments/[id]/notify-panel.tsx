@@ -103,9 +103,7 @@ export function NotifyPanel({
             {done.length > 0
               ? `${done.length} message${done.length > 1 ? "s" : ""} envoyé${done.length > 1 ? "s" : ""} au client`
               : "Aucun message envoyé pour cette expédition"}
-            {last
-              ? ` · dernier le ${new Date(last.createdAt).toLocaleString("fr-FR")}`
-              : ""}
+            {last ? ` · dernier le ${humanDate(last.createdAt)}` : ""}
           </p>
         </div>
       </div>
@@ -225,4 +223,13 @@ export function NotifyPanel({
       )}
     </div>
   );
+}
+
+/** Date lisible, tolérante aux valeurs manquantes ou mal converties. */
+function humanDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "date inconnue"
+    : date.toLocaleString("fr-FR");
 }

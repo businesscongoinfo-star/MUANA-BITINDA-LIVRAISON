@@ -19,7 +19,7 @@ import { encodeQrPng } from './qr-png.js';
 import { SHIPMENT_STATUS_LABELS } from './labels.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { SiteService, type SiteSettings } from '../site/site.service.js';
-import { COLLECTIONS } from '../firebase/firestore.helpers.js';
+import { COLLECTIONS, toPlain } from '../firebase/firestore.helpers.js';
 import { patchOne, readOne } from '../firebase/firestore.utils.js';
 
 /**
@@ -311,8 +311,9 @@ export class NotificationsService {
       .where('shipmentId', '==', shipmentId)
       .get();
 
-    return snapshot.docs
-      .map((doc) => doc.data())
+    // `toPlain` convertit les `Timestamp` Firestore en `Date` : sans cela,
+    // l'interface affichait « Invalid Date » sous le compteur de messages.
+    return toPlain<Record<string, unknown>[]>(snapshot.docs.map((doc) => doc.data()))
       .sort(
         (a, b) =>
           new Date(b.createdAt as Date).getTime() -

@@ -561,6 +561,60 @@ export async function getTeamOverview(
   return parse<TeamOverview>(response);
 }
 
+/** Résultat d'un envoi de newsletter (simulation ou réel). */
+export type NewsletterResult = {
+  campaignId: string;
+  audience?: number;
+  sent: number;
+  failed: number;
+  simulated: boolean;
+  failures?: { email: string; error: string }[];
+};
+
+/** Aperçu de l'audience : nombre de clients joignables. */
+export async function getNewsletterAudience(
+  ids: string[] = [],
+  session: ApiSession = NO_SESSION,
+): Promise<{ total: number; truncated: boolean }> {
+  const query = ids.length ? `?ids=${encodeURIComponent(ids.join(","))}` : "";
+  const response = await fetch(`${API_URL}/newsletter/audience${query}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<{ total: number; truncated: boolean }>(response);
+}
+
+/** Aperçu du message (HTML réellement envoyé), sans envoi. */
+export async function previewNewsletter(
+  input: { subject: string; body: string; recipientIds?: string[] },
+  session: ApiSession = NO_SESSION,
+): Promise<{ audience: number; subject: string; html: string; text: string }> {
+  const response = await fetch(`${API_URL}/newsletter/preview`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<{ audience: number; subject: string; html: string; text: string }>(
+    response,
+  );
+}
+
+/** Envoi réel (`send: false` = simulation chiffrée). */
+export async function sendNewsletter(
+  input: {
+    subject: string;
+    body: string;
+    recipientIds?: string[];
+    send: boolean;
+  },
+  session: ApiSession = NO_SESSION,
+): Promise<NewsletterResult> {
+  const response = await fetch(`${API_URL}/newsletter/send`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<NewsletterResult>(response);
+}
+
 export async function createTeamMember(
   input: Record<string, unknown>,
   session: ApiSession = NO_SESSION,

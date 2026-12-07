@@ -33,6 +33,8 @@ export type DemoCustomer = {
   taxId: string | null;
   notes: string | null;
   isActive: boolean;
+  /** `true` quand le client s'est désinscrit de la newsletter. */
+  newsletterOptOut?: boolean;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -156,7 +158,12 @@ function seedStore(): Store {
         type,
         fullName: person.fullName,
         phone: person.phone,
-        email: null,
+        // Adresse de démonstration : sans elle, ni reçu par e-mail ni
+        // newsletter ne peuvent être essayés avant la mise en production.
+        email:
+          (person as { email?: string | null }).email ??
+          `client.${seen.size + 1}@example.com`,
+        newsletterOptOut: false,
         address: null,
         city: person.city,
         taxId: null,
