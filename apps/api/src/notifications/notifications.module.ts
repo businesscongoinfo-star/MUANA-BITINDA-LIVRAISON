@@ -15,6 +15,8 @@ import { SiteModule } from '../site/site.module.js';
   imports: [SiteModule],
   controllers: [NotificationsController],
   providers: [NotificationsService, MailerService, SmsService],
-  exports: [NotificationsService],
+  // `MailerService` est aussi consommé par la newsletter : sans l'export, l'API
+  // refuse de démarrer (UnknownDependenciesException au bootstrap).
+  exports: [NotificationsService, MailerService],
 })
 export class NotificationsModule {}
