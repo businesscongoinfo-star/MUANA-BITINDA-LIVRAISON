@@ -70,7 +70,10 @@ const money = (amount: number | null, currency: string): string =>
     ? '—'
     : new Intl.NumberFormat('fr-FR', {
         style: 'currency',
-        currency: ['CDF', 'XAF', 'USD'].includes(currency) ? currency : 'USD',
+        // Toute devise ISO connue est acceptée (le guichet facture en yuan,
+        // dirham, naira…) ; une valeur inconnue retombe sur le dollar plutôt
+        // que de faire échouer l'e-mail.
+        currency: /^[A-Z]{3}$/.test(currency) ? currency : 'USD',
         maximumFractionDigits: 2,
       }).format(amount);
 

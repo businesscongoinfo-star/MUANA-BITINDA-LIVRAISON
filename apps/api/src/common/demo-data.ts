@@ -76,7 +76,9 @@ export type DemoShipment = {
   quantity: number;
   weightKg: number | null;
   price: number | null;
-  currency: 'USD' | 'CDF' | 'XAF';
+  currency:
+    | 'USD' | 'EUR' | 'GBP' | 'CNY' | 'AED' | 'TRY' | 'NGN' | 'ZAR'
+    | 'XAF' | 'XOF' | 'CDF' | 'AOA' | 'RWF' | 'KES' | 'MAD';
   paymentStatus: 'UNPAID' | 'PARTIALLY_PAID' | 'PAID' | 'REFUNDED';
   createdAt: Date;
   expectedAt: Date | null;

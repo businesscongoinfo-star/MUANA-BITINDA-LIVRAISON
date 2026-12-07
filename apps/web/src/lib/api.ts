@@ -29,7 +29,28 @@ export type ShipmentStatus =
 
 export type ShipmentPriority = "STANDARD" | "EXPRESS" | "SAME_DAY";
 export type PaymentStatus = "UNPAID" | "PARTIALLY_PAID" | "PAID" | "REFUNDED";
-export type Currency = "USD" | "CDF" | "XAF";
+/**
+ * Devises proposées au guichet — miroir de `apps/api/src/common/enums.ts`.
+ * L'entreprise travaille avec la Chine, la Turquie, les Émirats, le Nigeria,
+ * l'Afrique centrale et de l'Ouest : une seule devise obligerait à convertir
+ * à la main et fausserait les recettes.
+ */
+export type Currency =
+  | "USD"
+  | "EUR"
+  | "GBP"
+  | "CNY"
+  | "AED"
+  | "TRY"
+  | "NGN"
+  | "ZAR"
+  | "XAF"
+  | "XOF"
+  | "CDF"
+  | "AOA"
+  | "RWF"
+  | "KES"
+  | "MAD";
 
 export const STATUS_LABELS: Record<ShipmentStatus, string> = {
   PENDING: "Enregistrée",
@@ -607,6 +628,25 @@ export type Profile = {
   memberId: string | null;
   availablePermissions: string[];
 };
+
+/** Libellés de devise, du plus courant au plus rare au guichet. */
+export const CURRENCY_OPTIONS: { code: Currency; label: string }[] = [
+  { code: "USD", label: "Dollar américain (USD)" },
+  { code: "EUR", label: "Euro (EUR)" },
+  { code: "XAF", label: "Franc CFA — Afrique centrale (XAF)" },
+  { code: "XOF", label: "Franc CFA — Afrique de l'Ouest (XOF)" },
+  { code: "CDF", label: "Franc congolais (CDF)" },
+  { code: "CNY", label: "Yuan chinois (CNY)" },
+  { code: "AED", label: "Dirham des Émirats (AED)" },
+  { code: "TRY", label: "Livre turque (TRY)" },
+  { code: "NGN", label: "Naira nigérian (NGN)" },
+  { code: "GBP", label: "Livre sterling (GBP)" },
+  { code: "ZAR", label: "Rand sud-africain (ZAR)" },
+  { code: "AOA", label: "Kwanza angolais (AOA)" },
+  { code: "RWF", label: "Franc rwandais (RWF)" },
+  { code: "KES", label: "Shilling kényan (KES)" },
+  { code: "MAD", label: "Dirham marocain (MAD)" },
+];
 
 /** Chiffres publics de la page d'accueil. */
 export async function getPublicStats(): Promise<PublicStats> {

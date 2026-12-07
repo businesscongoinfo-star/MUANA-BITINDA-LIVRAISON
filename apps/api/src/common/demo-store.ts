@@ -17,7 +17,10 @@ import { DEMO_AGENCIES, DEMO_EVENTS, DEMO_SHIPMENTS } from './demo-data.js';
 
 export type DemoPaymentStatus = 'UNPAID' | 'PARTIALLY_PAID' | 'PAID' | 'REFUNDED';
 export type DemoPriority = 'STANDARD' | 'EXPRESS' | 'SAME_DAY';
-export type DemoCurrency = 'USD' | 'CDF' | 'XAF';
+/** Les devises réelles du guichet (voir `common/enums.ts`). */
+export type DemoCurrency =
+  | 'USD' | 'EUR' | 'GBP' | 'CNY' | 'AED' | 'TRY' | 'NGN' | 'ZAR'
+  | 'XAF' | 'XOF' | 'CDF' | 'AOA' | 'RWF' | 'KES' | 'MAD';
 
 export type DemoCustomer = {
   id: string;

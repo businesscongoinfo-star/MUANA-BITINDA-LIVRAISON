@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { dialCode, getCountry, isSameParty } from "@mb/shared";
 import { CountrySelect } from "@/components/country-select";
 import { flag } from "@/lib/flag";
-import type { Agency, Courier, Customer } from "@/lib/api";
+import { CURRENCY_OPTIONS, type Agency, type Courier, type Customer } from "@/lib/api";
 import { submitShipment, type FormState } from "./actions";
 
 const initial: FormState = { error: null };
@@ -639,9 +639,11 @@ export function ShipmentForm({
           <div>
             <Label htmlFor="currency">Devise</Label>
             <select id="currency" name="currency" className={inputClass}>
-              <option value="USD">USD</option>
-              <option value="XAF">FCFA (XAF)</option>
-              <option value="CDF">CDF</option>
+              {CURRENCY_OPTIONS.map((option) => (
+                <option key={option.code} value={option.code}>
+                  {option.label}
+                </option>
+              ))}
             </select>
           </div>
           <div>
