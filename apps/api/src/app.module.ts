@@ -8,6 +8,7 @@ import { FirebaseModule } from './firebase/firebase.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AgenciesModule } from './agencies/agencies.module.js';
 import { NetworkModule } from './network/network.module.js';
+import { ClientAccountsModule } from './client-accounts/client-accounts.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { ShipmentsModule } from './shipments/shipments.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -35,6 +36,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     AgenciesModule,
     NetworkModule,
+    ClientAccountsModule,
     CustomersModule,
     ShipmentsModule,
     UsersModule,

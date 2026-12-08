@@ -4,18 +4,17 @@ import { API_URL } from "@/lib/api";
  * Téléchargement du reçu en PDF.
  *
  * Le reçu est fabriqué par l'API (le même fichier que celui joint à l'e-mail).
- * On le relaie ici plutôt que d'exposer l'URL de l'API au navigateur : le
- * paramètre `tel` reste ainsi dans une URL relative du site.
+ * On le relaie ici plutôt que d'exposer l'URL de l'API au navigateur.
  *
- *   /client/recu/<id>/pdf?tel=+242060000001
+ * Deux entrées :
+ *  - `POST /client/recu/<id>/pdf` avec le champ `tel` dans le **corps** : c'est
+ *    ce qu'utilise le bouton « Télécharger le PDF » ;
+ *  - `GET ?tel=…` conservé pour les liens existants (anciens reçus partagés).
+ *
+ * Le numéro de téléphone est une donnée personnelle : en POST il ne traverse
+ * ni l'historique du navigateur, ni les journaux d'accès.
  */
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  const { id } = await params;
-  const phone = new URL(request.url).searchParams.get("tel") ?? "";
-
+async function relay(id: string, phone: string) {
   if (!phone.replace(/\D/g, "")) {
     return new Response("Numéro de téléphone requis.", { status: 400 });
   }
@@ -41,4 +40,21 @@ export async function GET(
       "cache-control": "private, no-store",
     },
   });
+}
+
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { id } = await params;
+  const form = await request.formData().catch(() => null);
+  return relay(id, String(form?.get("tel") ?? ""));
+}
+
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { id } = await params;
+  return relay(id, new URL(request.url).searchParams.get("tel") ?? "");
 }

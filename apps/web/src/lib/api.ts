@@ -146,7 +146,16 @@ export type PublicTracking = {
   destinationCity?: string | null;
   originAgency: { name: string; city: string } | null;
   destinationAgency: { name: string; city: string } | null;
-  recipient: { fullName: string; city: string | null };
+  /**
+   * Destinataire réduit au strict nécessaire.
+   *
+   * Le nom complet n'est plus servi publiquement (page indexable) : seule la
+   * ville aide le client à reconnaître son colis, et les 4 derniers chiffres
+   * servent à la vérification du suivi.
+   */
+  recipient: { city: string | null; phoneEnding: string | null } | null;
+  sender?: { city: string | null; phoneEnding: string | null } | null;
+  contactEnding?: string | null;
   events: TrackingEvent[];
   /** true quand l'API sert le jeu de données de démonstration. */
   demo?: boolean;
@@ -891,13 +900,14 @@ export type PublicAgency = Pick<
   "id" | "code" | "name" | "city" | "country" | "address" | "phone" | "isActive"
 >;
 
-export type PublicClient = {
-  customer: Pick<
-    Customer,
-    "id" | "fullName" | "phone" | "city" | "type"
-  > | null;
-  shipments: Shipment[];
-};
+/**
+ * Résultat du suivi vérifié.
+ *
+ * Remplace l'ancien annuaire `?phone=` : il faut le numéro de suivi **et** les
+ * 4 derniers chiffres du téléphone. La réponse ne contient aucune donnée
+ * personnelle au-delà de la ville.
+ */
+export type VerifiedTracking = { shipment: PublicTracking };
 
 export type Profile = {
   uid: string;
@@ -964,13 +974,23 @@ export async function getPublicLatest(): Promise<PublicTracking | null> {
   return body.shipment;
 }
 
-/** Espace client public : le téléphone laissé au dépôt fait office de clé. */
-export async function getPublicClient(phone: string): Promise<PublicClient> {
-  const response = await fetch(
-    `${API_URL}/public/client?phone=${encodeURIComponent(phone)}`,
-    { cache: "no-store" },
-  );
-  return parse<PublicClient>(response);
+/**
+ * Suivi vérifié d'un colis (numéro de suivi + 4 derniers chiffres).
+ *
+ * Renvoie `null` quand la combinaison ne correspond pas : le message affiché
+ * reste le même que le colis n'existe pas, pour ne rien révéler.
+ */
+export async function getVerifiedTracking(
+  tracking: string,
+  phone: string,
+): Promise<PublicTracking | null> {
+  const query = new URLSearchParams({ tracking, phone });
+  const response = await fetch(`${API_URL}/public/client?${query}`, {
+    cache: "no-store",
+  });
+  if (response.status === 404) return null;
+  const body = await parse<VerifiedTracking>(response);
+  return body.shipment;
 }
 
 /** Reçu d'une expédition, contrôlé par le téléphone du client. */
@@ -984,6 +1004,240 @@ export async function getPublicReceipt(
   );
   if (response.status === 404) return null;
   return parse<Shipment>(response);
+}
+
+// ---------------------------------------------------------------------------
+// Espace client authentifié (session Firebase du client)
+// ---------------------------------------------------------------------------
+
+/**
+ * Fiche du client connecté.
+ *
+ * Elle ne contient aucune donnée interne (rôle, agence, chiffre d'affaires) :
+ * c'est exactement ce que l'API renvoie à un client pour lui-même.
+ */
+export type ClientAccount = {
+  id: string;
+  fullName: string;
+  /** Vide tant que le client n'a pas renseigné son numéro (fiche auto-créée). */
+  phone: string;
+  email: string | null;
+  city: string | null;
+  country: string | null;
+  type: "INDIVIDUAL" | "COMPANY";
+};
+
+export type DeliveryRequestStatus =
+  | "PENDING"
+  | "REVIEWING"
+  | "QUOTED"
+  | "ACCEPTED"
+  | "REJECTED"
+  | "COMPLETED";
+
+export const REQUEST_STATUS_LABELS: Record<DeliveryRequestStatus, string> = {
+  PENDING: "Déposée",
+  REVIEWING: "À l'étude",
+  QUOTED: "Devis envoyé",
+  ACCEPTED: "Acceptée",
+  REJECTED: "Refusée",
+  COMPLETED: "Traitée",
+};
+
+/**
+ * Demande de livraison.
+ *
+ * Ce n'est **pas** un colis : aucune expédition n'existe, aucun tarif n'est
+ * fixé avant que l'agence ne réponde par un devis (`quotedPrice` +
+ * `quotedCurrency`). Le client décrit, l'agence chiffre.
+ */
+export type DeliveryRequest = {
+  id: string;
+  customerId: string;
+  uid: string;
+  status: DeliveryRequestStatus;
+  recipientName: string;
+  recipientPhone: string;
+  recipientCity: string | null;
+  recipientAddress: string | null;
+  description: string;
+  quantity: number;
+  weightKg: number | null;
+  pickupCity: string | null;
+  pickupAddress: string | null;
+  pickupRequested: boolean;
+  preferredDate: string | null;
+  notes: string | null;
+  quotedPrice: number | null;
+  quotedCurrency: Currency | null;
+  reply: string | null;
+  shipmentId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** Propriétaire de la demande (file d'agence uniquement). */
+  customer?: {
+    id: string;
+    fullName: string;
+    phone: string;
+    email: string | null;
+    city: string | null;
+    country: string | null;
+  } | null;
+};
+
+export type DeliveryRequestInput = {
+  recipientName: string;
+  recipientPhone: string;
+  recipientCity?: string;
+  recipientAddress?: string;
+  description: string;
+  quantity?: number;
+  weightKg?: number;
+  pickupCity?: string;
+  pickupAddress?: string;
+  pickupRequested?: boolean;
+  preferredDate?: string;
+  notes?: string;
+};
+
+export type ClientAccountInput = {
+  fullName?: string;
+  phone?: string;
+  city?: string;
+  country?: string;
+  address?: string;
+  type?: "INDIVIDUAL" | "COMPANY";
+};
+
+/** Inscription d'un client (après création du compte Firebase). */
+export type RegisterInput = ClientAccountInput & {
+  fullName: string;
+  phone: string;
+  email: string;
+  password: string;
+};
+
+/**
+ * Crée la fiche client côté API.
+ *
+ * Le compte Firebase est créé **avant** (dans le navigateur) : l'API retrouve
+ * alors le compte par son e-mail et lui rattache la fiche. Une erreur ici
+ * (409 : e-mail déjà utilisé) est affichée telle quelle au client.
+ */
+export async function registerCustomer(input: RegisterInput): Promise<ClientAccount> {
+  const response = await fetch(`${API_URL}/public/register`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const body = await parse<{ account: ClientAccount }>(response);
+  return body.account;
+}
+
+/** Fiche du client connecté. */
+export async function getClientMe(session: ApiSession): Promise<ClientAccount> {
+  const response = await fetch(`${API_URL}/client/me`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  const body = await parse<{ account: ClientAccount }>(response);
+  return body.account;
+}
+
+/** Correction de sa fiche (nom, téléphone, ville, pays). */
+export async function saveClientMe(
+  input: ClientAccountInput,
+  session: ApiSession,
+): Promise<ClientAccount> {
+  const response = await fetch(`${API_URL}/client/me`, {
+    method: "PATCH",
+    ...json(input, session),
+  });
+  const body = await parse<{ account: ClientAccount }>(response);
+  return body.account;
+}
+
+/** Colis du client connecté (100 derniers au plus). */
+export async function listClientShipments(
+  session: ApiSession,
+): Promise<Paginated<Shipment>> {
+  const response = await fetch(`${API_URL}/client/shipments`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<Paginated<Shipment>>(response);
+}
+
+/** Demandes de livraison du client connecté. */
+export async function listClientRequests(
+  session: ApiSession,
+): Promise<DeliveryRequest[]> {
+  const response = await fetch(`${API_URL}/client/requests`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  const body = await parse<{ data: DeliveryRequest[] }>(response);
+  return body.data;
+}
+
+/** Dépose une demande de livraison. */
+export async function createClientRequest(
+  input: DeliveryRequestInput,
+  session: ApiSession,
+): Promise<DeliveryRequest> {
+  const response = await fetch(`${API_URL}/client/requests`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<DeliveryRequest>(response);
+}
+
+/** Annule une demande encore en attente. */
+export async function cancelClientRequest(
+  id: string,
+  session: ApiSession,
+): Promise<DeliveryRequest> {
+  const response = await fetch(
+    `${API_URL}/client/requests/${encodeURIComponent(id)}/cancel`,
+    { method: "PATCH", headers: authHeaders(session) },
+  );
+  return parse<DeliveryRequest>(response);
+}
+
+/** File des demandes côté agence (permission `customers.manage`). */
+export async function listDeliveryRequests(
+  params: { status?: string; search?: string; country?: string } = {},
+  session: ApiSession = NO_SESSION,
+): Promise<DeliveryRequest[]> {
+  const query = new URLSearchParams();
+  if (params.status) query.set("status", params.status);
+  if (params.search) query.set("search", params.search);
+  if (params.country) query.set("country", params.country);
+
+  const response = await fetch(`${API_URL}/delivery-requests?${query}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<DeliveryRequest[]>(response);
+}
+
+/** Traitement d'une demande : statut, devis (prix + devise), réponse. */
+export async function updateDeliveryRequest(
+  id: string,
+  input: {
+    status?: DeliveryRequestStatus;
+    quotedPrice?: number;
+    quotedCurrency?: Currency;
+    reply?: string;
+    shipmentId?: string;
+  },
+  session: ApiSession = NO_SESSION,
+): Promise<DeliveryRequest> {
+  const response = await fetch(
+    `${API_URL}/delivery-requests/${encodeURIComponent(id)}`,
+    { method: "PATCH", ...json(input, session) },
+  );
+  return parse<DeliveryRequest>(response);
 }
 
 // ---------------------------------------------------------------------------

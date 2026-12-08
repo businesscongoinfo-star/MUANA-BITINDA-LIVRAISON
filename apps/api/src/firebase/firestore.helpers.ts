@@ -14,6 +14,8 @@ export const COLLECTIONS = {
   cities: 'cities',
   /** Zones de livraison (rattachées à une ville et/ou une agence). */
   zones: 'zones',
+  /** Demandes de livraison déposées par les clients depuis leur espace. */
+  deliveryRequests: 'delivery_requests',
   users: 'users',
   customers: 'customers',
   shipments: 'shipments',

@@ -1,13 +1,19 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
+  Post,
   NotFoundException,
   Param,
   Query,
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { ClientAccountsService } from '../client-accounts/client-accounts.service.js';
+import { RegisterWithPasswordDto } from '../client-accounts/client-account.dto.js';
 import { ShipmentsService } from '../shipments/shipments.service.js';
 import { buildReceiptPdf } from '../notifications/receipt-pdf.js';
 import { CustomersService } from '../customers/customers.service.js';
@@ -30,7 +36,23 @@ export class PublicController {
     private readonly shipments: ShipmentsService,
     private readonly customers: CustomersService,
     private readonly agencies: AgenciesService,
+    private readonly accounts: ClientAccountsService,
   ) {}
+
+  /**
+   * Inscription d'un client.
+   *
+   * Crée le compte Firebase **et** la fiche client en une seule opération. Un
+   * e-mail déjà utilisé, ou un téléphone déjà rattaché à un compte, répond
+   * 409 : deux comptes pour la même personne couperaient son historique en
+   * deux.
+   */
+  @Post('register')
+  @HttpCode(HttpStatus.CREATED)
+  async register(@Body() dto: RegisterWithPasswordDto) {
+    const account = await this.accounts.register(dto, dto.password);
+    return { account };
+  }
 
   /** Chiffres affichés sur la page d'accueil. */
   @Get('stats')
@@ -91,43 +113,56 @@ export class PublicController {
   }
 
   /**
-   * Espace client : retrouve le client par téléphone et ses expéditions.
+   * Suivi public d'un colis, **sans annuaire**.
    *
-   * Le numéro de téléphone fait office de preuve de possession ; on ne renvoie
-   * que les données utiles au client (pas de notes internes, pas de coût).
+   * L'ancienne route `GET /public/client?phone=` renvoyait le nom, la ville et
+   * l'historique complet de tous les colis d'un client à partir de son seul
+   * numéro de téléphone : 9 chiffres énumérables, donc un annuaire de clients
+   * ouvert. Elle est remplacée par une vérification à deux facteurs que le
+   * client possède déjà : le **numéro de suivi** (sur son reçu) et les
+   * **4 derniers chiffres** du téléphone laissé au dépôt.
+   *
+   * Réponse volontairement pauvre : statut, trajet, dates, événements. Aucun
+   * nom de client, aucune adresse, aucun montant.
    */
   @Get('client')
-  async client(@Query('phone') phone?: string) {
-    const digits = (phone ?? '').replace(/\D/g, '').slice(-9);
-    if (digits.length < 9) {
-      throw new BadRequestException('Numéro de téléphone invalide.');
+  async client(
+    @Query('tracking') tracking?: string,
+    @Query('phone') phone?: string,
+  ) {
+    const digits = (phone ?? '').replace(/\D/g, '').slice(-4);
+    const reference = (tracking ?? '').trim();
+
+    if (reference.length < 6) {
+      throw new BadRequestException(
+        'Indiquez le numéro de suivi figurant sur votre reçu.',
+      );
+    }
+    if (digits.length < 4) {
+      throw new BadRequestException(
+        'Indiquez les 4 derniers chiffres du téléphone laissé au dépôt.',
+      );
     }
 
-    // Firestore n'a pas de recherche « fin de chaîne » : la comparaison se fait
-    // en mémoire côté service, sur **tous** les clients (et non sur la
-    // première page, sinon les clients les plus récents devenaient
-    // introuvables dès que le carnet dépassait 100 fiches).
-    const matches = await this.customers.findAll({ phone, pageSize: 5 });
+    const shipment = await this.shipments.track(reference).catch(() => null);
+    if (!shipment) {
+      throw new NotFoundException('Aucune expédition avec ce numéro de suivi.');
+    }
 
-    const customer = matches.data.find((item) => item.isActive);
+    // Le téléphone de l'expéditeur ou du destinataire doit correspondre : le
+    // numéro de suivi seul circule sur les étiquettes.
+    const matches =
+      shipment.recipient?.phoneEnding === digits ||
+      shipment.sender?.phoneEnding === digits ||
+      shipment.contactEnding === digits;
 
-    if (!customer) return { customer: null, shipments: [] };
+    if (!matches) {
+      throw new NotFoundException(
+        'Numéro de suivi et téléphone ne correspondent pas.',
+      );
+    }
 
-    const result = await this.shipments.findAll({
-      customerId: customer.id,
-      pageSize: 50,
-    });
-
-    return {
-      customer: {
-        id: customer.id,
-        fullName: customer.fullName,
-        phone: customer.phone,
-        city: customer.city,
-        type: customer.type,
-      },
-      shipments: result.data,
-    };
+    return { shipment };
   }
 
   /**

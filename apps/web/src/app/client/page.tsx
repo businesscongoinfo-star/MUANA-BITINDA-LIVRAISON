@@ -4,229 +4,175 @@ import { StatusBadge, PriorityBadge } from "@/components/status-badge";
 import {
   ApiError,
   formatDate,
-  formatMoney,
-  getPublicClient,
-  type Shipment,
+  getVerifiedTracking,
+  type PublicTracking,
 } from "@/lib/api";
 
 export const instant = false;
 
-export default async function ClientSpace({
-  searchParams,
-}: PageProps<"/client">) {
+/**
+ * Suivi d'un colis, vérifié.
+ *
+ * Cette page remplace l'ancien « espace client par téléphone » : il suffisait
+ * d'un numéro de 9 chiffres pour lire le nom et l'historique complet d'un
+ * client. Il faut désormais le **numéro de suivi** (sur le reçu) et les **4
+ * derniers chiffres** du téléphone laissé au dépôt.
+ *
+ * Le compte client avec mot de passe (inscription en ligne) reste la voie
+ * normale pour retrouver *tous* ses colis ; ce formulaire sert au client qui
+ * n'a qu'un reçu sous la main.
+ */
+export default async function ClientSpace({ searchParams }: PageProps<"/client">) {
   const params = await searchParams;
+  const tracking = (first(params.tracking) ?? "").trim();
   const tel = (first(params.tel) ?? "").trim();
 
-  let customer: Awaited<ReturnType<typeof getPublicClient>>["customer"] = null;
-  let shipments: Shipment[] = [];
+  let shipment: PublicTracking | null = null;
   let error: string | null = null;
 
-  try {
-    if (tel) {
-      const result = await getPublicClient(tel);
-      customer = result.customer;
-      shipments = result.shipments;
-      if (!customer) {
-        error = `Aucun client ne correspond au numéro « ${tel} ».`;
+  if (tracking && tel) {
+    try {
+      shipment = await getVerifiedTracking(tracking, tel);
+      if (!shipment) {
+        error =
+          "Ce numéro de suivi et ce téléphone ne correspondent pas. Vérifiez le reçu.";
+      }
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 400) {
+        error = cause.message;
+      } else {
+        error =
+          cause instanceof ApiError
+            ? `Le service est indisponible (${cause.status}).`
+            : "Impossible de joindre le service.";
       }
     }
-  } catch (cause) {
-    error =
-      cause instanceof ApiError
-        ? `Le service est indisponible (${cause.status}).`
-        : "Impossible de joindre le service.";
+  } else if (tracking || tel) {
+    error = "Renseignez le numéro de suivi et les 4 derniers chiffres du téléphone.";
   }
-
-  const active = shipments.filter(
-    (s) => !["DELIVERED", "RETURNED", "CANCELLED"].includes(s.status),
-  );
-  const done = shipments.filter((s) =>
-    ["DELIVERED", "RETURNED"].includes(s.status),
-  );
-  const totalSpent = shipments
-    .filter((s) => s.status !== "CANCELLED")
-    .reduce((sum, s) => sum + (s.price ?? 0), 0);
 
   return (
     <>
       <SiteHeader active="client" />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
         <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-            Espace client
+            Suivre mon colis
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Retrouvez tous vos colis avec le numéro de téléphone utilisé au
-            dépôt.
+            Deux informations figurent sur votre reçu : le numéro de suivi et le
+            téléphone laissé au dépôt. Elles suffisent, sans créer de compte.
           </p>
 
-          <form
-            action="/client"
-            className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center"
-          >
-            <input
-              name="tel"
-              defaultValue={tel}
-              required
-              placeholder="+243 810 000 021"
-              autoComplete="tel"
-              className="h-12 flex-1 rounded-xl border border-line bg-surface px-4 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
-            />
+          <form action="/client" className="mt-5 grid gap-3 sm:grid-cols-[1.3fr_1fr_auto]">
+            <label className="text-xs font-medium text-muted">
+              Numéro de suivi
+              <input
+                name="tracking"
+                defaultValue={tracking}
+                required
+                placeholder="MB-2026-000123"
+                className="mt-1 h-11 w-full rounded-xl border border-line bg-surface px-3 font-mono text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+              />
+            </label>
+            <label className="text-xs font-medium text-muted">
+              4 derniers chiffres du téléphone
+              <input
+                name="tel"
+                defaultValue={tel}
+                required
+                inputMode="numeric"
+                maxLength={4}
+                pattern="[0-9]{4}"
+                placeholder="0021"
+                className="mt-1 h-11 w-full rounded-xl border border-line bg-surface px-3 font-mono text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+              />
+            </label>
             <button
               type="submit"
-              className="h-12 rounded-xl bg-brand px-6 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
+              className="h-11 self-end rounded-xl bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
             >
-              Voir mes colis
+              Vérifier
             </button>
           </form>
+
+          <p className="mt-3 text-[11px] text-muted">
+            Pour retrouver <strong>tous</strong> vos colis, vos factures et
+            déposer une demande de livraison,{" "}
+            <Link href="/compte" className="font-semibold text-brand-dark underline">
+              connectez-vous à votre compte
+            </Link>
+            .
+          </p>
         </div>
 
         {error && (
           <div className="rise mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
             {error}
             <p className="mt-1 text-xs text-rose-700">
-              Vérifiez le numéro ou contactez votre agence de dépôt.
+              Ces deux informations figurent sur le reçu remis au dépôt.
             </p>
           </div>
         )}
 
-        {customer && (
-          <div className="rise mt-6 space-y-5">
-            <section className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-6">
-              <div>
-                <p className="text-xs uppercase tracking-wider text-muted">
-                  Compte client
-                </p>
-                <p className="text-lg font-semibold">{customer.fullName}</p>
-                <p className="text-sm text-muted">
-                  {customer.phone}
-                  {customer.city ? ` · ${customer.city}` : ""}
-                </p>
-              </div>
-              <div className="flex justify-between gap-6 text-center sm:justify-start">
+        {shipment && (
+          <div className="rise mt-6 space-y-4">
+            <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-xl font-semibold tabular-nums">
-                    {shipments.length}
+                  <p className="font-mono text-sm font-semibold">
+                    {shipment.trackingNumber}
                   </p>
-                  <p className="text-[11px] uppercase tracking-wide text-muted">
-                    Colis
+                  <p className="mt-1 text-sm">{shipment.description ?? "—"}</p>
+                  <p className="text-xs text-muted">
+                    {shipment.originCity ?? "—"} → {shipment.destinationCity ?? "—"} ·
+                    déposé le {formatDate(shipment.createdAt)}
                   </p>
                 </div>
-                <div>
-                  <p className="text-xl font-semibold tabular-nums">
-                    {active.length}
-                  </p>
-                  <p className="text-[11px] uppercase tracking-wide text-muted">
-                    En cours
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xl font-semibold tabular-nums">
-                    {formatMoney(totalSpent)}
-                  </p>
-                  <p className="text-[11px] uppercase tracking-wide text-muted">
-                    Total
-                  </p>
+                <div className="text-right">
+                  <StatusBadge status={shipment.status} />
+                  <div className="mt-1 flex justify-end">
+                    <PriorityBadge priority={shipment.priority} />
+                  </div>
                 </div>
               </div>
+              {shipment.expectedAt && (
+                <p className="mt-3 text-xs text-muted">
+                  Livraison prévue : {formatDate(shipment.expectedAt)}
+                </p>
+              )}
             </section>
 
-            {active.length > 0 && (
-              <section>
-                <h2 className="text-sm font-semibold">
-                  Colis en cours ({active.length})
-                </h2>
-                <div className="mt-3 space-y-3">
-                  {active.map((shipment) => (
-                    <ClientCard key={shipment.id} shipment={shipment} />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {done.length > 0 && (
-              <section>
-                <h2 className="text-sm font-semibold">
-                  Historique ({done.length})
-                </h2>
-                <div className="mt-3 space-y-3">
-                  {done.map((shipment) => (
-                    <ClientCard key={shipment.id} shipment={shipment} />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {shipments.length === 0 && (
-              <div className="rounded-xl border border-dashed border-line bg-surface p-8 text-center text-sm text-muted">
-                Aucune expédition rattachée à ce numéro.
-              </div>
-            )}
+            <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+              <h2 className="text-sm font-semibold">Étapes du colis</h2>
+              <ol className="mt-3 space-y-3">
+                {shipment.events.length === 0 && (
+                  <li className="text-sm text-muted">Aucune étape enregistrée.</li>
+                )}
+                {shipment.events.map((event, index) => (
+                  <li key={`${event.status}-${index}`} className="flex gap-3">
+                    <span className="mt-1.5 size-2 shrink-0 rounded-full bg-brand" />
+                    <div>
+                      <p className="text-sm font-medium">
+                        <StatusBadge status={event.status} />
+                      </p>
+                      <p className="text-xs text-muted">
+                        {formatDate(event.createdAt)}
+                        {event.location ? ` · ${event.location}` : ""}
+                      </p>
+                      {event.note && <p className="text-xs">{event.note}</p>}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
           </div>
         )}
       </main>
 
       <SiteFooter />
     </>
-  );
-}
-
-function ClientCard({ shipment }: { shipment: Shipment }) {
-  const role =
-    shipment.sender.phone === shipment.recipient.phone
-      ? "—"
-      : shipment.sender.fullName;
-
-  return (
-    <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-sm font-semibold">
-              {shipment.trackingNumber}
-            </span>
-            <PriorityBadge priority={shipment.priority} />
-          </div>
-          <p className="mt-1 text-sm">{shipment.description ?? "—"}</p>
-          <p className="text-xs text-muted">
-            {shipment.originAgency?.city ?? "—"} →{" "}
-            {shipment.destinationAgency?.city ?? "—"} · déposé le{" "}
-            {formatDate(shipment.createdAt)}
-          </p>
-        </div>
-        <div className="text-right">
-          <StatusBadge status={shipment.status} />
-          <p className="mt-1 text-sm font-medium">
-            {formatMoney(shipment.price, shipment.currency)}
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3 text-xs">
-        <span className="text-muted">
-          Expéditeur : <span className="text-foreground">{role}</span>
-        </span>
-        <span className="text-muted">
-          Destinataire :{" "}
-          <span className="text-foreground">{shipment.recipient.fullName}</span>
-        </span>
-        <div className="ml-auto flex gap-2">
-          <Link
-            href={`/suivi?numero=${shipment.trackingNumber}`}
-            className="rounded-lg border border-line px-3 py-1.5 font-medium hover:border-brand hover:text-brand-dark"
-          >
-            Suivre
-          </Link>
-          <Link
-            href={`/client/recu/${shipment.id}?tel=${encodeURIComponent(shipment.sender.phone)}`}
-            className="rounded-lg bg-brand px-3 py-1.5 font-semibold text-white hover:bg-brand-dark"
-          >
-            Reçu
-          </Link>
-        </div>
-      </div>
-    </div>
   );
 }
 
