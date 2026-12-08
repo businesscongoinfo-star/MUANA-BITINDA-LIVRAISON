@@ -21,7 +21,7 @@
   "crons": [
     {
       "path": "/api/whatsapp/cron",
-      "schedule": "*/10 * * * *"
+      "schedule": "0 6 * * *"
     }
   ]
 }
