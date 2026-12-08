@@ -16,6 +16,8 @@ import { PublicModule } from './public/public.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { WhatsappModule } from './whatsapp/whatsapp.module.js';
 import { FilesModule } from './files/files.module.js';
+import { QuotesModule } from './quotes/quotes.module.js';
+import { CatalogModule } from './catalog/catalog.module.js';
 import { SiteModule } from './site/site.module.js';
 import { NewsletterModule } from './newsletter/newsletter.module.js';
 import { AuditModule } from './audit/audit.module.js';
@@ -48,6 +50,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     WhatsappModule,
     // Envoi de photos (appareil ou galerie) vers Firebase Storage.
     FilesModule,
+    QuotesModule,
+    CatalogModule,
     SiteModule,
     NewsletterModule,
     AuditModule,

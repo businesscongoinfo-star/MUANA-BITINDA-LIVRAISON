@@ -1,0 +1,187 @@
+# Refonte de l'accueil — audit et sauvegarde (étape 1)
+
+> Préalable à toute modification, comme demandé : **rien n'est supprimé**.
+> La page actuelle et l'en-tête/pied de page sont conservés tels quels dans
+> `docs/sauvegardes/` (copie du code source, commit `2bb6205`).
+
+## 1. Sauvegarde
+
+| Fichier d'origine | Copie de sauvegarde |
+| --- | --- |
+| `apps/web/src/app/page.tsx` (933 lignes) | `docs/sauvegardes/accueil-avant-refonte.tsx` |
+| `apps/web/src/components/site-chrome.tsx` (269 lignes) | `docs/sauvegardes/site-chrome-avant-refonte.tsx` |
+
+Historique git : la version complète reste aussi accessible à tout moment via
+`git show 2bb6205:apps/web/src/app/page.tsx`. Aucun retour en arrière n'est
+donc perdu.
+
+## 2. Ce que la page actuelle fait réellement
+
+| Section | Source des données | Statut |
+| --- | --- | --- |
+| Héros + recherche de suivi | formulaire vers `/suivi` (réel) | fonctionnel |
+| 4 chiffres (expéditions, en cours, livrés, clients) | `GET /api/public/stats` | réel, masqué si API muette |
+| Aperçu de la dernière expédition + chronologie | `GET /api/public/latest` | réel |
+| Destinations + modes | `lib/destinations.ts` (constante de code) | réel mais **non administrable** |
+| Parcours en 4 étapes | texte statique | vitrine |
+| Deux espaces (client / administration) | liens `/client`, `/login` | fonctionnel |
+| Réseau d'agences | `GET /api/public/agencies` | réel, 4 agences max |
+| Bloc marque + appel à l'action | `GET /api/site` (téléphone) | réel |
+
+Ce qui **n'existe pas** aujourd'hui sur l'accueil : devis, FAQ publique,
+avis clients, bloc entreprises, conteneurs/groupage, contact WhatsApp flottant,
+`sitemap.xml`, `robots.txt`, données structurées.
+
+## 3. Écarts avec la demande, et ce que je propose
+
+### 3.1 Devis = formulaire qui écrit vraiment en base
+
+Aujourd'hui, rien ne reçoit une demande de devis. Créer un formulaire qui ne
+transmet rien serait exactement ce que vous interdisez.
+
+Je propose donc un module **`quotes`** côté API :
+
+- `POST /api/quotes` (public, avec anti-abus) : enregistre la demande dans
+  Firestore, génère une référence `DEV-2026-000001`, envoie un accusé de
+  réception au client **et** prévient l'équipe ;
+- `GET /api/quotes` et `PATCH /api/quotes/:id` (administrateurs) : la demande
+  apparaît dans un écran du tableau de bord avec un statut
+  (nouveau → en cours → devis envoyé → gagné/perdu) ;
+- les photos/documents passent par le module `files` **déjà écrit** pour les
+  colis, adapté aux demandes de devis.
+
+Pour la modération anti-spam : deux garde-fous simples (champ piège + limite de
+fréquence par adresse e-mail), pas de CAPTCHA tiers.
+
+### 3.2 Destinations administrables
+
+Aujourd'hui les destinations sont une constante TypeScript : ajouter une ville
+demande un redéploiement. Le module **`network`** (pays / villes / sites) existe
+déjà et est administrable, mais réservé aux sessions connectées.
+
+Je propose `GET /api/public/destinations` : une projection publique de
+`network`, qui n'expose que les pays **actifs**, les villes **actives** et les
+sites **actifs** qui ont une ville. Les 12 destinations actuelles deviennent
+donc des données, éditables depuis le tableau de bord. Tant que le réseau est
+vide, le site continue d'afficher la liste de code existante (repli).
+
+### 3.3 Ce que je ne peux pas faire sans vous
+
+| Demande | Blocage | Ce que je fais |
+| --- | --- | --- |
+| « Avis clients » | aucun avis n'existe en base | section **masquée** tant qu'il n'y a pas de données réelles ; le jour où vous saisissez un avis, il s'affiche |
+| « Logos des partenaires » | je n'ai pas les fichiers ni les autorisations | emplacement prévu, alimenté par des logos que vous déposez |
+| « Carte du monde moderne » | une carte interactive (Mapbox/Google) exige une clé et un budget | carte **schématique** en SVG (aucune clé, aucun coût, très rapide) + destinations réelles |
+| « Statistiques » | interdiction d'inventer | uniquement les 4 chiffres réels déjà servis par l'API |
+| « Créer un compte entreprise » | l'inscription client existe déjà (`/compte`) | bouton vers l'inscription réelle, pas un nouveau formulaire fictif |
+
+### 3.4 Identité visuelle
+
+La charte actuelle est vert/ambre (`--brand: #0f766e`). La demande précise
+**vert foncé, vert clair, jaune/doré, rouge en accent, blanc**. Je propose de
+faire évoluer les jetons de couleur CSS (le vert foncé du logo officiel), sans
+toucher aux écrans d'administration, pour éviter une régression visuelle dans
+la partie opérationnelle.
+
+## 4. Plan d'exécution (par étapes, chacune testée)
+
+1. **Socle de données** : `quotes` (API + tests), `GET /api/public/destinations`,
+   `sitemap.xml`, `robots.txt`, données structurées. — *pas encore d'interface*.
+2. **Habillage** : jetons de couleur, en-tête/pied de page internationaux,
+   bouton WhatsApp flottant.
+3. **Accueil** : héros international, module de suivi agrandi, trois divisions,
+   destinations, 4 étapes, conteneurs/groupage, entreprises, avantages,
+   agences, devis (branché sur l'API), FAQ, contact.
+4. **Administration** : écran « Demandes de devis », édition de la FAQ, gestion
+   des destinations via le module réseau existant.
+5. **Vérifications** : `tsc`, tests unitaires et e2e, `next build`, puis
+   déploiement.
+
+Étape en cours : **1**.
+
+
+---
+
+## Étape 1 terminée — socle de données (2026-12-05)
+
+Tout ce qui suit est **écrit, compilé et testé**. Aucune page publique n'est
+encore modifiée : l'étape 3 branchera ces routes sur l'accueil.
+
+### Devis (`apps/api/src/quotes/`)
+
+| Élément | Détail |
+| --- | --- |
+| `POST /api/quotes` | public, sans compte, quota 5 / 15 min / IP |
+| `GET /api/quotes` | liste commerciale, `support.manage` |
+| `GET /api/quotes/stats` | compteurs par statut |
+| `PATCH /api/quotes/:id` | statut, affectation, montant, note interne |
+| Référence | `DEV-2026-000001`, comptée sur l'année en cours |
+| Anti-spam | champ piège `company` + quota par IP (pas de CAPTCHA tiers) |
+| E-mails | accusé de réception au client (avec la référence) + alerte à `supportEmail` |
+| Pièces jointes | dossier `quotes` ajouté à `POST /api/files/photo` |
+| Statuts | NEW → IN_PROGRESS → QUOTED → WON / LOST / CANCELLED |
+
+Règles tenues : une demande est écrite **avant** l'e-mail ; un échec d'e-mail
+n'annule pas la demande et l'écran affiche « enregistrée, e-mail non parti »
+(`email: "failed"`) ; une demande avec champ piège rempli n'est pas écrite mais
+la réponse reste identique (pas de recette pour un robot).
+
+### Destinations et FAQ (`apps/api/src/catalog/`)
+
+| Route | Accès |
+| --- | --- |
+| `GET /api/public/destinations` | public — projection du réseau (pays actifs → villes actives → sites actifs) |
+| `GET /api/public/offices` | public — coordonnées des bureaux, sites fermés exclus |
+| `GET /api/public/faq` | public — questions actives, triées |
+| `GET/POST/PATCH/DELETE /api/catalog/faq` | `settings.manage` |
+
+Une ville n'est marquée `served` que si un site **actif** y est ouvert : le site
+ne peut donc pas annoncer un couloir non exploité. La projection ne contient
+que `code`, `name`, `type` pour chaque site (test dédié).
+
+Retirer une question la désactive (`isActive: false`), elle n'est pas détruite.
+Les 9 questions de référence ne sont **pas** écrites en base automatiquement :
+elles sont servies tant que la base est vide, l'administrateur peut les
+remplacer.
+
+### Magasin uniforme (`apps/api/src/common/document-store.ts`, `json-store.ts`)
+
+Firestore quand il est configuré, magasin mémoire sinon (mode démonstration) :
+un dépôt de devis ou une question FAQ doit aboutir même sans base, sans quoi le
+formulaire serait factice. `FirestoreService.ready` — et non la variable
+d'environnement — détermine le chemin.
+
+### Web
+
+| Fichier | Contenu |
+| --- | --- |
+| `apps/web/src/lib/api.ts` | `getPublicDestinations`, `getPublicOffices`, `getPublicFaq`, `createQuote`, `listQuotes`, `updateQuote` + types |
+| `apps/web/src/app/sitemap.ts` | 6 pages publiques, priorités |
+| `apps/web/src/app/robots.ts` | `robots.txt` : `/admin`, `/client`, `/compte`, `/suivi`, `/api` exclus |
+
+Vérifié sur un serveur local : `GET /sitemap.xml` et `GET /robots.txt` répondent
+avec le domaine de production.
+
+### Mesures
+
+- `tsc` API et web : 0 erreur
+- `nest build` : OK
+- tests unitaires API : **194 / 194** (26 fichiers ; +19 pour devis et catalogue)
+- tests e2e API : **97 / 97** (6 fichiers ; +15 pour devis, destinations, FAQ)
+- `next build` : OK, 60 routes dont `robots.txt` et `sitemap.xml`
+
+### Reste avant de toucher l'accueil
+
+1. **Étape 2** — jetons de couleur (vert foncé, vert clair, doré, rouge accent)
+   dans `globals.css`, en-tête à 8 entrées, pied de page complet, bouton
+   WhatsApp flottant alimenté par les Réglages.
+2. **Étape 3** — accueil : hero, module de suivi, 3 divisions, destinations
+   réelles, 4 étapes, conteneurs, entreprises, 4 avantages, agences, devis,
+   FAQ. Les avis et logos partenaires restent **masqués** tant qu'aucune donnée
+   réelle n'existe.
+3. **Étape 4** — écran admin « Demandes de devis » (`/admin/quotes`) et édition
+   de la FAQ.
+4. **Étape 5** — vérifications puis déploiement.
+
+Toujours en attente côté exploitation : `FIREBASE_STORAGE_BUCKET` (pièces
+jointes de devis et photos), `WHATSAPP_CRON_SECRET`, identifiants Meta.

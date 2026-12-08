@@ -36,6 +36,10 @@ const QUOTAS: { pattern: RegExp; limit: number; windowMs: number; key: string }[
   { pattern: /^\/api\/auth\/bootstrap/, limit: 5, windowMs: 60_000, key: 'bootstrap' },
   // Écritures publiques (newsletter) : anti-spam basique.
   { pattern: /^\/api\/newsletter/, limit: 20, windowMs: 60_000, key: 'newsletter' },
+  // Demandes de devis : écriture publique, 5 par quart d'heure et par IP.
+  // Un visiteur légitime en dépose une ; cinq laissent de la marge aux
+  // agences partageant une connexion, sans permettre le pilonnage.
+  { pattern: /^\/api\/quotes$/, limit: 5, windowMs: 15 * 60_000, key: 'quotes' },
 ];
 
 /** Quota par défaut de l'API authentifiée (par IP). */
