@@ -141,7 +141,20 @@ complète, jetons vérifiés par le vrai garde).
 - **PWA / hors-ligne** : la réception fonctionne en ligne ; le mode hors-ligne
   appartient à la vague 7 (PWA).
 
-## 6. Exploitation
+## 6. Statut production
+
+| Élément | État |
+| --- | --- |
+| PR #62 fusionnée dans `main` | ✅ `ae2a2d5` |
+| API `muana-bitinda-livraison-api.vercel.app` | ✅ déployée (`/api/status` → `commit` = `ae2a2d5`) |
+| Site `muana-bitinda-livraison-web.vercel.app` | ✅ déployé (routes `/admin/incoming`, `/admin/containers`, `/admin/incidents`, `/admin/notifications`) |
+| Base | Firestore, `database: "firestore"`, `configured: true` |
+
+Vérifications faites après déploiement : `GET /api/status` renvoie le bon
+commit ; `GET /api/offices/board` renvoie 401 sans session (protégé) ;
+`/login` et la page publique répondent 200.
+
+## 7. Exploitation
 
 1. Créer les bureaux de destination et les hubs de transit dans **Agences** ;
 2. rattacher un responsable à chaque bureau (il voit alors ses dossiers) ;
