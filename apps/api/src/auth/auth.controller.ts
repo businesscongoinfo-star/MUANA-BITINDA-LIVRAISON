@@ -182,7 +182,7 @@ export class AuthController {
           process.env.MAIL_FROM ??
           process.env.RESEND_FROM ??
           process.env.SMTP_USER ??
-          'Muana Bitinda Logistique <onboarding@resend.dev>',
+          'NATAPHIL GLOBAL LOGISTICS <onboarding@resend.dev>',
         /** Vrai quand l'expéditeur est le bac à sable Resend (tests). */
         sandbox: (
           (process.env.MAIL_FROM ??

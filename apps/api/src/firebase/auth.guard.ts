@@ -58,7 +58,7 @@ export class FirebaseAuthGuard implements CanActivate {
 
     if (!token) {
       throw new UnauthorizedException(
-        'Authentification requise : connectez-vous avec votre compte Muana Bitinda.',
+        'Authentification requise : connectez-vous avec votre compte NATAPHIL.',
       );
     }
 

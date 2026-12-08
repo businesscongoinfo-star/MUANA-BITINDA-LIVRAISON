@@ -11,6 +11,7 @@ import { readSession } from "@/lib/server-api";
 import { explainMailFailure } from "@/lib/mail-failure";
 import { saveSiteSettings } from "@/lib/api";
 import type { ActionState } from "@/lib/action-state";
+import type { SiteContact } from "@/lib/api";
 
 /**
  * État des formulaires de Réglages.
@@ -150,13 +151,57 @@ export async function saveSite(
 
   // Un champ obligatoire vidé doit être signalé ici : l'API refuserait de son
   // côté de publier un site sans adresse de contact.
-  for (const [label, value] of [
-    ["Le nom de la marque", text_("brandName")],
-    ["Le téléphone", text_("phone")],
-  ] as const) {
-    if (!value) {
-      return { error: `${label} ne peut pas être vide.`, ok: null };
+  if (!text_("brandName")) {
+    return { error: "Le nom de la marque ne peut pas être vide.", ok: null };
+  }
+
+  // Bureaux : le navigateur envoie `contact-<clé>-<champ>` plus un champ
+  // `contact-order` par ligne. On reconstruit la liste dans l'ordre affiché.
+  const keys = formData
+    .getAll("contact-order")
+    .filter((value): value is string => typeof value === "string" && value !== "");
+
+  const contacts: SiteContact[] = [];
+  for (const key of keys) {
+    const label = text_(`contact-${key}-label`);
+    const phone = text_(`contact-${key}-phone`);
+    const whatsapp = text_(`contact-${key}-whatsapp`);
+    // Une ligne entièrement vide (bureau supprimé côté client) est ignorée.
+    if (!label && !phone && !whatsapp) continue;
+
+    if (!phone) {
+      return {
+        error: `Numéro manquant pour « ${label || "un bureau"} ».`,
+        ok: null,
+      };
     }
+
+    for (const [champ, value] of [
+      ["téléphone", phone],
+      ["WhatsApp", whatsapp],
+    ] as const) {
+      if (value && !/^\+?[\d\s().-]{6,}$/.test(value)) {
+        return {
+          error: `Le numéro ${champ} de « ${label || phone} » contient des caractères inattendus.`,
+          ok: null,
+        };
+      }
+    }
+
+    contacts.push({
+      label: label || phone,
+      phone,
+      whatsapp: whatsapp || phone,
+      location: text_(`contact-${key}-location`),
+      hours: text_(`contact-${key}-hours`),
+    });
+  }
+
+  if (contacts.length === 0) {
+    return {
+      error: "Indiquez au moins un numéro joignable pour le site.",
+      ok: null,
+    };
   }
 
   const payload = {
@@ -164,9 +209,7 @@ export async function saveSite(
     tagline: text_("tagline"),
     email,
     supportEmail: supportEmail || email,
-    phone: text_("phone"),
-    phoneSouth: text_("phoneSouth"),
-    whatsapp: text_("whatsapp"),
+    contacts,
     address: text_("address"),
     city: text_("city"),
     country: text_("country"),
@@ -175,19 +218,6 @@ export async function saveSite(
     instagram: text_("instagram"),
     linkedin: text_("linkedin"),
   };
-
-  for (const [label, value] of [
-    ["WhatsApp", payload.whatsapp],
-    ["Téléphone", payload.phone],
-    ["Téléphone de Pointe-Noire", payload.phoneSouth],
-  ] as const) {
-    if (value && !/^\+?[\d\s().-]{6,}$/.test(value)) {
-      return {
-        error: `Le numéro ${label.toLowerCase()} contient des caractères inattendus.`,
-        ok: null,
-      };
-    }
-  }
 
   const session = await readSession();
 

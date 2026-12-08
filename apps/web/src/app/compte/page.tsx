@@ -49,7 +49,7 @@ export default async function AccountEntry({
                 Espace client
               </h1>
               <p className="text-xs text-muted">
-                Muana Bitinda Livraison — Congo, Afrique et international
+                NATAPHIL GLOBAL LOGISTICS — Congo, Afrique et international
               </p>
             </div>
           </div>

@@ -4,7 +4,7 @@ import { getSiteSettings } from "@/lib/api";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Conditions d’utilisation — Muana Bitinda Logistique",
+  title: "Conditions d’utilisation — NATAPHIL GLOBAL LOGISTICS",
   description:
     "Règles d’expédition, objets interdits, responsabilité, réclamations et utilisation de l’espace client.",
 };

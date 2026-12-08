@@ -182,13 +182,13 @@ export class QuotesService {
         '',
         `Une question ? ${site.phone} — ${site.email}`,
         '',
-        'Muana Bitinda Livraison',
+        'NATAPHIL GLOBAL LOGISTICS',
       ].join('\n'),
       html: `<p>Bonjour ${escapeHtml(record.fullName)},</p>
 <p>Nous avons bien reçu votre demande de devis et nous vous répondons sous 24&nbsp;h ouvrées.</p>
 <pre style="font-family:ui-monospace,monospace;background:#f6f7f9;padding:12px;border-radius:8px">${escapeHtml(summary)}</pre>
 <p>Une question ? ${escapeHtml(site.phone)} — ${escapeHtml(site.email)}</p>
-<p>Muana Bitinda Livraison</p>`,
+<p>NATAPHIL GLOBAL LOGISTICS</p>`,
     });
 
     // L'équipe reçoit l'alerte sur la boîte de support ; si elle n'est pas

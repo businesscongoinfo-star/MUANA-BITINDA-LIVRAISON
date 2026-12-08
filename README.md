@@ -1,6 +1,6 @@
 # MUANA-BITINDA-LIVRAISON
 
-Monorepo de la plateforme de logistique / livraison **Muana Bitinda**.
+Monorepo de la plateforme de logistique / livraison **NATAPHIL**.
 
 ## Structure
 
@@ -184,7 +184,7 @@ courte au destinataire.
    l'adresse du compte Resend reçoit** les messages. Pour servir de vrais
    clients : Resend → *Domains* → ajouter le domaine, publier les
    enregistrements DNS (SPF, DKIM), puis définir `MAIL_FROM` =
-   `Muana Bitinda Logistique <contact@votre-domaine>` et redéployer.
+   `NATAPHIL GLOBAL LOGISTICS <contact@votre-domaine>` et redéployer.
 
 `RESEND_FROM` est un repli équivalent à `MAIL_FROM`, utile si les deux
 transports coexistent. `MAIL_FROM` accepte la forme `Nom <adresse>` ; l'API en
@@ -252,19 +252,39 @@ Endpoints associés : `GET /api/notifications/status`,
 
 ## Identité visuelle
 
-Logo officiel : « Muana Bitinda Logistique — Stockage • Préparation • Livraison
-• Distribution — Brazzaville & Pointe-Noire ».
+Logo officiel : emblème rond **NATAPHIL GLOBAL LOGISTICS (NTP)** — anneau vert
+portant le nom, sigle NTP blanc, vague jaune et bleue. Le vert `#016239` et le
+jaune `#f2b70c` du logo sont les couleurs de l'interface
+(`apps/web/src/app/globals.css`).
 
-| Fichier                                              | Usage                                                                                 |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `apps/web/public/brand/logo.png`                     | Logo complet détouré (fond transparent), 900 px                                       |
-| `apps/web/public/brand/marque.svg`                   | Monogramme (cube jaune sur carré vert) — net à toutes les tailles, utilisé sous 64 px |
-| `apps/web/public/brand/logo-plaque.jpg`              | Version sur plaque noire, 1024 px (partage social `og:image`)                         |
-| `apps/web/src/app/icon.png`                          | Favicon / icône d'application                                                         |
-| `apps/web/public/brand/icon-192.png`, `icon-512.png` | Icônes PWA (`manifest.webmanifest`)                                                   |
+| Fichier                                              | Usage                                                                                   |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `apps/web/public/brand/logo.png`                     | Emblème complet détouré (fond transparent), 512 px                                      |
+| `apps/web/public/brand/marque.svg`                   | Monogramme (NTP + vague sur disque vert) — net à toutes les tailles, utilisé sous 64 px |
+| `apps/web/public/brand/logo-plaque.jpg`              | Version sur fond crème, 1024 px (partage social `og:image`)                             |
+| `apps/web/src/app/icon.png`, `favicon.ico`           | Icône d'application / favicon                                                           |
+| `apps/web/public/brand/icon-192.png`, `icon-512.png` | Icônes PWA (`manifest.webmanifest`)                                                     |
+| `apps/web/public/brand/icon-maskable-512.png`        | Icône « maskable » Android (cercle réduit à 72 %)                                       |
 
 Les composants `Logo` et `LogoLockup` (`apps/web/src/components/logo.tsx`)
 choisissent automatiquement le monogramme ou le logo complet selon la taille.
+
+## Coordonnées des bureaux
+
+Les numéros publics ne sont pas des constantes : ils vivent dans Réglages →
+**Bureaux et numéros de contact** et sont stockés dans Firestore (`meta/site`,
+liste `contacts`). Il n'y a **pas de plafond** : ajoutez une ligne par bureau
+(Brazzaville, Pointe-Noire, Guangzhou, Istanbul…), avec pour chacun un nom, un
+téléphone, un WhatsApp facultatif (à défaut, le téléphone fait foi), une ville et
+des horaires facultatifs.
+
+- `contacts[0]` est le numéro principal : en-tête du site, bouton WhatsApp
+  flottant, pied de page, JSON-LD (`contactPoint`) et reçus.
+- Les autres lignes s'affichent en pied de page, dans la section Contact de
+  l'accueil et sur `/aide`.
+- Les champs historiques `phone` / `whatsapp` restent exposés par `GET /api/site`
+  et valent `contacts[0]` ; un document Firestore antérieur (avec `phoneSouth`)
+  est converti à la lecture, sans migration manuelle.
 
 ## Interface web
 

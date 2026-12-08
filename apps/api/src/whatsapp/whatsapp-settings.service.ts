@@ -59,7 +59,7 @@ export const DEFAULT_WHATSAPP_SETTINGS: WhatsappSettings = {
   manualEnabled: true,
   phoneNumberId: null,
   businessAccountId: null,
-  displayName: 'MUANA BITINDA LIVRAISON',
+  displayName: 'NATAPHIL GLOBAL LOGISTICS',
   language: 'fr',
   templateName: null,
   allowedEvents: [],

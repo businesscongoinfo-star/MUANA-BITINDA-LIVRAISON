@@ -37,7 +37,7 @@ export type ReceiptData = {
   contactAddress?: string | null;
 };
 
-const BRAND = 'MUANA BITINDA LOGISTIQUE';
+const BRAND = 'NATAPHIL GLOBAL LOGISTICS';
 const TAGLINE = 'Stockage, préparation, livraison et distribution';
 
 /**

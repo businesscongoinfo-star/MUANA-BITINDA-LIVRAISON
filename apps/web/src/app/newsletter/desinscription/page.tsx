@@ -6,9 +6,9 @@ import { redirect } from "next/navigation";
 export const instant = false;
 
 export const metadata = {
-  title: "Désinscription — Muana Bitinda Logistique",
+  title: "Désinscription — NATAPHIL GLOBAL LOGISTICS",
   description:
-    "Ne plus recevoir les informations et nouveautés de Muana Bitinda Logistique.",
+    "Ne plus recevoir les informations et nouveautés de NATAPHIL GLOBAL LOGISTICS.",
 };
 
 /**

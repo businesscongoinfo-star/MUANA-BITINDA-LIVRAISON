@@ -288,7 +288,7 @@ beforeEach(async () => {
     manualEnabled: true,
     phoneNumberId: '1234567890',
     businessAccountId: 'waba-1',
-    displayName: 'MUANA BITINDA LIVRAISON',
+    displayName: 'NATAPHIL GLOBAL LOGISTICS',
     language: 'fr',
     templateName: 'mb_notification',
     allowedEvents: [],

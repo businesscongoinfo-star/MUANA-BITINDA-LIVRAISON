@@ -146,7 +146,7 @@ export type WhatsappContact = {
 };
 
 const BRAND = (shipment: WhatsappShipment) =>
-  shipment.brandName ?? 'MUANA BITINDA LIVRAISON';
+  shipment.brandName ?? 'NATAPHIL GLOBAL LOGISTICS';
 
 const SITE = publicSiteUrl();
 
@@ -473,7 +473,7 @@ export const WHATSAPP_TEMPLATES: Record<string, WhatsappTemplate> = {
       [
         `Bonjour *${firstName(c.fullName)}* !`,
         '',
-        'Votre colis est maintenant disponible chez *MUANA BITINDA LIVRAISON*.',
+        'Votre colis est maintenant disponible chez *NATAPHIL GLOBAL LOGISTICS*.',
         '',
         `📦 Référence : *${s.trackingNumber}*`,
         `📍 Agence : ${s.officeName ?? town(s.officeCity, null)}${s.officeAddress ? ` (${s.officeAddress})` : ''}`,

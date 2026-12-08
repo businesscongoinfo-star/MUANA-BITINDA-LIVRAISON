@@ -14,7 +14,7 @@ const firestore = {} as never;
 describe('emailAddress', () => {
   it('extrait l’adresse d’un champ « Nom <adresse> »', () => {
     expect(
-      emailAddress('Muana Bitinda Logistique <contact@muana-bitinda.com>'),
+      emailAddress('NATAPHIL GLOBAL LOGISTICS <contact@muana-bitinda.com>'),
     ).toBe('contact@muana-bitinda.com');
   });
 
@@ -45,7 +45,7 @@ describe('MailerService', () => {
 
   it('remonte le message d’erreur exact de Resend', async () => {
     process.env.RESEND_API_KEY = 're_test';
-    process.env.MAIL_FROM = 'Muana Bitinda <contact@muana-bitinda.com>';
+    process.env.MAIL_FROM = 'NATAPHIL <contact@muana-bitinda.com>';
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => ({
@@ -66,7 +66,7 @@ describe('MailerService', () => {
 
   it('classe le refus « bac à sable » quand Resend n’accepte que le compte', async () => {
     process.env.RESEND_API_KEY = 're_test';
-    process.env.MAIL_FROM = 'Muana Bitinda <onboarding@resend.dev>';
+    process.env.MAIL_FROM = 'NATAPHIL <onboarding@resend.dev>';
     delete process.env.RESEND_ACCOUNT_EMAIL;
     vi.stubGlobal(
       'fetch',
@@ -91,7 +91,7 @@ describe('MailerService', () => {
 
   it('redirige vers le compte Resend et l’annonce, au lieu d’échouer', async () => {
     process.env.RESEND_API_KEY = 're_test';
-    process.env.MAIL_FROM = 'Muana Bitinda <onboarding@resend.dev>';
+    process.env.MAIL_FROM = 'NATAPHIL <onboarding@resend.dev>';
     process.env.RESEND_ACCOUNT_EMAIL = 'businesscongo.info@gmail.com';
     const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body)) as { to: string[] };
@@ -124,7 +124,7 @@ describe('MailerService', () => {
 
   it('signale le bac à sable et renvoie l’identifiant d’envoi', async () => {
     process.env.RESEND_API_KEY = 're_test';
-    process.env.MAIL_FROM = 'Muana Bitinda <onboarding@resend.dev>';
+    process.env.MAIL_FROM = 'NATAPHIL <onboarding@resend.dev>';
     const fetchMock = vi.fn(async () => ({
       ok: true,
       status: 200,
@@ -145,7 +145,7 @@ describe('MailerService', () => {
         (fetchMock.mock.calls[0] as unknown[] as [string, RequestInit])[1].body,
       ),
     );
-    expect(body.from).toBe('Muana Bitinda <onboarding@resend.dev>');
+    expect(body.from).toBe('NATAPHIL <onboarding@resend.dev>');
     expect(body.to).toEqual(['client@example.com']);
   });
 });

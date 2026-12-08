@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import type { SiteSettings } from "@/lib/api";
 import { saveSite, type SettingsState } from "./actions";
+import { ContactsFields } from "./contacts-fields";
 
 const initial: SettingsState = { error: null, ok: null };
 
@@ -79,43 +80,8 @@ export function SiteForm({ site }: { site: SiteSettings }) {
             />
           </div>
 
-          <div>
-            <label htmlFor="phone" className="text-xs font-medium text-muted">
-              Téléphone
-            </label>
-            <input
-              id="phone"
-              name="phone"
-              type="tel"
-              defaultValue={site.phone}
-              className={inputClass}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="whatsapp" className="text-xs font-medium text-muted">
-              WhatsApp
-            </label>
-            <input
-              id="whatsapp"
-              name="whatsapp"
-              type="tel"
-              defaultValue={site.whatsapp}
-              className={inputClass}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="phoneSouth" className="text-xs font-medium text-muted">
-              Téléphone · Pointe-Noire
-            </label>
-            <input
-              id="phoneSouth"
-              name="phoneSouth"
-              type="tel"
-              defaultValue={site.phoneSouth}
-              className={inputClass}
-            />
+          <div className="sm:col-span-2">
+            <ContactsFields contacts={site.contacts} />
           </div>
 
           <div className="sm:col-span-2">

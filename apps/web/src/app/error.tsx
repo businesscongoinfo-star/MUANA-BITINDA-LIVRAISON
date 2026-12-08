@@ -32,7 +32,7 @@ export default function GlobalError({
   return (
     <main className="mx-auto flex min-h-[70vh] max-w-xl flex-col justify-center px-4 py-16">
       <p className="text-xs font-semibold tracking-wide text-muted uppercase">
-        Muana Bitinda Logistique
+        NATAPHIL GLOBAL LOGISTICS
       </p>
       <h1 className="mt-2 text-2xl font-semibold">
         Cette page n’a pas pu être chargée

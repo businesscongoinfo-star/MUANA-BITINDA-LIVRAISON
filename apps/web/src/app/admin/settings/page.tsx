@@ -125,9 +125,6 @@ function SiteSettingsReadOnly({
   const rows: [string, string | null | undefined][] = [
     ["Nom affiché", site?.brandName],
     ["Accroche", site?.tagline],
-    ["Téléphone", site?.phone],
-    ["Téléphone · Pointe-Noire", site?.phoneSouth],
-    ["WhatsApp", site?.whatsapp],
     ["E-mail", site?.email],
     ["Adresse", site?.address],
     ["Ville", site?.city],
@@ -152,6 +149,25 @@ function SiteSettingsReadOnly({
           </div>
         ))}
       </dl>
+
+      <h3 className="mt-4 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+        Bureaux et numéros
+      </h3>
+      <ul className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
+        {(site?.contacts ?? []).map((contact, index) => (
+          <li
+            key={`${contact.label}-${index}`}
+            className="rounded-lg border border-line px-3 py-2"
+          >
+            <p className="font-medium">{contact.label}</p>
+            <p className="text-muted">{contact.phone}</p>
+            {contact.whatsapp && contact.whatsapp !== contact.phone && (
+              <p className="text-muted">WhatsApp : {contact.whatsapp}</p>
+            )}
+            {contact.location && <p className="text-muted">{contact.location}</p>}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -217,7 +233,7 @@ function IntegrationsCard({ settings }: { settings: IntegrationSettings }) {
               <li>
                 Dans Vercel → API → Settings → Environment Variables, passez{" "}
                 <code>MAIL_FROM</code> à{" "}
-                <code>Muana Bitinda &lt;contact@muana-bitinda.com&gt;</code>,
+                <code>NATAPHIL &lt;contact@muana-bitinda.com&gt;</code>,
                 puis redéployez.
               </li>
             </ol>

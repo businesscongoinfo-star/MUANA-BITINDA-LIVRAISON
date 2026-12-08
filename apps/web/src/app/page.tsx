@@ -31,7 +31,7 @@ import {
   type PublicOffice,
   type SiteSettings,
 } from "@/lib/api";
-import { telHref, whatsappHref } from "@/lib/contact";
+import { PHONE_DISPLAY, telHref, whatsappHref } from "@/lib/contact";
 import { siteUrl } from "@/lib/site-url";
 
 export const instant = false;
@@ -535,12 +535,20 @@ export default async function Home() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "MovingCompany",
-    name: "Muana Bitinda Livraison",
+    name: "NATAPHIL GLOBAL LOGISTICS",
     description:
       "Livraison locale, import-export et transport international aérien, maritime et routier entre l'Afrique, l'Asie, le Moyen-Orient et l'Europe.",
     url: siteUrl(),
+    // Chaque bureau publié dans les Réglages est un point de contact réel.
     telephone: site.phone,
     email: site.email,
+    contactPoint: site.contacts.map((entry) => ({
+      "@type": "ContactPoint",
+      name: entry.label,
+      telephone: entry.phone,
+      contactType: "customer service",
+      areaServed: entry.location || undefined,
+    })),
     address: {
       "@type": "PostalAddress",
       streetAddress: site.address,
@@ -587,8 +595,8 @@ export default async function Home() {
                 <span className="text-accent">de l&apos;Afrique au reste du monde</span>
               </h1>
               <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/80 sm:text-[15px]">
-                De la livraison locale au transport international, MUANA BITINDA
-                LIVRAISON accompagne vos marchandises à chaque étape.
+                De la livraison locale au transport international, NATAPHIL
+                GLOBAL LOGISTICS accompagne vos marchandises à chaque étape.
                 Importation, exportation, stockage, transport aérien, maritime
                 et livraison du dernier kilomètre : nous connectons vos
                 activités au monde entier.
@@ -1018,7 +1026,7 @@ export default async function Home() {
                 </h3>
                 <ul className="mt-2 space-y-1 text-xs text-muted">
                   <li>{site.address}</li>
-                  <li>{site.hours}</li>
+                  <li>{site.contacts[0]?.hours || site.hours}</li>
                   <li>
                     <a href={telHref(site.phone)} className="hover:text-brand-dark">
                       {site.phone}
@@ -1049,6 +1057,56 @@ export default async function Home() {
                   </a>
                 </div>
               </article>
+
+              {/* Chaque bureau saisi dans les Réglages a sa carte et son
+                  numéro : il n'y a pas de nombre maximal de bureaux. */}
+              {site.contacts.slice(1).map((entry, index) => (
+                <article
+                  key={`${entry.label}-${index}`}
+                  className="rounded-2xl border border-line bg-background p-5"
+                >
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+                    Bureau
+                  </p>
+                  <h3 className="mt-1 text-sm font-semibold">
+                    {entry.label}
+                    {entry.location ? `, ${entry.location}` : ""}
+                  </h3>
+                  <ul className="mt-2 space-y-1 text-xs text-muted">
+                    <li>{entry.hours || site.hours}</li>
+                    <li>
+                      <a
+                        href={telHref(entry.phone)}
+                        className="hover:text-brand-dark"
+                      >
+                        {PHONE_DISPLAY(entry.phone)}
+                      </a>
+                    </li>
+                    {entry.whatsapp && entry.whatsapp !== entry.phone && (
+                      <li>WhatsApp : {PHONE_DISPLAY(entry.whatsapp)}</li>
+                    )}
+                  </ul>
+                  <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-medium">
+                    <a
+                      href={whatsappHref(
+                        entry.whatsapp || entry.phone,
+                        `Bonjour, je vous contacte au sujet d'un envoi (bureau ${entry.label}).`,
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-md border border-line px-2 py-1 hover:border-brand"
+                    >
+                      WhatsApp
+                    </a>
+                    <a
+                      href={telHref(entry.phone)}
+                      className="rounded-md border border-line px-2 py-1 hover:border-brand"
+                    >
+                      Appeler
+                    </a>
+                  </div>
+                </article>
+              ))}
 
               {offices.map((office) => (
                 <ContactCard key={office.id} office={office} hours={site.hours} />
@@ -1139,7 +1197,7 @@ export default async function Home() {
               <div className="flex items-center gap-3">
                 <Logo size="md" />
                 <div>
-                  <p className="text-sm font-semibold">Muana Bitinda Livraison</p>
+                  <p className="text-sm font-semibold">NATAPHIL GLOBAL LOGISTICS</p>
                   <p className="text-[10px] uppercase tracking-[0.14em] text-muted">
                     Logistique internationale
                   </p>
@@ -1165,8 +1223,10 @@ export default async function Home() {
                     Nos hubs
                   </p>
                   <p className="mt-1 text-xs text-muted">
-                    {site.city}
-                    {site.phoneSouth ? " et Pointe-Noire" : ""}
+                    {site.contacts
+                      .map((entry) => entry.label)
+                      .filter(Boolean)
+                      .join(" • ")}
                   </p>
                 </div>
               </div>

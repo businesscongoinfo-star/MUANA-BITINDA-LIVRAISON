@@ -220,7 +220,7 @@ export class NewsletterService {
   /** Gabarit HTML : sobre, lisible sur mobile, un seul lien de désinscription. */
   private html(dto: NewsletterDto, customerId: string, campaignId: string): string {
     const site = publicSiteUrl();
-    const brand = process.env.MAIL_BRAND ?? 'Muana Bitinda Logistique';
+    const brand = process.env.MAIL_BRAND ?? 'NATAPHIL GLOBAL LOGISTICS';
     const contact = process.env.CONTACT_EMAIL ?? 'contact@muanabitinda.site';
     const unsubscribe = `${site}/newsletter/desinscription?client=${encodeURIComponent(customerId)}&campagne=${encodeURIComponent(campaignId)}`;
     const paragraphs = dto.body

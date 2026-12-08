@@ -3,19 +3,20 @@
 :root {
   --background: #f7f8fa;
   --foreground: #14181f;
-  /* Vert foncé : la couleur qui porte l'identité (en-tête, pied de page,
-     titres sur fond clair). */
-  --brand: #14532d;
-  --brand-dark: #0b3b20;
+  /* Vert du logo NATAPHIL (disque et anneau) : la couleur qui porte
+     l'identité — en-tête, pied de page, titres sur fond clair. */
+  --brand: #016239;
+  --brand-dark: #013e25;
   /* Vert clair : les surfaces secondaires et les états actifs. */
-  --brand-light: #22a06b;
-  --brand-soft: #eaf5ee;
+  --brand-light: #1f9d68;
+  --brand-soft: #e8f3ec;
   --surface: #ffffff;
   --border: #e2e8e4;
   --muted: #5c6b62;
-  /* Jaune/doré : la mise en valeur (appels à l'action secondaires). */
-  --accent: #d9a520;
-  --accent-soft: #fbf1d6;
+  /* Jaune de la vague du logo : la mise en valeur (appels à l'action
+     secondaires). */
+  --accent: #f2b70c;
+  --accent-soft: #fdf3d4;
   /* Rouge : petites touches graphiques, jamais une alerte. */
   --accent-red: #c0392b;
 }

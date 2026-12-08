@@ -1978,16 +1978,35 @@ export type IntegrationSettings = {
   account: { email: string | null; provider: string };
 };
 
+/**
+ * Un bureau joignable, tel que publié par les Réglages.
+ *
+ * Il n'y a pas de plafond de nombre : un transporteur ouvre des bureaux au fil
+ * des ans, et chaque agence a son numéro.
+ */
+export type SiteContact = {
+  /** Nom affiché : « Brazzaville », « Guangzhou »… */
+  label: string;
+  phone: string;
+  whatsapp: string;
+  /** Ville ou pays, pour situer le bureau. */
+  location: string;
+  /** Horaires propres au bureau ; vide = ceux du siège. */
+  hours: string;
+};
+
 /** Informations publiques du site, modifiables depuis Réglages. */
 export type SiteSettings = {
   brandName: string;
   tagline: string;
   email: string;
   supportEmail: string;
+  /** Numéro principal (premier bureau). */
   phone: string;
-  /** Numéro de l'agence de Pointe-Noire (pied de page). */
-  phoneSouth: string;
+  /** WhatsApp principal (premier bureau). */
   whatsapp: string;
+  /** Tous les bureaux joignables, dans l'ordre d'affichage. */
+  contacts: SiteContact[];
   address: string;
   city: string;
   country: string;
@@ -1998,14 +2017,29 @@ export type SiteSettings = {
 };
 
 export const FALLBACK_SITE: SiteSettings = {
-  brandName: "Muana Bitinda Logistique",
+  brandName: "NATAPHIL GLOBAL LOGISTICS",
   tagline:
     "Fret aérien et routier vers le Congo et toute l’Afrique centrale.",
   email: "contact@muanabitinda.site",
   supportEmail: "contact@muanabitinda.site",
   phone: "+242 06 000 00 01",
-  phoneSouth: "+242 06 000 00 02",
   whatsapp: "+242 06 000 00 01",
+  contacts: [
+    {
+      label: "Brazzaville",
+      phone: "+242 06 000 00 01",
+      whatsapp: "+242 06 000 00 01",
+      location: "Congo",
+      hours: "",
+    },
+    {
+      label: "Pointe-Noire",
+      phone: "+242 06 000 00 02",
+      whatsapp: "+242 06 000 00 02",
+      location: "Congo",
+      hours: "",
+    },
+  ],
   address: "Agence centrale, Brazzaville",
   city: "Brazzaville",
   country: "Congo",
@@ -2021,7 +2055,23 @@ export async function getSiteSettings(): Promise<SiteSettings> {
     const response = await fetch(`${API_URL}/site`, { next: { revalidate: 60 } });
     if (!response.ok) return FALLBACK_SITE;
     const data = (await response.json()) as Partial<SiteSettings>;
-    return { ...FALLBACK_SITE, ...data };
+    const contacts = (Array.isArray(data.contacts) ? data.contacts : []).filter(
+      (contact): contact is SiteContact =>
+        Boolean(contact && typeof contact.phone === "string" && contact.phone),
+    );
+    // Une réponse sans liste (API plus ancienne) ne doit pas vider le site de
+    // ses numéros : on garde les contacts de repli.
+    return {
+      ...FALLBACK_SITE,
+      ...data,
+      contacts: contacts.length > 0 ? contacts : FALLBACK_SITE.contacts,
+      phone:
+        (contacts.length > 0 ? contacts[0].phone : data.phone) ||
+        FALLBACK_SITE.phone,
+      whatsapp:
+        (contacts.length > 0 ? contacts[0].whatsapp : data.whatsapp) ||
+        FALLBACK_SITE.whatsapp,
+    };
   } catch {
     return FALLBACK_SITE;
   }

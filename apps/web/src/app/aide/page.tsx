@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getPublicFaq, getSiteSettings, postalAddress } from "@/lib/api";
+import { PHONE_DISPLAY, telHref, whatsappHref } from "@/lib/contact";
 
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Aide — Muana Bitinda Logistique",
+  title: "Aide — NATAPHIL GLOBAL LOGISTICS",
   description:
     "Suivre un colis, préparer un envoi, comprendre les délais, joindre le support : toutes les réponses.",
 };
@@ -90,18 +91,29 @@ export default async function HelpPage() {
         {site.hours.toLowerCase()}.
       </p>
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Un bloc par bureau : le client appelle le numéro le plus proche, et
+            le nombre de bureaux n'est pas limité. */}
+        {site.contacts.map((entry, index) => (
+          <a
+            key={`${entry.label}-${index}`}
+            href={telHref(entry.phone)}
+            className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand"
+          >
+            <p className="text-[11px] uppercase tracking-wide text-muted">
+              {index === 0 ? "Par téléphone" : `Bureau ${entry.label}`}
+            </p>
+            <p className="mt-1 font-semibold">{PHONE_DISPLAY(entry.phone)}</p>
+            <p className="text-xs text-muted">
+              {index === 0 ? entry.label : entry.location}
+            </p>
+          </a>
+        ))}
         <a
-          href={`tel:${site.phone.replace(/[^\d+]/g, "")}`}
-          className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand"
-        >
-          <p className="text-[11px] uppercase tracking-wide text-muted">
-            Par téléphone
-          </p>
-          <p className="mt-1 font-semibold">{site.phone}</p>
-        </a>
-        <a
-          href={`https://wa.me/${site.whatsapp.replace(/\D/g, "")}`}
+          href={whatsappHref(
+            site.contacts[0]?.whatsapp || site.whatsapp,
+            "Bonjour, je vous contacte depuis la page d'aide du site.",
+          )}
           className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand"
           target="_blank"
           rel="noreferrer"
@@ -110,6 +122,7 @@ export default async function HelpPage() {
             WhatsApp
           </p>
           <p className="mt-1 font-semibold">{site.whatsapp}</p>
+          <p className="text-xs text-muted">Réponse du support</p>
         </a>
         <a
           href={`mailto:${site.supportEmail}`}

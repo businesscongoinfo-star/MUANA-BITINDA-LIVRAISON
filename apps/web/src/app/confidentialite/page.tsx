@@ -4,7 +4,7 @@ import { getSiteSettings, postalAddress } from "@/lib/api";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Politique de confidentialité — Muana Bitinda Logistique",
+  title: "Politique de confidentialité — NATAPHIL GLOBAL LOGISTICS",
   description:
     "Quelles données nous traitons pour acheminer un colis, pourquoi, combien de temps, et comment exercer vos droits.",
 };
