@@ -65,6 +65,8 @@ describe('règles d’envoi', () => {
       'deliveries',
       'containers',
       'customers',
+      // Pièces jointes d'une demande de devis (document public).
+      'quotes',
     ]);
   });
 });

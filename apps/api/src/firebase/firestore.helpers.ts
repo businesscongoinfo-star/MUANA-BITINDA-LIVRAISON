@@ -32,6 +32,15 @@ export const COLLECTIONS = {
   containers: 'containers',
   /** Incidents et réclamations. */
   incidents: 'incidents',
+  /** Demandes de devis déposées depuis la vitrine (prospection commerciale). */
+  quotes: 'quotes',
+  /**
+   * Questions fréquentes publiées sur le site.
+   *
+   * Administrables : le contenu vit en base, pas dans le code, pour qu'une
+   * nouvelle question n'impose pas un redéploiement.
+   */
+  faq: 'faq',
   /**
    * Messages WhatsApp : une ligne par message, automatique ou manuel.
    *

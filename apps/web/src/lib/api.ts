@@ -1392,6 +1392,195 @@ export async function getPublicReceipt(
 }
 
 // ---------------------------------------------------------------------------
+// Vitrine : destinations, questions fréquentes et demandes de devis
+// ---------------------------------------------------------------------------
+
+/** Mode de transport proposé dans le formulaire de devis. */
+export type QuoteMode =
+  | "AIR"
+  | "SEA"
+  | "ROAD"
+  | "RAIL"
+  | "GROUPAGE"
+  | "CONTAINER"
+  | "LOCAL"
+  | "A_CONFIRMER";
+
+export type QuoteStatus =
+  | "NEW"
+  | "IN_PROGRESS"
+  | "QUOTED"
+  | "WON"
+  | "LOST"
+  | "CANCELLED";
+
+/**
+ * Destination publiée sur le site.
+ *
+ * Elle vient du réseau administrable : une ville n'apparaît comme desservie
+ * que si une agence, un entrepôt ou un hub y est réellement ouvert.
+ */
+export type PublicDestination = {
+  code: string;
+  name: string;
+  dialCode: string | null;
+  flag: string;
+  served: boolean;
+  cities: {
+    name: string;
+    region: string | null;
+    served: boolean;
+    warehouse: boolean;
+    sites: { code: string; name: string; type: string }[];
+  }[];
+};
+
+export type PublicOffice = {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  country: string;
+  countryName: string;
+  flag: string;
+  city: string;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  hours: string | null;
+};
+
+export type PublicFaqEntry = {
+  id: string;
+  question: string;
+  answer: string;
+  category: string;
+  order: number;
+  isActive: boolean;
+  seeded?: boolean;
+};
+
+/**
+ * Demande de devis envoyée depuis le site.
+ *
+ * `company` est un **champ piège** : il reste invisible pour un humain, et
+ * une demande qui le remplit n'est pas enregistrée côté serveur.
+ */
+export type QuoteInput = {
+  fullName: string;
+  phone: string;
+  email: string;
+  originCountry: string;
+  originCity: string;
+  destinationCountry: string;
+  destinationCity: string;
+  goodsType: string;
+  packages?: number;
+  weightKg?: number;
+  volumeM3?: number;
+  mode: QuoteMode;
+  desiredDate?: string;
+  description?: string;
+  attachments?: string[];
+  company?: string;
+};
+
+export type QuoteResult = {
+  id: string | null;
+  reference: string;
+  accepted: boolean;
+  email: "sent" | "skipped" | "failed";
+};
+
+export type QuoteRecord = QuoteInput & {
+  id: string;
+  reference: string;
+  status: QuoteStatus;
+  assignedTo: string | null;
+  quotedAmount: number | null;
+  currency: string | null;
+  internalNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** Destinations desservies, lues dans le réseau administrable. */
+export async function getPublicDestinations(): Promise<{
+  source: "network" | "vide";
+  countries: PublicDestination[];
+}> {
+  const response = await fetch(`${API_URL}/public/destinations`, {
+    cache: "no-store",
+  });
+  return parse<{ source: "network" | "vide"; countries: PublicDestination[] }>(
+    response,
+  );
+}
+
+/** Coordonnées publiques des bureaux et agences. */
+export async function getPublicOffices(): Promise<PublicOffice[]> {
+  const response = await fetch(`${API_URL}/public/offices`, {
+    cache: "no-store",
+  });
+  const body = await parse<{ data: PublicOffice[] }>(response);
+  return body.data;
+}
+
+/** Questions fréquentes publiées (administrables). */
+export async function getPublicFaq(): Promise<PublicFaqEntry[]> {
+  const response = await fetch(`${API_URL}/public/faq`, { cache: "no-store" });
+  return parse<PublicFaqEntry[]>(response);
+}
+
+/**
+ * Dépose une demande de devis.
+ *
+ * Lève une erreur si le serveur refuse : l'écran ne doit jamais afficher
+ * « demande envoyée » sans référence renvoyée par l'API.
+ */
+export async function createQuote(input: QuoteInput): Promise<QuoteResult> {
+  const response = await fetch(`${API_URL}/quotes`, {
+    method: "POST",
+    ...json(input, NO_SESSION),
+  });
+  return parse<QuoteResult>(response);
+}
+
+/** Demandes reçues, pour le tableau de bord commercial. */
+export async function listQuotes(
+  session: ApiSession = NO_SESSION,
+): Promise<{
+  data: QuoteRecord[];
+  total: number;
+  counts: Record<QuoteStatus, number>;
+}> {
+  const response = await fetch(`${API_URL}/quotes?pageSize=200`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<{
+    data: QuoteRecord[];
+    total: number;
+    counts: Record<QuoteStatus, number>;
+  }>(response);
+}
+
+/** Suit une demande : statut, affectation, montant proposé, note interne. */
+export async function updateQuote(
+  id: string,
+  input: Partial<
+    Pick<QuoteRecord, "status" | "assignedTo" | "quotedAmount" | "currency" | "internalNote">
+  >,
+  session: ApiSession = NO_SESSION,
+): Promise<QuoteRecord> {
+  const response = await fetch(`${API_URL}/quotes/${id}`, {
+    method: "PATCH",
+    ...json(input, session),
+  });
+  return parse<QuoteRecord>(response);
+}
+
+// ---------------------------------------------------------------------------
 // Espace client authentifié (session Firebase du client)
 // ---------------------------------------------------------------------------
 
