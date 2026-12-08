@@ -1,5 +1,13 @@
 # Mise en production — support client, messagerie d'équipe (2026-12-08)
 
+> **État au 2026-12-08 19 h 20 UTC — fusionné, pas encore déployé.** La PR #79
+> est fusionnée dans `main` (`2a9ca23`). Les deux tentatives de déploiement
+> (`web` et `api`, cible `production`, dépôt `main`) sont refusées par Vercel :
+> `402 api-deployments-free-per-day`. Le quota se réinitialise 24 h après le
+> premier déploiement de la journée (≈ 2026-12-09 19 h UTC). Aucun contournement
+> n'existe depuis l'API ; il suffira alors de déployer `main` sur les deux
+> projets, l'API **avant** le site.
+
 > **Ajout du 2026-12-08 (soir) — à déployer ensemble.** La page `/login`
 > devient l'entrée **client** (connexion, création de compte, aide immédiate) et
 > l'assistant public + les tickets **sans compte** sont livrés côté API et site.
