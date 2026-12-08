@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
 
 const SITE = "Muana Bitinda Livraison";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://muana-bitinda-livraison-web.vercel.app"),
+  metadataBase: new URL(siteUrl()),
   title: {
     default: `${SITE} — Livraison au Congo, import-export et fret international`,
     template: `%s · ${SITE}`,

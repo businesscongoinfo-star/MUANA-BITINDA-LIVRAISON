@@ -1,3 +1,5 @@
+import { publicSiteUrl } from '../common/public-site.js';
+
 /**
  * Socle du canal WhatsApp : numéros, événements, gabarits de messages.
  *
@@ -146,9 +148,7 @@ export type WhatsappContact = {
 const BRAND = (shipment: WhatsappShipment) =>
   shipment.brandName ?? 'MUANA BITINDA LIVRAISON';
 
-const SITE =
-  process.env.PUBLIC_SITE_URL ??
-  'https://muana-bitinda-livraison-web.vercel.app';
+const SITE = publicSiteUrl();
 
 const firstName = (fullName: string): string =>
   fullName.trim().split(/\s+/)[0] ?? fullName;

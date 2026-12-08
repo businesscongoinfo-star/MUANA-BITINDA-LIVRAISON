@@ -1,5 +1,6 @@
 import type { ClientContact, ShipmentForMessage } from './notification-templates.js';
 import { PAYMENT_STATUS_LABELS, SHIPMENT_STATUS_LABELS } from './labels.js';
+import { publicSiteUrl } from '../common/public-site.js';
 
 /**
  * Messages client par **événement de transit**.
@@ -16,9 +17,7 @@ import { PAYMENT_STATUS_LABELS, SHIPMENT_STATUS_LABELS } from './labels.js';
  */
 
 const BRAND = 'Muana Bitinda Logistique';
-const SITE =
-  process.env.PUBLIC_SITE_URL ??
-  'https://muana-bitinda-livraison-web.vercel.app';
+const SITE = publicSiteUrl();
 
 export type EventShipment = ShipmentForMessage & {
   /** Bureau où se trouve le colis au moment du message. */

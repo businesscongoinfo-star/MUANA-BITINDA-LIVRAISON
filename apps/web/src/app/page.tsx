@@ -32,6 +32,7 @@ import {
   type SiteSettings,
 } from "@/lib/api";
 import { telHref, whatsappHref } from "@/lib/contact";
+import { siteUrl } from "@/lib/site-url";
 
 export const instant = false;
 
@@ -537,7 +538,7 @@ export default async function Home() {
     name: "Muana Bitinda Livraison",
     description:
       "Livraison locale, import-export et transport international aérien, maritime et routier entre l'Afrique, l'Asie, le Moyen-Orient et l'Europe.",
-    url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://muana-bitinda-livraison-web.vercel.app",
+    url: siteUrl(),
     telephone: site.phone,
     email: site.email,
     address: {
