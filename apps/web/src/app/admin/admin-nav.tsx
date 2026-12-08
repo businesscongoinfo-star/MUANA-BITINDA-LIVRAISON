@@ -110,6 +110,13 @@ const LINKS = [
     roles: [...GOVERNANCE_ROLES, "AGENT", "TRACKING_AGENT", "CUSTOMER_SERVICE"],
   },
   {
+    href: "/admin/support",
+    // Support et réclamations : mêmes profils que les demandes clients.
+    label: "Support",
+    icon: IconMail,
+    roles: [...GOVERNANCE_ROLES, "AGENT", "TRACKING_AGENT", "CUSTOMER_SERVICE"],
+  },
+  {
     href: "/admin/quotes",
     // Le lien n'est qu'une commodité : l'API exige `support.manage`.
     label: "Devis",

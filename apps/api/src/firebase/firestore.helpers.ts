@@ -50,6 +50,13 @@ export const COLLECTIONS = {
    * (auteur, agence, texte relu par l'agent).
    */
   whatsappMessages: 'whatsapp_messages',
+  /**
+   * Conversations de support et réclamations.
+   *
+   * Un document par fil, avec ses messages : un fil se lit et s'écrit en une
+   * seule opération, et une réponse ne peut pas atterrir dans un autre fil.
+   */
+  supportThreads: 'support_threads',
   users: 'users',
   customers: 'customers',
   shipments: 'shipments',

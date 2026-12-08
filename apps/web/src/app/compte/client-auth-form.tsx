@@ -11,6 +11,8 @@ import {
 } from "@/lib/firebase-auth";
 import { isFirebaseConfigured } from "@/lib/firebase";
 import { ApiError, registerCustomer } from "@/lib/api";
+import { CountrySelect } from "@/components/country-select";
+import { dialCode, getCountry } from "@mb/shared";
 
 /**
  * Connexion et inscription du **client**.
@@ -44,6 +46,9 @@ export function ClientAuthForm({ next }: { next: string }) {
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("");
   const [type, setType] = useState<"INDIVIDUAL" | "COMPANY">("INDIVIDUAL");
+  // Pays de rattachement : il détermine l'agence de proximité et le préfixe
+  // téléphonique proposé. Vide au départ — aucune nationalité n'est supposée.
+  const [country, setCountry] = useState("");
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -73,6 +78,10 @@ export function ClientAuthForm({ next }: { next: string }) {
           setError("Indiquez votre nom complet.");
           return;
         }
+        if (!country) {
+          setError("Choisissez votre pays de rattachement.");
+          return;
+        }
         if (phone.replace(/\D/g, "").length < 6) {
           setError("Indiquez un numéro de téléphone valide.");
           return;
@@ -88,6 +97,7 @@ export function ClientAuthForm({ next }: { next: string }) {
             email: email.trim(),
             password,
             city: city.trim() || undefined,
+            country,
             type,
           });
         } catch (cause) {
@@ -167,6 +177,25 @@ export function ClientAuthForm({ next }: { next: string }) {
                 className={inputClass}
               />
             </label>
+            <div className="block text-xs font-medium text-muted">
+              <span>Pays de rattachement *</span>
+              <CountrySelect
+                name="country"
+                value={country}
+                onChange={(code) => {
+                  setCountry(code);
+                  // Le préfixe n'est proposé que si le champ est vide : on ne
+                  // réécrit jamais un numéro déjà saisi.
+                  if (!phone.trim()) setPhone(`${dialCode(code)} `);
+                }}
+                placeholder="Choisir votre pays"
+                required
+              />
+              <span className="mt-1 block text-[11px] font-normal text-muted">
+                Il détermine l’agence qui suit vos colis.
+              </span>
+            </div>
+
             <label className="block text-xs font-medium text-muted">
               Téléphone *
               <input
@@ -222,9 +251,18 @@ export function ClientAuthForm({ next }: { next: string }) {
               <input
                 value={city}
                 onChange={(event) => setCity(event.target.value)}
-                placeholder="Pointe-Noire"
+                placeholder={
+                  country === "CG"
+                    ? "Brazzaville ou Pointe-Noire"
+                    : "Ville de résidence"
+                }
                 className={inputClass}
               />
+              {country && (
+                <span className="mt-1 block text-[11px] font-normal text-muted">
+                  {getCountry(country)?.name} · {dialCode(country)}
+                </span>
+              )}
             </label>
             <label className="block text-xs font-medium text-muted">
               Profil

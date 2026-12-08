@@ -23,7 +23,8 @@ export type Section =
   | "livraison"
   | "apropos"
   | "contact"
-  | "devis";
+  | "devis"
+  | "aide";
 
 /**
  * Navigation principale.
@@ -42,6 +43,12 @@ const NAV: { href: string; label: string; key: Section; hint: string }[] = [
     hint: "Chine, Turquie, Dubaï…",
   },
   { href: "/#livraison", label: "Livraison", key: "livraison", hint: "Dernier kilomètre" },
+  {
+    href: "/aide",
+    label: "Aide",
+    key: "aide",
+    hint: "Support et FAQ",
+  },
   {
     href: "/destinations",
     label: "Nos destinations",

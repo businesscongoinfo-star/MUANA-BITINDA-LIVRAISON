@@ -18,6 +18,7 @@ import {
 } from '../firebase/firestore.utils.js';
 import { CustomerType } from '../common/enums.js';
 import { isDemoMode } from '../common/demo-data.js';
+import { demoDb } from '../common/demo-store.js';
 import { phoneDigits } from '../common/phone.js';
 import {
   CreateDeliveryRequestDto,
@@ -387,11 +388,42 @@ export class ClientAccountsService {
   ): Promise<(CustomerAccountDoc & { id: string }) | null> {
     if (!this.firestore.ready) {
       if (!isDemoMode()) return null;
-      const key = (email ?? uid).toLowerCase();
-      const demo =
-        this.demoAccounts.get(key) ??
-        [...this.demoAccounts.values()].find((account) => account.uid === uid);
-      return demo ? { ...demo } : null;
+
+      // Les fiches de démonstration ne vivent pas seulement dans
+      // `demoAccounts` : celles créées au guichet (magasin de démonstration)
+      // ont un e-mail mais aucun `uid`. Sans cette recherche, un client dont
+      // le colis a été enregistré à l'agence voyait un espace vide — et une
+      // fiche en double était créée à sa première connexion.
+      const needle = email?.trim().toLowerCase() ?? '';
+      const candidate =
+        this.demoAccounts.get(needle || uid.toLowerCase()) ??
+        [...this.demoAccounts.values()].find((account) => account.uid === uid) ??
+        [...this.demoAccounts.values()].find(
+          (account) => needle && (account.email ?? '').toLowerCase() === needle,
+        );
+
+      if (candidate) {
+        // Premier passage : on rattache l'`uid` pour les lectures suivantes.
+        if (!candidate.uid) candidate.uid = uid;
+        return { ...candidate };
+      }
+
+      if (!needle) return null;
+      const existing = demoDb().customers.find(
+        (customer) => (customer.email ?? '').toLowerCase() === needle,
+      );
+      return existing
+        ? {
+            ...(existing as unknown as CustomerAccountDoc),
+            id: existing.id,
+            address: existing.address ?? null,
+            country: null,
+            taxId: null,
+            uid,
+            selfRegistered: false,
+            searchKey: searchKey(`${existing.fullName} ${existing.email ?? ''}`),
+          }
+        : null;
     }
 
     const customers = await readAll<CustomerAccountDoc>(
@@ -415,6 +447,26 @@ export class ClientAccountsService {
       updatedAt: new Date(),
     });
     return { ...byEmail, uid };
+  }
+
+  /**
+   * Fiche client par identifiant — usage **interne** (support, notifications).
+   *
+   * Aucune route publique n'expose cette lecture : elle sert à retrouver
+   * l'e-mail et le nom d'un client pour lui répondre, jamais à afficher un
+   * annuaire.
+   */
+  async findById(id: string): Promise<AccountView | null> {
+    if (!this.firestore.ready) {
+      const demo = [...this.demoAccounts.values()].find((row) => row.id === id);
+      return demo ? this.view(demo) : null;
+    }
+    const customer = await readOne<CustomerAccountDoc>(
+      this.db,
+      COLLECTIONS.customers,
+      id,
+    );
+    return customer ? this.view(customer) : null;
   }
 
   /**
