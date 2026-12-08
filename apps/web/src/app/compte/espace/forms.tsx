@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 import { cancelRequest, saveProfile, submitRequest } from "./actions";
+import { CountrySelect } from "@/components/country-select";
 
 const inputClass =
   "mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
@@ -154,6 +155,9 @@ export function ProfileForm({
     saveProfile,
     EMPTY_ACTION_STATE,
   );
+  // Le sélecteur est un composant contrôlé : il lui faut la valeur courante,
+  // pas seulement celle rendue par le serveur.
+  const [countryCode, setCountryCode] = useState(country ?? "");
 
   return (
     <form
@@ -192,16 +196,15 @@ export function ProfileForm({
           Ville
           <input name="city" defaultValue={city ?? ""} className={inputClass} />
         </label>
-        <label className="text-xs font-medium text-muted">
-          Pays (code à 2 lettres)
-          <input
+        <div className="text-xs font-medium text-muted">
+          <span>Pays de rattachement</span>
+          <CountrySelect
             name="country"
-            defaultValue={country ?? ""}
-            maxLength={2}
-            placeholder="CG"
-            className={inputClass}
+            value={countryCode}
+            onChange={setCountryCode}
+            placeholder="Choisir votre pays"
           />
-        </label>
+        </div>
         <label className="text-xs font-medium text-muted">
           Profil
           <select name="type" defaultValue={type} className={inputClass}>

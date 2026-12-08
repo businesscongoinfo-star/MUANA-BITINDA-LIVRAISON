@@ -1800,6 +1800,168 @@ export async function cancelClientRequest(
   return parse<DeliveryRequest>(response);
 }
 
+/* ---------------------------------------------------------------------------
+ * Support client : conversations, réclamations et assistant
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Auteurs possibles d'un message.
+ *
+ * `SUPPORT` = réponse envoyée au client ; `INTERNAL` = note d'équipe, qui ne
+ * quitte jamais le back-office (l'API la filtre avant l'envoi au client).
+ */
+export type SupportMessageAuthor = "CLIENT" | "SUPPORT" | "ASSISTANT" | "INTERNAL";
+
+export type SupportMessage = {
+  id: string;
+  author: SupportMessageAuthor;
+  authorName: string | null;
+  body: string;
+  createdAt: string;
+};
+
+export type SupportClaim = {
+  severity: "LOW" | "NORMAL" | "HIGH";
+  claimedAmount: string | null;
+  currency: string | null;
+};
+
+export type SupportThread = {
+  id: string;
+  reference: string;
+  subject: string;
+  topic: string;
+  status: "OPEN" | "PENDING" | "RESOLVED";
+  shipmentId: string | null;
+  trackingNumber: string | null;
+  claim: SupportClaim | null;
+  messages: SupportMessage[];
+  createdAt: string;
+  updatedAt: string;
+  lastSupportReplyAt: string | null;
+};
+
+export type SupportThreadInput = {
+  subject: string;
+  message: string;
+  topic?: string;
+  shipmentId?: string;
+  claim?: boolean;
+  severity?: "LOW" | "NORMAL" | "HIGH";
+  claimedAmount?: string;
+  currency?: string;
+};
+
+/** Libellés affichés : une seule source pour les écrans client et équipe. */
+export const SUPPORT_TOPIC_LABELS: Record<string, string> = {
+  COLIS: "Question sur un colis",
+  RECLAMATION: "Réclamation",
+  DEVIS: "Devis et tarifs",
+  PAIEMENT: "Paiement",
+  LIVRAISON: "Livraison et collecte",
+  AUTRE: "Autre demande",
+};
+
+export const SUPPORT_STATUS_LABELS: Record<string, string> = {
+  OPEN: "Ouverte",
+  PENDING: "En attente du client",
+  RESOLVED: "Résolue",
+};
+
+export const CLAIM_SEVERITY_LABELS: Record<string, string> = {
+  LOW: "Faible",
+  NORMAL: "Normale",
+  HIGH: "Élevée",
+};
+
+export type AssistantAnswer = {
+  answer: string;
+  suggestions: string[];
+  sources: { label: string; href: string }[];
+  handoff: boolean;
+  intent: string;
+};
+
+/** Conversations du client connecté. */
+export async function listSupportThreads(
+  session: ApiSession,
+): Promise<SupportThread[]> {
+  const response = await fetch(`${API_URL}/client/support/threads`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  const body = await parse<{ data: SupportThread[] }>(response);
+  return body.data;
+}
+
+/** Ouvre une conversation ou une réclamation. */
+export async function openSupportThread(
+  input: SupportThreadInput,
+  session: ApiSession,
+): Promise<SupportThread> {
+  const response = await fetch(`${API_URL}/client/support/threads`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<SupportThread>(response);
+}
+
+/** Répond dans une conversation qui appartient au client. */
+export async function replySupportThread(
+  id: string,
+  message: string,
+  session: ApiSession,
+): Promise<SupportThread> {
+  const response = await fetch(
+    `${API_URL}/client/support/threads/${encodeURIComponent(id)}/messages`,
+    { method: "POST", ...json({ message }, session) },
+  );
+  return parse<SupportThread>(response);
+}
+
+/** Question à l'assistant ; `threadId` fait enregistrer la réponse dans le fil. */
+export async function askAssistant(
+  question: string,
+  session: ApiSession,
+  threadId?: string,
+): Promise<AssistantAnswer> {
+  const query = threadId ? `?threadId=${encodeURIComponent(threadId)}` : "";
+  const response = await fetch(`${API_URL}/client/support/assistant${query}`, {
+    method: "POST",
+    ...json({ question }, session),
+  });
+  return parse<AssistantAnswer>(response);
+}
+
+/** File de support de l'équipe (permission `support.manage`). */
+export async function listStaffThreads(
+  params: { status?: string; search?: string; claim?: boolean },
+  session: ApiSession,
+): Promise<(SupportThread & { customerName: string })[]> {
+  const search = new URLSearchParams();
+  if (params.status) search.set("status", params.status);
+  if (params.search) search.set("search", params.search);
+  if (params.claim) search.set("claim", "true");
+  const response = await fetch(`${API_URL}/support/threads?${search}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<(SupportThread & { customerName: string })[]>(response);
+}
+
+/** Réponse de l'équipe à une conversation. */
+export async function replyStaffThread(
+  id: string,
+  input: { message: string; status?: string; internalNote?: string },
+  session: ApiSession,
+): Promise<SupportThread> {
+  const response = await fetch(
+    `${API_URL}/support/threads/${encodeURIComponent(id)}/messages`,
+    { method: "POST", ...json(input, session) },
+  );
+  return parse<SupportThread>(response);
+}
+
 /** File des demandes côté agence (permission `customers.manage`). */
 export async function listDeliveryRequests(
   params: { status?: string; search?: string; country?: string } = {},

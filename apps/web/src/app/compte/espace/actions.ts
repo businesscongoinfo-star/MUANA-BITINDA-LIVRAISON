@@ -134,6 +134,13 @@ export async function saveProfile(
     return { error: "Ce numéro de téléphone semble incomplet.", ok: null };
   }
 
+  // Le code pays vient d'un sélecteur fermé (liste ISO) : deux lettres, ou
+  // rien. Une saisie libre laisserait passer « France » ou « cg ».
+  const country = optional(formData.get("country"))?.toUpperCase();
+  if (country && !/^[A-Z]{2}$/.test(country)) {
+    return { error: "Choisissez votre pays dans la liste.", ok: null };
+  }
+
   const session = await readSession();
 
   try {
@@ -142,7 +149,7 @@ export async function saveProfile(
         fullName,
         phone: phone || undefined,
         city: optional(formData.get("city")),
-        country: optional(formData.get("country"))?.toUpperCase(),
+        country,
         type:
           text(formData.get("type")) === "COMPANY" ? "COMPANY" : "INDIVIDUAL",
       },

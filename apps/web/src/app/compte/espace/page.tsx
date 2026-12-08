@@ -8,11 +8,13 @@ import {
   getClientMe,
   listClientRequests,
   listClientShipments,
+  listSupportThreads,
   REQUEST_STATUS_LABELS,
   type ClientAccount,
   type DeliveryRequest,
   type Paginated,
   type Shipment,
+  type SupportThread,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
@@ -50,13 +52,15 @@ export default async function ClientDashboard() {
   let account: ClientAccount | null = null;
   let shipments: Paginated<Shipment> | null = null;
   let requests: DeliveryRequest[] = [];
+  let threads: SupportThread[] = [];
   let error: string | null = null;
 
   try {
     account = await getClientMe(session);
-    [shipments, requests] = await Promise.all([
+    [shipments, requests, threads] = await Promise.all([
       listClientShipments(session).catch(() => null),
       listClientRequests(session).catch(() => []),
+      listSupportThreads(session).catch(() => []),
     ]);
   } catch (cause) {
     if (cause instanceof ApiError && (cause.status === 401 || cause.status === 403)) {
@@ -106,30 +110,111 @@ export default async function ClientDashboard() {
       <SiteHeader active="client" />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-xs uppercase tracking-wider text-muted">
-              Espace client
-            </p>
-            <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
-              Bonjour {account.fullName}
-            </h1>
-            <p className="mt-1 text-sm text-muted">
-              {account.email ?? "Sans e-mail"}
-              {account.phone ? ` · ${account.phone}` : " · téléphone à renseigner"}
-              {account.city ? ` · ${account.city}` : ""}
-            </p>
+        <header className="overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-brand-dark via-brand to-emerald-800 p-5 text-white sm:p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.16em] text-white/70">
+                Espace client NATAPHIL
+              </p>
+              <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
+                Bonjour {account.fullName}
+              </h1>
+              <p className="mt-1 text-sm text-white/80">
+                {account.email ?? "Sans e-mail"}
+                {account.phone
+                  ? ` · ${account.phone}`
+                  : " · téléphone à renseigner"}
+                {account.city ? ` · ${account.city}` : ""}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/compte/espace/support"
+                className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-brand-dark transition hover:bg-white/90"
+              >
+                Support et réclamation
+              </Link>
+              <Link
+                href="/client"
+                className="rounded-xl border border-white/30 px-3 py-2 text-xs font-medium text-white transition hover:bg-white/10"
+              >
+                Suivre avec un reçu
+              </Link>
+              <span className="text-white/80">
+                <LogoutButton />
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/client"
-              className="rounded-xl border border-line px-3 py-2 text-xs font-medium text-muted transition-colors hover:border-brand hover:text-brand-dark"
-            >
-              Suivre avec un reçu
-            </Link>
-            <LogoutButton />
-          </div>
+
+          {/* Indicateurs réels : comptés sur les données lues à l'instant. */}
+          <dl className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { label: "Colis au total", value: shipments?.meta.total ?? 0 },
+              {
+                label: "En cours",
+                value: (shipments?.data ?? []).filter(
+                  (row) =>
+                    !["DELIVERED", "CANCELLED", "RETURNED"].includes(row.status),
+                ).length,
+              },
+              {
+                label: "Demandes ouvertes",
+                value: openRequests.length,
+              },
+              {
+                label: "Conversations",
+                value: threads.filter((row) => row.status !== "RESOLVED").length,
+              },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 backdrop-blur"
+              >
+                <dt className="text-[10px] uppercase tracking-wide text-white/70">
+                  {item.label}
+                </dt>
+                <dd className="text-lg font-semibold leading-tight">
+                  {item.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
         </header>
+
+        {/* Raccourcis : les quatre gestes réels d'un client. */}
+        <nav className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            {
+              href: "/compte/espace/support",
+              title: "Écrire au support",
+              hint: "Question ou réclamation",
+            },
+            {
+              href: "#demande",
+              title: "Demander une livraison",
+              hint: "Devis par l'agence",
+            },
+            {
+              href: "/suivi",
+              title: "Suivre un colis",
+              hint: "Avec un numéro de reçu",
+            },
+            {
+              href: "/aide",
+              title: "Centre d'aide",
+              hint: "Questions fréquentes",
+            },
+          ].map((action) => (
+            <Link
+              key={action.href}
+              href={action.href}
+              className="rounded-xl border border-line bg-surface px-3 py-2.5 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-sm"
+            >
+              <p className="text-sm font-semibold">{action.title}</p>
+              <p className="text-[11px] text-muted">{action.hint}</p>
+            </Link>
+          ))}
+        </nav>
 
         {!account.phone && (
           <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
@@ -154,6 +239,17 @@ export default async function ClientDashboard() {
             </span>
           </div>
 
+          <p className="mt-2 text-xs text-muted">
+            Un colis abîmé, en retard ou introuvable ?{" "}
+            <Link
+              href="/compte/espace/support"
+              className="font-medium text-brand hover:underline"
+            >
+              Ouvrir une réclamation
+            </Link>{" "}
+            — chaque dossier reçoit une référence et une réponse écrite.
+          </p>
+
           <div className="mt-3 overflow-hidden rounded-xl border border-line bg-surface">
             {!shipments || shipments.data.length === 0 ? (
               <p className="p-5 text-sm text-muted">
@@ -175,7 +271,12 @@ export default async function ClientDashboard() {
                   {shipments.data.map((shipment) => (
                     <tr key={shipment.id} className="border-t border-line">
                       <td className="px-4 py-3 font-mono text-xs">
-                        {shipment.trackingNumber}
+                        <Link
+                          href={`/compte/espace/shipments/${shipment.id}`}
+                          className="font-medium text-brand hover:underline"
+                        >
+                          {shipment.trackingNumber}
+                        </Link>
                       </td>
                       <td className="px-4 py-3 text-xs">
                         {shipment.originCity ?? shipment.originCountry} →{" "}
@@ -290,7 +391,10 @@ export default async function ClientDashboard() {
         </section>
 
         {/* --- Formulaires ------------------------------------------------- */}
-        <div className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <div
+          id="demande"
+          className="mt-8 grid scroll-mt-20 gap-6 lg:grid-cols-[1.4fr_1fr]"
+        >
           <RequestForm />
           <ProfileForm
             fullName={account.fullName}
