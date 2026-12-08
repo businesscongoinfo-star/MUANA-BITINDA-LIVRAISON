@@ -106,11 +106,30 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
       </form>
 
       <section className="rounded-xl border border-line bg-surface p-5">
-        <h2 className="text-sm font-semibold">Accès au compte</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">Accès au compte</h2>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+              member.isActive
+                ? "bg-emerald-50 text-emerald-700"
+                : member.countries.length === 0
+                  ? "bg-rose-50 text-rose-700"
+                  : "bg-slate-100 text-slate-600"
+            }`}
+          >
+            {member.isActive
+              ? "Actif"
+              : member.countries.length === 0
+                ? "Retiré de l'équipe"
+                : "Suspendu"}
+          </span>
+        </div>
         <p className="mt-1 text-xs text-muted">
           {member.isActive
             ? "Le membre peut se connecter et recevoir des colis."
-            : "Le membre ne peut plus se connecter : l'API refuse chaque requête."}
+            : member.countries.length === 0
+              ? "Le membre a été retiré : il ne peut plus se connecter et n'a plus de pays de travail. Sa fiche reste ici pour l'historique."
+              : "Le membre ne peut plus se connecter : l'API refuse chaque requête."}
         </p>
 
         {statusState.error && (
@@ -172,7 +191,15 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
           <p className="mt-2 text-xs text-rose-800">{removeState.error}</p>
         )}
         {removeState.ok && (
-          <p className="mt-2 text-xs text-emerald-800">{removeState.ok}</p>
+          <div className="mt-2 rounded-lg bg-emerald-50 p-2">
+            <p className="text-xs text-emerald-800">{removeState.ok}</p>
+            <Link
+              href="/admin/team?active=1"
+              className="mt-1 inline-block text-[11px] font-semibold text-emerald-900 underline"
+            >
+              Voir les membres actifs
+            </Link>
+          </div>
         )}
 
         <form action={removeAction} className="mt-3">

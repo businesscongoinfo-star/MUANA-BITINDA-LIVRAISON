@@ -195,9 +195,15 @@ export async function removeMember(
   }
 
   revalidatePath("/admin/team");
+  revalidatePath(`/admin/team/${id}`);
   return {
     error: null,
-    ok: "Membre retiré : compte suspendu, historique conservé.",
+    // Le message doit dire où regarder : la fiche reste dans la liste, marquée
+    // « Retiré ». Sans cette phrase, le retrait semblait n'avoir rien fait.
+    ok:
+      "Membre retiré : accès suspendu, fiche conservée et marquée « Retiré » " +
+      "dans la liste (historique des colis intact). Utilisez « Réactiver " +
+      "l'accès » sur sa fiche pour le réintégrer.",
   };
 }
 

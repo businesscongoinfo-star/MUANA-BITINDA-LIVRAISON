@@ -73,6 +73,9 @@ export default async function AdminTeam({
   const search = first(params.search) ?? "";
   const role = first(params.role) ?? "";
   const country = first(params.country) ?? "";
+  // Par défaut : tout le monde, y compris les comptes suspendus et retirés —
+  // c'est là qu'on les réactive. Le filtre sert à ne voir que les actifs.
+  const activeOnly = first(params.active) === "1";
 
   const session = await readSession();
 
@@ -85,7 +88,7 @@ export default async function AdminTeam({
   // ne doit pas masquer la liste des membres, et inversement.
   const [teamResult, agenciesResult, overviewResult] = await Promise.allSettled(
     [
-      listTeam({ search, role, country }, session),
+      listTeam({ search, role, country, active: activeOnly }, session),
       listAgencies({ pageSize: 100 }, session),
       getTeamOverview(session),
     ],
@@ -146,6 +149,16 @@ export default async function AdminTeam({
           />
           {role && <input type="hidden" name="role" value={role} />}
           {country && <input type="hidden" name="country" value={country} />}
+          <label className="flex h-10 items-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface px-3 text-xs text-muted">
+            <input
+              type="checkbox"
+              name="active"
+              value="1"
+              defaultChecked={activeOnly}
+              className="size-4 rounded border-line"
+            />
+            Actifs
+          </label>
           <button
             type="submit"
             className="h-10 shrink-0 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
@@ -286,8 +299,14 @@ function MemberCard({ member }: { member: TeamMember }) {
               {ROLE_LABELS[member.role]}
             </span>
             {!member.isActive && (
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
-                Suspendu
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                  member.countries.length === 0
+                    ? "bg-rose-50 text-rose-700"
+                    : "bg-slate-100 text-slate-500"
+                }`}
+              >
+                {member.countries.length === 0 ? "Retiré" : "Suspendu"}
               </span>
             )}
           </div>

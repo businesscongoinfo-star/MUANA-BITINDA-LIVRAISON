@@ -67,6 +67,30 @@ export async function saveAgency(
   return { error: null, ok: "Agence mise à jour." };
 }
 
+/** Rouvre une agence fermée par erreur : elle réintègre le réseau actif. */
+export async function reopenAgency(
+  _previous: ManageState,
+  formData: FormData,
+): Promise<ManageState> {
+  const id = text(formData.get("id"));
+  if (!id) return { error: "Agence introuvable.", ok: null };
+
+  const session = await readSession();
+
+  try {
+    await updateAgency(id, { isActive: true }, session);
+  } catch (cause) {
+    return {
+      error: cause instanceof ApiError ? cause.message : "Réouverture impossible.",
+      ok: null,
+    };
+  }
+
+  revalidatePath("/admin/agencies");
+  revalidatePath("/admin/network");
+  return { error: null, ok: "Agence rouverte : elle accepte de nouveau des colis." };
+}
+
 /** Ferme une agence : elle n'accueille plus de colis, son historique reste. */
 export async function closeAgency(
   _previous: ManageState,
