@@ -69,3 +69,27 @@ public, inscription, connexion) fonctionne : ces routes existaient déjà.
 Les deux projets ont `git.createDeployments = disabled` : un merge sur `main`
 ne déploie rien. Chaque mise en production est un appel explicite
 (`POST /v13/deployments` via le connecteur Vercel ou `vercel --prod`).
+
+## Mise à jour : en-tête et disposition de l'accueil (PR #77)
+
+Mergée dans `main` (`cc84474`), **non encore en ligne** : l'appel
+`POST /v13/deployments` pour le projet web a de nouveau été refusé avec
+`402 api-deployments-free-per-day` (quota Hobby de 100 déploiements / 24 h,
+déjà consommé par les mises en production précédentes). Le connecteur
+interdit de répéter l'appel à l'identique : il faut attendre la
+réinitialisation du quota, puis créer un déploiement de production sur `main`.
+
+Contenu de la PR, une fois déployée :
+
+- en-tête sur une seule ligne à tous les paliers (4 entrées de 1024 à
+  1279 px, 7 au-delà, menu déroulant en dessous de 1024 px) ;
+- numéro complet sur une ligne, plus aucun débordement ni coupure ;
+- héros rééquilibré (titre sur deux lignes pleines, panneau de suivi
+  compact, formulaire en colonne) ;
+- correction de deux textes invisibles (numéro de suivi dans le héros et
+  nom du pays dans les cartes destinations, tous deux blancs sur blanc) ;
+- en-tête et pied de page ajoutés aux pages Aide, Conditions et
+  Confidentialité, qui n'en avaient aucun.
+
+Rappel de l'état : l'**api** de production reste aussi bloquée par le même
+quota (voir plus haut) — les deux déploiements doivent être faits ensemble.
