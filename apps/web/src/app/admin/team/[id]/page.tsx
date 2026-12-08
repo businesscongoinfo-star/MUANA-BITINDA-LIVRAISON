@@ -23,6 +23,7 @@ import {
   type AdminApiProblem,
 } from "@/components/admin-api-error";
 import { MemberEditor } from "./member-editor";
+import { MemberIdentity } from "./member-identity";
 
 export const instant = false;
 
@@ -135,7 +136,10 @@ export default async function MemberDetail({
       </div>
 
       <div className="mt-6 grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
-        <MemberEditor member={member} agencies={agencies?.data ?? []} />
+        <div className="space-y-4">
+          <MemberEditor member={member} agencies={agencies?.data ?? []} />
+          <MemberIdentity member={member} />
+        </div>
 
         <div className="space-y-4">
           <section className="rounded-xl border border-line bg-surface p-5">

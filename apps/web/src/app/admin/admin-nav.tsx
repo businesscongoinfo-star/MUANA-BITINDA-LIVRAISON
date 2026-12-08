@@ -90,6 +90,16 @@ const LINKS = [
     roles: [...GOVERNANCE_ROLES, "AGENT", "CUSTOMER_SERVICE", "TRACKING_AGENT"],
   },
   {
+    href: "/admin/messages",
+    // Ouvert à **tout le personnel** : c'est une messagerie entre collègues,
+    // pas un écran de gestion. L'API ne demande aucune permission au-delà
+    // d'une session de personnel.
+    label: "Messages",
+    icon: IconMail,
+    roles: STAFF_ROLES,
+    badge: true,
+  },
+  {
     href: "/admin/notifications",
     label: "Envois",
     icon: IconMail,
@@ -239,11 +249,14 @@ export function AdminNav({
   name,
   role,
   avatarUrl,
+  unreadMessages = 0,
 }: {
   email?: string | null;
   name?: string | null;
   role?: string | null;
   avatarUrl?: string | null;
+  /** Conversations internes avec du neuf (pastille du menu). */
+  unreadMessages?: number;
 } = {}) {
   const pathname = usePathname() ?? "/admin";
 
@@ -282,6 +295,11 @@ export function AdminNav({
                 >
                   <link.icon className="size-4 shrink-0" />
                   {labelOf(link)}
+                  {"badge" in link && unreadMessages > 0 && (
+                    <span className="ml-auto rounded-full bg-white/25 px-1.5 py-0.5 text-[10px] font-semibold">
+                      {unreadMessages}
+                    </span>
+                  )}
                 </Link>
               );
             })}
@@ -373,6 +391,15 @@ export function AdminNav({
               >
                 <link.icon className="size-4" />
                 {labelOf(link)}
+                {"badge" in link && unreadMessages > 0 && (
+                  <span
+                    className={`rounded-full px-1.5 text-[10px] font-semibold ${
+                      active ? "bg-white/25" : "bg-brand/15 text-brand-dark"
+                    }`}
+                  >
+                    {unreadMessages}
+                  </span>
+                )}
               </Link>
             );
           })}

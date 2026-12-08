@@ -6,7 +6,7 @@ import {
 } from "@/components/site-chrome";
 import { decodeSessionUser } from "@/lib/firebase-session";
 import { readSession } from "@/lib/server-api";
-import { getProfile } from "@/lib/api";
+import { getProfile, internalUnreadCount } from "@/lib/api";
 import { AdminNav } from "./admin-nav";
 import { AccessGate } from "./access-notice";
 
@@ -29,6 +29,9 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   // l'API (source de vérité). Une API indisponible ne doit pas bloquer la page :
   // chaque écran affiche déjà son propre diagnostic.
   const profile = await getProfile(session).catch(() => null);
+  // Pastille « Messages » : compteur non bloquant (une API muette ne doit pas
+  // empêcher la page de s'afficher).
+  const unread = await internalUnreadCount(session).catch(() => 0);
   const displayName = profile?.fullName ?? user.name ?? null;
   // Le rôle vient de l'API (source de vérité). À défaut — API momentanément
   // injoignable — on retombe sur la revendication du jeton, puis sur
@@ -47,6 +50,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
           name={displayName}
           role={role}
           avatarUrl={profile?.avatarUrl ?? null}
+          unreadMessages={unread}
         />
         <main className="min-w-0 flex-1">
           <AccessGate role={role}>{children}</AccessGate>
