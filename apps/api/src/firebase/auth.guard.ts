@@ -23,6 +23,8 @@ export type RequestUser = {
   memberId?: string | null;
   agencyId?: string | null;
   countries?: string[];
+  /** Pays administré par la fiche (`country`), borne du périmètre. */
+  adminCountry?: string | null;
   fullName?: string | null;
 };
 
@@ -103,6 +105,7 @@ export class FirebaseAuthGuard implements CanActivate {
       memberId: member.id,
       agencyId: member.agencyId ?? null,
       countries: member.countries ?? [],
+      adminCountry: member.country ?? null,
       fullName: member.fullName ?? null,
     };
 

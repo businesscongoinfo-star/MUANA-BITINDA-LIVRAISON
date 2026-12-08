@@ -1,5 +1,6 @@
 import {
   Body,
+  Req,
   Controller,
   Delete,
   Get,
@@ -12,8 +13,22 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { CustomersService } from './customers.service.js';
-import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
+import {
+  FirebaseAuthGuard,
+  ManagerGuard,
+  type AuthenticatedRequest,
+} from '../firebase/auth.guard.js';
+import type { CustomerActor } from './customers.service.js';
 import { CreateCustomerDto, ListCustomersQueryDto, UpdateCustomerDto } from './customer.dto.js';
+
+/** Périmètre transmis au service (rôle, agence, pays administré). */
+const actorOf = (request: AuthenticatedRequest): CustomerActor => ({
+  role: request.user?.role ?? null,
+  memberId: request.user?.memberId ?? null,
+  agencyId: request.user?.agencyId ?? null,
+  countries: request.user?.countries ?? [],
+  adminCountry: request.user?.adminCountry ?? null,
+});
 
 @Controller('customers')
 export class CustomersController {
@@ -43,10 +58,19 @@ export class CustomersController {
     return this.customers.update(id, dto, syncShipments !== 'false');
   }
 
+  /**
+   * Liste des clients — bornée au périmètre de l'appelant.
+   *
+   * Le filtrage se fait dans le service, avant pagination : un agent de
+   * Brazzaville ne reçoit pas le carnet d'adresses de Kinshasa.
+   */
   @Get()
   @UseGuards(FirebaseAuthGuard)
-  findAll(@Query() query: ListCustomersQueryDto) {
-    return this.customers.findAll(query);
+  findAll(
+    @Query() query: ListCustomersQueryDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.customers.findAll(query, actorOf(request));
   }
 
   @Get(':id')

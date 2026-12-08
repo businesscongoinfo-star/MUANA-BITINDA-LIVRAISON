@@ -34,11 +34,93 @@ type CustomerDoc = {
   searchKey: string;
 };
 
+/**
+ * Périmètre d'accès aux fiches clients.
+ *
+ * Un client n'est rattaché à aucun pays par sa fiche (un particulier peut
+ * envoyer au Congo et recevoir au Cameroun). On le rattache donc par **son
+ * activité** : les pays de ses colis (envoi ou réception). C'est la seule
+ * règle qui ne cache pas une fiche légitime tout en empêchant un agent de
+ * Brazzaville de lire le carnet d'adresses de Kinshasa.
+ */
+export type CustomerActor = {
+  role: string | null;
+  memberId?: string | null;
+  agencyId?: string | null;
+  countries?: string[];
+  adminCountry?: string | null;
+};
+
 type ShipmentLite = {
   senderId: string;
   recipientId: string;
   createdAt: Date;
+  originCountry?: string;
+  destinationCountry?: string;
+  originAgencyId?: string | null;
+  destinationAgencyId?: string | null;
 };
+
+/**
+ * Fiches visibles par l'appelant.
+ *
+ * - direction (ADMIN / SUPER_ADMIN) : tout ;
+ * - comptes de service client / suivi : tout (ils répondent au téléphone et
+ *   n'ont pas de notion d'agence) ;
+ * - autres rôles : clients ayant au moins un colis dans leur périmètre
+ *   (pays administré, pays assignés, ou agence de rattachement). Un client dont
+ *   tous les colis sont hors périmètre n'apparaît pas.
+ */
+export function scopeCustomers<
+  T extends { id: string },
+  S extends ShipmentLite,
+>(
+  customers: T[],
+  shipments: S[],
+  actor?: CustomerActor | null,
+): T[] {
+  if (!actor || !actor.role) return customers;
+  if (actor.role === 'ADMIN' || actor.role === 'SUPER_ADMIN') return customers;
+  if (actor.role === 'CUSTOMER_SERVICE' || actor.role === 'TRACKING_AGENT') {
+    return customers;
+  }
+
+  const country = actor.adminCountry?.toUpperCase() ?? null;
+  const countries = new Set(
+    (actor.countries ?? []).map((code) => code.toUpperCase()),
+  );
+
+  const inScope = (shipment: S) => {
+    if (country) {
+      return (
+        shipment.originCountry?.toUpperCase() === country ||
+        shipment.destinationCountry?.toUpperCase() === country
+      );
+    }
+    if (actor.agencyId) {
+      return (
+        shipment.originAgencyId === actor.agencyId ||
+        shipment.destinationAgencyId === actor.agencyId
+      );
+    }
+    if (countries.size > 0) {
+      return (
+        countries.has(shipment.originCountry?.toUpperCase() ?? '') ||
+        countries.has(shipment.destinationCountry?.toUpperCase() ?? '')
+      );
+    }
+    return false;
+  };
+
+  const allowed = new Set<string>();
+  for (const shipment of shipments) {
+    if (!inScope(shipment)) continue;
+    allowed.add(shipment.senderId);
+    allowed.add(shipment.recipientId);
+  }
+
+  return customers.filter((customer) => allowed.has(customer.id));
+}
 
 @Injectable()
 export class CustomersService {
@@ -102,8 +184,8 @@ export class CustomersService {
     return { id, ...record };
   }
 
-  async findAll(query: ListCustomersQueryDto) {
-    if (isDemoMode()) return this.demoFindAll(query);
+  async findAll(query: ListCustomersQueryDto, actor?: CustomerActor | null) {
+    if (isDemoMode()) return this.demoFindAll(query, actor);
 
     const db = this.db;
     const { page, pageSize } = parsePagination(
@@ -116,7 +198,9 @@ export class CustomersService {
       readAll<ShipmentLite>(db, COLLECTIONS.shipments),
     ]);
 
-    let items = customers;
+    // Cloisonnement : appliqué avant la pagination, sinon la page annoncée
+    // contiendrait des fiches que l'appelant n'a pas le droit de voir.
+    let items = scopeCustomers(customers, shipments, actor);
 
     if (query.type) items = items.filter((customer) => customer.type === query.type);
     if (query.search) {
@@ -298,13 +382,14 @@ export class CustomersService {
     });
   }
 
-  private demoFindAll(query: ListCustomersQueryDto) {
+  private demoFindAll(query: ListCustomersQueryDto, actor?: CustomerActor | null) {
     const { page, pageSize } = parsePagination(
       query.page?.toString(),
       query.pageSize?.toString(),
     );
 
-    let items = [...demoDb().customers];
+    const { shipments } = demoDb();
+    let items = scopeCustomers([...demoDb().customers], shipments, actor);
 
     if (query.type) items = items.filter((c) => c.type === query.type);
     if (query.search) {
@@ -326,7 +411,6 @@ export class CustomersService {
       }
     }
 
-    const shipments = demoDb().shipments;
     const total = items.length;
     const start = (page - 1) * pageSize;
 
