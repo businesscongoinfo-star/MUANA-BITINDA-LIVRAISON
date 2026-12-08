@@ -1,7 +1,8 @@
 # Vague 3 — Comptes clients et demandes de livraison
 
-Statut : **livré sur la branche**, tests verts, en attente de fusion et de
-déploiement.
+Statut : **déployé en production** (commit `4b6c750` — API
+`dpl_8n9F8uTML9pEB9Ms1j4vVtP47Loa`, web `dpl_DVejEQwJyfveZCXM4SGHEZEg7bo3`),
+testé.
 
 ## Le problème résolu
 
@@ -109,6 +110,18 @@ dans le corps de la requête, plus dans l'URL (historique, journaux, `Referer`).
 
 Total après cette vague : **139 tests unitaires (21 fichiers)**,
 **41 tests e2e HTTP**, `tsc --noEmit` et `eslint` propres côté web.
+
+## Vérifications en production (08 déc. 2026)
+
+| Contrôle | Résultat |
+| --- | --- |
+| `GET /health` (hors préfixe) | `{ok:true, commit:"4b6c750…"}` |
+| `GET /api/status` | `database:"firestore", configured:true` |
+| `GET /api/public/latest` | plus de `fullName`, `recipient.phoneEnding` = `7909` |
+| `GET /api/public/client?tracking=…&phone=7909` | 200, sans nom ni prix |
+| `…&phone=0000` | 404 (aucune fuite) |
+| `https://…-web.vercel.app/compte` | formulaire connexion / inscription |
+| `/client?tracking=…&tel=…` | suivi affiché, aucune identité révélée |
 
 ## Reste à faire (vagues suivantes)
 
