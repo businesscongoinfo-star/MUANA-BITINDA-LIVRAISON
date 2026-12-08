@@ -92,7 +92,12 @@ export function AccountMenu() {
         <span className="grid size-7 place-items-center overflow-hidden rounded-full bg-brand/10 text-[11px] font-bold text-brand-dark">
           {initials || <Image src={MARQUE} alt="" width={18} height={18} />}
         </span>
-        <span className="hidden max-w-28 truncate sm:inline">{label}</span>
+        {/*
+         * Le nom n'est plus écrit dans la barre : même tronqué, un nom long
+         * suffisait à faire déborder l'en-tête entre 1024 et 1280 px. Les
+         * initiales suffisent à reconnaître son compte, et le nom complet
+         * reste en tête du menu déroulant.
+         */}
       </button>
 
       {open && (

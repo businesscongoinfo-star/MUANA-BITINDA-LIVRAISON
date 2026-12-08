@@ -13,7 +13,7 @@ import { IconArrowRight, IconSearch } from "@/components/icons";
  * demande les 4 derniers chiffres du téléphone (protection contre l'énumération
  * des numéros MB-…).
  */
-export function TrackForm({ compact = false }: { compact?: boolean }) {
+export function TrackForm() {
   const router = useRouter();
   const [value, setValue] = useState("");
 
@@ -28,12 +28,15 @@ export function TrackForm({ compact = false }: { compact?: boolean }) {
   return (
     <form
       onSubmit={submit}
-      className={`flex flex-col gap-2 ${compact ? "" : "sm:flex-row"}`}
+      /* Champ au-dessus, bouton en dessous : dans le panneau de suivi du héros
+       * (colonne de ~430 px), un bouton sur la même ligne que le champ
+       * tronquait le texte d'invite. Le bouton pleine largeur se lit mieux. */
+      className="flex flex-col gap-2"
     >
       <label className="sr-only" htmlFor="tracking-accueil">
         Numéro de suivi
       </label>
-      <div className="relative flex-1">
+      <div className="relative">
         <IconSearch className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
         <input
           id="tracking-accueil"
@@ -42,12 +45,12 @@ export function TrackForm({ compact = false }: { compact?: boolean }) {
           placeholder="Entrez votre numéro de suivi (MB-…)"
           autoComplete="off"
           spellCheck={false}
-          className="w-full rounded-xl border border-line bg-surface py-3 pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-muted/70 focus:border-brand focus:ring-2 focus:ring-brand/15"
+          className="h-11 w-full rounded-xl border border-line bg-surface pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-muted/70 focus:border-brand focus:ring-2 focus:ring-brand/15"
         />
       </div>
       <button
         type="submit"
-        className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-brand-dark transition-colors hover:brightness-105"
+        className="inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-accent px-4 text-sm font-semibold text-brand-dark transition-colors hover:brightness-105"
       >
         Suivre mon expédition
         <IconArrowRight className="size-4" />

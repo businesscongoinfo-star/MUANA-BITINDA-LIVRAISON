@@ -27,7 +27,7 @@ export type Section =
   | "aide";
 
 /**
- * Navigation principale.
+ * Navigation principale (aussi utilisée par le menu mobile).
  *
  * Les entrées pointent vers des pages qui existent déjà, sauf les sections de
  * l'accueil : elles utilisent une ancre (`/#services`) plutôt qu'une page
@@ -35,29 +35,45 @@ export type Section =
  */
 const NAV: { href: string; label: string; key: Section; hint: string }[] = [
   { href: "/", label: "Accueil", key: "suivi", hint: "La vitrine" },
-  { href: "/#services", label: "Nos services", key: "services", hint: "7 services" },
+  { href: "/#services", label: "Services", key: "services", hint: "7 métiers" },
   {
     href: "/#import-export",
-    label: "Import-Export",
+    label: "Import-export",
     key: "import-export",
     hint: "Chine, Turquie, Dubaï…",
   },
   { href: "/#livraison", label: "Livraison", key: "livraison", hint: "Dernier kilomètre" },
   {
-    href: "/aide",
-    label: "Aide",
-    key: "aide",
-    hint: "Support et FAQ",
-  },
-  {
     href: "/destinations",
-    label: "Nos destinations",
+    label: "Destinations",
     key: "destinations",
     hint: "Itinéraires ouverts",
   },
   { href: "/#apropos", label: "À propos", key: "apropos", hint: "Notre réseau" },
+  { href: "/aide", label: "Aide", key: "aide", hint: "Support et FAQ" },
   { href: "/#contact", label: "Contact", key: "contact", hint: "Agences et horaires" },
 ];
+
+/**
+ * Entrées de la barre horizontale.
+ *
+ * « Accueil » en est retiré : le bloc-marque à gauche ramène déjà à la page
+ * d'accueil, et sa largeur (libellé + marges) suffisait à faire déborder la
+ * barre entre 1024 et 1280 px une fois les actions ajoutées.
+ */
+const DESKTOP_NAV = NAV.filter((item) => item.key !== "suivi");
+
+/**
+ * Entrées affichées entre 1024 et 1279 px.
+ *
+ * La place y est réelle mais comptée : le bloc-marque, « Appeler », « Devis »,
+ * la connexion et le bouton de menu occupent environ 500 px sur 976. Quatre
+ * entrées de section passent sans serrer ; les huit, non — c'est ce qui
+ * poussait la barre à déborder. Les entrées absentes restent dans le menu.
+ */
+const COMPACT_NAV = DESKTOP_NAV.filter((item) =>
+  ["services", "destinations", "aide", "contact"].includes(item.key as string),
+);
 
 /**
  * Coordonnées publiées depuis Réglages.
@@ -76,8 +92,8 @@ export async function SiteHeader({
   const contact = site ?? (await getSiteSettings());
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line/80 bg-surface/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4 sm:px-6">
+    <header className="sticky top-0 z-30 border-b border-line/80 bg-surface/95 backdrop-blur-md">
+      <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-3 px-4 sm:h-16 sm:gap-4 sm:px-6 xl:h-[72px] xl:gap-5">
         <Link
           href="/"
           className="flex shrink-0 items-center"
@@ -86,12 +102,27 @@ export async function SiteHeader({
           <LogoLockup size="xs" priority />
         </Link>
 
-        <nav className="ml-3 hidden flex-1 items-center gap-0.5 lg:flex" aria-label="Navigation principale">
-          {NAV.map((item) => (
+        {/*
+         * Navigation principale : une seule ligne, jamais de coupure au milieu
+         * d'un libellé. Quatre entrées de 1024 à 1279 px, les sept à partir de
+         * 1280 px. En dessous de 1024 px, c'est le menu déroulant qui prend le
+         * relais (voir `MobileNav`).
+         */}
+        <nav
+          className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex"
+          aria-label="Navigation principale"
+        >
+          {/* Une seule liste d'entrées : celles qui ne tiennent pas entre 1024
+              et 1279 px sont masquées à ce palier, sans être retirées du
+              document — pas de lien en double pour les moteurs de recherche. */}
+          {DESKTOP_NAV.map((item) => (
             <Link
               key={item.label}
               href={item.href}
-              className={`rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors ${
+              title={item.hint}
+              className={`whitespace-nowrap rounded-lg px-2 py-2 text-[13px] font-medium transition-colors ${
+                COMPACT_NAV.includes(item) ? "" : "hidden xl:block"
+              } ${
                 active === item.key
                   ? "bg-brand/10 text-brand-dark"
                   : "text-muted hover:bg-brand-soft hover:text-brand-dark"
@@ -102,27 +133,48 @@ export async function SiteHeader({
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
+        {/*
+         * Actions : un seul groupe aligné à droite, à largeurs stables.
+         *
+         * Paliers calculés sur la largeur réellement disponible (conteneur
+         * 1280 px moins les marges, moins le bloc-marque et la navigation) :
+         * - ≥ 640 px : « Devis » et le téléphone sous forme d'icône + « Appeler » ;
+         * - ≥ 1280 px : le numéro complet sur deux lignes courtes, et
+         *   « Suivre un colis » (l'action la plus fréquente).
+         * Tous les libellés sont en `whitespace-nowrap` : un mot ne se coupe
+         * plus en deux, c'est la taille du bloc qui change.
+         */}
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           <a
             href={telHref(contact.phone)}
-            className="hidden items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium text-muted transition-colors hover:border-brand hover:text-brand-dark xl:flex"
+            title={PHONE_DISPLAY(contact.phone)}
+            className="hidden items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-left text-[11px] font-medium leading-tight text-muted transition-colors hover:border-brand hover:text-brand-dark sm:flex"
           >
-            <IconPhone className="size-4" />
-            {PHONE_DISPLAY(contact.phone)}
+            <IconPhone className="size-4 shrink-0" />
+            {/* Le numéro tient sur une seule ligne à partir de 1280 px ; en
+                dessous, c'est le mot « Appeler » qui s'affiche — un numéro
+                replié sur deux lignes se lisait mal. */}
+            <span className="hidden whitespace-nowrap xl:inline">
+              {PHONE_DISPLAY(contact.phone)}
+            </span>
+            <span className="whitespace-nowrap xl:hidden">Appeler</span>
           </a>
+
           <Link
             href="/suivi"
-            className="hidden items-center gap-1.5 rounded-lg border border-brand/25 bg-brand-soft px-3 py-2 text-[13px] font-semibold text-brand-dark transition-colors hover:border-brand sm:flex"
+            className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-brand/25 bg-brand-soft px-3 py-2 text-[13px] font-semibold text-brand-dark transition-colors hover:border-brand lg:flex"
           >
             Suivre un colis
           </Link>
+
           <Link
             href="/#devis"
-            className="hidden items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-brand-dark sm:flex"
+            className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-brand-dark sm:flex"
           >
-            Demander un devis
+            Devis
             <IconArrowRight className="size-4" />
           </Link>
+
           <AccountMenu />
           <MobileNav items={NAV} active={active} phone={contact.phone} />
         </div>
