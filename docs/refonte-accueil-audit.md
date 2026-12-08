@@ -185,3 +185,141 @@ avec le domaine de production.
 
 Toujours en attente côté exploitation : `FIREBASE_STORAGE_BUCKET` (pièces
 jointes de devis et photos), `WHATSAPP_CRON_SECRET`, identifiants Meta.
+
+
+---
+
+## Étapes 2 à 4 — vitrine, chrome et administration (2026-12-05)
+
+### Identité visuelle (étape 2)
+
+`apps/web/src/app/globals.css` porte les jetons de la charte :
+
+| Jeton | Valeur | Usage |
+| --- | --- | --- |
+| `--brand` | `#14532d` (vert foncé) | en-tête, pied de page, boutons principaux |
+| `--brand-light` | `#22a06b` (vert clair) | états actifs, coches, progression du suivi |
+| `--accent` | `#d9a520` (doré) | appels à l'action secondaires, filets |
+| `--accent-red` | `#c0392b` (rouge) | touches graphiques, messages d'erreur uniquement |
+
+Classes utilitaires ajoutées : `.band-forest` (bandeau vert foncé des sections
+institutionnelles), `.rule-gold`, `.timeline-rail`. Les animations existantes
+(`rise`, `float-slow`, `dash-flow`) sont conservées et restent désactivées sous
+`prefers-reduced-motion`.
+
+### Chrome du site
+
+- **En-tête** : logo officiel + 8 entrées (Accueil, Nos services, Import-Export,
+  Livraison, Nos destinations, À propos, Contact) puis « Suivre un colis »,
+  « Demander un devis » et le menu de compte. Les sections de l'accueil sont
+  atteintes par ancre (`/#services`), pas par des pages vides.
+- **Pied de page** : 4 colonnes (présentation et réseaux officiels, services,
+  informations, mentions légales) + coordonnées et agences réelles.
+- **WhatsApp flottant** : numéro lu dans les Réglages (`whatsapp`) ; sans numéro,
+  le bouton n'est pas rendu (aucune conversation vide).
+
+### Accueil (étape 3)
+
+`apps/web/src/app/page.tsx` réécrit, 1 100 lignes environ :
+
+héros (« Votre partenaire logistique, de l'Afrique au reste du monde ») ·
+module de suivi réel · 7 services · import-export · livraison locale · 4 étapes ·
+destinations issues du réseau avec carte SVG des couloirs **ouverts** ·
+4 engagements · espace entreprises · formulaire de devis · contact et agences ·
+FAQ administrable · à propos · bandeau de conversion.
+
+Décisions tenues :
+
+- **aucun chiffre inventé** : les anciens compteurs (« 12 pays desservis »,
+  « 4 expéditions suivies ») et le faux aperçu de suivi de démonstration ont
+  disparu ; les seules données numériques viennent de l'API ;
+- **aucun avis ni logo partenaire** : aucune donnée réelle n'existe, donc aucune
+  section n'est affichée ;
+- **carte** : SVG schématique des couloirs ouverts, pas de tuiles distantes ni de
+  clé cartographique ;
+- **suivi** : le champ de l'accueil conduit à `/suivi`, qui exige les 4 derniers
+  chiffres du téléphone — la page d'accueil (indexable) n'affiche donc aucune
+  donnée de client.
+
+### Formulaires réellement connectés
+
+| Formulaire | Route | Vérifié |
+| --- | --- | --- |
+| Devis | `POST /api/quotes` | `DEV-2026-000001` renvoyée par l'API locale, e-mails en file (dry-run) |
+| Suivi | `/suivi` → `GET /api/public/client` | inchangé |
+| Pièces jointes du devis | `POST /api/files/quote-attachment` | route publique, type vérifié sur les octets (JPEG/PNG/WEBP/HEIC), 6 Mo, 6 envois / 10 min / IP, rangement imposé sous `quotes/draft/…` |
+| FAQ (édition) | `POST/PATCH/DELETE /api/catalog/faq` | protégé par `settings.manage` |
+
+`QuoteForm` n'affiche une confirmation **qu'après** la référence renvoyée par le
+serveur ; en cas d'échec il montre le message de l'API et conserve la saisie.
+
+### Administration (étape 4)
+
+- `/admin/quotes` : file des demandes, compteurs par statut, statut, montant et
+  devise, responsable, note interne (jamais renvoyée au client).
+- `/admin/faq` : ajout, modification, retrait (désactivation) et republication ;
+  la page d'aide et l'accueil lisent la même source.
+- Entrées ajoutées au menu latéral (« Devis », « FAQ du site »).
+
+### Pages existantes préservées
+
+`/suivi`, `/client`, `/compte`, `/login`, `/admin`, `/aide`, `/conditions`,
+`/confidentialite`, `/expeditions` conservent leurs routes, leurs appels et
+leurs permissions. Seules évolutions :
+
+- `/destinations` lit désormais le réseau (repli sur la liste de référence si
+  l'API ne répond pas) et conserve les délais indicatifs ;
+- `/aide` lit la FAQ administrable, avec les 8 questions de référence en repli ;
+- `/conditions` reçoit les ancres `#livraison` et `#remboursement` utilisées par
+  le pied de page.
+
+### SEO (étape 5 partielle)
+
+`metadata` global refondu (titre, description et mots-clés : livraison au Congo,
+Brazzaville, Pointe-Noire, importation Chine/Turquie, Dubaï, fret, conteneurs…),
+`alternates.canonical`, Open Graph et Twitter conservés. Données structurées
+`MovingCompany` (nom, téléphone, adresse, horaires, pays desservis réels) sur
+l'accueil — **sans** note ni avis. `sitemap.xml` et `robots.txt` déjà en place.
+
+### Mesures
+
+- `tsc` API et web : 0 erreur ; `nest build` : OK ; `next build` : 41 routes ;
+- tests unitaires API : **194 / 194** ; e2e API : **97 / 97** ;
+- `POST /api/quotes` réel testé en local (référence `DEV-2026-000001`) ;
+- `/admin/quotes` sans session redirige vers `/login?next=%2Fadmin%2Fquotes` ;
+- accueil local : 200, sections `services`, `import-export`, `livraison`,
+  `destinations`, `entreprises`, `devis`, `contact`, `apropos` présentes.
+
+### Reste à faire (étape 5)
+
+- Déploiement API + web (fait après fusion) et vérification des URL publiques ;
+- sélecteur de langue : **non livré** (aucune traduction existante ; un
+  sélecteur factice a été écarté) ;
+- gestion des images et bannières depuis l'administration : non livrée ;
+- bucket Firebase Storage : **à créer** dans la console Firebase (Build →
+  Storage → Commencer). Tant qu'il n'existe pas, l'API répond proprement
+  « l'envoi de fichiers n'est pas encore activé » et le formulaire reste
+  utilisable sans pièce jointe ; aucune donnée n'est perdue ;
+- carte géographique des agences : les agences sont listées avec adresse,
+  horaires et contacts (aucune coordonnée GPS n'existe dans le réseau, une
+  carte réelle demanderait de les saisir).
+
+
+### Dernières vérifications (2026-12-05)
+
+- FAQ portée à **11 questions** (ajout de « Quels sont les moyens de paiement
+  disponibles ? » et de la question sur les retards), toujours administrable ;
+- `/destinations` : le titre, la description SEO et le chapô ne nomment plus
+  de pays en dur, ils reprennent le réseau publié (« 1 pays desservi » en
+  démonstration, accord singulier/pluriel géré) ;
+- `/conditions` : sections « Délais et politique de livraison » (`#livraison`)
+  et « Politique de remboursement » (`#remboursement`) pour les liens du pied
+  de page ;
+- accueil : la mention « aucune certification ni garantie n'est affichée »
+  (négation maladroite) est remplacée par la formulation des quatre
+  engagements ;
+- `next build` web : 41 routes ; `tsc` API et web : 0 erreur ;
+  `vitest` : **194/194** ; e2e : **99/99** ; `next build` + `nest build` OK ;
+- smoke tests HTTP locaux : `/`, `/aide`, `/destinations`, `/suivi`, `/login`,
+  `/conditions`, `/confidentialite` → 200 ; `/admin`, `/admin/quotes`,
+  `/admin/faq`, `/expeditions` → 307 vers `/login` ; 404 personnalisée.

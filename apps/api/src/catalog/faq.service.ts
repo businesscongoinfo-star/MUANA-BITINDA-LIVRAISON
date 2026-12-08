@@ -94,6 +94,20 @@ export const DEFAULT_FAQ: Omit<FaqEntry, 'id' | 'order'>[] = [
     isActive: true,
   },
   {
+    question: 'Quels sont les moyens de paiement disponibles ?',
+    answer:
+      'Le transport se règle à l’agence de départ : en espèces ou par mobile money, selon les moyens acceptés par l’agence concernée. Aucun paiement n’est demandé sur le site. Le montant, l’acompte éventuel et le solde restant dû figurent sur le reçu remis au dépôt.',
+    category: 'paiement',
+    isActive: true,
+  },
+  {
+    question: 'Que se passe-t-il si mon colis prend du retard ?',
+    answer:
+      'Les délais annoncés sont indicatifs : ils dépendent des départs, des douanes et de la route. En cas de retard, l’agence vous prévient par téléphone ou WhatsApp et le statut du colis est mis à jour dans le suivi en ligne. Contactez le support avec votre numéro MB-… si vous n’avez pas de nouvelles.',
+    category: 'transport',
+    isActive: true,
+  },
+  {
     question: 'Comment recevoir un colis au Congo ?',
     answer:
       'Deux possibilités : le retrait en agence (Brazzaville ou Pointe-Noire, sur présentation du reçu ou du numéro de suivi) ou la livraison à domicile, à demander lors du dépôt ou depuis votre espace client.',

@@ -150,6 +150,45 @@ export class FilesController {
       caption: dto.caption ?? null,
     };
   }
+
+  /**
+   * Pièce jointe d'une demande de devis.
+   *
+   * Route **publique** (le visiteur n'a pas de compte), mais verrouillée :
+   *  - seules les images sont acceptées, type confirmé par les octets ;
+   *  - quota serré par IP (voir le limiteur de débit) ;
+   *  - le fichier part toujours sous `quotes/draft/…` : le client ne choisit
+   *    ni le dossier ni la clé ;
+   *  - l'URL n'est conservée que si le devis est réellement enregistré.
+   */
+  @Post('quote-attachment')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_PHOTO_BYTES, files: 1 },
+    }),
+  )
+  async uploadQuoteAttachment(@UploadedFile() file: UploadedPhoto | undefined) {
+    if (!file?.buffer?.length) {
+      throw new BadRequestException(
+        'Aucun fichier reçu : choisissez une photo dans l’appareil ou la galerie.',
+      );
+    }
+    const detected = detectImageType(file.buffer);
+    const declared = (file.mimetype ?? '').toLowerCase();
+    if (!detected || (declared && declared !== detected && declared !== 'image/jpg')) {
+      throw new BadRequestException(
+        'Format non accepté : envoyez une photo JPEG, PNG, WEBP ou HEIC.',
+      );
+    }
+    const stored = await this.storage.upload({
+      buffer: file.buffer,
+      contentType: detected,
+      folder: 'quotes',
+      entityId: 'draft',
+      originalName: file.originalname ?? null,
+    });
+    return { ...stored, caption: null };
+  }
 }
 
 /**

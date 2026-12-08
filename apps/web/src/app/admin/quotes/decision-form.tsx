@@ -1,0 +1,125 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { EMPTY_ACTION_STATE } from "@/lib/action-state";
+import {
+  CURRENCY_OPTIONS,
+  QUOTE_STATUS_LABELS,
+  type QuoteRecord,
+  type QuoteStatus,
+} from "@/lib/api";
+import { saveQuoteDecision } from "./actions";
+
+const inputClass =
+  "mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
+
+const STATUSES = Object.keys(QUOTE_STATUS_LABELS) as QuoteStatus[];
+
+/**
+ * Décision commerciale sur une demande de devis.
+ *
+ * Le montant n'apparaît que pour les statuts qui portent une proposition
+ * (`QUOTED`, `WON`) : envoyer un prix sur une demande perdue ou annulée
+ * brouillerait la lecture du dossier par l'équipe suivante.
+ */
+export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
+  const [state, action, pending] = useActionState(
+    saveQuoteDecision,
+    EMPTY_ACTION_STATE,
+  );
+  const [status, setStatus] = useState<QuoteStatus>(quote.status);
+  const withAmount = status === "QUOTED" || status === "WON";
+
+  return (
+    <form action={action} className="mt-3 border-t border-line pt-3">
+      <input type="hidden" name="id" value={quote.id} />
+
+      {state.error && (
+        <p className="mb-2 rounded-lg bg-rose-50 p-2 text-[11px] text-rose-800">
+          {state.error}
+        </p>
+      )}
+      {state.ok && (
+        <p className="mb-2 rounded-lg bg-emerald-50 p-2 text-[11px] text-emerald-800">
+          {state.ok}
+        </p>
+      )}
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="text-[11px] font-medium text-muted">
+          Statut
+          <select
+            name="status"
+            value={status}
+            onChange={(event) => setStatus(event.target.value as QuoteStatus)}
+            className={inputClass}
+          >
+            {STATUSES.map((item) => (
+              <option key={item} value={item}>
+                {QUOTE_STATUS_LABELS[item]}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {withAmount && (
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            <label className="text-[11px] font-medium text-muted">
+              Montant proposé
+              <input
+                name="quotedAmount"
+                type="number"
+                min={0}
+                step="0.01"
+                defaultValue={quote.quotedAmount ?? ""}
+                className={inputClass}
+              />
+            </label>
+            <label className="text-[11px] font-medium text-muted">
+              Devise
+              <select
+                name="currency"
+                defaultValue={quote.currency ?? "XAF"}
+                className={inputClass}
+              >
+                {CURRENCY_OPTIONS.map((option) => (
+                  <option key={option.code} value={option.code}>
+                    {option.code}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
+      </div>
+
+      <label className="mt-2 block text-[11px] font-medium text-muted">
+        Responsable du dossier
+        <input
+          name="assignedTo"
+          defaultValue={quote.assignedTo ?? ""}
+          placeholder="Nom de l'agent qui suit la demande"
+          className={inputClass}
+        />
+      </label>
+
+      <label className="mt-2 block text-[11px] font-medium text-muted">
+        Note interne (jamais visible par le client)
+        <textarea
+          name="internalNote"
+          rows={2}
+          defaultValue={quote.internalNote ?? ""}
+          className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-xs outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+        />
+      </label>
+
+      <button
+        type="submit"
+        disabled={pending}
+        className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+      >
+        {pending ? "Enregistrement…" : "Enregistrer la décision"}
+      </button>
+    </form>
+  );
+}

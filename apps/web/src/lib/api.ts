@@ -1406,6 +1406,28 @@ export type QuoteMode =
   | "LOCAL"
   | "A_CONFIRMER";
 
+/** Libellés des modes de transport (formulaire et fiche de suivi commercial). */
+export const QUOTE_MODE_LABELS: Record<QuoteMode, string> = {
+  AIR: "Aérien",
+  SEA: "Maritime",
+  ROAD: "Routier",
+  RAIL: "Ferroviaire",
+  GROUPAGE: "Groupage",
+  CONTAINER: "Conteneur complet",
+  LOCAL: "Livraison locale",
+  A_CONFIRMER: "À confirmer",
+};
+
+/** Libellés affichés dans le tableau de bord commercial. */
+export const QUOTE_STATUS_LABELS: Record<QuoteStatus, string> = {
+  NEW: "Nouvelle demande",
+  IN_PROGRESS: "En cours de traitement",
+  QUOTED: "Devis envoyé",
+  WON: "Affaire gagnée",
+  LOST: "Affaire perdue",
+  CANCELLED: "Annulée",
+};
+
 export type QuoteStatus =
   | "NEW"
   | "IN_PROGRESS"
@@ -2455,6 +2477,25 @@ export async function uploadPhoto(
     method: "POST",
     // Pas de `content-type` manuel : le navigateur ajoute la frontière multipart.
     headers: authHeaders(session),
+    body: form,
+  });
+  return parse<UploadedPhoto>(response);
+}
+
+/**
+ * Pièce jointe d'une demande de devis — route **publique**.
+ *
+ * Le visiteur n'a pas de compte : l'API n'accepte que des images (type
+ * vérifié sur les octets), les range sous `quotes/draft/…` et applique un
+ * quota serré par adresse IP. L'URL n'est transmise qu'ensuite dans
+ * `POST /api/quotes`.
+ */
+export async function uploadQuoteAttachment(file: File): Promise<UploadedPhoto> {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await fetch(`${API_URL}/files/quote-attachment`, {
+    method: "POST",
+    // Pas de `content-type` manuel : le navigateur ajoute la frontière multipart.
     body: form,
   });
   return parse<UploadedPhoto>(response);

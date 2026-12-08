@@ -3,42 +3,54 @@ import { AccountMenu } from "./account-menu";
 import { MobileNav } from "./mobile-nav";
 import { Logo, LogoLockup } from "./logo";
 import { IconArrowRight, IconPhone } from "./icons";
-import { getSiteSettings, getStats, type SiteSettings } from "@/lib/api";
+import {
+  getPublicOffices,
+  getSiteSettings,
+  getStats,
+  type PublicOffice,
+  type SiteSettings,
+} from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import { PHONE_DISPLAY, telHref, whatsappHref } from "@/lib/contact";
 
-export type Section = "suivi" | "client" | "admin" | "destinations";
+export type Section =
+  | "suivi"
+  | "client"
+  | "admin"
+  | "destinations"
+  | "services"
+  | "import-export"
+  | "livraison"
+  | "apropos"
+  | "contact"
+  | "devis";
 
+/**
+ * Navigation principale.
+ *
+ * Les entrées pointent vers des pages qui existent déjà, sauf les sections de
+ * l'accueil : elles utilisent une ancre (`/#services`) plutôt qu'une page
+ * vide. Aucun lien ne mène à une promesse sans contenu.
+ */
 const NAV: { href: string; label: string; key: Section; hint: string }[] = [
+  { href: "/", label: "Accueil", key: "suivi", hint: "La vitrine" },
+  { href: "/#services", label: "Nos services", key: "services", hint: "7 services" },
+  {
+    href: "/#import-export",
+    label: "Import-Export",
+    key: "import-export",
+    hint: "Chine, Turquie, Dubaï…",
+  },
+  { href: "/#livraison", label: "Livraison", key: "livraison", hint: "Dernier kilomètre" },
   {
     href: "/destinations",
-    label: "Destinations",
+    label: "Nos destinations",
     key: "destinations",
-    hint: "Chine, Turquie, Nigeria…",
+    hint: "Itinéraires ouverts",
   },
-  {
-    href: "/suivi",
-    label: "Suivre un colis",
-    key: "suivi",
-    hint: "Numéro MB-…",
-  },
-  {
-    href: "/client",
-    label: "Espace client",
-    key: "client",
-    hint: "Mes colis et reçus",
-  },
-  {
-    href: "/admin",
-    label: "Espace admin",
-    key: "admin",
-    hint: "Gestion des expéditions",
-  },
+  { href: "/#apropos", label: "À propos", key: "apropos", hint: "Notre réseau" },
+  { href: "/#contact", label: "Contact", key: "contact", hint: "Agences et horaires" },
 ];
-
-/** Lien téléphonique normalisé (`tel:` sans espaces ni parenthèses). */
-function telHref(value: string): string {
-  return `tel:${value.replace(/[^\d+]/g, "")}`;
-}
 
 /**
  * Coordonnées publiées depuis Réglages.
@@ -55,26 +67,27 @@ export async function SiteHeader({
   site?: SiteSettings;
 }) {
   const contact = site ?? (await getSiteSettings());
+
   return (
-    <header className="sticky top-0 z-30 border-b border-line/80 bg-surface/85 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-line/80 bg-surface/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4 sm:px-6">
         <Link
           href="/"
           className="flex shrink-0 items-center"
-          aria-label="Accueil — Muana Bitinda Logistique"
+          aria-label="Accueil — Muana Bitinda Livraison"
         >
-          <LogoLockup size="xs" priority subtitle="Logistique" />
+          <LogoLockup size="xs" priority subtitle="Livraison" />
         </Link>
 
-        <nav className="ml-3 hidden flex-1 items-center gap-1 md:flex">
+        <nav className="ml-3 hidden flex-1 items-center gap-0.5 lg:flex" aria-label="Navigation principale">
           {NAV.map((item) => (
             <Link
-              key={item.key}
+              key={item.label}
               href={item.href}
-              className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+              className={`rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors ${
                 active === item.key
                   ? "bg-brand/10 text-brand-dark"
-                  : "text-muted hover:bg-black/[0.04] hover:text-foreground"
+                  : "text-muted hover:bg-brand-soft hover:text-brand-dark"
               }`}
             >
               {item.label}
@@ -85,16 +98,22 @@ export async function SiteHeader({
         <div className="ml-auto flex items-center gap-2">
           <a
             href={telHref(contact.phone)}
-            className="hidden items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium text-muted transition-colors hover:border-brand hover:text-brand-dark lg:flex"
+            className="hidden items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium text-muted transition-colors hover:border-brand hover:text-brand-dark xl:flex"
           >
             <IconPhone className="size-4" />
-            {contact.phone}
+            {PHONE_DISPLAY(contact.phone)}
           </a>
           <Link
             href="/suivi"
-            className="hidden items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-dark sm:flex"
+            className="hidden items-center gap-1.5 rounded-lg border border-brand/25 bg-brand-soft px-3 py-2 text-[13px] font-semibold text-brand-dark transition-colors hover:border-brand sm:flex"
           >
             Suivre un colis
+          </Link>
+          <Link
+            href="/#devis"
+            className="hidden items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-brand-dark sm:flex"
+          >
+            Demander un devis
             <IconArrowRight className="size-4" />
           </Link>
           <AccountMenu />
@@ -142,64 +161,162 @@ export async function DemoBannerGate({ scope }: { scope?: string }) {
   return demo ? <DemoBanner scope={scope} /> : null;
 }
 
-export async function SiteFooter({ site }: { site?: SiteSettings }) {
+/**
+ * Bouton WhatsApp flottant.
+ *
+ * Le numéro vient des Réglages (`whatsapp`), jamais du code : le changer dans
+ * l'administration suffit. Quand aucun numéro n'est renseigné, le bouton
+ * disparaît au lieu d'ouvrir une conversation vide — une intégration factice
+ * serait pire que pas de bouton du tout.
+ */
+export function FloatingWhatsapp({ site }: { site?: SiteSettings }) {
+  const number = (site?.whatsapp ?? "").trim();
+  if (!number) return null;
+
+  return (
+    <a
+      href={whatsappHref(number, "Bonjour Muana Bitinda Livraison, je vous contacte depuis votre site.")}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Écrire sur WhatsApp"
+      className="fixed bottom-5 right-4 z-40 flex items-center gap-2 rounded-full bg-[#128c4b] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-black/20 transition-transform hover:scale-[1.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:right-6"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 fill-current">
+        <path d="M17.5 14.4c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.3-.6.1-.3-.2-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.5-.6c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.6 0-.2-.7-1.7-.9-2.3-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.6s1.1 3 1.3 3.2c.2.2 1.9 3 4.7 4.1 2.3.9 2.8.7 3.3.7.5 0 1.6-.6 1.8-1.3.2-.6.2-1.2.2-1.3-.1-.2-.3-.2-.6-.4zM12 2a10 10 0 0 0-8.5 15.3L2 22l4.8-1.4A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3.1.9.9-3-.2-.3A8.2 8.2 0 1 1 12 20.2z" />
+      </svg>
+      <span className="hidden sm:inline">WhatsApp</span>
+    </a>
+  );
+}
+
+/**
+ * Pied de page.
+ *
+ * Quatre colonnes : présentation, services, informations et mentions légales.
+ * Les agences sont lues dans le réseau (sites actifs) ; si l'API ne répond
+ * pas, la colonne se réduit à zéro entrée plutôt que d'inventer une adresse.
+ */
+export async function SiteFooter({
+  site,
+  offices,
+}: {
+  site?: SiteSettings;
+  /**
+   * Agences à mentionner.
+   *
+   * Le pied de page ne les charge pas lui-même : `getPublicOffices` interroge
+   * l'API sans mise en cache, et l'appeler ici rendait la page 404 (rendue de
+   * façon statique) impossible à pré-générer. Les pages qui possèdent déjà la
+   * liste (accueil, destinations) la transmettent.
+   */
+  offices?: PublicOffice[];
+}) {
   const contact = site ?? (await getSiteSettings());
+  const shown = (offices ?? []).slice(0, 3);
+
   return (
     <footer className="mt-auto border-t border-line bg-surface">
-      <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.3fr_1fr_1fr]">
+      <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <div className="flex items-center gap-2.5">
             <Logo size="sm" />
             <span className="flex flex-col leading-tight">
               <span className="text-sm font-semibold">Muana Bitinda</span>
               <span className="text-[10px] uppercase tracking-[0.14em] text-muted">
-                Logistique
+                Livraison
               </span>
             </span>
           </div>
           <p className="mt-3 max-w-xs text-xs leading-relaxed text-muted">
-            Fret aérien et routier depuis la Chine, la Turquie, les Émirats, le
-            Nigeria et le Cameroun vers le Congo et toute l&apos;Afrique
-            centrale.
+            Livraison locale, import-export et transport international entre
+            l&apos;Afrique, l&apos;Asie, le Moyen-Orient et l&apos;Europe.
+            Brazzaville et Pointe-Noire comme hubs.
           </p>
+          <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted">
+            {contact.facebook && (
+              <li>
+                <a
+                  href={contact.facebook}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-brand-dark"
+                >
+                  Facebook
+                </a>
+              </li>
+            )}
+            {contact.instagram && (
+              <li>
+                <a
+                  href={contact.instagram}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-brand-dark"
+                >
+                  Instagram
+                </a>
+              </li>
+            )}
+            {contact.linkedin && (
+              <li>
+                <a
+                  href={contact.linkedin}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-brand-dark"
+                >
+                  LinkedIn
+                </a>
+              </li>
+            )}
+            {contact.whatsapp && (
+              <li>
+                <a
+                  href={whatsappHref(contact.whatsapp)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-brand-dark"
+                >
+                  WhatsApp
+                </a>
+              </li>
+            )}
+          </ul>
         </div>
 
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-            Services
+            Nos services
           </p>
           <ul className="mt-3 space-y-2 text-sm">
             <li>
-              <Link href="/suivi" className="text-muted hover:text-foreground">
-                Suivre un colis
+              <Link href="/#services" className="text-muted hover:text-brand-dark">
+                Livraison locale
               </Link>
             </li>
             <li>
-              <Link href="/compte" className="text-muted hover:text-foreground">
-                Mon compte client
+              <Link href="/#import-export" className="text-muted hover:text-brand-dark">
+                Importation
               </Link>
             </li>
             <li>
-              <Link href="/client" className="text-muted hover:text-foreground">
-                Suivre avec un reçu
+              <Link href="/#import-export" className="text-muted hover:text-brand-dark">
+                Exportation
               </Link>
             </li>
             <li>
-              <Link
-                href="/destinations"
-                className="text-muted hover:text-foreground"
-              >
-                Destinations &amp; délais
+              <Link href="/#services" className="text-muted hover:text-brand-dark">
+                Fret maritime et aérien
               </Link>
             </li>
             <li>
-              <Link href="/aide" className="text-muted hover:text-foreground">
-                Aide &amp; questions fréquentes
+              <Link href="/#services" className="text-muted hover:text-brand-dark">
+                Entreposage
               </Link>
             </li>
             <li>
-              <Link href="/admin" className="text-muted hover:text-foreground">
-                Espace administration
+              <Link href="/destinations" className="text-muted hover:text-brand-dark">
+                Nos destinations
               </Link>
             </li>
           </ul>
@@ -207,60 +324,119 @@ export async function SiteFooter({ site }: { site?: SiteSettings }) {
 
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-            Contact
+            Informations
           </p>
-          <ul className="mt-3 space-y-2 text-sm text-muted">
+          <ul className="mt-3 space-y-2 text-sm">
             <li>
-              {contact.city} · {contact.address}
+              <Link href="/#apropos" className="text-muted hover:text-brand-dark">
+                À propos
+              </Link>
             </li>
             <li>
-              <a href={telHref(contact.phone)} className="hover:text-foreground">
-                {contact.phone}
-              </a>
+              <Link href="/#contact" className="text-muted hover:text-brand-dark">
+                Nos agences
+              </Link>
             </li>
-            {contact.phoneSouth && (
-              <>
-                <li>Pointe-Noire · Agence portuaire</li>
-                <li>
-                  <a
-                    href={telHref(contact.phoneSouth)}
-                    className="hover:text-foreground"
-                  >
-                    {contact.phoneSouth}
-                  </a>
-                </li>
-              </>
-            )}
             <li>
-              <a
-                href={`mailto:${contact.email}`}
-                className="break-all hover:text-foreground"
-              >
-                {contact.email}
-              </a>
+              <Link href="/#contact" className="text-muted hover:text-brand-dark">
+                Contact
+              </Link>
+            </li>
+            <li>
+              <Link href="/aide" className="text-muted hover:text-brand-dark">
+                FAQ
+              </Link>
+            </li>
+            <li>
+              <Link href="/#entreprises" className="text-muted hover:text-brand-dark">
+                Devenir partenaire
+              </Link>
+            </li>
+            <li>
+              <Link href="/suivi" className="text-muted hover:text-brand-dark">
+                Suivre un colis
+              </Link>
             </li>
           </ul>
         </div>
+
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+            Informations légales
+          </p>
+          <ul className="mt-3 space-y-2 text-sm">
+            <li>
+              <Link href="/conditions" className="text-muted hover:text-brand-dark">
+                Conditions générales
+              </Link>
+            </li>
+            <li>
+              <Link href="/confidentialite" className="text-muted hover:text-brand-dark">
+                Politique de confidentialité
+              </Link>
+            </li>
+            <li>
+              <Link href="/conditions#livraison" className="text-muted hover:text-brand-dark">
+                Politique de livraison
+              </Link>
+            </li>
+            <li>
+              <Link href="/conditions#remboursement" className="text-muted hover:text-brand-dark">
+                Politique de remboursement
+              </Link>
+            </li>
+          </ul>
+
+          <p className="mt-5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+            Contact
+          </p>
+          <ul className="mt-3 space-y-1.5 text-sm text-muted">
+            <li>
+              <a href={telHref(contact.phone)} className="hover:text-brand-dark">
+                {PHONE_DISPLAY(contact.phone)}
+              </a>
+            </li>
+            {contact.phoneSouth && (
+              <li>
+                <a href={telHref(contact.phoneSouth)} className="hover:text-brand-dark">
+                  {PHONE_DISPLAY(contact.phoneSouth)} · Pointe-Noire
+                </a>
+              </li>
+            )}
+            <li>
+              <a href={`mailto:${contact.email}`} className="break-all hover:text-brand-dark">
+                {contact.email}
+              </a>
+            </li>
+            <li>
+              {contact.city} · {contact.address}
+            </li>
+            <li>{contact.hours}</li>
+            {shown.map((office) => (
+              <li key={office.id}>
+                {office.city}, {office.countryName}
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
+
       <div className="border-t border-line">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-1 px-4 py-4 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <span>© Muana Bitinda Livraison</span>
+          <span>© MUANA BITINDA LIVRAISON — Tous droits réservés.</span>
           <span className="flex flex-wrap gap-x-3 gap-y-1">
-            <Link href="/aide" className="hover:text-foreground">
+            <Link href="/aide" className="hover:text-brand-dark">
               Aide
             </Link>
-            <Link href="/confidentialite" className="hover:text-foreground">
+            <Link href="/conditions" className="hover:text-brand-dark">
+              Conditions
+            </Link>
+            <Link href="/confidentialite" className="hover:text-brand-dark">
               Confidentialité
             </Link>
-            <Link href="/conditions" className="hover:text-foreground">
-              Conditions d’utilisation
+            <Link href="/login" className="hover:text-brand-dark">
+              Espace administration
             </Link>
-            <a
-              href={`mailto:${contact.supportEmail || contact.email}`}
-              className="hover:text-foreground"
-            >
-              {contact.supportEmail || contact.email}
-            </a>
           </span>
         </div>
       </div>
