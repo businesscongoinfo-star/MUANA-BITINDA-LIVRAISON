@@ -79,7 +79,16 @@ export type ShipmentActor = {
   role: string | null;
   memberId?: string | null;
   agencyId?: string | null;
+  /** Pays assignés sur la fiche : borne haute du périmètre. */
   countries?: string[];
+  /**
+   * Pays que la personne administre (champ `country` de sa fiche).
+   *
+   * Il vient de la fiche elle-même, pas d'une saisie de l'utilisateur : un
+   * administrateur pays ne peut pas élargir son propre périmètre. Quand il est
+   * renseigné, il prime sur `countries` (plus fin, un seul pays).
+   */
+  adminCountry?: string | null;
   /** Nom affiché, repris dans l'historique (audit). */
   fullName?: string | null;
 };
@@ -188,9 +197,30 @@ export function scopeShipments<T extends ScopeFields>(
 ): T[] {
   if (!actor || !actor.role) return shipments;
 
-  if (actor.role === 'ADMIN') return shipments;
+  // Direction générale : aucun cloisonnement.
+  if (actor.role === 'ADMIN' || actor.role === 'SUPER_ADMIN') return shipments;
 
-  if (actor.role === 'MANAGER') {
+  // Administrateur pays : seulement son pays, sauf s'il n'en a pas (alors il
+  // se comporte comme un responsable multi-pays).
+  if (actor.role === 'COUNTRY_ADMIN' && actor.adminCountry) {
+    const code = actor.adminCountry.toUpperCase();
+    return shipments.filter(
+      (shipment) =>
+        shipment.originCountry?.toUpperCase() === code ||
+        shipment.destinationCountry?.toUpperCase() === code,
+    );
+  }
+
+  if (
+    actor.role === 'MANAGER' ||
+    actor.role === 'COUNTRY_ADMIN' ||
+    actor.role === 'LOGISTICS_MANAGER' ||
+    actor.role === 'IMPORT_EXPORT_MANAGER' ||
+    actor.role === 'DELIVERY_MANAGER' ||
+    actor.role === 'FINANCE_MANAGER' ||
+    actor.role === 'SALES_MANAGER' ||
+    actor.role === 'WAREHOUSE_MANAGER'
+  ) {
     // Un responsable rattaché à une agence (créé avec elle depuis « Agences »)
     // pilote son dépôt, pas ceux des autres : sans cette borne, il verrait
     // l'activité de tout le pays.
@@ -213,7 +243,7 @@ export function scopeShipments<T extends ScopeFields>(
     );
   }
 
-  if (actor.role === 'COURIER') {
+  if (actor.role === 'COURIER' || actor.role === 'DRIVER') {
     if (!actor.memberId) return [];
     return shipments.filter((shipment) => shipment.courierId === actor.memberId);
   }

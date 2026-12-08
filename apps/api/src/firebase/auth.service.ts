@@ -70,6 +70,8 @@ export type MemberRecord = {
   permissions?: string[];
   isActive?: boolean;
   countries?: string[];
+  /** Pays administré (fiche `country`), borne le périmètre d'un admin pays. */
+  country?: string | null;
   agencyId?: string | null;
   email?: string | null;
   fullName?: string;

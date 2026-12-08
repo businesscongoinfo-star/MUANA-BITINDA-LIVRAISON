@@ -38,6 +38,57 @@ type ShipmentLite = {
   destinationAgencyId: string | null;
 };
 
+/**
+ * Périmètre d'accès aux agences/sites.
+ *
+ * `AGENCY` : les agents voient tout (ils choisissent l'agence de départ) ;
+ * `DIRECTION` : idem ; `MANAGER` rattaché : sa seule agence ;
+ * `COUNTRY_ADMIN` / responsables : les sites de leur pays.
+ */
+export type AgencyActor = {
+  role: string | null;
+  agencyId?: string | null;
+  countries?: string[];
+  adminCountry?: string | null;
+};
+
+type AgencyScopeFields = { id: string; country: string };
+
+const AGENCY_SCOPE_OPEN = new Set([
+  'ADMIN',
+  'SUPER_ADMIN',
+  'AGENT',
+  'TRACKING_AGENT',
+  'CUSTOMER_SERVICE',
+  'COURIER',
+  'DRIVER',
+  'STOCK_KEEPER',
+]);
+
+export function inAgencyScope(
+  agency: AgencyScopeFields,
+  actor?: AgencyActor | null,
+): boolean {
+  if (!actor || !actor.role) return true;
+  if (AGENCY_SCOPE_OPEN.has(actor.role)) return true;
+
+  // Un responsable rattaché à une agence ne voit que la sienne.
+  if (actor.agencyId) return agency.id === actor.agencyId;
+
+  if (actor.adminCountry) {
+    return agency.country?.toUpperCase() === actor.adminCountry.toUpperCase();
+  }
+
+  const countries = (actor.countries ?? []).map((code) => code.toUpperCase());
+  if (countries.length > 0) {
+    return countries.includes(agency.country?.toUpperCase() ?? '');
+  }
+
+  // Sans rattachement ni pays, on n'ouvre rien : mieux vaut une liste vide
+  // qu'une fuite de coordonnées d'agences.
+  return false;
+}
+
 @Injectable()
 export class AgenciesService {
   private readonly logger = new Logger('AgenciesService');
@@ -176,7 +227,16 @@ export class AgenciesService {
     }
   }
 
-  async findAll(query: ListAgenciesQueryDto) {
+  /**
+   * Liste des agences (sites).
+   *
+   * Un responsable rattaché à une agence ne voit que la sienne : sans cette
+   * borne, il pourrait lire les adresses et numéros de tous les dépôts du
+   * continent. Les autres rôles de pilotage voient leur pays s'il est
+   * renseigné ; la direction et les agents voient tout (un agent doit pouvoir
+   * choisir l'agence de départ d'un colis).
+   */
+  async findAll(query: ListAgenciesQueryDto, actor?: AgencyActor | null) {
     if (isDemoMode()) {
       const { page, pageSize } = parsePagination(
         query.page?.toString(),
@@ -184,6 +244,7 @@ export class AgenciesService {
       );
       const db = demoDb();
       const items = db.agencies
+        .filter((a) => inAgencyScope(a, actor))
         .filter((a) => !query.city || a.city.toLowerCase() === query.city.toLowerCase())
         .filter(
           (a) => !query.country || a.country.toUpperCase() === query.country.toUpperCase(),
@@ -210,7 +271,7 @@ export class AgenciesService {
       readAll<ShipmentLite>(db, COLLECTIONS.shipments).catch(() => []),
     ]);
 
-    let items = agencies;
+    let items = agencies.filter((agency) => inAgencyScope(agency, actor));
 
     if (query.city) {
       const city = query.city.toLowerCase();

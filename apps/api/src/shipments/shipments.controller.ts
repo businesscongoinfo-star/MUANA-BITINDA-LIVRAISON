@@ -32,6 +32,7 @@ const actorOf = (request: AuthenticatedRequest): ShipmentActor => {
     memberId: user?.memberId ?? null,
     agencyId: user?.agencyId ?? null,
     countries: user?.countries ?? [],
+    adminCountry: user?.adminCountry ?? null,
     fullName: user?.fullName ?? user?.name ?? null,
   };
 };
