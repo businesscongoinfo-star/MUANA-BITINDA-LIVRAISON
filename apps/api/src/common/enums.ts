@@ -6,11 +6,34 @@
  * la validation des DTO.
  */
 
+/**
+ * Rôles métier — miroir de `packages/shared/src/roles.ts`.
+ *
+ * Les quatre rôles d'origine (ADMIN, MANAGER, AGENT, COURIER) gardent
+ * exactement leur sens : aucune fiche existante ne doit être migrée. Les
+ * nouveaux rôles précisent un métier (administrateur pays, entrepôt, finances,
+ * livreur…) et s'appuient sur les permissions pour délimiter les actions.
+ */
 export const Role = {
+  SUPER_ADMIN: 'SUPER_ADMIN',
   ADMIN: 'ADMIN',
+  COUNTRY_ADMIN: 'COUNTRY_ADMIN',
   MANAGER: 'MANAGER',
+  LOGISTICS_MANAGER: 'LOGISTICS_MANAGER',
+  IMPORT_EXPORT_MANAGER: 'IMPORT_EXPORT_MANAGER',
+  WAREHOUSE_MANAGER: 'WAREHOUSE_MANAGER',
+  DELIVERY_MANAGER: 'DELIVERY_MANAGER',
+  FINANCE_MANAGER: 'FINANCE_MANAGER',
+  SALES_MANAGER: 'SALES_MANAGER',
   AGENT: 'AGENT',
+  TRACKING_AGENT: 'TRACKING_AGENT',
+  CUSTOMER_SERVICE: 'CUSTOMER_SERVICE',
+  STOCK_KEEPER: 'STOCK_KEEPER',
+  DRIVER: 'DRIVER',
   COURIER: 'COURIER',
+  PARTNER: 'PARTNER',
+  CUSTOMER_COMPANY: 'CUSTOMER_COMPANY',
+  CUSTOMER_INDIVIDUAL: 'CUSTOMER_INDIVIDUAL',
 } as const;
 
 export type Role = (typeof Role)[keyof typeof Role];
@@ -99,3 +122,21 @@ export const TERMINAL_STATUSES: ReadonlySet<ShipmentStatus> = new Set([
   ShipmentStatus.RETURNED,
   ShipmentStatus.CANCELLED,
 ]);
+
+/** Types de site du réseau international. */
+export const SiteType = {
+  /** Siège / organisation centrale. */
+  HEADQUARTERS: 'HEADQUARTERS',
+  /** Bureau international (sourcing, représentation). */
+  OFFICE: 'OFFICE',
+  /** Agence commerciale avec guichet. */
+  AGENCY: 'AGENCY',
+  /** Entrepôt de stockage. */
+  WAREHOUSE: 'WAREHOUSE',
+  /** Point de collecte (dépôt partenaire). */
+  COLLECTION_POINT: 'COLLECTION_POINT',
+  /** Centre de transit / hub de groupage. */
+  TRANSIT_HUB: 'TRANSIT_HUB',
+} as const;
+
+export type SiteType = (typeof SiteType)[keyof typeof SiteType];

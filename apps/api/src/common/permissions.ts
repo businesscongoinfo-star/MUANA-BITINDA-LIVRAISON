@@ -9,29 +9,72 @@ export const ALL_PERMISSIONS = [
   'shipments.create',
   'shipments.status',
   'shipments.update',
+  'shipments.read',
   'customers.manage',
+  'partners.manage',
   'agencies.manage',
+  'network.manage',
   'users.manage',
+  'warehouse.manage',
+  'containers.manage',
+  'finance.manage',
+  'pricing.manage',
+  'documents.manage',
+  'support.manage',
+  'audit.read',
   'settings.manage',
 ] as const;
 
 export type Permission = (typeof ALL_PERMISSIONS)[number];
 
+/**
+ * Rôles de direction : ils voient tout et peuvent tout, sauf ce que la loi ou
+ * la séparation des tâches interdit (les réglages publics restent à
+ * l'administrateur général).
+ */
+const GOVERNANCE: Permission[] = [...ALL_PERMISSIONS];
+
+/** Opérations sur les colis. */
+const OPS: Permission[] = [
+  'shipments.read',
+  'shipments.create',
+  'shipments.status',
+  'shipments.update',
+];
+
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
-  ADMIN: [...ALL_PERMISSIONS],
-  // Le responsable pilote les colis, les clients et son équipe. La création ou
-  // la modification d'une agence, comme les réglages publics du site (nom,
-  // téléphone, adresse imprimés sur les reçus), restent des décisions
-  // d'administrateur.
-  MANAGER: [
-    'shipments.create',
-    'shipments.status',
-    'shipments.update',
+  SUPER_ADMIN: GOVERNANCE,
+  ADMIN: GOVERNANCE,
+  // L'administrateur pays pilote son pays ; les réglages publics de l'entreprise
+  // (nom, téléphone, adresse imprimés sur les reçus) restent à l'administrateur
+  // général.
+  COUNTRY_ADMIN: GOVERNANCE.filter((permission) => permission !== 'settings.manage'),
+  MANAGER: [...OPS, 'customers.manage', 'users.manage', 'audit.read'],
+  LOGISTICS_MANAGER: [...OPS, 'containers.manage', 'support.manage', 'audit.read'],
+  IMPORT_EXPORT_MANAGER: [
+    ...OPS,
+    'containers.manage',
+    'pricing.manage',
+    'documents.manage',
+  ],
+  WAREHOUSE_MANAGER: [...OPS, 'warehouse.manage', 'documents.manage'],
+  DELIVERY_MANAGER: [...OPS, 'support.manage'],
+  FINANCE_MANAGER: ['finance.manage', 'documents.manage', 'audit.read'],
+  SALES_MANAGER: [
     'customers.manage',
-    'users.manage',
+    'partners.manage',
+    'pricing.manage',
+    'documents.manage',
   ],
   AGENT: ['shipments.create', 'shipments.status', 'customers.manage'],
+  TRACKING_AGENT: ['shipments.status', 'shipments.read'],
+  CUSTOMER_SERVICE: ['shipments.read', 'customers.manage', 'support.manage'],
+  STOCK_KEEPER: ['warehouse.manage', 'shipments.read'],
+  DRIVER: ['shipments.read', 'shipments.status'],
   COURIER: ['shipments.status'],
+  PARTNER: ['shipments.read', 'shipments.create'],
+  CUSTOMER_COMPANY: ['shipments.read'],
+  CUSTOMER_INDIVIDUAL: [],
 };
 
 /** Permissions effectives = rôle + permissions supplémentaires accordées. */

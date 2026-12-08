@@ -272,6 +272,89 @@ describe('MANAGER — responsable de pays', () => {
   });
 });
 
+describe('RÉSEAU — pays, villes, sites et zones administrables', () => {
+  it('liste le réseau et sa synthèse', async () => {
+    const overview = await http().get('/api/network/overview').set(auth('ADMIN')).expect(200);
+    expect(overview.body.countries.total).toBeGreaterThan(0);
+    expect(overview.body.sites.total).toBeGreaterThan(0);
+
+    for (const path of ['/api/network/countries', '/api/network/cities', '/api/network/sites', '/api/network/zones']) {
+      const res = await http().get(path).set(auth('AGENT'));
+      expect(res.status, `${path} (AGENT)`).toBe(200);
+    }
+  });
+
+  it('ouvre un nouveau pays, sa ville, une zone et un bureau international', async () => {
+    const created = await http()
+      .post('/api/network/countries')
+      .set(auth('ADMIN'))
+      .send({ code: 'TG', name: 'Togo', dialCode: '+228', currency: 'xof' })
+      .expect([200, 201]);
+
+    expect(created.body.code).toBe('TG');
+    expect(created.body.currency).toBe('XOF');
+
+    const city = await http()
+      .post('/api/network/cities')
+      .set(auth('ADMIN'))
+      .send({ country: 'TG', name: 'Lomé' })
+      .expect([200, 201]);
+    expect(city.body.country).toBe('TG');
+
+    const zone = await http()
+      .post('/api/network/zones')
+      .set(auth('ADMIN'))
+      .send({ name: 'Port de Lomé', country: 'TG', city: 'Lomé' })
+      .expect([200, 201]);
+    expect(zone.body.country).toBe('TG');
+
+    const site = await http()
+      .post('/api/network/sites')
+      .set(auth('ADMIN'))
+      .send({
+        code: 'LOM',
+        name: 'Bureau international de Lomé',
+        type: 'OFFICE',
+        country: 'TG',
+        city: 'Lomé',
+        address: 'Boulevard du Mono',
+      })
+      .expect([200, 201]);
+
+    expect(site.body.type).toBe('OFFICE');
+
+    // Le site apparaît dans la liste, avec son type, et la ville a été ajoutée
+    // au référentiel automatiquement.
+    const sites = await http().get('/api/network/sites?country=TG').set(auth('ADMIN')).expect(200);
+    expect(listOf(sites.body).map((item) => item.code)).toContain('LOM');
+
+    const cities = await http().get('/api/network/cities?country=TG').set(auth('ADMIN')).expect(200);
+    expect(listOf(cities.body).map((item) => item.name)).toContain('Lomé');
+  });
+
+  it('refuse un pays non ouvert au réseau et un code pays invalide (400)', async () => {
+    await http()
+      .post('/api/network/sites')
+      .set(auth('ADMIN'))
+      .send({ code: 'XX1', name: 'Site hors réseau', type: 'OFFICE', country: 'ZZ', city: 'Nulle part' })
+      .expect(400);
+
+    await http()
+      .post('/api/network/countries')
+      .set(auth('ADMIN'))
+      .send({ code: 'Congo', name: 'Congo' })
+      .expect(400);
+  });
+
+  it('réserve l’ouverture d’un pays aux profils réseau (403 pour un agent)', async () => {
+    await http()
+      .post('/api/network/countries')
+      .set(auth('AGENT'))
+      .send({ code: 'SN', name: 'Sénégal' })
+      .expect(403);
+  });
+});
+
 describe('ADMIN — créer une agence avec son pays et son responsable', () => {
   it('enregistre le pays demandé et rattache le responsable à l’agence', async () => {
     const unique = Date.now().toString().slice(-7);

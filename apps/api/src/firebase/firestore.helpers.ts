@@ -8,6 +8,12 @@
 
 export const COLLECTIONS = {
   agencies: 'agencies',
+  /** Référentiel des pays ouverts (réseau international). */
+  countries: 'countries',
+  /** Villes desservies, par pays. */
+  cities: 'cities',
+  /** Zones de livraison (rattachées à une ville et/ou une agence). */
+  zones: 'zones',
   users: 'users',
   customers: 'customers',
   shipments: 'shipments',

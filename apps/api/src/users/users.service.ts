@@ -72,7 +72,37 @@ type UserDoc = {
   searchKey: string;
 };
 
-const ROLE_ORDER: Role[] = [Role.ADMIN, Role.MANAGER, Role.AGENT, Role.COURIER];
+/**
+ * Ordre d'affichage de l'équipe : direction d'abord, puis les métiers
+ * d'exploitation, puis les externes (partenaires, clients).
+ */
+const ROLE_ORDER: Role[] = [
+  Role.SUPER_ADMIN,
+  Role.ADMIN,
+  Role.COUNTRY_ADMIN,
+  Role.MANAGER,
+  Role.LOGISTICS_MANAGER,
+  Role.IMPORT_EXPORT_MANAGER,
+  Role.WAREHOUSE_MANAGER,
+  Role.DELIVERY_MANAGER,
+  Role.FINANCE_MANAGER,
+  Role.SALES_MANAGER,
+  Role.AGENT,
+  Role.TRACKING_AGENT,
+  Role.CUSTOMER_SERVICE,
+  Role.STOCK_KEEPER,
+  Role.DRIVER,
+  Role.COURIER,
+  Role.PARTNER,
+  Role.CUSTOMER_COMPANY,
+  Role.CUSTOMER_INDIVIDUAL,
+];
+
+/** Rang de tri : un rôle inconnu passe après tous les autres (jamais avant). */
+function roleRank(role: string): number {
+  const index = ROLE_ORDER.indexOf(role as Role);
+  return index === -1 ? ROLE_ORDER.length : index;
+}
 
 /** Liste de chaînes, quel que soit ce que contient le document. */
 function listOfStrings(value: unknown): string[] {
@@ -215,7 +245,7 @@ export class UsersService {
 
     items.sort(
       (a, b) =>
-        ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) ||
+        roleRank(a.role) - roleRank(b.role) ||
         a.fullName.localeCompare(b.fullName),
     );
 
@@ -636,7 +666,7 @@ export class UsersService {
 
     items.sort(
       (a, b) =>
-        ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) ||
+        roleRank(a.role) - roleRank(b.role) ||
         a.fullName.localeCompare(b.fullName),
     );
 

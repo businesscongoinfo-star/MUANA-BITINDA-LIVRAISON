@@ -1,10 +1,13 @@
 import { Module } from '@nestjs/common';
 import { createObserveModule } from '@nestjs/observe';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { RateLimitInterceptor } from './common/rate-limit.interceptor.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { FirebaseModule } from './firebase/firebase.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AgenciesModule } from './agencies/agencies.module.js';
+import { NetworkModule } from './network/network.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { ShipmentsModule } from './shipments/shipments.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -31,6 +34,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     FirebaseModule,
     AuthModule,
     AgenciesModule,
+    NetworkModule,
     CustomersModule,
     ShipmentsModule,
     UsersModule,
@@ -41,6 +45,10 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuditModule,
   ],
   controllers: [AppController, StatusController, BootstrapController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    // Limitation de débit globale : voir common/rate-limit.interceptor.ts.
+    { provide: APP_INTERCEPTOR, useClass: RateLimitInterceptor },
+  ],
 })
 export class AppModule {}

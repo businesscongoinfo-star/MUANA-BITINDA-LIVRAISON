@@ -7,6 +7,7 @@ import {
   ROLE_PERMISSIONS,
   type Role,
 } from "@mb/shared";
+import { STAFF_ROLE_OPTIONS } from "@/lib/roles";
 import { flag } from "@/lib/flag";
 import {
   formatRelative,
@@ -25,13 +26,44 @@ import { MemberForm } from "./member-form";
 
 export const instant = false;
 
-const ROLES: Role[] = ["ADMIN", "MANAGER", "AGENT", "COURIER"];
+/**
+ * Rôles proposés à la création d'une fiche.
+ *
+ * On ne propose pas ici les rôles partenaires et clients : ils s'obtiennent en
+ * ouvrant un compte client ou partenaire (vague « comptes clients »), pas
+ * depuis l'écran Équipe. Les 19 rôles restent affectables sur une fiche
+ * existante par l'API.
+ */
+const ROLES: Role[] = STAFF_ROLE_OPTIONS;
 
-const ROLE_STYLES: Record<Role, string> = {
+/**
+ * Couleur de la pastille de rôle.
+ *
+ * Les 19 rôles sont regroupés par famille (direction, pilotage, opérations,
+ * externes) plutôt que coloriés un par un : la lecture reste possible quand on
+ * ajoute un métier. `Record<string, …>` évite d'oublier une clé au prochain
+ * rôle.
+ */
+const ROLE_STYLES: Record<string, string> = {
+  SUPER_ADMIN: "bg-violet-50 text-violet-700 ring-violet-200",
   ADMIN: "bg-violet-50 text-violet-700 ring-violet-200",
+  COUNTRY_ADMIN: "bg-violet-50 text-violet-700 ring-violet-200",
   MANAGER: "bg-blue-50 text-blue-700 ring-blue-200",
+  LOGISTICS_MANAGER: "bg-blue-50 text-blue-700 ring-blue-200",
+  IMPORT_EXPORT_MANAGER: "bg-blue-50 text-blue-700 ring-blue-200",
+  WAREHOUSE_MANAGER: "bg-cyan-50 text-cyan-700 ring-cyan-200",
+  DELIVERY_MANAGER: "bg-blue-50 text-blue-700 ring-blue-200",
+  FINANCE_MANAGER: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  SALES_MANAGER: "bg-blue-50 text-blue-700 ring-blue-200",
   AGENT: "bg-teal-50 text-teal-700 ring-teal-200",
+  TRACKING_AGENT: "bg-teal-50 text-teal-700 ring-teal-200",
+  CUSTOMER_SERVICE: "bg-teal-50 text-teal-700 ring-teal-200",
+  STOCK_KEEPER: "bg-cyan-50 text-cyan-700 ring-cyan-200",
+  DRIVER: "bg-amber-50 text-amber-700 ring-amber-200",
   COURIER: "bg-amber-50 text-amber-700 ring-amber-200",
+  PARTNER: "bg-slate-100 text-slate-700 ring-slate-200",
+  CUSTOMER_COMPANY: "bg-slate-100 text-slate-700 ring-slate-200",
+  CUSTOMER_INDIVIDUAL: "bg-slate-100 text-slate-700 ring-slate-200",
 };
 
 export default async function AdminTeam({

@@ -51,7 +51,8 @@ describe('UsersService — lecture tolérante des fiches', () => {
       id: 'u2',
       email: 'ANCIEN@exemple.com',
       fullName: 'Ancien compte',
-      role: 'SUPER_ADMIN',
+      // Rôle hérité inconnu du modèle actuel (ancien intitulé métier).
+      role: 'CHEF_REGIONAL',
       isActive: true,
     },
     // Document quasi vide (import manuel).
