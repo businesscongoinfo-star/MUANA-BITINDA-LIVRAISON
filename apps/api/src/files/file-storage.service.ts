@@ -1,6 +1,7 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getStorage } from 'firebase-admin/storage';
+import { randomUUID } from 'node:crypto';
 import { readServiceAccount } from '../firebase/credentials.js';
 
 /**
@@ -10,29 +11,30 @@ import { readServiceAccount } from '../firebase/credentials.js';
  * collée dans un formulaire est un lien mort dès que l'hébergeur d'images la
  * supprime, et l'agent au guichet n'a aucun moyen de la vérifier. Ici, la photo
  * est **envoyée par le navigateur** (appareil photo du téléphone ou galerie),
- * vérifiée côté serveur, puis relue par une URL signée de notre propre bucket.
+ * vérifiée côté serveur, puis relue par une URL à jeton de notre propre bucket.
  *
  * Trois garde-fous :
  *  - type MIME sur liste blanche et taille bornée (voir `files.service.ts`) ;
  *  - le nom d'objet est **construit par le serveur** (dossier, identifiant,
  *    extension), jamais repris du client : aucune traversée de chemin possible ;
- *  - les URL renvoyées sont signées et expirent, donc une photo de colis ne
- *    circule pas comme un lien public permanent.
+ *  - l'URL renvoyée n'est pas devinable (jeton aléatoire propre à l'objet) et
+ *    reste valable tant que le document existe : une URL signée qui expirerait
+ *    au bout de sept jours laisserait des dossiers avec des photos mortes.
  *
  * Si Firebase Storage n'est pas configuré, `upload` échoue avec un message
  * clair : l'application ne prétend jamais avoir enregistré une photo qu'elle
  * n'a pas pu stocker.
  */
 export type StoredFile = {
-  /** URL signée, à enregistrer dans le dossier (`photoUrl`). */
+  /** URL de téléchargement, à enregistrer dans le dossier (`photoUrl`). */
   url: string;
   /** Chemin dans le bucket, pour pouvoir renvoyer une URL plus tard. */
   path: string;
   bucket: string;
   contentType: string;
   size: number;
-  /** Durée de validité de l'URL signée, en secondes. */
-  expiresIn: number;
+  /** `null` : l'URL ne périme pas (jeton révocable côté Firebase). */
+  expiresIn: number | null;
 };
 
 export type UploadInput = {
@@ -46,8 +48,22 @@ export type UploadInput = {
   originalName?: string | null;
 };
 
-/** Durée de vie de l'URL signée : 7 jours, renouvelable à la lecture. */
-const SIGNED_URL_SECONDS = 7 * 24 * 3600;
+/**
+ * Les photos sont servies par le point d'accès de téléchargement Firebase,
+ * protégé par un jeton aléatoire stocké dans les métadonnées de l'objet.
+ *
+ * Pourquoi pas une URL signée : elle expirerait (7 jours au maximum), et les
+ * dossiers déjà enregistrés afficheraient des images cassées. Le jeton, lui,
+ * ne change pas ; il est révocable en le régénérant côté Firebase.
+ */
+export function buildDownloadUrl(
+  bucket: string,
+  path: string,
+  token: string,
+): string {
+  const encoded = path.split('/').map(encodeURIComponent).join('%2F');
+  return `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/${encoded}?alt=media&token=${token}`;
+}
 
 @Injectable()
 export class FileStorageService {
@@ -106,7 +122,7 @@ export class FileStorageService {
 
     // Extension déduite du **type vérifié**, jamais du nom fourni par le
     // client : un `.php` prétendument joint ne doit pas atterrir tel quel dans
-    // le bucket, même servi par un URL signée.
+    // le bucket, même servi par une URL de téléchargement.
     const extension = EXTENSIONS[input.contentType] ?? 'bin';
     const safeEntity = input.entityId.replace(/[^a-zA-Z0-9_-]/g, '');
     // Nom d'objet fabriqué côté serveur : ni le nom d'origine ni un chemin
@@ -115,6 +131,10 @@ export class FileStorageService {
 
     const bucket = getStorage().bucket(bucketName);
     const file = bucket.file(path);
+
+    // Jeton de téléchargement : c'est le mécanisme officiel du SDK Firebase,
+    // il rend l'objet lisible par une URL stable et non devinable.
+    const downloadToken = randomToken();
 
     await file.save(input.buffer, {
       resumable: false,
@@ -126,15 +146,13 @@ export class FileStorageService {
           folder: input.folder,
           entityId: safeEntity,
           uploadedAt: new Date().toISOString(),
+          // Nom attendu par Firebase Storage pour autoriser `?alt=media`.
+          firebaseStorageDownloadTokens: downloadToken,
         },
       },
     });
 
-    const [url] = await file.getSignedUrl({
-      version: 'v4',
-      action: 'read',
-      expires: Date.now() + SIGNED_URL_SECONDS * 1000,
-    });
+    const url = buildDownloadUrl(bucketName, path, downloadToken);
 
     this.logger.log(
       `Fichier stocké : ${path} (${Math.round(input.buffer.length / 1024)} Ko)`,
@@ -146,7 +164,7 @@ export class FileStorageService {
       bucket: bucketName,
       contentType: input.contentType,
       size: input.buffer.length,
-      expiresIn: SIGNED_URL_SECONDS,
+      expiresIn: null,
     };
   }
 }
@@ -162,4 +180,9 @@ const EXTENSIONS = IMAGE_EXTENSIONS;
 
 function randomSuffix(): string {
   return Math.random().toString(36).slice(2, 10);
+}
+
+/** Jeton de téléchargement : 32 octets aléatoires, non devinables. */
+function randomToken(): string {
+  return randomUUID();
 }

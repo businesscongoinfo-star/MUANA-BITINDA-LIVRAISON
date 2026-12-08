@@ -30,7 +30,9 @@
    (`dossier/identifiant/horodatage-aléa.extension`), jamais repris du client.
 4. **Stockage.** Firebase Storage, bucket du projet (`FIREBASE_STORAGE_BUCKET`
    sinon `<FIREBASE_PROJECT_ID>.firebasestorage.app`). L'API renvoie une URL
-   signée valable 7 jours.
+   jeton de téléchargement propre à l'objet : l'URL reste valable tant que
+   la photo existe (une URL signée expirerait et laisserait des dossiers avec
+   des images cassées).
 5. **Enregistrement.** L'URL est placée dans le champ caché `photoUrl` du
    formulaire ; elle est donc enregistrée en base en même temps que le reste
    (colis, incident, réception). Aucun lien n'est saisi à la main.
@@ -41,7 +43,8 @@
   (`ManagerGuard`) — le guichet, l'agent de réception et l'encadrement.
 - Les clients du portail n'écrivent pas dans le bucket ; les règles
   (`storage.rules`) n'autorisent aucune écriture directe depuis le navigateur.
-- Lecture : URL signée (7 jours) ou membre authentifié. `storage.rules` à
+- Lecture : URL de téléchargement à jeton (non devinable, révocable en
+  régénérant le jeton côté Firebase) ou membre authentifié. `storage.rules` à
   déployer avec `firebase deploy --only storage`.
 
 ## Déploiement / réglages
@@ -74,7 +77,7 @@ Ce que couvrent les tests e2e :
   de fichier sont refusés (400) ;
 - un jeton invalide est refusé (401), un agent sans permission n'obtient jamais
   201 ;
-- avec le stockage branché, l'URL signée, la taille et le chemin sont renvoyés ;
+- avec le stockage branché, l'URL à jeton, la taille et le chemin sont renvoyés ;
   sans stockage, la réponse est 503 et non un faux succès.
 
 Le stockage Firebase réel n'est pas joignable depuis la machine de test : le
