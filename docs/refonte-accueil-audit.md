@@ -323,3 +323,24 @@ l'accueil — **sans** note ni avis. `sitemap.xml` et `robots.txt` déjà en pla
 - smoke tests HTTP locaux : `/`, `/aide`, `/destinations`, `/suivi`, `/login`,
   `/conditions`, `/confidentialite` → 200 ; `/admin`, `/admin/quotes`,
   `/admin/faq`, `/expeditions` → 307 vers `/login` ; 404 personnalisée.
+
+
+### État du déploiement
+
+La refonte est **fusionnée dans `main`** (PR #70, commit `ed284af`) mais pas
+encore publiée : la création d'un déploiement de production a été refusée par
+Vercel (`402 Payment Required — api-deployments-free-per-day`, quota de 100
+déploiements par jour atteint sur le plan Hobby). La production reste donc sur
+`024e57d` (étape 1).
+
+Pour publier dès que le quota est réinitialisé (24 h) :
+
+1. tableau de bord Vercel → projet `muana-bitinda-livraison-web` →
+   *Redeploy* sur `main` (`ed284af`) ; idem pour
+   `muana-bitinda-livraison-api` (aucun changement d'API n'était requis, mais
+   la route `POST /api/files/quote-attachment` doit être déployée avec le web) ;
+2. ou depuis ce dépôt : `vercel --prod` dans `apps/api` puis `apps/web`.
+
+Après publication, vérifier `muanabitindalogistique.vercel.app` : accueil,
+`/destinations`, `/aide`, `/suivi`, `/conditions#remboursement`, et un dépôt de
+devis réel depuis le formulaire.
