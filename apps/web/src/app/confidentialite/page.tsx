@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { getSiteSettings, postalAddress } from "@/lib/api";
 
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Politique de confidentialité — NATAPHIL GLOBAL LOGISTICS",
+  title: "Politique de confidentialité",
   description:
     "Quelles données nous traitons pour acheminer un colis, pourquoi, combien de temps, et comment exercer vos droits.",
 };
@@ -13,7 +14,10 @@ export default async function PrivacyPage() {
   const site = await getSiteSettings();
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+    <>
+      <SiteHeader />
+
+      <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand">
         Données personnelles
       </p>
@@ -128,5 +132,8 @@ export default async function PrivacyPage() {
         </section>
       </div>
     </main>
+
+      <SiteFooter />
+    </>
   );
 }

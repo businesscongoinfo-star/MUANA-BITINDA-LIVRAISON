@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { getSiteSettings } from "@/lib/api";
 
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Conditions d’utilisation — NATAPHIL GLOBAL LOGISTICS",
+  title: "Conditions d’utilisation",
   description:
     "Règles d’expédition, objets interdits, responsabilité, réclamations et utilisation de l’espace client.",
 };
@@ -13,7 +14,10 @@ export default async function TermsPage() {
   const site = await getSiteSettings();
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+    <>
+      <SiteHeader />
+
+      <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand">
         Cadre du service
       </p>
@@ -140,5 +144,8 @@ export default async function TermsPage() {
         </section>
       </div>
     </main>
+
+      <SiteFooter />
+    </>
   );
 }

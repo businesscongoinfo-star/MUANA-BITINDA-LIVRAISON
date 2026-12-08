@@ -71,7 +71,7 @@ function SectionHead({
   tone?: "light" | "dark";
 }) {
   return (
-    <div className={align === "center" ? "mx-auto max-w-2xl text-center" : "max-w-2xl"}>
+    <div className={align === "center" ? "mx-auto max-w-2xl text-center" : "max-w-2xl sm:max-w-3xl"}>
       <p
         className={`flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] ${
           align === "center" ? "justify-center" : ""
@@ -266,7 +266,14 @@ function NetworkMap({ countries }: { countries: PublicDestination[] }) {
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-white/5 p-4">
-      <svg viewBox="0 0 100 80" className="h-auto w-full" role="img" aria-label="Couloirs d'acheminement vers le Congo">
+      {/* Hauteur bornée : le schéma ne doit pas s'étirer sur toute la largeur
+          d'une colonne, sinon un seul couloir occupe un demi-écran. */}
+      <svg
+        viewBox="0 0 100 80"
+        className="mx-auto h-auto w-full max-w-[420px]"
+        role="img"
+        aria-label="Couloirs d'acheminement vers le Congo"
+      >
         <defs>
           <linearGradient id="map-line" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#d9a520" />
@@ -294,6 +301,9 @@ function NetworkMap({ countries }: { countries: PublicDestination[] }) {
                 opacity="0.85"
               />
               <circle cx={position.x} cy={position.y} r="1.6" fill="#ffffff" />
+              {/* Le nom peut être long (« Congo-Kinshasa (RDC) ») : dans un
+                  viewBox de 100 unités il dépassait des deux côtés. On borne
+                  sa largeur pour qu'il reste dans le cadre. */}
               <text
                 x={position.x}
                 y={position.y - 3.4}
@@ -302,7 +312,7 @@ function NetworkMap({ countries }: { countries: PublicDestination[] }) {
                 textAnchor="middle"
                 opacity="0.9"
               >
-                {country.flag} {country.name}
+                {country.name}
               </text>
             </g>
           );
@@ -324,8 +334,10 @@ function DestinationCard({ country }: { country: PublicDestination }) {
   const cities = country.cities.filter((city) => city.served);
   const warehouse = country.cities.some((city) => city.warehouse);
 
+  // La carte est blanche : sans couleur explicite, elle héritait du texte
+  // blanc du bandeau vert et le nom du pays devenait invisible.
   return (
-    <article className="rounded-2xl border border-line bg-surface p-4">
+    <article className="rounded-2xl border border-line bg-surface p-4 text-foreground">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-lg leading-none" aria-hidden>
@@ -377,27 +389,31 @@ function TrackingPanel({
   const done = latest ? STATUS_FLOW.indexOf(latest.status as never) : -1;
 
   return (
-    <div className="rounded-2xl border border-line bg-surface p-5 shadow-xl shadow-black/[0.04] sm:p-6">
+    <div className="rounded-2xl border border-line bg-surface p-4 shadow-2xl shadow-black/20 sm:p-5">
       <div className="flex items-center gap-2 text-brand-dark">
         <IconPackage className="size-5" />
         <p className="text-sm font-semibold">Où se trouve votre colis ?</p>
       </div>
-      <p className="mt-1 text-xs text-muted">
+      <p className="mt-1 text-xs leading-relaxed text-muted">
         Saisissez le numéro remis au dépôt (MB-…). Vos informations personnelles
         ne sont jamais affichées publiquement.
       </p>
 
-      <div className="mt-4">
+      <div className="mt-3.5">
         <TrackForm />
       </div>
 
       {latest && (
-        <div className="mt-5 rounded-xl border border-line bg-background p-4">
+        <div className="mt-4 rounded-xl border border-line bg-background p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-mono text-xs font-semibold tracking-wide">
+            {/* Le texte du héros est blanc : sans couleur explicite, le
+                numéro s'écrivait en blanc sur la carte blanche. */}
+            <p className="font-mono text-[11px] font-semibold tracking-wide text-foreground">
               {latest.trackingNumber}
             </p>
-            <span className="text-[11px] text-muted">Dernière activité</span>
+            <span className="text-[10px] uppercase tracking-wide text-muted">
+              Dernière activité
+            </span>
           </div>
           {origin && destination && (
             <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted">
@@ -584,15 +600,23 @@ export default async function Home() {
             <div className="absolute inset-0 bg-gradient-to-r from-brand-dark via-brand-dark/90 to-brand-dark/40" />
           </div>
 
-          <div className="relative mx-auto grid w-full max-w-7xl gap-10 px-4 pb-14 pt-12 sm:px-6 sm:pb-16 sm:pt-16 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-14 lg:pb-20 lg:pt-20">
+          <div className="relative mx-auto grid w-full max-w-7xl gap-8 px-4 pb-12 pt-10 sm:px-6 sm:gap-10 sm:pb-14 sm:pt-14 lg:grid-cols-[1fr_0.92fr] lg:items-center lg:gap-8 lg:pb-16 lg:pt-16 xl:grid-cols-[1fr_0.9fr] xl:gap-10">
             <div className="rise">
               <p className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
                 <span className="size-1.5 rounded-full bg-accent-red" aria-hidden />
                 De l&apos;Afrique au reste du monde
               </p>
-              <h1 className="mt-4 text-3xl font-semibold leading-[1.12] tracking-tight sm:text-4xl lg:text-[2.9rem]">
-                Votre partenaire logistique,{" "}
-                <span className="text-accent">de l&apos;Afrique au reste du monde</span>
+              {/*
+               * Titre sur deux lignes pleines : la première nomme le métier,
+               * la seconde — en jaune — dit la portée. Le retour à la ligne
+               * est forcé (`block`) plutôt que laissé au hasard : sinon le
+               * navigateur posait un « de » orphelin en fin de première ligne.
+               */}
+              <h1 className="mt-4 text-[1.5rem] font-semibold leading-[1.2] tracking-tight sm:text-[1.75rem] lg:text-[1.65rem] xl:text-[2.3rem]">
+                <span className="block">Votre partenaire logistique,</span>
+                <span className="block text-accent">
+                  de l&apos;Afrique au reste du monde
+                </span>
               </h1>
               <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/80 sm:text-[15px]">
                 De la livraison locale au transport international, NATAPHIL
@@ -618,14 +642,14 @@ export default async function Home() {
                 </Link>
               </div>
 
-              <ul className="mt-7 grid grid-cols-2 gap-2.5 text-[12px] text-white/85 sm:grid-cols-4">
+              <ul className="mt-7 grid max-w-md grid-cols-1 gap-x-4 gap-y-2.5 text-[12px] text-white/85 sm:grid-cols-2">
                 {[
                   { icon: IconTruck, label: "Livraison locale" },
                   { icon: IconGlobe, label: "Transport international" },
                   { icon: IconWarehouse, label: "Réseau d'entrepôts" },
                   { icon: IconPackage, label: "Suivi des expéditions" },
                 ].map((item) => (
-                  <li key={item.label} className="flex items-center gap-2">
+                  <li key={item.label} className="flex items-center gap-2 whitespace-nowrap">
                     <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/10 text-accent">
                       <item.icon className="size-4" />
                     </span>
@@ -860,6 +884,32 @@ export default async function Home() {
                   {servedCountries.map((country) => (
                     <DestinationCard key={country.code} country={country} />
                   ))}
+                  {/* Une carte qui n'affirme rien de faux : elle rappelle la
+                      seule voie possible pour un pays hors réseau, et évite
+                      qu'une colonne reste vide quand une seule destination
+                      est publiée. */}
+                  <article className="flex flex-col justify-between rounded-2xl border border-dashed border-white/25 bg-white/5 p-4 text-white">
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-accent">
+                        Autre destination
+                      </p>
+                      <p className="mt-1.5 text-sm font-semibold">
+                        Votre pays n&apos;apparaît pas ?
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-white/70">
+                        Nous étudions chaque itinéraire au cas par cas, selon le
+                        volume et le mode de transport. Aucun engagement avant
+                        la confirmation du devis.
+                      </p>
+                    </div>
+                    <Link
+                      href="/#devis"
+                      className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent"
+                    >
+                      Vérifier mon itinéraire
+                      <IconArrowRight className="size-3.5" />
+                    </Link>
+                  </article>
                 </div>
               ) : (
                 <div className="rounded-2xl border border-white/15 bg-white/5 p-6 text-sm text-white/80">

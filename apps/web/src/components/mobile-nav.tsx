@@ -19,7 +19,7 @@ export function MobileNav({
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="md:hidden">
+    <div className="xl:hidden">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
@@ -35,7 +35,7 @@ export function MobileNav({
       </button>
 
       {open && (
-        <div className="fixed inset-x-0 top-16 z-40 border-b border-line bg-surface p-4 shadow-lg">
+        <div className="fixed inset-x-0 top-14 z-40 max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b border-line bg-surface p-4 shadow-lg sm:top-16 sm:max-h-[calc(100dvh-4rem)]">
           <ul className="space-y-1">
             {items.map((item) => (
               <li key={item.key}>

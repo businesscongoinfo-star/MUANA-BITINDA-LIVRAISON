@@ -1,12 +1,13 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { getPublicFaq, getSiteSettings, postalAddress } from "@/lib/api";
 import { PHONE_DISPLAY, telHref, whatsappHref } from "@/lib/contact";
 
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Aide — NATAPHIL GLOBAL LOGISTICS",
+  title: "Aide",
   description:
     "Suivre un colis, préparer un envoi, comprendre les délais, joindre le support : toutes les réponses.",
 };
@@ -78,7 +79,10 @@ export default async function HelpPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6">
+    <>
+      <SiteHeader />
+
+      <main className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6">
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand">
         Centre d’aide
       </p>
@@ -131,7 +135,12 @@ export default async function HelpPage() {
           <p className="text-[11px] uppercase tracking-wide text-muted">
             E-mail support
           </p>
-          <p className="mt-1 break-all font-semibold">{site.supportEmail}</p>
+          {/* `break-all` coupait l'adresse en plein milieu (« muanabitinda.si /
+              te ») : la police est un cran plus petite et la coupure ne se fait
+              qu'entre deux mots si c'est vraiment nécessaire. */}
+          <p className="mt-1 break-words text-[13px] font-semibold leading-snug">
+            {site.supportEmail}
+          </p>
         </a>
       </div>
 
@@ -199,5 +208,8 @@ export default async function HelpPage() {
         </p>
       </section>
     </main>
+
+      <SiteFooter />
+    </>
   );
 }

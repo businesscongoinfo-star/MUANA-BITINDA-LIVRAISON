@@ -57,6 +57,24 @@ body {
   overflow-x: hidden;
 }
 
+/*
+ * Titres : coupure équilibrée.
+ *
+ * Sans cela, un titre long laisse un dernier mot seul sur sa ligne (« monde »,
+ * « remise ») parce que le navigateur remplit la première ligne au maximum.
+ * `balance` répartit les mots ; sur un très long texte il retombe
+ * automatiquement sur un comportement normal.
+ */
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+/* Paragraphes de chapô : pas de veuve ni d'orphelin sur deux lignes. */
+p {
+  text-wrap: pretty;
+}
+
 /* Zones tactiles confortables sur mobile. */
 @media (pointer: coarse) {
   button,
