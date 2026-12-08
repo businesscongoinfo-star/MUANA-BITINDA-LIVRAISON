@@ -1774,6 +1774,14 @@ export class ShipmentsService {
     if (dto.courierId && !db.users.some((u) => u.id === dto.courierId)) {
       throw new NotFoundException(`Livreur ${dto.courierId} introuvable`);
     }
+    // Mêmes règles qu'en production : sans bureau de destination, le colis
+    // n'arriverait chez personne. Le mode démonstration ne tolère pas ce que
+    // l'API refuse.
+    this.assertRouting(db.agencies as unknown as AgencyLite[], {
+      originAgencyId: dto.originAgencyId,
+      destinationAgencyId: dto.destinationAgencyId,
+      itinerary: dto.itinerary ?? [],
+    });
 
     const now = new Date();
     const origin = db.agencies.find((a) => a.id === dto.originAgencyId);
@@ -1805,6 +1813,20 @@ export class ShipmentsService {
       notes: dto.notes ?? null,
       originAgencyId: dto.originAgencyId ?? null,
       destinationAgencyId: dto.destinationAgencyId ?? null,
+      officeIds: computeOfficeIds({
+        originAgencyId: dto.originAgencyId ?? null,
+        itinerary: dto.itinerary ?? [],
+        destinationAgencyId: dto.destinationAgencyId ?? null,
+      }),
+      itinerary: dto.itinerary ?? [],
+      transportMode: dto.transportMode ?? null,
+      serviceLevel: dto.serviceLevel ?? null,
+      containerId: dto.containerId ?? null,
+      supplier: dto.supplier ?? null,
+      clientRef: dto.clientRef ?? null,
+      volumeM3: dto.volumeM3 ?? null,
+      photoUrl: dto.photoUrl ?? null,
+      availableForPickup: false,
       senderId: sender.id,
       recipientId: recipient.id,
       courierId: dto.courierId ?? null,
@@ -1825,6 +1847,45 @@ export class ShipmentsService {
     };
 
     db.shipments.unshift(record);
+
+    // Même inscription dans la file qu'en production : le mode démonstration
+    // sert à vérifier les parcours avant la mise en service.
+    if (this.queue && dto.notifyClient !== false) {
+      const recipientCustomer = db.customers.find((c) => c.id === record.recipientId);
+      const destination = db.agencies.find((a) => a.id === dto.destinationAgencyId);
+      void notifyShipmentCreated({
+        queue: this.queue,
+        shipment: {
+          id: record.id,
+          trackingNumber: record.trackingNumber,
+          status: record.status,
+          priority: record.priority,
+          description: record.description,
+          price: record.price,
+          currency: record.currency,
+          paymentStatus: record.paymentStatus,
+          quantity: record.quantity,
+          expectedAt: record.expectedAt,
+          createdAt: record.createdAt,
+          originCity: record.originCity,
+          destinationCity: record.destinationCity,
+          recipientName: recipientCustomer?.fullName ?? 'Client',
+          recipientPhone: recipientCustomer?.phone ?? '',
+          senderName: '—',
+          transportMode: record.transportMode ?? null,
+        },
+        contact: {
+          fullName: recipientCustomer?.fullName ?? 'Client',
+          email: recipientCustomer?.email ?? null,
+          phone: recipientCustomer?.phone ?? '',
+        },
+        prefs:
+          (recipientCustomer as unknown as { notificationPrefs?: { email?: boolean; sms?: boolean } })
+            ?.notificationPrefs ?? null,
+        agencyId: destination?.id ?? null,
+        createdById: memberId,
+      });
+    }
 
     if (this.transit) {
       void this.transit

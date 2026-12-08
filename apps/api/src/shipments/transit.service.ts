@@ -306,8 +306,9 @@ export class TransitService {
       return { shipment, stops: shipmentStops, buckets };
     });
 
-    // Filtres demandés au point 5 du cahier des charges.
-    let items = decorated;
+    // Un bureau ne voit **que** ses dossiers : sans cette borne, une recherche
+    // par numéro de suivi révélerait un colis qui ne le concerne pas.
+    let items = decorated.filter((item) => item.buckets.length > 0);
 
     if (query.bucket && query.bucket !== 'ALL') {
       const wanted = query.bucket.split(',').map((value) => value.trim());
