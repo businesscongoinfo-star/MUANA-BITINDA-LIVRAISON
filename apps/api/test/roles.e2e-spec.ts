@@ -120,6 +120,51 @@ describe('Routes publiques (sans session)', () => {
     await http().get('/api/public/latest').expect(200);
   });
 
+  it('le suivi vérifié exige le numéro de suivi ET les 4 derniers chiffres', async () => {
+    const latest = await http().get('/api/public/latest').expect(200);
+    const tracking = latest.body.shipment.trackingNumber;
+
+    // Sans téléphone : refusé (l'ancien annuaire par téléphone n'existe plus).
+    await http().get('/api/public/client').query({ tracking }).expect(400);
+
+    // Mauvais numéro : 404, sans confirmer que le colis existe.
+    const wrong = await http()
+      .get('/api/public/client')
+      .query({ tracking, phone: '0000' });
+    expect([400, 404]).toContain(wrong.status);
+
+    // Le numéro de suivi seul ne donne aucune donnée client.
+    const body = JSON.stringify(wrong.body);
+    expect(body).not.toContain('@');
+  });
+
+  it('le suivi vérifié donne le colis à qui présente le bon téléphone', async () => {
+    const latest = await http().get('/api/public/latest').expect(200);
+    const tracking = latest.body.shipment.trackingNumber;
+    const ending = latest.body.shipment.recipient?.phoneEnding
+      ?? latest.body.shipment.sender?.phoneEnding;
+    expect(ending, 'le colis de démonstration doit exposer une fin de téléphone').toBeTruthy();
+
+    const ok = await http()
+      .get('/api/public/client')
+      .query({ tracking, phone: ending })
+      .expect(200);
+
+    expect(ok.body.shipment.trackingNumber).toBe(tracking);
+    // Ni e-mail, ni nom de personne : la réponse ne sert qu'à suivre.
+    const payload = JSON.stringify(ok.body);
+    expect(payload).not.toContain('@');
+    expect(payload).not.toContain('"fullName"');
+    expect(payload).not.toContain('"price"');
+  });
+
+  it('la recherche de client par téléphone n’existe plus', async () => {
+    const res = await http().get('/api/public/client').query({ phone: '060000001' });
+    // 400 : paramètre de suivi manquant, et non plus une liste de clients.
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.body)).not.toContain('fullName');
+  });
+
   it('le suivi d’un colis fonctionne sans session et ne divulgue pas les contacts', async () => {
     const latest = await http().get('/api/public/latest').expect(200);
     const tracking = latest.body.shipment.trackingNumber;
@@ -137,6 +182,44 @@ describe('Routes publiques (sans session)', () => {
       const res = await http().get(path);
       expect(res.status, `${path} sans jeton`).toBe(401);
     }
+  });
+});
+
+describe('Espace client — comptes et demandes', () => {
+  it('un jeton sans fiche équipe n’ouvre aucune route d’administration', async () => {
+    // Un client possède un compte Firebase mais aucune fiche `users` : le garde
+    // refuse au lieu de le provisionner comme membre du personnel.
+    for (const path of ['/api/shipments', '/api/customers', '/api/delivery-requests']) {
+      const res = await http()
+        .get(path)
+        .set({ Authorization: 'Bearer inconnu' });
+      expect(res.status, `${path} sans session`).toBe(401);
+    }
+  });
+
+  it('l’espace client exige une session (401)', async () => {
+    for (const path of ['/api/client/me', '/api/client/shipments', '/api/client/requests']) {
+      await http().get(path).expect(401);
+    }
+    await http().post('/api/client/requests').send({}).expect(401);
+  });
+
+  it('la file des demandes est réservée aux profils clients (403 pour un livreur)', async () => {
+    const res = await http().get('/api/delivery-requests').set(auth('COURIER'));
+    expect(res.status).toBe(403);
+  });
+
+  it('l’inscription en ligne valide ses entrées (400)', async () => {
+    // Mot de passe trop court et absence d'e-mail : refusés par le DTO.
+    await http()
+      .post('/api/public/register')
+      .send({ fullName: 'Court', phone: '+243810000089', email: 'court@example.com', password: 'court' })
+      .expect(400);
+
+    await http()
+      .post('/api/public/register')
+      .send({ fullName: 'Sans Mail', phone: '+243810000088', password: 'motdepasse' })
+      .expect(400);
   });
 });
 

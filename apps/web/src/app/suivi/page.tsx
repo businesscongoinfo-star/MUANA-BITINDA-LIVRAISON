@@ -161,7 +161,15 @@ function TrackingResult({ shipment }: { shipment: PublicTracking }) {
                 : (origin ?? destination ?? "Non précisé")
             }
           />
-          <Field label="Destinataire" value={shipment.recipient.fullName} />
+          {/*
+            Le nom du destinataire n'est plus publié : la page de suivi est
+            ouverte et indexable, et le numéro de suivi circule sur les
+            étiquettes. Seule la ville reste affichée (champ ci-dessous).
+          */}
+          <Field
+            label="Livraison à"
+            value={shipment.recipient?.city ?? shipment.destinationCity ?? "Non précisé"}
+          />
           <Field
             label="Contenu"
             value={shipment.description ?? "Non précisé"}

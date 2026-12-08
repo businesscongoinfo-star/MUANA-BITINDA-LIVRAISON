@@ -75,6 +75,12 @@ function eventList(events: unknown): ShipmentEvent[] {
  * identité (suivi public, tests), aucune restriction n'est appliquée — les
  * contrôleurs concernés sont déjà protégés par le garde d'authentification.
  */
+/** Quatre derniers chiffres d'un téléphone (vérification du suivi public). */
+export function last4(phone: string | null | undefined): string | null {
+  const digits = (phone ?? '').replace(/\D/g, '');
+  return digits.length >= 4 ? digits.slice(-4) : null;
+}
+
 export type ShipmentActor = {
   role: string | null;
   memberId?: string | null;
@@ -606,6 +612,7 @@ export class ShipmentsService {
       readAll<AgencyLite>(db, COLLECTIONS.agencies),
     ]);
     const recipient = customers.find((c) => c.id === shipment.recipientId);
+    const sender = customers.find((c) => c.id === shipment.senderId);
     const origin = agencies.find((a) => a.id === shipment.originAgencyId);
     const destination = agencies.find(
       (a) => a.id === shipment.destinationAgencyId,
@@ -627,9 +634,23 @@ export class ShipmentsService {
       destinationAgency: destination
         ? { name: destination.name, city: destination.city }
         : null,
+      // Suivi public : le nom complet du destinataire n'a pas à circuler sur
+      // une page indexable. Seule la ville aide le client à reconnaître son
+      // colis ; les 4 derniers chiffres servent à la vérification.
       recipient: recipient
-        ? { fullName: recipient.fullName, city: recipient.city }
+        ? {
+            city: recipient.city,
+            phoneEnding: last4(recipient.phone),
+          }
         : null,
+      sender: sender ? { city: sender.city, phoneEnding: last4(sender.phone) } : null,
+      /**
+       * Fin du téléphone de l'expéditeur ou du destinataire.
+       *
+       * Sert au suivi vérifié (`/public/client`) : le numéro de suivi seul est
+       * imprimé sur les étiquettes, il ne prouve rien.
+       */
+      contactEnding: last4(recipient?.phone ?? sender?.phone ?? null),
       events: [...eventList(shipment.events)]
         .sort(
           (a, b) =>
@@ -1472,9 +1493,18 @@ export class ShipmentsService {
       originAgency: detail.originAgency,
       destinationAgency: detail.destinationAgency,
       recipient: {
-        fullName: detail.recipient.fullName,
         city: detail.recipient.city,
+        phoneEnding: last4(detail.recipient.phone ?? null),
       },
+      sender: detail.sender
+        ? {
+            city: detail.sender.city ?? null,
+            phoneEnding: last4(detail.sender.phone ?? null),
+          }
+        : null,
+      contactEnding: last4(
+        detail.recipient.phone ?? detail.sender?.phone ?? null,
+      ),
       events: detail.events,
       demo: true,
     };

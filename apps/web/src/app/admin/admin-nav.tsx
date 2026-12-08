@@ -9,6 +9,7 @@ import {
   IconGrid,
   IconMail,
   IconPackage,
+  IconTruck,
   IconShield,
   IconUsers,
   IconWarehouse,
@@ -69,6 +70,12 @@ const LINKS = [
     roles: OPS_ROLES,
   },
   {
+    href: "/admin/delivery-requests",
+    label: "Demandes",
+    icon: IconTruck,
+    roles: [...GOVERNANCE_ROLES, "AGENT", "TRACKING_AGENT", "CUSTOMER_SERVICE"],
+  },
+  {
     href: "/admin/customers",
     label: "Clients",
     icon: IconUsers,
@@ -126,6 +133,7 @@ const DENIED: Record<string, { pattern: RegExp; screen: string }[]> = {
     { pattern: /^\/admin\/history/, screen: "Historique" },
   ],
   COURIER: [
+    { pattern: /^\/admin\/delivery-requests/, screen: "Demandes de livraison" },
     { pattern: /^\/admin\/agencies/, screen: "Agences" },
     { pattern: /^\/admin\/team/, screen: "Équipe" },
     { pattern: /^\/admin\/newsletter/, screen: "Newsletter" },

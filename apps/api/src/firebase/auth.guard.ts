@@ -73,7 +73,18 @@ export class FirebaseAuthGuard implements CanActivate {
 
     member = await this.auth.findMember(decoded.uid);
     if (!member && this.firestore.ready) {
-      // Premier accès : la fiche équipe est créée à partir du compte Firebase.
+      // Un client qui s'inscrit en ligne obtient un compte Firebase : il ne
+      // doit **jamais** être provisionné comme membre du personnel. Sans ce
+      // contrôle, la première connexion d'un client créait une fiche équipe —
+      // ADMIN qui plus est, si c'était le premier compte réel.
+      if (await this.isCustomerAccount(decoded.uid)) {
+        throw new ForbiddenException(
+          'Cet espace est réservé au personnel. Utilisez votre espace client.',
+        );
+      }
+
+      // Premier accès du personnel : la fiche équipe est créée à partir du
+      // compte Firebase.
       member = await this.provisionMember(
         decoded.uid,
         decoded.email,
@@ -113,6 +124,22 @@ export class FirebaseAuthGuard implements CanActivate {
     void this.auth.touchLastConnection(decoded.uid);
 
     return true;
+  }
+
+  /**
+   * Vrai quand le compte Firebase possède une fiche client.
+   *
+   * La fiche client est écrite à l'inscription en ligne (`POST /public/register`)
+   * avec l'`uid` Firebase : sa présence suffit à distinguer un client d'un
+   * membre du personnel qui se connecte pour la première fois.
+   */
+  private async isCustomerAccount(uid: string): Promise<boolean> {
+    const snapshot = await this.firestore.client
+      .collection(COLLECTIONS.customers)
+      .where('uid', '==', uid)
+      .limit(1)
+      .get();
+    return !snapshot.empty;
   }
 
   /**

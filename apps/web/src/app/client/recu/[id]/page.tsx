@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PdfDownloadForm } from "@/components/pdf-download-form";
 import { notFound, redirect } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { StatusBadge } from "@/components/status-badge";
@@ -39,12 +40,7 @@ export default async function ReceiptPage({
           ← Mon espace
         </Link>
         <div className="flex items-center gap-2">
-          <a
-            href={`/client/recu/${shipment.id}/pdf?tel=${encodeURIComponent(tel)}`}
-            className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold transition-colors hover:border-brand hover:text-brand-dark"
-          >
-            Télécharger le PDF
-          </a>
+          <PdfDownloadForm shipmentId={shipment.id} tel={tel} />
           <PrintButton />
         </div>
       </div>

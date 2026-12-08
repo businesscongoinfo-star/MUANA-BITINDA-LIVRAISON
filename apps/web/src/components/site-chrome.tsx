@@ -175,8 +175,13 @@ export async function SiteFooter({ site }: { site?: SiteSettings }) {
               </Link>
             </li>
             <li>
+              <Link href="/compte" className="text-muted hover:text-foreground">
+                Mon compte client
+              </Link>
+            </li>
+            <li>
               <Link href="/client" className="text-muted hover:text-foreground">
-                Espace client
+                Suivre avec un reçu
               </Link>
             </li>
             <li>
