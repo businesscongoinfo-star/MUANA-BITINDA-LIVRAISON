@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { createIncidentAction, type ActionState } from "./actions";
+import { PhotoField } from "@/components/photo-field";
 
 const initial: ActionState = { error: null };
 
@@ -16,6 +17,13 @@ const inputClass =
  * l'incident dans la chronologie.
  */
 export function IncidentForm() {
+  // L'incident n'a pas encore d'identifiant : la photo est rangée sous ce
+  // brouillon, puis référencée par son URL dans le formulaire.
+  const [incidentDraftId] = useState(() =>
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? `draft-${crypto.randomUUID()}`
+      : `draft-${Date.now()}`,
+  );
   const [state, action, pending] = useActionState(createIncidentAction, initial);
 
   return (
@@ -55,10 +63,13 @@ export function IncidentForm() {
           </select>
         </div>
         <div>
-          <label htmlFor="photoUrl" className="text-[11px] text-muted">
-            Photo (URL)
-          </label>
-          <input id="photoUrl" name="photoUrl" placeholder="https://…" className={inputClass} />
+          {/* Photo de l'incident (colis endommagé, avarie) : appareil ou galerie. */}
+          <PhotoField
+            folder="incidents"
+            draftId={incidentDraftId}
+            label="Photo de l'incident"
+            hint="Joignez une photo du dommage (JPEG, PNG ou WEBP, 6 Mo max)."
+          />
         </div>
         <div className="sm:col-span-2">
           <label htmlFor="description" className="text-[11px] text-muted">

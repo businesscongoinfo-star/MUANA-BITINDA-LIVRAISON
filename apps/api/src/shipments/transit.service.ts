@@ -26,6 +26,8 @@ import {
 } from '../common/transit.js';
 import { IncidentStatus, QueueStatus, ShipmentStatus } from '../common/enums.js';
 import { NotificationQueueService } from '../notifications/notification-queue.service.js';
+import { WhatsappNotifierService } from '../whatsapp/whatsapp-notifier.service.js';
+import type { WhatsappShipment } from '../whatsapp/whatsapp.js';
 import type { EventShipment } from '../notifications/event-templates.js';
 import {
   assertShipmentInScope,
@@ -84,6 +86,7 @@ type ShipmentLite = {
   recipientId?: string;
   senderId?: string;
   recipient?: { fullName?: string; email?: string | null; phone?: string } | null;
+  sender?: { fullName?: string; email?: string | null; phone?: string } | null;
   events?: Record<string, unknown>[];
   transportMode?: string | null;
   serviceLevel?: string | null;
@@ -171,6 +174,13 @@ export class TransitService {
   constructor(
     private readonly firestore: FirestoreService,
     private readonly queue: NotificationQueueService,
+    /**
+     * Canal WhatsApp (vague 5). Injecté ici pour que chaque étape du transit
+     * prévienne le client **sans** que ce service connaisse Meta : le repli
+     * `?` couvre les tests unitaires qui construisent `TransitService` à la
+     * main, et un canal absent ne doit jamais empêcher une réception.
+     */
+    private readonly whatsapp?: WhatsappNotifierService,
   ) {}
 
   private get db() {
@@ -1105,9 +1115,38 @@ export class TransitService {
 
   private async loadShipment(id: string): Promise<ShipmentLite & { id: string; receivedAt?: Date }> {
     if (isDemoMode()) {
-      const record = demoDb().shipments.find((shipment) => shipment.id === id);
+      const demo = demoDb();
+      const record = demo.shipments.find((shipment) => shipment.id === id);
       if (!record) throw new NotFoundException(`Expédition ${id} introuvable`);
-      return record as unknown as ShipmentLite & { id: string };
+      // En production, `recipient`/`sender` sont dénormalisés dans le document
+      // du colis (copie figée des coordonnées au moment du dépôt). En mode
+      // démonstration, la fiche client fait foi : on la recopie pour que les
+      // notifications (e-mail, SMS, WhatsApp) partent exactement comme en
+      // production, sans dupliquer la donnée dans le magasin de démonstration.
+      const withContact = record as unknown as Record<string, unknown>;
+      const recipient = demo.customers.find(
+        (customer) => customer.id === (record as { recipientId?: string }).recipientId,
+      );
+      const sender = demo.customers.find(
+        (customer) => customer.id === (record as { senderId?: string }).senderId,
+      );
+      return {
+        ...(record as unknown as ShipmentLite & { id: string }),
+        recipient: recipient
+          ? {
+              fullName: recipient.fullName,
+              email: recipient.email ?? null,
+              phone: recipient.phone,
+            }
+          : ((withContact.recipient as ShipmentLite['recipient']) ?? null),
+        sender: sender
+          ? {
+              fullName: sender.fullName,
+              email: sender.email ?? null,
+              phone: sender.phone,
+            }
+          : ((withContact.sender as ShipmentLite['sender']) ?? null),
+      } as ShipmentLite & { id: string };
     }
     const doc = await readOne<ShipmentLite>(this.db, COLLECTIONS.shipments, id);
     if (!doc) throw new NotFoundException(`Expédition ${id} introuvable`);
@@ -1214,6 +1253,22 @@ export class TransitService {
 
     try {
       const prefs = await this.preferencesOf(shipment.recipientId);
+
+      // WhatsApp part en parallèle de l'e-mail/SMS : même événement, même
+      // instant, mais un journal séparé (statuts de distribution Meta).
+      if (this.whatsapp) {
+        await this.whatsapp.notify({
+          shipment: this.whatsappOf(shipment, {
+            agencyId: options.agencyId ?? null,
+            extra: options.extra,
+          }),
+          event,
+          customerId: shipment.recipientId,
+          agencyId: options.agencyId ?? null,
+          actor: options.actor ? { memberId: options.actor.memberId } : null,
+        });
+      }
+
       const result = await this.queue.enqueue({
         shipment: this.messageOf(shipment),
         contact,
@@ -1277,6 +1332,53 @@ export class TransitService {
       senderName: '—',
       transportMode: shipment.transportMode ?? null,
     };
+  }
+
+  /**
+   * Contexte WhatsApp du colis (vague 5).
+   *
+   * Séparé de `messageOf` (e-mail/SMS) parce que WhatsApp a besoin du trajet
+   * et du bureau — ville, téléphone, adresse — que les gabarits e-mail ne
+   * lisent pas. Les deux partent pourtant du même dossier : aucun champ n'est
+   * ressaisi par l'agent.
+   */
+  private whatsappOf(
+    shipment: ShipmentLite,
+    options: { agencyId?: string | null; extra?: Record<string, unknown> } = {},
+  ): WhatsappShipment {
+    const agencyId = options.agencyId ?? shipment.destinationAgencyId ?? null;
+    const office = agencyId
+      ? (shipment as unknown as { offices?: { id: string; name?: string }[] })
+          .offices?.find((item) => item.id === agencyId)
+      : null;
+
+    return {
+      id: shipment.id,
+      trackingNumber: shipment.trackingNumber,
+      status: String(shipment.status),
+      description: shipment.description ?? null,
+      weightKg:
+        (shipment as unknown as { weightKg?: number | null }).weightKg ?? null,
+      quantity: shipment.quantity ?? null,
+      price: shipment.price ?? null,
+      currency: shipment.currency ?? 'USD',
+      paymentStatus: shipment.paymentStatus ?? 'UNPAID',
+      expectedAt: shipment.expectedAt ? new Date(shipment.expectedAt) : null,
+      createdAt: shipment.createdAt ? new Date(shipment.createdAt) : null,
+      originCity: shipment.originCity ?? null,
+      originCountry:
+        (shipment as unknown as { originCountry?: string | null }).originCountry ?? null,
+      destinationCity: shipment.destinationCity ?? null,
+      destinationCountry:
+        (shipment as unknown as { destinationCountry?: string | null })
+          .destinationCountry ?? null,
+      officeName: office?.name ?? null,
+      officeCity: shipment.destinationCity ?? null,
+      transportMode: shipment.transportMode ?? null,
+      recipientName: shipment.recipient?.fullName ?? 'Client',
+      recipientPhone: shipment.recipient?.phone ?? '',
+      ...(options.extra ?? {}),
+    } as WhatsappShipment;
   }
 
   private async notifyOffices(

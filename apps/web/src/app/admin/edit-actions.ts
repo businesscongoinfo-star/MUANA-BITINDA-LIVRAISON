@@ -70,6 +70,9 @@ export async function saveShipmentEdits(
   const expectedAt = optional(formData.get("expectedAt"));
   const paymentStatus = optional(formData.get("paymentStatus"));
   const priority = optional(formData.get("priority"));
+  // Photo choisie depuis l'appareil ou la galerie : elle a déjà été envoyée au
+  // stockage, on enregistre seulement son URL sur le dossier.
+  const photoUrl = optional(formData.get("photoUrl"));
 
   if (originCity !== undefined) input.originCity = originCity;
   if (destinationCity !== undefined) input.destinationCity = destinationCity;
@@ -77,6 +80,7 @@ export async function saveShipmentEdits(
   if (expectedAt !== undefined) input.expectedAt = expectedAt;
   if (paymentStatus !== undefined) input.paymentStatus = paymentStatus;
   if (priority !== undefined) input.priority = priority;
+  if (photoUrl !== undefined) input.photoUrl = photoUrl;
   if (formData.get("currency")) {
     input.currency = text(formData.get("currency"));
   }

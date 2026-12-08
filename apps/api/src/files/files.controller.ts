@@ -1,0 +1,190 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Post,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { IsIn, IsOptional, IsUUID, ValidateIf } from 'class-validator';
+import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
+import { FileStorageService } from './file-storage.service.js';
+
+/** Dossiers ouverts à l'envoi de photos. */
+export const UPLOAD_FOLDERS = [
+  'shipments',
+  'incidents',
+  'deliveries',
+  'containers',
+  'customers',
+] as const;
+
+export type UploadFolder = (typeof UPLOAD_FOLDERS)[number];
+
+class UploadPhotoDto {
+  @IsIn(UPLOAD_FOLDERS as unknown as string[])
+  folder!: UploadFolder;
+
+  /**
+   * Colis, incident, conteneur ou client auquel la photo se rattache.
+   *
+   * Facultatif à l'envoi : au guichet, le colis n'a pas encore d'identifiant
+   * quand l'agent photographie la marchandise. La photo est alors rangée sous
+   * `draft/<identifiant de brouillon>` puis rattachée à l'enregistrement, et
+   * le balayage des fichiers non référencés la supprime si le formulaire est
+   * abandonné.
+   */
+  @ValidateIf((dto: UploadPhotoDto) => Boolean(dto.entityId))
+  @IsUUID()
+  entityId?: string;
+
+  /** Précision libre (ex. `colis`, `étiquette`, `avarie`). */
+  @IsOptional()
+  caption?: string;
+}
+
+/**
+ * Fichier reçu (forme minimale de ce que fournit multer).
+ *
+ * On ne dépend pas du type global `Express.Multer.File` : la configuration
+ * TypeScript du projet n'inclut pas les types Express globaux, et cette forme
+ * suffit — `buffer`, `mimetype` et `originalname` sont les seuls champs lus.
+ */
+export type UploadedPhoto = {
+  buffer: Buffer;
+  mimetype: string;
+  originalname?: string;
+  size?: number;
+};
+
+/** Types acceptés : uniquement des images, vérifiées côté serveur. */
+const ALLOWED_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+]);
+
+/** Taille maximale : 6 Mo (photo de téléphone compressée). */
+export const MAX_PHOTO_BYTES = 6 * 1024 * 1024;
+
+/**
+ * Envoi de photos depuis le navigateur.
+ *
+ * C'est ce qui remplace le champ « Photo du colis (URL) » : l'agent choisit
+ * une photo de son appareil ou de sa galerie, le fichier part ici, et c'est
+ * **l'URL de notre stockage** qui est enregistrée dans le dossier.
+ *
+ * Le fichier est vérifié avant tout stockage : type réel (en-tête binaire,
+ * pas seulement le nom), taille, et identifiant de dossier. Un fichier refusé
+ * ne consomme aucune écriture.
+ */
+@Controller('files')
+export class FilesController {
+  constructor(private readonly storage: FileStorageService) {}
+
+  /** Le stockage est-il branché ? (l'écran affiche alors le vrai bouton) */
+  @UseGuards(FirebaseAuthGuard)
+  @Post('status')
+  status() {
+    return {
+      configured: this.storage.configured,
+      bucket: this.storage.bucketName,
+      maxBytes: MAX_PHOTO_BYTES,
+      accepted: [...ALLOWED_TYPES],
+    };
+  }
+
+  @Post('photo')
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('shipments.status'))
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_PHOTO_BYTES, files: 1 },
+    }),
+  )
+  async uploadPhoto(
+    @UploadedFile() file: UploadedPhoto | undefined,
+    @Body() dto: UploadPhotoDto,
+  ) {
+    if (!file?.buffer?.length) {
+      throw new BadRequestException(
+        'Aucun fichier reçu : choisissez une photo dans l’appareil ou la galerie.',
+      );
+    }
+
+    // Le type annoncé par le navigateur est vérifié, puis **confirmé** par les
+    // premiers octets du fichier : renommer un exécutable en `.jpg` ne passe pas.
+    const declared = (file.mimetype ?? '').toLowerCase();
+    const detected = detectImageType(file.buffer);
+
+    if (!ALLOWED_TYPES.has(declared) || !detected) {
+      throw new BadRequestException(
+        'Format non accepté : envoyez une photo JPEG, PNG, WEBP ou HEIC.',
+      );
+    }
+    if (detected !== declared && !(detected === 'image/jpeg' && declared === 'image/jpg')) {
+      throw new BadRequestException(
+        'Le contenu du fichier ne correspond pas à une image : envoi refusé.',
+      );
+    }
+
+    const stored = await this.storage.upload({
+      buffer: file.buffer,
+      contentType: detected,
+      folder: dto.folder,
+      // Sans identifiant de dossier (création d'un colis), la photo est rangée
+      // sous le brouillon : `draft` est un identifiant technique, pas un
+      // chemin fourni par le client.
+      entityId: dto.entityId ?? 'draft',
+      originalName: file.originalname ?? null,
+    });
+
+    return {
+      ...stored,
+      caption: dto.caption ?? null,
+    };
+  }
+}
+
+/**
+ * Détecte le type réel à partir des octets d'en-tête.
+ *
+ * Les signatures sont volontairement minimales : on ne cherche pas à valider
+ * toute la norme, seulement à empêcher qu'un fichier non-image passe pour une
+ * photo parce que son extension ou son type MIME a été falsifié.
+ */
+export function detectImageType(buffer: Buffer): string | null {
+  if (buffer.length < 12) return null;
+
+  // JPEG : FF D8 FF
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  // PNG : 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47
+  ) {
+    return 'image/png';
+  }
+  // WEBP : "RIFF" .... "WEBP"
+  if (
+    buffer.toString('ascii', 0, 4) === 'RIFF' &&
+    buffer.toString('ascii', 8, 12) === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+  // HEIC/HEIF : boîte "ftyp" puis marque (heic, heix, mif1, msf1)
+  if (buffer.toString('ascii', 4, 8) === 'ftyp') {
+    const brand = buffer.toString('ascii', 8, 12).toLowerCase();
+    if (['heic', 'heix', 'heim', 'heis', 'mif1', 'msf1'].includes(brand)) {
+      return 'image/heic';
+    }
+  }
+
+  return null;
+}

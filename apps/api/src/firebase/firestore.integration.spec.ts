@@ -7,6 +7,7 @@ import { UsersService } from '../users/users.service.js';
 import { asFirestoreService, createFakeFirestore } from '../test/fake-firestore.js';
 import { seedFirestore } from './firestore.seed.js';
 import { notificationsFor } from '../test/notifications-stub.js';
+import { demoUsers } from '../common/demo-users.js';
 
 /** Comptes Firebase simulés : aucune création réelle pendant les tests. */
 function accountsStub() {
@@ -160,7 +161,10 @@ describe('Firestore — parcours complet', () => {
     expect(created.permissions).toEqual(['shipments.create']);
 
     const overview = await users.overview();
-    expect(overview.total).toBe(7);
+    // Le jeu de départ grandit avec les rôles livrés (dont le super
+    // administrateur de la vague 5) : on compare au jeu réel plus le membre
+    // créé ci-dessus, pas à un chiffre figé qui casse à chaque vague.
+    expect(overview.total).toBe(demoUsers().length + 1);
     expect(overview.byCountry.find((row) => row.code === 'CG')?.count).toBeGreaterThan(0);
   });
 

@@ -151,10 +151,16 @@ export class CreateShipmentDto {
   @Min(0)
   volumeM3?: number;
 
-  /** Photo du colis au dépôt (URL d'une image déjà hébergée). */
+  /**
+   * Photo du colis.
+   *
+   * Envoyée par `POST /api/files/photo` (appareil photo ou galerie) : c'est
+   * l'URL signée renvoyée par notre stockage qui est enregistrée ici. La
+   * longueur est généreuse parce qu'une URL signée porte sa signature.
+   */
   @IsOptional()
   @IsString()
-  @MaxLength(500)
+  @MaxLength(2048)
   photoUrl?: string;
 
   /** Date de réception physique chez l'expéditeur / à l'entrepôt. */
@@ -398,9 +404,10 @@ export class UpdateShipmentDto {
   @Min(0)
   volumeM3?: number;
 
+  /** Photo du colis (URL signée du stockage, jamais un lien saisi à la main). */
   @IsOptional()
   @IsString()
-  @MaxLength(500)
+  @MaxLength(2048)
   photoUrl?: string;
 }
 

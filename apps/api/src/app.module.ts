@@ -14,6 +14,8 @@ import { ShipmentsModule } from './shipments/shipments.module.js';
 import { UsersModule } from './users/users.module.js';
 import { PublicModule } from './public/public.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { WhatsappModule } from './whatsapp/whatsapp.module.js';
+import { FilesModule } from './files/files.module.js';
 import { SiteModule } from './site/site.module.js';
 import { NewsletterModule } from './newsletter/newsletter.module.js';
 import { AuditModule } from './audit/audit.module.js';
@@ -42,6 +44,10 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UsersModule,
     PublicModule,
     NotificationsModule,
+    // Canal WhatsApp (ajout de la vague 5) : modules indépendants du reste.
+    WhatsappModule,
+    // Envoi de photos (appareil ou galerie) vers Firebase Storage.
+    FilesModule,
     SiteModule,
     NewsletterModule,
     AuditModule,

@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { dialCode, getCountry, isSameParty } from "@mb/shared";
 import { CountrySelect } from "@/components/country-select";
+import { PhotoField } from "@/components/photo-field";
 import { flag } from "@/lib/flag";
 import { CURRENCY_OPTIONS, type Agency, type Courier, type Customer } from "@/lib/api";
 import { submitShipment, type FormState } from "./actions";
@@ -247,6 +248,15 @@ export function ShipmentForm({
   couriers: Courier[];
 }) {
   const [state, action, pending] = useActionState(submitShipment, initial);
+
+  // Identifiant de brouillon pour la photo : le colis n'a pas encore d'identifiant
+  // au moment où l'agent photographie la marchandise. Il est stable pendant la
+  // saisie (aucun rechargement) et sert de rangement dans le stockage.
+  const [photoDraftId] = useState(() =>
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? `draft-${crypto.randomUUID()}`
+      : `draft-${Date.now()}`,
+  );
 
   // Chaque partie peut être une fiche existante ou une saisie libre. La saisie
   // libre est le cas courant au guichet : beaucoup de clients n'ont pas encore
@@ -599,14 +609,10 @@ export function ShipmentForm({
               className={inputClass}
             />
           </div>
-          <div>
-            <Label htmlFor="photoUrl">Photo du colis (URL)</Label>
-            <input
-              id="photoUrl"
-              name="photoUrl"
-              placeholder="https://…"
-              className={inputClass}
-            />
+          <div className="sm:col-span-3">
+            {/* Photo choisie dans l'appareil ou la galerie : plus aucun lien à
+                coller. Le champ caché `photoUrl` part avec le formulaire. */}
+            <PhotoField folder="shipments" draftId={photoDraftId} />
           </div>
         </div>
 

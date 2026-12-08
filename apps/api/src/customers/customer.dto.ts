@@ -13,6 +13,29 @@ import {
 } from 'class-validator';
 import { CustomerType } from '../common/enums.js';
 
+/**
+ * Préférences de contact d'un client (vague 5, point 6 du cahier des charges).
+ *
+ * WhatsApp s'ajoute aux deux canaux existants. La règle de consentement est
+ * simple : **absent = accepté** (un client qui n'a rien dit reçoit ses
+ * notifications), `false` = refus explicite. Un « STOP » reçu sur WhatsApp
+ * écrit `whatsapp: false` ici, et l'envoi manuel comme l'automatique
+ * respectent immédiatement le choix.
+ */
+export class NotificationPrefsDto {
+  @IsOptional()
+  @IsBoolean()
+  whatsapp?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  sms?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  email?: boolean;
+}
+
 export class CreateCustomerDto {
   @IsOptional()
   @IsEnum(CustomerType)
@@ -52,6 +75,10 @@ export class CreateCustomerDto {
   @IsString()
   @MaxLength(1000)
   notes?: string;
+
+  /** Accepte ou refuse chaque canal de notification. */
+  @IsOptional()
+  notificationPrefs?: NotificationPrefsDto;
 }
 
 export class UpdateCustomerDto {
@@ -99,6 +126,10 @@ export class UpdateCustomerDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  /** Accepte ou refuse chaque canal de notification. */
+  @IsOptional()
+  notificationPrefs?: NotificationPrefsDto;
 }
 
 export class ListCustomersQueryDto {
