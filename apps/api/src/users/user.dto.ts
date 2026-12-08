@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -145,6 +145,19 @@ export class ListUsersQueryDto {
   @IsString()
   @Length(2, 2)
   country?: string;
+
+  /**
+   * `active=true` : seulement les membres qui peuvent se connecter.
+   *
+   * Sert aux écrans où une personne retirée n'a plus sa place : affectation
+   * d'un colis, liste des responsables d'une agence.
+   */
+  @IsOptional()
+  // Les paramètres d'URL arrivent en texte : `?active=true` doit être accepté
+  // (la validation globale n'active pas la conversion implicite).
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  active?: boolean;
 
   @IsOptional()
   @Type(() => Number)

@@ -150,7 +150,10 @@ export default async function AdminSupport({
       </div>
 
       {/* File des tickets ouverts sans compte (page publique, assistant). */}
-      <section id="tickets-sans-compte" className="mt-8 border-t border-line pt-5">
+      <section
+        id="tickets-sans-compte"
+        className="mt-8 rounded-xl border border-line bg-background/60 p-4"
+      >
         <h2 className="text-sm font-semibold">
           Tickets sans compte
           <span className="ml-2 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-brand-dark">
@@ -245,6 +248,13 @@ export default async function AdminSupport({
           </ul>
         )}
       </section>
+
+      <h2 className="mt-8 text-sm font-semibold">
+        Conversations des clients connectés
+        <span className="ml-2 rounded-full bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-muted">
+          {threads.length}
+        </span>
+      </h2>
 
       {threads.length === 0 ? (
         <p className="mt-6 rounded-xl border border-line bg-surface p-5 text-sm text-muted">

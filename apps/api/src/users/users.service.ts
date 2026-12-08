@@ -238,6 +238,9 @@ export class UsersService {
       const code = query.country.toUpperCase();
       items = items.filter((user) => user.countries.includes(code));
     }
+    // `active=true` : la fiche existe toujours (l'historique y renvoie), mais
+    // elle ne doit plus apparaître là où l'on choisit quelqu'un.
+    if (query.active === true) items = items.filter((user) => user.isActive);
     if (query.search) {
       const needle = query.search;
       items = items.filter((user) => matchesSearch(user, needle));
@@ -508,7 +511,6 @@ export class UsersService {
 
     await patchOne(this.db, COLLECTIONS.users, id, {
       isActive: false,
-      countries: [],
       updatedAt: new Date(),
     });
   }
@@ -654,6 +656,7 @@ export class UsersService {
       const code = query.country.toUpperCase();
       items = items.filter((u) => u.countries.includes(code));
     }
+    if (query.active === true) items = items.filter((u) => u.isActive);
     if (query.search) {
       const needle = query.search.trim().toLowerCase();
       items = items.filter(

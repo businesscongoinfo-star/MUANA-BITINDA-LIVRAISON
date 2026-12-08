@@ -310,7 +310,9 @@ export class AgenciesService {
       if (!agency) throw new NotFoundException(`Agence ${id} introuvable`);
       return {
         ...agency,
-        users: db.users.filter((u) => u.agencyId === id),
+        // Seuls les membres actifs : une personne retirée de l'équipe ne doit
+        // pas figurer dans l'effectif de l'agence.
+        users: db.users.filter((u) => u.agencyId === id && u.isActive),
         _count: {
           originShipments: db.shipments.filter((s) => s.originAgencyId === id).length,
           targetShipments: db.shipments.filter((s) => s.destinationAgencyId === id)
@@ -325,17 +327,19 @@ export class AgenciesService {
     if (!agency) throw new NotFoundException(`Agence ${id} introuvable`);
 
     const [users, shipments] = await Promise.all([
-      readAll<{ agencyId: string | null; fullName: string; role: string }>(
-        db,
-        COLLECTIONS.users,
-      ),
+      readAll<{
+        agencyId: string | null;
+        fullName: string;
+        role: string;
+        isActive?: boolean;
+      }>(db, COLLECTIONS.users),
       readAll<ShipmentLite>(db, COLLECTIONS.shipments),
     ]);
 
     return {
       ...agency,
       users: users
-        .filter((user) => user.agencyId === id)
+        .filter((user) => user.agencyId === id && user.isActive !== false)
         .map((user) => ({ fullName: user.fullName, role: user.role })),
       _count: {
         originShipments: shipments.filter((s) => s.originAgencyId === id).length,

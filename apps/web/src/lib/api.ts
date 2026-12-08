@@ -1300,6 +1300,8 @@ export async function listTeam(
     role?: string;
     country?: string;
     agencyId?: string;
+    /** `true` : seulement les membres qui peuvent encore se connecter. */
+    active?: boolean;
   } = {},
   session: ApiSession = NO_SESSION,
 ): Promise<Paginated<TeamMember>> {
@@ -1308,6 +1310,7 @@ export async function listTeam(
   if (params.role) query.set("role", params.role);
   if (params.country) query.set("country", params.country);
   if (params.agencyId) query.set("agencyId", params.agencyId);
+  if (params.active) query.set("active", "true");
   query.set("pageSize", "100");
 
   const response = await fetch(`${API_URL}/users?${query}`, {

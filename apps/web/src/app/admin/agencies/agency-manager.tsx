@@ -2,7 +2,12 @@
 
 import { useActionState } from "react";
 import type { Agency } from "@/lib/api";
-import { closeAgency, saveAgency, type ManageState } from "./manage-actions";
+import {
+  closeAgency,
+  reopenAgency,
+  saveAgency,
+  type ManageState,
+} from "./manage-actions";
 
 const initial: ManageState = { error: null, ok: null };
 const inputClass =
@@ -20,6 +25,10 @@ export function AgencyManager({ agency }: { agency: Agency }) {
   const [state, action, pending] = useActionState(saveAgency, initial);
   const [closeState, closeAction, closing] = useActionState(
     closeAgency,
+    initial,
+  );
+  const [reopenState, reopenAction, reopening] = useActionState(
+    reopenAgency,
     initial,
   );
 
@@ -142,6 +151,35 @@ export function AgencyManager({ agency }: { agency: Agency }) {
             className="mt-2 rounded-lg border border-rose-300 px-2.5 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
           >
             {closing ? "Fermeture…" : "Fermer l'agence"}
+          </button>
+        </form>
+      )}
+
+      {/* Agence déjà fermée : on propose de la rouvrir, et on dit clairement
+          qu'elle reste dans la liste — la suppression n'efface pas les colis
+          passés par elle. */}
+      {!agency.isActive && (
+        <form
+          action={reopenAction}
+          className="mt-3 rounded-lg border border-dashed border-emerald-200 bg-emerald-50/40 p-2.5"
+        >
+          <input type="hidden" name="id" value={agency.id} />
+          <p className="text-[11px] leading-relaxed text-emerald-900">
+            Agence fermée : elle reste visible ici (les colis qui y sont passés
+            la citent) mais n&apos;accepte plus de nouveaux envois.
+          </p>
+          {reopenState.error && (
+            <p className="mt-1 text-[11px] text-rose-800">{reopenState.error}</p>
+          )}
+          {reopenState.ok && (
+            <p className="mt-1 text-[11px] text-emerald-800">{reopenState.ok}</p>
+          )}
+          <button
+            type="submit"
+            disabled={reopening}
+            className="mt-2 rounded-lg border border-emerald-300 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+          >
+            {reopening ? "Réouverture…" : "Rouvrir l'agence"}
           </button>
         </form>
       )}
