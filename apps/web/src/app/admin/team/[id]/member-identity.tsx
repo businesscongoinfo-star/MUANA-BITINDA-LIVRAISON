@@ -1,0 +1,200 @@
+"use client";
+
+import { useActionState } from "react";
+import Link from "next/link";
+import type { TeamMember } from "@/lib/api";
+import {
+  removeMember,
+  saveMemberIdentity,
+  setMemberActive,
+  type FormState,
+} from "../actions";
+
+const initial: FormState = { error: null, ok: null };
+const inputClass =
+  "mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15";
+
+/**
+ * Identité et statut du membre.
+ *
+ * Trois gestes distincts, volontairement séparés :
+ *  - **corriger** l'identité (nom, e-mail de connexion, téléphone) ;
+ *  - **suspendre** ou **réactiver** l'accès (réversible) ;
+ *  - **retirer** de l'équipe (suspension + plus aucun pays de travail, mais
+ *    l'historique des colis reste attaché au nom).
+ *
+ * Le retrait n'efface rien : un colis traité par quelqu'un doit garder la trace
+ * de qui l'a traité. C'est écrit dans l'interface pour que personne ne
+ * s'attende à un effacement.
+ */
+export function MemberIdentity({ member }: { member: TeamMember }) {
+  const [state, action, pending] = useActionState(saveMemberIdentity, initial);
+  const [statusState, statusAction, statusPending] = useActionState(
+    setMemberActive,
+    initial,
+  );
+  const [removeState, removeAction, removePending] = useActionState(
+    removeMember,
+    initial,
+  );
+
+  return (
+    <div className="space-y-4">
+      <form
+        action={action}
+        className="rounded-xl border border-line bg-surface p-5"
+      >
+        <input type="hidden" name="id" value={member.id} />
+        <h2 className="text-sm font-semibold">Identité</h2>
+        <p className="mt-1 text-xs text-muted">
+          L&apos;e-mail est l&apos;identifiant de connexion : le changer change
+          la façon dont le membre se connecte.
+        </p>
+
+        {state.error && (
+          <p className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">
+            {state.error}
+          </p>
+        )}
+        {state.ok && (
+          <p className="mt-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">
+            {state.ok}
+          </p>
+        )}
+
+        <div className="mt-3 space-y-3">
+          <label className="block text-xs font-medium text-muted">
+            Nom complet
+            <input
+              name="fullName"
+              defaultValue={member.fullName}
+              minLength={2}
+              maxLength={120}
+              className={inputClass}
+              required
+            />
+          </label>
+          <label className="block text-xs font-medium text-muted">
+            E-mail (identifiant de connexion)
+            <input
+              name="email"
+              type="email"
+              defaultValue={member.email}
+              maxLength={160}
+              className={inputClass}
+              required
+            />
+          </label>
+          <label className="block text-xs font-medium text-muted">
+            Téléphone
+            <input
+              name="phone"
+              defaultValue={member.phone ?? ""}
+              maxLength={32}
+              className={inputClass}
+            />
+          </label>
+        </div>
+
+        <button
+          type="submit"
+          disabled={pending}
+          className="mt-3 rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+        >
+          {pending ? "Enregistrement…" : "Enregistrer l'identité"}
+        </button>
+      </form>
+
+      <section className="rounded-xl border border-line bg-surface p-5">
+        <h2 className="text-sm font-semibold">Accès au compte</h2>
+        <p className="mt-1 text-xs text-muted">
+          {member.isActive
+            ? "Le membre peut se connecter et recevoir des colis."
+            : "Le membre ne peut plus se connecter : l'API refuse chaque requête."}
+        </p>
+
+        {statusState.error && (
+          <p className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">
+            {statusState.error}
+          </p>
+        )}
+        {statusState.ok && (
+          <p className="mt-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">
+            {statusState.ok}
+          </p>
+        )}
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          <form action={statusAction}>
+            <input type="hidden" name="id" value={member.id} />
+            <input
+              type="hidden"
+              name="active"
+              value={member.isActive ? "false" : "true"}
+            />
+            <button
+              type="submit"
+              disabled={statusPending}
+              className={`rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50 ${
+                member.isActive
+                  ? "border border-amber-300 text-amber-800 hover:bg-amber-50"
+                  : "bg-brand text-white hover:bg-brand-dark"
+              }`}
+            >
+              {statusPending
+                ? "En cours…"
+                : member.isActive
+                  ? "Suspendre l'accès"
+                  : "Réactiver l'accès"}
+            </button>
+          </form>
+
+          <Link
+            href={`/admin/messages?to=${member.id}`}
+            className="rounded-lg border border-line px-3 py-2 text-xs font-semibold hover:border-brand"
+          >
+            Envoyer un message
+          </Link>
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-dashed border-rose-200 bg-rose-50/40 p-5">
+        <h2 className="text-sm font-semibold text-rose-900">
+          Retirer de l&apos;équipe
+        </h2>
+        <p className="mt-1 text-xs leading-relaxed text-rose-800">
+          Le compte est suspendu et le membre n&apos;a plus de pays de travail.
+          Les colis qu&apos;il a traités gardent son nom : un historique
+          d&apos;expédition ne se réécrit pas.
+        </p>
+
+        {removeState.error && (
+          <p className="mt-2 text-xs text-rose-800">{removeState.error}</p>
+        )}
+        {removeState.ok && (
+          <p className="mt-2 text-xs text-emerald-800">{removeState.ok}</p>
+        )}
+
+        <form action={removeAction} className="mt-3">
+          <input type="hidden" name="id" value={member.id} />
+          <button
+            type="submit"
+            disabled={removePending}
+            onClick={(event) => {
+              if (
+                !window.confirm(
+                  `Retirer ${member.fullName} de l'équipe ? Son accès sera suspendu.`,
+                )
+              ) {
+                event.preventDefault();
+              }
+            }}
+            className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+          >
+            {removePending ? "Retrait…" : "Retirer de l'équipe"}
+          </button>
+        </form>
+      </section>
+    </div>
+  );
+}

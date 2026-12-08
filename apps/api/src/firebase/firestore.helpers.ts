@@ -57,6 +57,14 @@ export const COLLECTIONS = {
    * seule opération, et une réponse ne peut pas atterrir dans un autre fil.
    */
   supportThreads: 'support_threads',
+  /**
+   * Conversations internes du personnel (messages entre collègues).
+   *
+   * Distincte de `support_threads` : le support est visible du client, la
+   * messagerie d'équipe ne l'est jamais. Les mélanger aurait fait fuiter une
+   * note de service dans l'espace client au premier filtre oublié.
+   */
+  internalThreads: 'internal_threads',
   users: 'users',
   customers: 'customers',
   shipments: 'shipments',

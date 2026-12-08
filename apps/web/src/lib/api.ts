@@ -958,6 +958,196 @@ export async function createAgency(
   return parse<Agency & { admin?: AgencyAdminResult }>(response);
 }
 
+/** Modification d'une agence : nom, code, ville, coordonnées, ouverture. */
+export async function updateAgency(
+  id: string,
+  input: {
+    name?: string;
+    code?: string;
+    city?: string;
+    country?: string;
+    address?: string | null;
+    phone?: string | null;
+    isActive?: boolean;
+  },
+  session: ApiSession = NO_SESSION,
+): Promise<Agency> {
+  const response = await fetch(`${API_URL}/agencies/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    ...json(input, session),
+  });
+  return parse<Agency>(response);
+}
+
+/**
+ * Abandon d'une agence.
+ *
+ * L'API ferme l'agence (aucun nouveau colis ne peut y être enregistré) sans
+ * effacer son historique : les expéditions déjà passées par elle restent
+ * lisibles et rattachées à son nom.
+ */
+export async function archiveAgency(
+  id: string,
+  session: ApiSession = NO_SESSION,
+): Promise<void> {
+  const response = await fetch(`${API_URL}/agencies/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: authHeaders(session),
+  });
+  await parse<void>(response);
+}
+
+/* ---------------------------------------------------------------------------
+ * Messagerie interne du personnel
+ * ------------------------------------------------------------------------- */
+
+export type InternalParticipant = {
+  id: string;
+  fullName: string;
+  role: string;
+  agency: string | null;
+};
+
+export type InternalMessage = {
+  id: string;
+  authorId: string | null;
+  authorName: string;
+  body: string;
+  createdAt: string;
+};
+
+export type InternalThread = {
+  id: string;
+  subject: string;
+  /** Conversation à deux (sinon groupe). */
+  direct: boolean;
+  participantIds: string[];
+  agencyId: string | null;
+  shipmentId: string | null;
+  trackingNumber: string | null;
+  kind: "MESSAGE" | "SHIPMENT" | "URGENT";
+  messages: InternalMessage[];
+  createdAt: string;
+  updatedAt: string;
+  lastAuthorName: string | null;
+  participants: InternalParticipant[];
+  /** Messages non lus **pour** l'utilisateur courant. */
+  unread: number;
+};
+
+export type Colleague = {
+  id: string;
+  fullName: string;
+  role: string;
+  agencyId: string | null;
+  agencyName: string | null;
+};
+
+/** Annuaire des collègues joignables (nom, rôle, agence). */
+export async function listColleagues(
+  session: ApiSession,
+  params: { search?: string; agencyId?: string } = {},
+): Promise<Colleague[]> {
+  const query = new URLSearchParams();
+  if (params.search) query.set("search", params.search);
+  if (params.agencyId) query.set("agencyId", params.agencyId);
+  const response = await fetch(`${API_URL}/team/messages/colleagues?${query}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  const body = await parse<{ data: Colleague[] }>(response);
+  return body.data;
+}
+
+/** Conversations du membre connecté. */
+export async function listInternalThreads(
+  session: ApiSession,
+): Promise<{ data: InternalThread[]; unread: number; me: string | null }> {
+  const response = await fetch(`${API_URL}/team/messages/threads`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<{ data: InternalThread[]; unread: number; me: string | null }>(
+    response,
+  );
+}
+
+/** Pastille du menu : nombre de conversations avec du neuf. */
+export async function internalUnreadCount(session: ApiSession): Promise<number> {
+  const response = await fetch(`${API_URL}/team/messages/unread`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  const body = await parse<{ unread: number }>(response).catch(() => ({
+    unread: 0,
+  }));
+  return body.unread;
+}
+
+export async function openInternalThread(
+  input: {
+    recipientId?: string;
+    participantIds?: string[];
+    subject?: string;
+    kind?: "MESSAGE" | "SHIPMENT" | "URGENT";
+    shipmentId?: string;
+    message: string;
+  },
+  session: ApiSession,
+): Promise<InternalThread> {
+  const response = await fetch(`${API_URL}/team/messages/threads`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<InternalThread>(response);
+}
+
+export async function replyInternalThread(
+  id: string,
+  message: string,
+  session: ApiSession,
+): Promise<InternalThread> {
+  const response = await fetch(
+    `${API_URL}/team/messages/threads/${encodeURIComponent(id)}/messages`,
+    { method: "POST", ...json({ message }, session) },
+  );
+  return parse<InternalThread>(response);
+}
+
+export async function markInternalThreadRead(
+  id: string,
+  session: ApiSession,
+): Promise<void> {
+  const response = await fetch(
+    `${API_URL}/team/messages/threads/${encodeURIComponent(id)}/read`,
+    { method: "PATCH", headers: authHeaders(session) },
+  );
+  await parse<void>(response);
+}
+
+export async function leaveInternalThread(
+  id: string,
+  session: ApiSession,
+): Promise<void> {
+  const response = await fetch(
+    `${API_URL}/team/messages/threads/${encodeURIComponent(id)}`,
+    { method: "DELETE", headers: authHeaders(session) },
+  );
+  await parse<void>(response);
+}
+
+/** Retrait d'un membre : son compte est suspendu, son historique est gardé. */
+export async function archiveTeamMember(
+  id: string,
+  session: ApiSession = NO_SESSION,
+): Promise<void> {
+  const response = await fetch(`${API_URL}/users/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: authHeaders(session),
+  });
+  await parse<void>(response);
+}
+
 // ---------------------------------------------------------------------------
 // Réseau international (pays, villes, sites, zones)
 // ---------------------------------------------------------------------------

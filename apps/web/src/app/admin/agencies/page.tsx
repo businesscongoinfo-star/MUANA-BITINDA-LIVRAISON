@@ -9,6 +9,7 @@ import {
 } from "@/components/admin-api-error";
 import { flag } from "@/lib/flag";
 import { AgencyForm } from "./agency-form";
+import { AgencyManager } from "./agency-manager";
 
 export const instant = false;
 
@@ -193,6 +194,10 @@ export default async function AdminAgencies() {
                     Voir les expéditions →
                   </Link>
                 </div>
+
+                {/* Renommer, déplacer, suspendre ou rouvrir : sans quitter la
+                    fiche, et sans effacer l'historique. */}
+                <AgencyManager agency={agency} />
               </div>
             );
           })}

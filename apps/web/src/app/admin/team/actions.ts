@@ -1,7 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { ApiError, createTeamMember, updateTeamMember } from "@/lib/api";
+import {
+  ApiError,
+  archiveTeamMember,
+  createTeamMember,
+  updateTeamMember,
+} from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 
 export type FormState = { error: string | null; ok: string | null };
@@ -81,6 +86,118 @@ export async function submitMember(
   return {
     error: null,
     ok: `${fullName} a rejoint l'équipe. Aucun accès de connexion n'a pu être créé automatiquement : utilisez « Renvoyer un mot de passe » depuis sa fiche.`,
+  };
+}
+
+/**
+ * Corrige l'identité d'un membre : nom, e-mail, téléphone.
+ *
+ * Séparé de `saveMember` parce que ces champs ont une conséquence différente :
+ * changer l'e-mail change l'identifiant de connexion, ce qui mérite un
+ * formulaire à part et un message explicite.
+ */
+export async function saveMemberIdentity(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const id = text(formData.get("id"));
+  if (!id) return { error: "Membre introuvable.", ok: null };
+
+  const fullName = text(formData.get("fullName"));
+  const email = text(formData.get("email"))?.toLowerCase();
+
+  if (!fullName || fullName.length < 2) {
+    return { error: "Le nom complet est obligatoire.", ok: null };
+  }
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return { error: "Une adresse e-mail valide est obligatoire.", ok: null };
+  }
+
+  const session = await readSession();
+
+  try {
+    await updateTeamMember(
+      id,
+      { fullName, email, phone: text(formData.get("phone")) ?? null },
+      session,
+    );
+  } catch (cause) {
+    return {
+      error:
+        cause instanceof ApiError ? cause.message : "Enregistrement impossible.",
+      ok: null,
+    };
+  }
+
+  revalidatePath("/admin/team");
+  revalidatePath(`/admin/team/${id}`);
+  return { error: null, ok: "Identité mise à jour." };
+}
+
+/**
+ * Suspend ou réactive un membre.
+ *
+ * C'est bien une suspension, pas une suppression : les colis qu'il a traités
+ * gardent son nom, et le compte peut être rouvert.
+ */
+export async function setMemberActive(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const id = text(formData.get("id"));
+  const active = formData.get("active") === "true";
+  if (!id) return { error: "Membre introuvable.", ok: null };
+
+  const session = await readSession();
+
+  try {
+    await updateTeamMember(id, { isActive: active }, session);
+  } catch (cause) {
+    return {
+      error:
+        cause instanceof ApiError
+          ? cause.message
+          : active
+            ? "Réactivation impossible."
+            : "Suspension impossible.",
+      ok: null,
+    };
+  }
+
+  revalidatePath("/admin/team");
+  revalidatePath(`/admin/team/${id}`);
+  return {
+    error: null,
+    ok: active
+      ? "Compte réactivé : le membre peut se reconnecter."
+      : "Compte suspendu : la connexion est refusée dès la prochaine requête.",
+  };
+}
+
+/** Retire un membre de l'équipe (suspension + retrait de ses pays). */
+export async function removeMember(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const id = text(formData.get("id"));
+  if (!id) return { error: "Membre introuvable.", ok: null };
+
+  const session = await readSession();
+
+  try {
+    await archiveTeamMember(id, session);
+  } catch (cause) {
+    return {
+      error:
+        cause instanceof ApiError ? cause.message : "Retrait impossible.",
+      ok: null,
+    };
+  }
+
+  revalidatePath("/admin/team");
+  return {
+    error: null,
+    ok: "Membre retiré : compte suspendu, historique conservé.",
   };
 }
 
