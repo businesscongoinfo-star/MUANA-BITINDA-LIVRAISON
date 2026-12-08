@@ -12,10 +12,13 @@ import {
   DESTINATIONS,
   destinationFlag,
   MODE_LABELS,
-  type Destination,
   type DestinationMode,
 } from "@/lib/destinations";
-import { getSiteSettings } from "@/lib/api";
+import {
+  getPublicDestinations,
+  getPublicOffices,
+  getSiteSettings,
+} from "@/lib/api";
 
 export const metadata: Metadata = {
   title: "Destinations internationales",
@@ -25,26 +28,39 @@ export const metadata: Metadata = {
 
 export const instant = false;
 
-const GROUPS: { key: Destination["group"]; title: string; intro: string }[] = [
-  {
-    key: "MONDE",
-    title: "Asie, Golfe et Europe",
-    intro:
-      "Import de marchandises : sourcing, regroupement en Chine ou en Turquie, puis fret aérien vers le Congo.",
-  },
-  {
-    key: "AFRIQUE",
-    title: "Afrique centrale, de l’Ouest et australe",
-    intro:
-      "Couloirs régionaux pour le négoce et les colis familiaux, en aérien ou par la route selon la destination.",
-  },
-  {
-    key: "CONGO",
-    title: "Congo — Brazzaville et Pointe-Noire",
-    intro:
-      "Le cœur du réseau : dépôt, préparation, livraison urbaine et remise en agence.",
-  },
-];
+/**
+ * Délais indicatifs observés, par pays d'achat.
+ *
+ * Ils ne sont **pas** un engagement commercial : ce sont les fourchettes
+ * constatées sur les couloirs, affichées à titre d'information. Un pays sans
+ * entrée ici est affiché sans délai plutôt qu'avec un chiffre inventé.
+ */
+const TRANSIT: Record<string, string> = {
+  CN: "12 à 20 jours",
+  TR: "8 à 14 jours",
+  AE: "7 à 12 jours",
+  NG: "6 à 16 jours",
+  CM: "5 à 12 jours",
+  CI: "7 à 14 jours",
+  SN: "7 à 14 jours",
+  TG: "7 à 14 jours",
+  BJ: "7 à 14 jours",
+  ML: "8 à 16 jours",
+  BF: "8 à 16 jours",
+  CD: "3 à 7 jours",
+  CG: "24 à 72 h",
+  FR: "8 à 15 jours",
+  BE: "8 à 15 jours",
+  GA: "4 à 9 jours",
+};
+
+/** Courant transporté sur un couloir (repère de lecture, pas un catalogue). */
+const HIGHLIGHTS: Record<string, string[]> = {
+  CN: ["textile", "électronique", "pièces détachées"],
+  TR: ["cosmétiques", "textile", "mobilier"],
+  AE: ["électronique", "parfums", "pièces auto"],
+  NG: ["textile", "vivres", "négoce"],
+};
 
 const MODES: { mode: DestinationMode; label: string; body: string }[] = [
   {
@@ -74,6 +90,56 @@ export default async function DestinationsPage() {
   const site = await getSiteSettings();
   const phoneHref = `tel:${site.phone.replace(/[^\d+]/g, "")}`;
 
+  /**
+   * Pays publiés.
+   *
+   * La source est le **réseau** (pays → villes → sites actifs), pas la liste
+   * du code : une destination annoncée doit correspondre à un bureau ou un
+   * partenaire réellement ouvert. Si l'API ne répond pas, on retombe sur la
+   * liste de référence historique, seule à connaître un couloir non encore
+   * saisi dans le réseau.
+   */
+  let served: {
+    code: string;
+    name: string;
+    cities: string[];
+    warehouse: boolean;
+    agency: boolean;
+  }[] = [];
+  let fromNetwork = false;
+
+  try {
+    const [countries, offices] = await Promise.all([
+      getPublicDestinations(),
+      getPublicOffices(),
+    ]);
+    const active = countries.countries.filter((country) => country.served);
+    if (active.length > 0) {
+      fromNetwork = true;
+      served = active.map((country) => ({
+        code: country.code,
+        name: country.name,
+        cities: country.cities
+          .filter((city) => city.served)
+          .map((city) => city.name),
+        warehouse: country.cities.some((city) => city.warehouse),
+        agency: offices.some((office) => office.country === country.code),
+      }));
+    }
+  } catch {
+    fromNetwork = false;
+  }
+
+  if (!fromNetwork) {
+    served = DESTINATIONS.map((destination) => ({
+      code: destination.code,
+      name: destination.name,
+      cities: destination.cities,
+      warehouse: destination.group !== "CONGO",
+      agency: destination.group === "CONGO",
+    }));
+  }
+
   return (
     <>
       <SiteHeader active="destinations" />
@@ -85,7 +151,7 @@ export default async function DestinationsPage() {
           <div className="relative mx-auto grid w-full max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
             <div className="rise">
               <span className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-3 py-1 text-[11px] font-medium text-brand-dark sm:text-xs">
-                {DESTINATIONS.length} pays desservis · 3 continents
+                {served.length} pays desservis · réseau administrable
               </span>
               <h1 className="mt-4 text-[2rem] font-semibold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.2rem]">
                 Nous expédions
@@ -277,82 +343,62 @@ export default async function DestinationsPage() {
             </a>
           </div>
 
-          <div className="mt-8 space-y-10">
-            {GROUPS.map((group) => {
-              const items = DESTINATIONS.filter(
-                (item) => item.group === group.key,
-              );
-              if (items.length === 0) return null;
-
-              return (
-                <div key={group.key}>
-                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <h3 className="text-lg font-semibold tracking-tight">
-                      {group.title}
-                    </h3>
-                    <span className="rounded-full bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-muted">
-                      {items.length} pays
+          <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {served.map((destination) => (
+              <article
+                key={destination.code}
+                className="group rounded-2xl border border-line bg-surface p-4 transition hover:border-brand/40 hover:shadow-md"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      aria-hidden
+                      className="grid size-10 place-items-center rounded-xl bg-black/[0.03] text-xl"
+                    >
+                      {destinationFlag(destination.code)}
                     </span>
+                    <div>
+                      <h4 className="text-sm font-semibold">{destination.name}</h4>
+                      <p className="text-[11px] text-muted">
+                        {destination.agency ? "Agence sur place" : "Via partenaire"}
+                        {destination.warehouse ? " · entrepôt" : ""}
+                      </p>
+                    </div>
                   </div>
-                  <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted">
-                    {group.intro}
-                  </p>
-
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {items.map((destination) => (
-                      <article
-                        key={destination.code}
-                        className="group rounded-2xl border border-line bg-surface p-4 transition hover:border-brand/40 hover:shadow-md"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-2.5">
-                            <span
-                              aria-hidden
-                              className="grid size-10 place-items-center rounded-xl bg-black/[0.03] text-xl"
-                            >
-                              {destinationFlag(destination.code)}
-                            </span>
-                            <div>
-                              <h4 className="text-sm font-semibold">
-                                {destination.name}
-                              </h4>
-                              <p className="text-[11px] text-muted">
-                                {destination.region}
-                              </p>
-                            </div>
-                          </div>
-                          <span className="shrink-0 rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold text-brand-dark">
-                            {MODE_LABELS[destination.mode]}
-                          </span>
-                        </div>
-
-                        <p className="mt-3 text-xs text-muted">
-                          {destination.cities.join(" · ")}
-                        </p>
-
-                        <dl className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3 text-[11px]">
-                          <div>
-                            <dt className="text-muted">Délai indicatif</dt>
-                            <dd className="font-medium">
-                              {destination.transit}
-                            </dd>
-                          </div>
-                          <div className="text-right">
-                            <dt className="text-muted">
-                              Courant sur ce couloir
-                            </dt>
-                            <dd className="font-medium">
-                              {destination.highlights.slice(0, 2).join(", ")}
-                            </dd>
-                          </div>
-                        </dl>
-                      </article>
-                    ))}
-                  </div>
+                  <span className="shrink-0 rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold text-brand-dark">
+                    Ouvert
+                  </span>
                 </div>
-              );
-            })}
+
+                <p className="mt-3 text-xs text-muted">
+                  {destination.cities.join(" · ") || "Ville desservie"}
+                </p>
+
+                <dl className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3 text-[11px]">
+                  <div>
+                    <dt className="text-muted">Délai indicatif</dt>
+                    <dd className="font-medium">
+                      {TRANSIT[destination.code] ?? "sur devis"}
+                    </dd>
+                  </div>
+                  <div className="text-right">
+                    <dt className="text-muted">Courant sur ce couloir</dt>
+                    <dd className="font-medium">
+                      {(HIGHLIGHTS[destination.code] ?? ["marchandise diverse"])
+                        .slice(0, 2)
+                        .join(", ")}
+                    </dd>
+                  </div>
+                </dl>
+              </article>
+            ))}
           </div>
+
+          <p className="mt-6 text-xs text-muted">
+            {fromNetwork
+              ? "Cette liste est celle de notre réseau d'agences : elle est mise à jour depuis le tableau de bord, sans redéploiement. Un pays absent n'est pas fermé — il n'a pas encore de bureau sur place."
+              : "Liste de référence : le réseau d'agences n'a pas pu être interrogé. Les itinéraires restent à confirmer au moment du devis."}
+          </p>
 
           <p className="mt-8 rounded-xl border border-brand/20 bg-brand/5 p-4 text-xs leading-relaxed text-brand-dark">
             <strong>Bon à savoir :</strong> les délais indiqués sont des

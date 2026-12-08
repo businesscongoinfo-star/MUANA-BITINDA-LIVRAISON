@@ -1,48 +1,53 @@
 import Image from "next/image";
 import Link from "next/link";
-import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import { PHOTOS, Photo } from "@/components/photo";
-import { DESTINATIONS, destinationFlag } from "@/lib/destinations";
+import { SiteFooter, SiteHeader, FloatingWhatsapp } from "@/components/site-chrome";
+import { PHOTOS, Photo, type PhotoName } from "@/components/photo";
 import { Logo } from "@/components/logo";
-import { StatusBadge } from "@/components/status-badge";
+import { QuoteForm } from "@/components/quote-form";
+import { TrackForm } from "@/components/track-form";
 import {
   IconArrowRight,
-  IconChart,
   IconCheck,
-  IconGrid,
   IconClock,
+  IconGlobe,
+  IconMail,
   IconPackage,
   IconPhone,
   IconPin,
-  IconReceipt,
-  IconSearch,
   IconShield,
   IconTruck,
   IconUsers,
   IconWarehouse,
 } from "@/components/icons";
 import {
-  getPublicAgencies,
+  getPublicDestinations,
+  getPublicFaq,
   getPublicLatest,
-  getPublicStats,
+  getPublicOffices,
   getSiteSettings,
   STATUS_FLOW,
-  type PublicTracking,
+  type PublicDestination,
+  type PublicFaqEntry,
+  type PublicOffice,
+  type SiteSettings,
 } from "@/lib/api";
+import { telHref, whatsappHref } from "@/lib/contact";
 
 export const instant = false;
 
-/** Libellés courts des statuts, pour les étapes de l'aperçu d'accueil. */
-const STATUS_STEPS: Record<string, string> = {
-  PENDING: "Expédition enregistrée",
-  CONFIRMED: "Colis pris en charge",
-  PICKED_UP: "Colis scanné au dépôt",
-  IN_TRANSIT: "Départ du hub",
-  OUT_FOR_DELIVERY: "En cours de livraison",
-  DELIVERED: "Livré au destinataire",
-  CANCELLED: "Expédition annulée",
-  RETURNED: "Retour au dépôt",
-};
+/**
+ * Page d'accueil publique.
+ *
+ * Principe tenu ici, section par section : **rien n'est affiché qui ne soit
+ * vrai**. Les destinations viennent du réseau administrable (une ville n'est
+ * montrée que si un site y est ouvert), les chiffres sont ceux de la base, les
+ * questions viennent de la FAQ administrable, les contacts viennent des
+ * Réglages. Quand une source est absente, la section correspondante
+ * disparaît au lieu d'afficher un exemple inventé.
+ *
+ * Les parcours existants (suivi, espace client, administration) ne sont pas
+ * modifiés : la page renvoie vers leurs adresses, qui restent inchangées.
+ */
 
 const dateLabel = (value: string | Date) =>
   new Date(value).toLocaleDateString("fr-FR", {
@@ -50,171 +55,503 @@ const dateLabel = (value: string | Date) =>
     month: "short",
   });
 
-/** Aperçu compact d'une expédition réelle (dernière expédition en cours). */
-function LatestPreview({ shipment }: { shipment: PublicTracking }) {
-  const currentIndex = STATUS_FLOW.indexOf(shipment.status);
-  const terminal = ["CANCELLED", "RETURNED", "DELIVERED"].includes(
-    shipment.status,
+/** Titre de section réutilisé partout (filet doré, sur-titre, chapô). */
+function SectionHead({
+  eyebrow,
+  title,
+  intro,
+  align = "left",
+  tone = "light",
+}: {
+  eyebrow: string;
+  title: string;
+  intro?: string;
+  align?: "left" | "center";
+  tone?: "light" | "dark";
+}) {
+  return (
+    <div className={align === "center" ? "mx-auto max-w-2xl text-center" : "max-w-2xl"}>
+      <p
+        className={`flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] ${
+          align === "center" ? "justify-center" : ""
+        } ${tone === "dark" ? "text-accent" : "text-brand"}`}
+      >
+        <span className="h-px w-6 bg-accent" aria-hidden />
+        {eyebrow}
+      </p>
+      <h2
+        className={`mt-3 text-2xl font-semibold tracking-tight sm:text-3xl ${
+          tone === "dark" ? "text-white" : "text-foreground"
+        }`}
+      >
+        {title}
+      </h2>
+      {intro && (
+        <p
+          className={`mt-3 text-sm leading-relaxed sm:text-[15px] ${
+            tone === "dark" ? "text-white/75" : "text-muted"
+          }`}
+        >
+          {intro}
+        </p>
+      )}
+    </div>
   );
+}
 
-  const steps = STATUS_FLOW.slice(0, 5).map((status, index) => ({
-    label: STATUS_STEPS[status] ?? status,
-    done: terminal ? index <= currentIndex : index < currentIndex,
-    current: !terminal && index === currentIndex,
-  }));
+type Service = {
+  id: string;
+  title: string;
+  text: string;
+  points: string[];
+  action: { label: string; href: string };
+  photo: PhotoName;
+};
 
-  const origin = shipment.originCity ?? shipment.originAgency?.city ?? null;
-  const destination =
-    shipment.destinationCity ?? shipment.destinationAgency?.city ?? null;
+const SERVICES: Service[] = [
+  {
+    id: "livraison-locale",
+    title: "Livraison locale",
+    text: "Collecte et livraison de vos colis dans les villes desservies par notre réseau.",
+    points: [
+      "Livraison moto",
+      "Livraison express",
+      "Boutiques et restaurants",
+      "Pharmacies",
+      "Entreprises",
+      "Livraison à domicile",
+    ],
+    action: { label: "Découvrir le service", href: "/#livraison" },
+    photo: "camion-livraison",
+  },
+  {
+    id: "importation",
+    title: "Importation internationale",
+    text: "Faites venir vos marchandises depuis les principaux marchés internationaux grâce à notre réseau logistique.",
+    points: ["Chine", "Turquie", "Dubaï", "Nigeria", "Autres selon disponibilité"],
+    action: { label: "Importer une marchandise", href: "/#devis" },
+    photo: "port-conteneurs",
+  },
+  {
+    id: "exportation",
+    title: "Exportation",
+    text: "Confiez-nous vos marchandises pour organiser leur expédition vers les destinations desservies.",
+    points: [
+      "Préparation et emballage",
+      "Documents d'exportation",
+      "Remise au transporteur",
+    ],
+    action: { label: "Demander une expédition", href: "/#devis" },
+    photo: "fret-aerien",
+  },
+  {
+    id: "maritime",
+    title: "Transport maritime",
+    text: "Conteneurs complets ou groupage, au départ des ports où nous opérons.",
+    points: [
+      "Conteneurs 20' et 40'",
+      "Groupage",
+      "Fret maritime",
+      "Gestion des expéditions",
+    ],
+    action: { label: "Demander un devis maritime", href: "/#devis" },
+    photo: "port-conteneurs",
+  },
+  {
+    id: "aerien",
+    title: "Transport aérien",
+    text: "Pour les colis urgents et les marchandises légères à forte valeur.",
+    points: [
+      "Petits colis",
+      "Marchandises urgentes",
+      "Fret aérien",
+      "Expéditions internationales",
+    ],
+    action: { label: "Demander un devis aérien", href: "/#devis" },
+    photo: "fret-aerien",
+  },
+  {
+    id: "stockage",
+    title: "Entreposage et stockage",
+    text: "Solutions de stockage et de gestion de marchandises pour les particuliers et les entreprises.",
+    points: [
+      "Réception et contrôle",
+      "Stockage à l'entrepôt",
+      "Préparation de commandes",
+    ],
+    action: { label: "Découvrir nos entrepôts", href: "/#destinations" },
+    photo: "entrepot-colis",
+  },
+  {
+    id: "assistance-achats",
+    title: "Assistance aux achats",
+    text: "Besoin d'acheter des marchandises à l'étranger ? Nous vous accompagnons dans vos démarches d'achat et d'approvisionnement.",
+    points: [
+      "Recherche de fournisseurs",
+      "Contrôle à la réception",
+      "Regroupement des achats",
+    ],
+    action: { label: "Obtenir une assistance", href: "/#contact" },
+    photo: "marque-atelier",
+  },
+];
+
+const STEPS = [
+  {
+    title: "Vous nous confiez votre marchandise",
+    text: "Vous déposez chez nous, ou nous organisons l'enlèvement chez votre fournisseur.",
+  },
+  {
+    title: "Nous réceptionnons et enregistrons",
+    text: "Chaque colis est pesé, contrôlé et enregistré sous un numéro MB-…",
+  },
+  {
+    title: "Nous organisons le transport et le suivi",
+    text: "Fret aérien, maritime ou routier selon l'itinéraire, avec mise à jour à chaque étape.",
+  },
+  {
+    title: "Vous récupérez ou recevez votre livraison",
+    text: "Retrait en agence ou livraison à l'adresse indiquée, avec reçu.",
+  },
+];
+
+const ENGAGEMENTS = [
+  {
+    icon: IconShield,
+    title: "Fiabilité",
+    text: "Vos marchandises sont suivies à chaque étape, avec l'auteur et l'heure de chaque changement de statut.",
+  },
+  {
+    icon: IconClock,
+    title: "Transparence",
+    text: "Vous consultez l'historique complet de vos expéditions, sans passer par un appel.",
+  },
+  {
+    icon: IconUsers,
+    title: "Accompagnement",
+    text: "Notre équipe vous conseille sur le mode de transport, les documents et la réception.",
+  },
+  {
+    icon: IconGlobe,
+    title: "Réseau",
+    text: "Nos bureaux et partenaires coordonnent l'acheminement entre les pays d'achat et le Congo.",
+  },
+];
+
+const ENTREPRISE_POINTS = [
+  "Gestion des stocks",
+  "Réception des marchandises",
+  "Préparation des commandes",
+  "Livraison aux clients",
+  "Expéditions internationales",
+  "Gestion des commandes",
+  "Suivi des colis",
+  "Solutions pour partenaires",
+];
+
+/**
+ * Carte schématique des couloirs d'acheminement.
+ *
+ * Aucun service de cartographie n'est utilisé (pas de clé, pas de tuiles
+ * distantes) : le réseau est dessiné en SVG, et seuls les pays réellement
+ * desservis apparaissent. Un tracé vers un pays fermé serait un mensonge
+ * visuel.
+ */
+function NetworkMap({ countries }: { countries: PublicDestination[] }) {
+  const served = countries.filter((country) => country.served);
+  if (served.length === 0) return null;
+
+  const hub = { x: 50, y: 62 };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-xl shadow-black/[0.04]">
-      <div className="relative">
-        <Photo
-          name="camion-livraison"
-          rounded="rounded-none"
-          sizes="(min-width: 1024px) 40vw, 100vw"
-          className="aspect-16/9 w-full"
-        >
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 text-white">
-            <div>
-              <p className="text-[10px] uppercase tracking-wider text-white/70">
-                Dernier colis en cours
-              </p>
-              <p className="font-mono text-sm font-semibold tracking-wide">
-                {shipment.trackingNumber}
-              </p>
-            </div>
-            <StatusBadge status={shipment.status} />
-          </div>
-        </Photo>
-      </div>
-
-      <div className="p-5 sm:p-6">
-      {(origin || destination) && (
-        <div className="flex items-center gap-3 text-xs">
-          {origin && (
-            <span className="flex items-center gap-1.5 font-medium">
-              <IconPin className="size-4 text-brand" /> {origin}
-            </span>
-          )}
-          <span className="h-px flex-1 bg-line" />
-          {destination && (
-            <span className="flex items-center gap-1.5 font-medium">
-              {destination} <IconPin className="size-4 text-accent" />
-            </span>
-          )}
-        </div>
-      )}
-
-      <ol className="mt-5 space-y-0">
-        {steps.map((step, index, all) => {
-          // L'historique contient une entrée par changement de statut, pas une
-          // par étape du parcours : on associe la date à l'étape correspondante
-          // plutôt qu'à la position, sinon un colis déjà avancé affiche la
-          // première date sur la première étape et aucune sur les suivantes.
-          const event = [...(shipment.events ?? [])]
-            .reverse()
-            .find((entry) => entry.status === STATUS_FLOW[index]);
-
+    <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-white/5 p-4">
+      <svg viewBox="0 0 100 80" className="h-auto w-full" role="img" aria-label="Couloirs d'acheminement vers le Congo">
+        <defs>
+          <linearGradient id="map-line" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#d9a520" />
+            <stop offset="100%" stopColor="#22a06b" />
+          </linearGradient>
+        </defs>
+        {served.map((country, index) => {
+          const position = [
+            { x: 76, y: 34 },
+            { x: 60, y: 22 },
+            { x: 28, y: 30 },
+            { x: 20, y: 74 },
+            { x: 72, y: 52 },
+            { x: 44, y: 46 },
+          ][index % 6];
           return (
-            <li key={step.label} className="flex gap-3">
-              <div className="flex flex-col items-center">
-                <span
-                  className={`mt-1 grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-semibold ${
-                    step.current
-                      ? "bg-brand text-white ring-4 ring-brand/15"
-                      : step.done
-                        ? "bg-brand text-white"
-                        : "border border-dashed border-line bg-surface text-muted"
-                  }`}
-                >
-                  {step.done ? <IconCheck className="size-3.5" /> : index + 1}
-                </span>
-                {index < all.length - 1 && (
-                  <span
-                    className={`my-1 h-9 w-px ${
-                      step.done ? "bg-brand/40" : "bg-line"
-                    }`}
-                  />
-                )}
-              </div>
-              <div className="pb-2">
-                <p
-                  className={`text-sm ${step.done ? "font-medium" : "text-muted"}`}
-                >
-                  {step.label}
-                </p>
-                {event && (
-                  <p className="text-[11px] text-muted">
-                    {event.location ?? ""}
-                    {event.location ? " · " : ""}
-                    {dateLabel(event.createdAt)}
-                  </p>
-                )}
-              </div>
-            </li>
+            <g key={country.code}>
+              <path
+                d={`M ${position.x} ${position.y} Q ${(position.x + hub.x) / 2} ${Math.min(position.y, hub.y) - 14} ${hub.x} ${hub.y}`}
+                fill="none"
+                stroke="url(#map-line)"
+                strokeWidth="0.7"
+                strokeDasharray="3 2"
+                className="dash-flow"
+                opacity="0.85"
+              />
+              <circle cx={position.x} cy={position.y} r="1.6" fill="#ffffff" />
+              <text
+                x={position.x}
+                y={position.y - 3.4}
+                fill="#ffffff"
+                fontSize="2.6"
+                textAnchor="middle"
+                opacity="0.9"
+              >
+                {country.flag} {country.name}
+              </text>
+            </g>
           );
         })}
-      </ol>
+        <circle cx={hub.x} cy={hub.y} r="3" fill="#d9a520" />
+        <circle cx={hub.x} cy={hub.y} r="6" fill="none" stroke="#d9a520" strokeWidth="0.5" opacity="0.5" />
+        <text x={hub.x} y={hub.y + 9} fill="#ffffff" fontSize="2.8" textAnchor="middle" fontWeight="600">
+          Congo
+        </text>
+      </svg>
+      <p className="mt-2 text-[11px] text-white/60">
+        Couloirs ouverts à ce jour, d&apos;après le réseau d&apos;agences.
+      </p>
+    </div>
+  );
+}
 
-      <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-4">
-        <p className="text-[11px] text-muted">
-          {shipment.expectedAt
-            ? `Livraison estimée le ${dateLabel(shipment.expectedAt)}`
-            : "Date de livraison à confirmer"}
-        </p>
-        <Link
-          href={`/suivi?numero=${shipment.trackingNumber}`}
-          className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:text-brand-dark"
-        >
-          Voir le suivi
-          <IconArrowRight className="size-3.5" />
-        </Link>
+function DestinationCard({ country }: { country: PublicDestination }) {
+  const cities = country.cities.filter((city) => city.served);
+  const warehouse = country.cities.some((city) => city.warehouse);
+
+  return (
+    <article className="rounded-2xl border border-line bg-surface p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-lg leading-none" aria-hidden>
+            {country.flag}
+          </p>
+          <h3 className="mt-1.5 text-base font-semibold">{country.name}</h3>
+        </div>
+        <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-dark">
+          Ouvert
+        </span>
       </div>
+      <p className="mt-2 text-xs text-muted">
+        {cities.map((city) => city.name).join(" · ") || "Cité desservie"}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-1.5 text-[10px] text-brand-dark">
+        {warehouse && (
+          <span className="rounded bg-accent-soft px-1.5 py-0.5 font-medium">
+            Entrepôt / groupage
+          </span>
+        )}
+        {cities.some((city) => city.sites.length > 0) && (
+          <span className="rounded bg-brand-soft px-1.5 py-0.5 font-medium">
+            Agence sur place
+          </span>
+        )}
       </div>
+    </article>
+  );
+}
+
+/** Encadré de suivi : le formulaire, plus le dernier colis réellement en cours. */
+function TrackingPanel({
+  latest,
+}: {
+  latest: {
+    trackingNumber: string;
+    status: string;
+    originCity?: string | null;
+    destinationCity?: string | null;
+    originAgency?: { city: string } | null;
+    destinationAgency?: { city: string } | null;
+    expectedAt: string | null;
+    events: { status: string; location: string | null; createdAt: string }[];
+  } | null;
+}) {
+  const origin = latest?.originCity ?? latest?.originAgency?.city ?? null;
+  const destination =
+    latest?.destinationCity ?? latest?.destinationAgency?.city ?? null;
+  const done = latest ? STATUS_FLOW.indexOf(latest.status as never) : -1;
+
+  return (
+    <div className="rounded-2xl border border-line bg-surface p-5 shadow-xl shadow-black/[0.04] sm:p-6">
+      <div className="flex items-center gap-2 text-brand-dark">
+        <IconPackage className="size-5" />
+        <p className="text-sm font-semibold">Où se trouve votre colis ?</p>
+      </div>
+      <p className="mt-1 text-xs text-muted">
+        Saisissez le numéro remis au dépôt (MB-…). Vos informations personnelles
+        ne sont jamais affichées publiquement.
+      </p>
+
+      <div className="mt-4">
+        <TrackForm />
+      </div>
+
+      {latest && (
+        <div className="mt-5 rounded-xl border border-line bg-background p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-mono text-xs font-semibold tracking-wide">
+              {latest.trackingNumber}
+            </p>
+            <span className="text-[11px] text-muted">Dernière activité</span>
+          </div>
+          {origin && destination && (
+            <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted">
+              {origin} <span aria-hidden>→</span> {destination}
+            </p>
+          )}
+          <ol className="mt-3 flex items-center gap-1">
+            {STATUS_FLOW.slice(0, 5).map((status, index) => (
+              <li key={status} className="flex flex-1 items-center gap-1">
+                <span
+                  className={`h-1.5 flex-1 rounded-full ${
+                    index <= done ? "bg-brand-light" : "bg-line"
+                  }`}
+                />
+              </li>
+            ))}
+          </ol>
+          <p className="mt-2 text-[11px] text-muted">
+            {latest.expectedAt
+              ? `Livraison estimée le ${dateLabel(latest.expectedAt)}`
+              : "Date de livraison à confirmer par l'agence."}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ContactCard({
+  office,
+  hours,
+}: {
+  office: PublicOffice;
+  hours?: string;
+}) {
+  return (
+    <article className="rounded-2xl border border-line bg-surface p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+            {office.code}
+          </p>
+          <h3 className="mt-1 text-sm font-semibold">
+            {office.countryName} · {office.city}
+          </h3>
+        </div>
+        <IconPin className="size-4 shrink-0 text-accent" />
+      </div>
+      <ul className="mt-2 space-y-1 text-xs text-muted">
+        {office.address && <li>{office.address}</li>}
+        {office.hours && <li>{office.hours}</li>}
+        {!office.hours && hours && <li>{hours}</li>}
+      </ul>
+      <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-medium">
+        {office.phone && (
+          <a
+            href={telHref(office.phone)}
+            className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 hover:border-brand"
+          >
+            <IconPhone className="size-3" /> {office.phone}
+          </a>
+        )}
+        {office.email && (
+          <a
+            href={`mailto:${office.email}`}
+            className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 hover:border-brand"
+          >
+            <IconMail className="size-3" /> Écrire
+          </a>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function FaqList({ entries }: { entries: PublicFaqEntry[] }) {
+  return (
+    <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+      {entries.map((entry) => (
+        <details key={entry.id} className="group px-4 py-3 open:bg-background/60">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium">
+            {entry.question}
+            <span
+              aria-hidden
+              className="grid size-6 shrink-0 place-items-center rounded-full border border-line text-muted transition group-open:rotate-45"
+            >
+              +
+            </span>
+          </summary>
+          <p className="mt-2 pr-6 text-sm leading-relaxed text-muted">
+            {entry.answer}
+          </p>
+        </details>
+      ))}
     </div>
   );
 }
 
 export default async function Home() {
-  // Coordonnées publiées depuis Réglages : un nouveau numéro doit apparaître
-  // ici sans redéploiement.
-  const site = await getSiteSettings();
-  const phoneHref = `tel:${site.phone.replace(/[^\d+]/g, "")}`;
+  // Coordonnées publiées depuis Réglages : un nouveau numéro apparaît ici sans
+  // redéploiement.
+  const site: SiteSettings = await getSiteSettings();
 
-  let stats: Awaited<ReturnType<typeof getPublicStats>> | null = null;
-  let agencies: Awaited<ReturnType<typeof getPublicAgencies>> | null = null;
+  let destinations: PublicDestination[] = [];
+  let offices: PublicOffice[] = [];
+  let faq: PublicFaqEntry[] = [];
+  let latest: Awaited<ReturnType<typeof getPublicLatest>> = null;
 
-  try {
-    [stats, agencies] = await Promise.all([
-      getPublicStats(),
-      getPublicAgencies(4),
+  const [destinationResult, officeResult, faqResult, latestResult] =
+    await Promise.allSettled([
+      getPublicDestinations(),
+      getPublicOffices(),
+      getPublicFaq(),
+      getPublicLatest(),
     ]);
-  } catch {
-    stats = null;
-    agencies = null;
+
+  if (destinationResult.status === "fulfilled") {
+    destinations = destinationResult.value.countries;
+  }
+  if (officeResult.status === "fulfilled") {
+    offices = officeResult.value;
+  }
+  if (faqResult.status === "fulfilled") {
+    faq = faqResult.value;
+  }
+  if (latestResult.status === "fulfilled") {
+    latest = latestResult.value;
   }
 
-  // Aperçu de suivi : la vraie dernière expédition en cours, si la base en
-  // contient une. Sans données (site neuf), le bloc de démonstration statique
-  // est conservé plus bas.
-  let latest: PublicTracking | null = null;
-  try {
-    latest = await getPublicLatest();
-  } catch {
-    latest = null;
-  }
+  const servedCountries = destinations.filter((country) => country.served);
+  const originCountries = servedCountries.filter(
+    (country) => country.code !== "CG" && country.code !== "CD",
+  );
 
-  const kpis = stats
-    ? [
-        { value: stats.total, label: "Expéditions suivies" },
-        { value: stats.active, label: "En cours d'acheminement" },
-        { value: stats.delivered, label: "Colis livrés" },
-        { value: stats.customers, label: "Clients enregistrés" },
-      ]
-    : [];
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "MovingCompany",
+    name: "Muana Bitinda Livraison",
+    description:
+      "Livraison locale, import-export et transport international aérien, maritime et routier entre l'Afrique, l'Asie, le Moyen-Orient et l'Europe.",
+    url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://muana-bitinda-livraison-web.vercel.app",
+    telephone: site.phone,
+    email: site.email,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: site.address,
+      addressLocality: site.city,
+      addressCountry: site.country,
+    },
+    areaServed: servedCountries.map((country) => ({
+      "@type": "Country",
+      name: country.name,
+    })),
+    openingHours: site.hours,
+  };
 
   return (
     <>
@@ -224,657 +561,627 @@ export default async function Home() {
         {/* ------------------------------------------------------------------ */}
         {/* Héros                                                              */}
         {/* ------------------------------------------------------------------ */}
-        <section className="hero-grid relative overflow-hidden border-b border-line">
-          <div className="hero-dots pointer-events-none absolute inset-0 opacity-60" />
-          <div className="relative mx-auto grid w-full max-w-7xl gap-12 px-4 pb-14 pt-12 sm:px-6 sm:pb-16 sm:pt-16 lg:grid-cols-[1.02fr_0.98fr] lg:items-center lg:gap-16 lg:pb-20 lg:pt-20">
+        <section className="relative overflow-hidden bg-brand-dark text-white">
+          <div className="absolute inset-0">
+            <Image
+              src={PHOTOS["hero-fret"].src}
+              alt=""
+              aria-hidden
+              fill
+              priority
+              sizes="100vw"
+              className="object-cover object-center opacity-70"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-brand-dark via-brand-dark/90 to-brand-dark/40" />
+          </div>
+
+          <div className="relative mx-auto grid w-full max-w-7xl gap-10 px-4 pb-14 pt-12 sm:px-6 sm:pb-16 sm:pt-16 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-14 lg:pb-20 lg:pt-20">
             <div className="rise">
-              <div className="flex items-center gap-3">
-                <Logo size="xl" priority />
-                <span className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-3 py-1 text-[11px] font-medium text-brand-dark sm:text-xs">
-                  <span className="relative flex size-1.5">
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand opacity-60" />
-                    <span className="relative inline-flex size-1.5 rounded-full bg-brand" />
-                  </span>
-                  Brazzaville · Pointe-Noire
-                </span>
-              </div>
-
-              <h1 className="mt-5 text-[2rem] font-semibold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.4rem]">
-                Vos colis suivis,
-                <br />
-                <span className="bg-gradient-to-r from-brand to-emerald-500 bg-clip-text text-transparent">
-                  d&apos;un dépôt à l&apos;autre.
-                </span>
+              <p className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
+                <span className="size-1.5 rounded-full bg-accent-red" aria-hidden />
+                De l&apos;Afrique au reste du monde
+              </p>
+              <h1 className="mt-4 text-3xl font-semibold leading-[1.12] tracking-tight sm:text-4xl lg:text-[2.9rem]">
+                Votre partenaire logistique,{" "}
+                <span className="text-accent">de l&apos;Afrique au reste du monde</span>
               </h1>
-
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
-                Un numéro de suivi suffit pour savoir où se trouve votre colis,
-                qui le transporte et quand il sera livré. Sans compte, sans
-                appel, à toute heure.
+              <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/80 sm:text-[15px]">
+                De la livraison locale au transport international, MUANA BITINDA
+                LIVRAISON accompagne vos marchandises à chaque étape.
+                Importation, exportation, stockage, transport aérien, maritime
+                et livraison du dernier kilomètre : nous connectons vos
+                activités au monde entier.
               </p>
 
-              <form
-                action="/suivi"
-                className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center"
-              >
-                <div className="relative flex-1">
-                  <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-muted" />
-                  <input
-                    id="numero"
-                    name="numero"
-                    required
-                    aria-label="Numéro de suivi"
-                    placeholder="MB-2026-000001"
-                    autoComplete="off"
-                    spellCheck={false}
-                    className="h-13 w-full rounded-xl border border-line bg-surface py-3.5 pl-11 pr-4 font-mono text-sm uppercase tracking-wide shadow-sm outline-none transition placeholder:normal-case placeholder:tracking-normal placeholder:text-muted/70 focus:border-brand focus:ring-4 focus:ring-brand/15"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="h-13 rounded-xl bg-brand px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/25"
+              <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+                <Link
+                  href="/#devis"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-brand-dark transition hover:brightness-105"
+                >
+                  Expédier une marchandise
+                  <IconArrowRight className="size-4" />
+                </Link>
+                <Link
+                  href="/suivi"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/5 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/15"
                 >
                   Suivre mon colis
-                </button>
-              </form>
+                </Link>
+              </div>
 
-              <dl className="mt-9 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {kpis.map((kpi) => (
-                  <div
-                    key={kpi.label}
-                    className="rounded-xl border border-line bg-surface/80 p-3 backdrop-blur-sm sm:p-4"
-                  >
-                    <dd className="text-xl font-semibold tabular-nums sm:text-2xl">
-                      {kpi.value}
-                    </dd>
-                    <dt className="mt-0.5 text-[10px] uppercase leading-snug tracking-wide text-muted sm:text-[11px]">
-                      {kpi.label}
-                    </dt>
-                  </div>
+              <ul className="mt-7 grid grid-cols-2 gap-2.5 text-[12px] text-white/85 sm:grid-cols-4">
+                {[
+                  { icon: IconTruck, label: "Livraison locale" },
+                  { icon: IconGlobe, label: "Transport international" },
+                  { icon: IconWarehouse, label: "Réseau d'entrepôts" },
+                  { icon: IconPackage, label: "Suivi des expéditions" },
+                ].map((item) => (
+                  <li key={item.label} className="flex items-center gap-2">
+                    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/10 text-accent">
+                      <item.icon className="size-4" />
+                    </span>
+                    {item.label}
+                  </li>
                 ))}
-              </dl>
+              </ul>
             </div>
 
-            {/* Aperçu de suivi : vraie expédition en cours, ou bloc de
-                démonstration quand la base est encore vide. */}
-            <div className="rise-delay-1 relative">
-              <div className="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-br from-brand/15 via-transparent to-amber-200/30 blur-2xl" />
+            <div className="rise-delay-1">
+              <TrackingPanel latest={latest} />
+            </div>
+          </div>
+        </section>
 
-              {latest ? (
-                <LatestPreview shipment={latest} />
-              ) : (
-                <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-xl shadow-black/[0.04]">
-                  <Photo
-                    name="camion-livraison"
-                    rounded="rounded-none"
-                    sizes="(min-width: 1024px) 40vw, 100vw"
-                    className="aspect-16/9 w-full"
-                  >
-                    <div className="absolute left-4 top-4 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-brand-dark backdrop-blur">
-                      Aucun colis en cours
-                    </div>
-                  </Photo>
-                  <div className="p-6 sm:p-7">
-                  <h2 className="mt-2 text-lg font-semibold">
-                    Le suivi est prêt, la base attend ses premiers colis.
-                  </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-muted">
-                    Dès qu&apos;une expédition est enregistrée au dépôt, elle
-                    apparaît ici avec son numéro de suivi et son avancement.
+        {/* ------------------------------------------------------------------ */}
+        {/* Services                                                           */}
+        {/* ------------------------------------------------------------------ */}
+        <section id="services" className="mx-auto w-full max-w-7xl scroll-mt-20 px-4 py-14 sm:px-6 lg:py-20">
+          <SectionHead
+            eyebrow="Nos services"
+            title="Sept métiers, une même chaîne logistique"
+            intro="De l'achat chez le fournisseur à la remise au destinataire, chaque étape est prise en charge par la même équipe — et visible dans le suivi."
+          />
+
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {SERVICES.map((service) => (
+              <article
+                key={service.id}
+                className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-lg"
+              >
+                <Photo
+                  name={service.photo}
+                  rounded="rounded-none"
+                  sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                  className="h-36 w-full"
+                />
+                <div className="flex flex-1 flex-col p-5">
+                  <h3 className="text-base font-semibold">{service.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted">
+                    {service.text}
                   </p>
-                  <div className="mt-5 space-y-2">
-                    {Object.values(STATUS_STEPS)
-                      .slice(0, 4)
-                      .map((step, index) => (
-                        <div
-                          key={step}
-                          className="flex items-center gap-3 text-sm text-muted"
-                        >
-                          <span className="grid size-6 shrink-0 place-items-center rounded-full border border-dashed border-line text-[10px] font-semibold">
-                            {index + 1}
-                          </span>
-                          {step}
-                        </div>
-                      ))}
-                  </div>
-                  <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
-                    <Link
-                      href="/admin/shipments/new"
-                      className="inline-flex items-center gap-1 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-brand-dark"
-                    >
-                      Créer une expédition
-                      <IconArrowRight className="size-3.5" />
-                    </Link>
-                    <Link
-                      href="/suivi"
-                      className="inline-flex items-center gap-1 rounded-lg border border-line px-3.5 py-2 text-xs font-semibold transition hover:border-brand"
-                    >
-                      Page de suivi
-                    </Link>
-                  </div>
-                  </div>
+                  <ul className="mt-3 grid grid-cols-1 gap-1 text-[12px] text-muted sm:grid-cols-2">
+                    {service.points.map((point) => (
+                      <li key={point} className="flex items-start gap-1.5">
+                        <IconCheck className="mt-0.5 size-3.5 shrink-0 text-brand-light" />
+                        {point}
+                      </li>
+                    ))}
+                  </ul>
+                  <Link
+                    href={service.action.href}
+                    className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-brand hover:text-brand-dark"
+                  >
+                    {service.action.label}
+                    <IconArrowRight className="size-3.5 transition group-hover:translate-x-0.5" />
+                  </Link>
                 </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------------ */}
+        {/* Import - Export                                                    */}
+        {/* ------------------------------------------------------------------ */}
+        <section id="import-export" className="scroll-mt-20 border-y border-line bg-surface">
+          <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:items-center lg:py-20">
+            <div>
+              <SectionHead
+                eyebrow="Import - Export"
+                title="Acheter à l'étranger, livrer au Congo, expédier vers le monde"
+                intro="Nous travaillons avec les pays d'achat où un bureau ou un partenaire est réellement opérationnel. Pour les autres, une demande de devis permet de vérifier la faisabilité avant tout engagement."
+              />
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-2xl border border-line bg-background p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+                    Vers le Congo
+                  </p>
+                  <p className="mt-1.5 text-sm text-muted">
+                    Regroupement des achats, contrôle à la réception, fret
+                    aérien ou groupage maritime, dédouanement et remise.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-line bg-background p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+                    Depuis le Congo
+                  </p>
+                  <p className="mt-1.5 text-sm text-muted">
+                    Exportation de vos produits vers les pays desservis :
+                    préparation, documentation et remise au transporteur.
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/#devis"
+                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-dark"
+              >
+                Décrire ma marchandise
+                <IconArrowRight className="size-4" />
+              </Link>
+            </div>
+
+            <div className="overflow-hidden rounded-3xl border border-line">
+              <Photo
+                name="port-conteneurs"
+                rounded="rounded-none"
+                sizes="(min-width: 1024px) 48vw, 100vw"
+                className="aspect-16/10 w-full"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------------ */}
+        {/* Livraison locale                                                   */}
+        {/* ------------------------------------------------------------------ */}
+        <section id="livraison" className="mx-auto w-full max-w-7xl scroll-mt-20 px-4 py-14 sm:px-6 lg:py-20">
+          <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
+            <div className="overflow-hidden rounded-3xl border border-line">
+              <Photo
+                name="camion-livraison"
+                rounded="rounded-none"
+                sizes="(min-width: 1024px) 48vw, 100vw"
+                className="aspect-16/10 w-full"
+              />
+            </div>
+            <div>
+              <SectionHead
+                eyebrow="Livraison"
+                title="La livraison du dernier kilomètre, à Brazzaville et Pointe-Noire"
+                intro="Nos agences réceptionnent le fret, contrôlent chaque colis et organisent la remise : en agence sur présentation du reçu, ou à l'adresse indiquée."
+              />
+              <ul className="mt-5 grid gap-2 text-sm text-muted sm:grid-cols-2">
+                {[
+                  "Livraison moto",
+                  "Express",
+                  "Boutiques et restaurants",
+                  "Pharmacies",
+                  "Entreprises",
+                  "Domicile",
+                ].map((item) => (
+                  <li key={item} className="flex items-center gap-2">
+                    <IconCheck className="size-4 shrink-0 text-brand-light" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-6 flex flex-wrap gap-2.5">
+                <Link
+                  href="/suivi"
+                  className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold hover:border-brand"
+                >
+                  Suivre une livraison
+                </Link>
+                <a
+                  href={telHref(site.phone)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-brand-dark hover:brightness-105"
+                >
+                  <IconPhone className="size-4" /> Appeler l&apos;agence
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------------ */}
+        {/* Comment ça marche                                                  */}
+        {/* ------------------------------------------------------------------ */}
+        <section className="border-y border-line bg-surface">
+          <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
+            <SectionHead
+              align="center"
+              eyebrow="Comment ça marche"
+              title="Quatre étapes, de la marchandise à la remise"
+              intro="Le même parcours pour un carton de 5 kg que pour un conteneur de 40 pieds."
+            />
+            <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {STEPS.map((step, index) => (
+                <li
+                  key={step.title}
+                  className="relative rounded-2xl border border-line bg-background p-5"
+                >
+                  <span className="grid size-9 place-items-center rounded-xl bg-brand text-sm font-semibold text-white">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <h3 className="mt-3 text-sm font-semibold">{step.title}</h3>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+                    {step.text}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------------ */}
+        {/* Destinations                                                       */}
+        {/* ------------------------------------------------------------------ */}
+        <section id="destinations" className="band-forest scroll-mt-20 text-white">
+          <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:items-start lg:py-20">
+            <div>
+              <SectionHead
+                tone="dark"
+                eyebrow="Nos destinations"
+                title="Les couloirs réellement ouverts"
+                intro="Cette liste est celle de notre réseau d'agences : un pays n'y apparaît que si un bureau, un entrepôt ou un partenaire y est actif. Les autres itinéraires restent possibles, sur étude, via une demande de devis."
+              />
+              <div className="mt-6">
+                <NetworkMap countries={servedCountries} />
+              </div>
+              <div className="mt-6 flex flex-wrap gap-2.5">
+                <Link
+                  href="/destinations"
+                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-brand-dark hover:brightness-105"
+                >
+                  Consulter nos destinations
+                  <IconArrowRight className="size-4" />
+                </Link>
+                <Link
+                  href="/#devis"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10"
+                >
+                  Vérifier un itinéraire
+                </Link>
+              </div>
+            </div>
+
+            <div>
+              {servedCountries.length > 0 ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {servedCountries.map((country) => (
+                    <DestinationCard key={country.code} country={country} />
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-white/15 bg-white/5 p-6 text-sm text-white/80">
+                  <p className="font-semibold text-white">
+                    Le réseau est en cours de mise à jour.
+                  </p>
+                  <p className="mt-1.5">
+                    Les destinations publiées proviennent du tableau de bord
+                    Réseau. En attendant, une demande de devis permet de
+                    vérifier la faisabilité de votre itinéraire.
+                  </p>
+                  <Link
+                    href="/#devis"
+                    className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-accent"
+                  >
+                    Demander une vérification
+                    <IconArrowRight className="size-4" />
+                  </Link>
+                </div>
+              )}
+
+              {originCountries.length > 0 && (
+                <p className="mt-4 text-[11px] text-white/60">
+                  Pays d&apos;achat reliés au Congo :{" "}
+                  {originCountries.map((country) => country.name).join(" · ")}
+                </p>
               )}
             </div>
           </div>
         </section>
 
         {/* ------------------------------------------------------------------ */}
-        {/* Destinations mondiales                                             */}
-        {/* ------------------------------------------------------------------ */}
-        <section className="border-b border-line bg-surface">
-          <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
-            <div className="grid items-center gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-14">
-              <div className="order-2 lg:order-1">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-                  Nous expédions partout dans le monde
-                </p>
-                <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-                  {DESTINATIONS.length} pays desservis, dans les deux sens
-                </h2>
-                <p className="mt-2 text-sm leading-relaxed text-muted">
-                  Chine, Turquie, Émirats, Nigeria, Cameroun, RDC… Nos couloirs
-                  relient les pays d’achat au Congo, en fret aérien ou routier,
-                  avec groupage au kilo ou conteneur complet.
-                </p>
-
-                <ul className="mt-6 flex flex-wrap gap-2">
-                  {DESTINATIONS.slice(0, 8).map((destination) => (
-                    <li
-                      key={destination.code}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-line bg-background px-3 py-1.5 text-xs font-medium"
-                    >
-                      <span aria-hidden>
-                        {destinationFlag(destination.code)}
-                      </span>
-                      {destination.name}
-                    </li>
-                  ))}
-                  <li className="inline-flex items-center rounded-full bg-brand/10 px-3 py-1.5 text-xs font-semibold text-brand-dark">
-                    + {Math.max(0, DESTINATIONS.length - 8)} autres
-                  </li>
-                </ul>
-
-                <Link
-                  href="/destinations"
-                  className="mt-6 inline-flex items-center gap-1.5 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark"
-                >
-                  Voir toutes les destinations
-                  <IconArrowRight className="size-4" />
-                </Link>
-              </div>
-
-              <div className="order-1 lg:order-2">
-                <Photo
-                  name="port-conteneurs"
-                  priority
-                  sizes="(min-width: 1024px) 40vw, 100vw"
-                  className="aspect-4/3 w-full border border-line shadow-xl shadow-black/[0.08]"
-                >
-                  <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center gap-x-3 gap-y-1 bg-gradient-to-t from-black/75 to-transparent px-4 pb-3 pt-10 text-[11px] font-medium text-white">
-                    <span className="rounded-full bg-white/15 px-2 py-0.5 backdrop-blur">
-                      Port de Pointe-Noire
-                    </span>
-                    <span className="text-white/80">
-                      Fret aérien, routier et maritime
-                    </span>
-                  </div>
-                </Photo>
-              </div>
-            </div>
-
-            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {[
-                {
-                  flag: "CN",
-                  title: "Chine → Congo",
-                  body: "Guangzhou, Yiwu, Shenzhen : regroupement de vos achats puis fret aérien groupé.",
-                  transit: "12 à 20 jours",
-                },
-                {
-                  flag: "TR",
-                  title: "Turquie → Congo",
-                  body: "Istanbul, Izmir : cosmétiques, textile et mobilier, dédouanement inclus.",
-                  transit: "8 à 14 jours",
-                },
-                {
-                  flag: "NG",
-                  title: "Nigeria & Cameroun",
-                  body: "Lagos, Douala, Yaoundé : couloirs régionaux par la route, au meilleur coût au kilo.",
-                  transit: "6 à 16 jours",
-                },
-              ].map((route) => (
-                <article
-                  key={route.title}
-                  className="rounded-2xl border border-line bg-background p-5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span aria-hidden className="text-2xl">
-                      {destinationFlag(route.flag)}
-                    </span>
-                    <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold text-brand-dark">
-                      {route.transit}
-                    </span>
-                  </div>
-                  <h3 className="mt-3 text-sm font-semibold">{route.title}</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-muted">
-                    {route.body}
-                  </p>
-                </article>
-              ))}
-            </div>
-
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <figure>
-                <Photo
-                  name="fret-aerien"
-                  rounded="rounded-2xl"
-                  sizes="(min-width: 640px) 45vw, 100vw"
-                  className="aspect-16/10 w-full border border-line"
-                />
-                <figcaption className="mt-2 text-[11px] text-muted">
-                  Fret aérien — départ groupé chaque semaine vers le Congo.
-                </figcaption>
-              </figure>
-              <figure>
-                <Photo
-                  name="entrepot-colis"
-                  rounded="rounded-2xl"
-                  sizes="(min-width: 640px) 45vw, 100vw"
-                  className="aspect-16/10 w-full border border-line"
-                />
-                <figcaption className="mt-2 text-[11px] text-muted">
-                  Réception, contrôle et étiquetage au dépôt de groupage.
-                </figcaption>
-              </figure>
-            </div>
-          </div>
-        </section>
-
-        {/* ------------------------------------------------------------------ */}
-        {/* Parcours                                                           */}
+        {/* Engagements                                                        */}
         {/* ------------------------------------------------------------------ */}
         <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
-          <div className="max-w-2xl">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-              Comment ça marche
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-              Trois étapes, de l&apos;envoi à la remise
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted">
-              Le colis est enregistré au dépôt, scanné à chaque changement de
-              statut, puis remis au destinataire.
-            </p>
-          </div>
-
+          <SectionHead
+            eyebrow="Nos engagements"
+            title="Ce que nous tenons, concrètement"
+            intro="Aucune certification ni garantie n'est affichée ici : ce sont des engagements de fonctionnement, vérifiables dans votre suivi."
+          />
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                icon: IconPackage,
-                step: "01",
-                title: "Dépôt",
-                body: "Vous déposez le colis dans l’agence la plus proche. Un numéro MB-… est généré.",
-              },
-              {
-                icon: IconTruck,
-                step: "02",
-                title: "Acheminement",
-                body: "Le colis est scanné au départ, en transit et à l’arrivée du hub.",
-              },
-              {
-                icon: IconSearch,
-                step: "03",
-                title: "Suivi",
-                body: "Vous suivez chaque étape en ligne avec votre numéro, à tout moment.",
-              },
-              {
-                icon: IconCheck,
-                step: "04",
-                title: "Remise",
-                body: "Le destinataire signe la réception, la date de livraison est enregistrée.",
-              },
-            ].map((item) => (
-              <div
-                key={item.step}
-                className="group relative overflow-hidden rounded-2xl border border-line bg-surface p-5 transition-shadow hover:shadow-md"
-              >
-                <span className="absolute right-4 top-4 font-mono text-xs text-muted/50">
-                  {item.step}
-                </span>
-                <span className="grid size-11 place-items-center rounded-xl bg-brand/10 text-brand-dark">
+            {ENGAGEMENTS.map((item) => (
+              <article key={item.title} className="rounded-2xl border border-line bg-surface p-5">
+                <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand-dark">
                   <item.icon className="size-5" />
                 </span>
-                <h3 className="mt-4 text-sm font-semibold">{item.title}</h3>
-                <p className="mt-1 text-xs leading-relaxed text-muted">
-                  {item.body}
-                </p>
-              </div>
+                <h3 className="mt-3 text-sm font-semibold">{item.title}</h3>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{item.text}</p>
+              </article>
             ))}
           </div>
         </section>
 
         {/* ------------------------------------------------------------------ */}
-        {/* Deux espaces                                                       */}
+        {/* Entreprises                                                        */}
         {/* ------------------------------------------------------------------ */}
-        <section className="border-y border-line bg-surface">
-          <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-                  Deux espaces
-                </p>
-                <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-                  Une plateforme pour vos clients et vos équipes
-                </h2>
+        <section id="entreprises" className="scroll-mt-20 border-y border-line bg-surface">
+          <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_0.9fr] lg:items-center lg:py-20">
+            <div>
+              <SectionHead
+                eyebrow="Espace entreprises"
+                title="Développez votre activité avec notre réseau logistique"
+                intro="E-commerçants, boutiques, importateurs : nous prenons en charge la partie logistique pour que vous restiez concentré sur la vente."
+              />
+              <ul className="mt-6 grid gap-2 text-sm text-muted sm:grid-cols-2">
+                {ENTREPRISE_POINTS.map((point) => (
+                  <li key={point} className="flex items-center gap-2">
+                    <IconCheck className="size-4 shrink-0 text-brand-light" />
+                    {point}
+                  </li>
+                ))}
+              </ul>
+              <Link
+                href="/#contact"
+                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-dark"
+              >
+                Devenir partenaire
+                <IconArrowRight className="size-4" />
+              </Link>
+            </div>
+            <div className="overflow-hidden rounded-3xl border border-line">
+              <Photo
+                name="entrepot-colis"
+                rounded="rounded-none"
+                sizes="(min-width: 1024px) 42vw, 100vw"
+                className="aspect-4/3 w-full"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------------ */}
+        {/* Devis                                                              */}
+        {/* ------------------------------------------------------------------ */}
+        <section id="devis" className="scroll-mt-20 bg-background">
+          <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:items-start lg:py-20">
+            <div>
+              <SectionHead
+                eyebrow="Demande de devis"
+                title="Décrivez votre marchandise, nous répondons"
+                intro="Chaque demande est enregistrée dans notre outil commercial, reçoit une référence DEV-… et une confirmation par e-mail. Aucune demande n'est simulée : si l'enregistrement échoue, le site vous le dit."
+              />
+              <ul className="mt-6 space-y-3 text-sm text-muted">
+                {[
+                  "Une référence de suivi de votre dossier",
+                  "Un accusé de réception immédiat par e-mail",
+                  "Une réponse de l'équipe commerciale",
+                  "Possibilité de poursuivre l'échange sur WhatsApp",
+                ].map((item) => (
+                  <li key={item} className="flex items-start gap-2">
+                    <IconCheck className="mt-0.5 size-4 shrink-0 text-brand-light" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-6 rounded-2xl border border-line bg-surface p-4 text-xs text-muted">
+                Besoin d&apos;un échange rapide ?
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <a
+                    href={telHref(site.phone)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 font-medium hover:border-brand"
+                  >
+                    <IconPhone className="size-3.5" /> {site.phone}
+                  </a>
+                  {site.whatsapp && (
+                    <a
+                      href={whatsappHref(
+                        site.whatsapp,
+                        "Bonjour, j'ai une question sur l'envoi d'une marchandise.",
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 font-medium hover:border-brand"
+                    >
+                      WhatsApp
+                    </a>
+                  )}
+                </div>
               </div>
-              <p className="max-w-sm text-sm text-muted">
-                Chacun accède uniquement à ce qui le concerne, depuis un
-                téléphone comme depuis un ordinateur.
-              </p>
             </div>
 
-            <div className="mt-8 grid gap-4 lg:grid-cols-2">
-              <Link
-                href="/client"
-                className="group relative overflow-hidden rounded-2xl border border-line bg-background transition hover:border-brand/40 hover:shadow-lg"
-              >
-                <div className="relative h-40 overflow-hidden border-b border-line sm:h-48">
-                  <Image
-                    src={PHOTOS["entrepot-colis"].src}
-                    alt="Colis contrôlés et étiquetés avant expédition"
-                    fill
-                    sizes="(min-width: 1024px) 42vw, 100vw"
-                    className="object-cover transition duration-500 group-hover:scale-[1.03]"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-4">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/95 text-brand-dark shadow-sm">
-                      <IconPackage className="size-5" />
-                    </span>
-                    <div className="text-white">
-                      <h3 className="text-base font-semibold">Espace client</h3>
-                      <p className="text-[11px] text-white/80">
-                        Pour les expéditeurs et les destinataires
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <div className="p-6 sm:p-8">
-                <ul className="grid gap-2.5 sm:grid-cols-2">
-                  {[
-                    {
-                      icon: IconPhone,
-                      text: "Retrouver ses colis par téléphone",
-                    },
-                    { icon: IconClock, text: "Statut et historique détaillés" },
-                    {
-                      icon: IconReceipt,
-                      text: "Reçu imprimable par expédition",
-                    },
-                    {
-                      icon: IconTruck,
-                      text: "Lien direct vers le suivi public",
-                    },
-                  ].map((feature) => (
-                    <li
-                      key={feature.text}
-                      className="flex items-center gap-2.5 rounded-lg bg-surface px-3 py-2 text-xs"
-                    >
-                      <feature.icon className="size-4 shrink-0 text-brand" />
-                      {feature.text}
-                    </li>
-                  ))}
+            <QuoteForm whatsapp={site.whatsapp} />
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------------ */}
+        {/* Contact                                                            */}
+        {/* ------------------------------------------------------------------ */}
+        <section id="contact" className="scroll-mt-20 border-t border-line bg-surface">
+          <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
+            <SectionHead
+              eyebrow="Contact"
+              title="Nos agences, nos horaires, nos coordonnées"
+              intro="Ces informations proviennent des Réglages et du réseau : les modifier dans l'administration les met à jour ici."
+            />
+
+            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <article className="rounded-2xl border border-line bg-background p-5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+                  Siège
+                </p>
+                <h3 className="mt-1 text-sm font-semibold">
+                  {site.city}, {site.country}
+                </h3>
+                <ul className="mt-2 space-y-1 text-xs text-muted">
+                  <li>{site.address}</li>
+                  <li>{site.hours}</li>
+                  <li>
+                    <a href={telHref(site.phone)} className="hover:text-brand-dark">
+                      {site.phone}
+                    </a>
+                  </li>
+                  <li>
+                    <a href={`mailto:${site.email}`} className="break-all hover:text-brand-dark">
+                      {site.email}
+                    </a>
+                  </li>
                 </ul>
-
-                <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-brand group-hover:gap-2.5">
-                  Ouvrir l&apos;espace client
-                  <IconArrowRight className="size-4 transition-all" />
-                </span>
+                <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-medium">
+                  {site.whatsapp && (
+                    <a
+                      href={whatsappHref(site.whatsapp)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-md border border-line px-2 py-1 hover:border-brand"
+                    >
+                      WhatsApp
+                    </a>
+                  )}
+                  <a
+                    href={telHref(site.phone)}
+                    className="rounded-md border border-line px-2 py-1 hover:border-brand"
+                  >
+                    Appeler
+                  </a>
                 </div>
-              </Link>
+              </article>
 
-              <Link
-                href="/login"
-                className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-dark via-brand to-emerald-700 p-6 text-white shadow-lg transition hover:shadow-xl sm:p-8"
-              >
-                <div className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
-                <div className="relative flex items-start gap-4">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-white/15 text-white backdrop-blur">
-                    <IconGrid />
+              {offices.map((office) => (
+                <ContactCard key={office.id} office={office} hours={site.hours} />
+              ))}
+            </div>
+
+            {offices.length === 0 && (
+              <p className="mt-4 text-xs text-muted">
+                Les agences apparaîtront ici dès qu&apos;elles seront actives dans
+                le réseau.
+              </p>
+            )}
+
+            <div className="mt-8 grid gap-4 rounded-2xl border border-line bg-background p-5 sm:grid-cols-3">
+              {[
+                {
+                  icon: IconPhone,
+                  title: "Téléphone",
+                  text: "Du lundi au samedi, pendant les horaires d'ouverture.",
+                },
+                {
+                  icon: IconMail,
+                  title: "E-mail",
+                  text: "Pour les devis, les documents et les réclamations.",
+                },
+                {
+                  icon: IconWarehouse,
+                  title: "Agences",
+                  text: "Retrait et dépôt des colis aux adresses ci-dessus.",
+                },
+              ].map((item) => (
+                <div key={item.title} className="flex gap-3">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-dark">
+                    <item.icon className="size-4" />
                   </span>
                   <div>
-                    <h3 className="text-lg font-semibold">
-                      Espace administration
-                    </h3>
-                    <p className="text-xs text-white/70">
-                      Accès sécurisé pour les agents et les gestionnaires
-                    </p>
+                    <p className="text-sm font-semibold">{item.title}</p>
+                    <p className="text-xs text-muted">{item.text}</p>
                   </div>
                 </div>
-
-                <ul className="relative mt-6 grid gap-2.5 sm:grid-cols-2">
-                  {[
-                    { icon: IconChart, text: "Tableau de bord et indicateurs" },
-                    {
-                      icon: IconPackage,
-                      text: "Créer et faire avancer un colis",
-                    },
-                    { icon: IconUsers, text: "Fichier clients et fiches" },
-                    {
-                      icon: IconWarehouse,
-                      text: "Réseau d’agences et volumes",
-                    },
-                  ].map((feature) => (
-                    <li
-                      key={feature.text}
-                      className="flex items-center gap-2.5 rounded-lg bg-white/10 px-3 py-2 text-xs backdrop-blur"
-                    >
-                      <feature.icon className="size-4 shrink-0" />
-                      {feature.text}
-                    </li>
-                  ))}
-                </ul>
-
-                <span className="relative mt-6 inline-flex items-center gap-1.5 text-sm font-semibold group-hover:gap-2.5">
-                  Se connecter
-                  <IconArrowRight className="size-4 transition-all" />
-                </span>
-              </Link>
+              ))}
             </div>
           </div>
         </section>
 
         {/* ------------------------------------------------------------------ */}
-        {/* Réseau + accès rapides                                             */}
+        {/* FAQ                                                                */}
         {/* ------------------------------------------------------------------ */}
-        <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
-          <div className="grid gap-6 lg:grid-cols-[1fr_1.1fr]">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-                Notre réseau
+        <section className="mx-auto w-full max-w-4xl px-4 py-14 sm:px-6 lg:py-20">
+          <SectionHead
+            align="center"
+            eyebrow="Questions fréquentes"
+            title="Ce que les clients demandent le plus"
+            intro="Ces réponses sont administrables : notre équipe les corrige directement depuis le tableau de bord."
+          />
+          <div className="mt-8">
+            {faq.length > 0 ? (
+              <FaqList entries={faq} />
+            ) : (
+              <p className="rounded-2xl border border-line bg-surface p-5 text-sm text-muted">
+                Les questions fréquentes sont momentanément indisponibles.
+                Écrivez-nous, nous répondons.
               </p>
-              <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-                Brazzaville et Pointe-Noire, portes d’entrée du Congo
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-muted">
-                Nos agences réceptionnent le fret venu de l’étranger, scannent
-                chaque colis puis le redistribuent dans tout le pays. Le réseau
-                s’étend ensuite ville par ville.
-              </p>
-
-              <Photo
-                name="agence-brazzaville"
-                rounded="rounded-2xl"
-                sizes="(min-width: 1024px) 46vw, 100vw"
-                className="mt-6 aspect-16/10 w-full border border-line shadow-sm"
-              >
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pb-3 pt-10 text-[11px] font-medium text-white">
-                  Pesée, encaissement et remise du reçu, au comptoir de
-                  l’agence.
-                </div>
-              </Photo>
-
-              <div className="mt-6 space-y-3">
-                {(agencies?.data ?? []).map((agency) => (
-                  <div
-                    key={agency.id}
-                    className="flex items-center gap-3 rounded-xl border border-line bg-surface p-4"
-                  >
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 font-mono text-xs font-bold text-brand-dark">
-                      {agency.code}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">
-                        {agency.name}
-                      </p>
-                      <p className="truncate text-xs text-muted">
-                        {agency.address ?? agency.city}
-                      </p>
-                    </div>
-                    <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
-                      Ouverte
-                    </span>
-                  </div>
-                ))}
-                {(!agencies || agencies.data.length === 0) && (
-                  <div className="rounded-xl border border-dashed border-line bg-surface p-4 text-xs leading-relaxed text-muted">
-                    Notre réseau s&apos;installe ville par ville. Contactez-nous
-                    au{" "}
-                    <a
-                      href={phoneHref}
-                      className="font-semibold text-brand hover:underline"
-                    >
-                      {site.phone}
-                    </a>{" "}
-                    pour déposer ou retirer un colis.
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-4 flex items-center gap-2 rounded-xl border border-brand/20 bg-brand/5 p-3 text-xs text-brand-dark">
-                <IconShield className="size-4 shrink-0" />
-                Chaque changement de statut est horodaté et conserve son auteur.
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-              <h3 className="text-sm font-semibold">
-                Vos colis, à portée de main
-              </h3>
-
-              <ul className="mt-4 space-y-3 text-sm">
-                <li>
-                  <Link
-                    href="/suivi"
-                    className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 transition-colors hover:border-brand"
-                  >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand-dark">
-                      <IconSearch className="size-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium">
-                        Suivre un colis
-                      </span>
-                      <span className="block truncate text-[11px] text-muted">
-                        Avec le numéro MB-… remis au dépôt
-                      </span>
-                    </span>
-                    <IconArrowRight className="size-4 shrink-0 text-muted" />
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/client"
-                    className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 transition-colors hover:border-brand"
-                  >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-black/[0.04] text-muted">
-                      <IconReceipt className="size-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium">
-                        Espace client
-                      </span>
-                      <span className="block truncate text-[11px] text-muted">
-                        Tous vos colis et vos reçus
-                      </span>
-                    </span>
-                    <IconArrowRight className="size-4 shrink-0 text-muted" />
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/login"
-                    className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 transition-colors hover:border-brand"
-                  >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-black/[0.04] text-muted">
-                      <IconUsers className="size-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium">
-                        Espace administration
-                      </span>
-                      <span className="block truncate text-[11px] text-muted">
-                        Réservé à l&apos;équipe Muana Bitinda
-                      </span>
-                    </span>
-                    <IconArrowRight className="size-4 shrink-0 text-muted" />
-                  </Link>
-                </li>
-              </ul>
-
-              <p className="mt-4 flex items-center gap-2 rounded-xl border border-brand/20 bg-brand/5 p-3 text-xs text-brand-dark">
-                <IconShield className="size-4 shrink-0" />
-                Les données de nos clients ne sont visibles que par
-                l&apos;équipe autorisée.
-              </p>
-            </div>
+            )}
           </div>
+          <p className="mt-4 text-center text-xs text-muted">
+            Une autre question ?{" "}
+            <Link href="/aide" className="font-medium text-brand underline-offset-4 hover:underline">
+              Consulter l&apos;aide complète
+            </Link>
+          </p>
         </section>
 
         {/* ------------------------------------------------------------------ */}
-        {/* Marque                                                             */}
+        {/* À propos                                                           */}
         {/* ------------------------------------------------------------------ */}
-        <section className="px-4 pb-16 sm:px-6">
-          <div className="mx-auto grid w-full max-w-7xl items-center gap-8 overflow-hidden rounded-3xl border border-line bg-surface p-6 sm:p-8 lg:grid-cols-[auto_1fr] lg:gap-12 lg:p-10">
-            <div className="flex justify-center">
+        <section id="apropos" className="scroll-mt-20 border-y border-line bg-surface">
+          <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1fr] lg:items-center lg:py-20">
+            <div className="overflow-hidden rounded-3xl border border-line">
               <Photo
                 name="marque-atelier"
-                rounded="rounded-2xl"
-                sizes="(min-width: 1024px) 22rem, 80vw"
-                className="aspect-4/5 w-full max-w-[22rem] border border-line shadow-lg shadow-black/5"
+                rounded="rounded-none"
+                sizes="(min-width: 1024px) 48vw, 100vw"
+                className="aspect-4/3 w-full"
               />
             </div>
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-                Notre marque
-              </p>
-              <div className="mt-2 flex items-center gap-3">
-                <Logo size="lg" />
-                <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-                  Muana Bitinda Logistique
-                </h2>
+              <div className="flex items-center gap-3">
+                <Logo size="md" />
+                <div>
+                  <p className="text-sm font-semibold">Muana Bitinda Livraison</p>
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-muted">
+                    Logistique internationale
+                  </p>
+                </div>
               </div>
-              <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-                Stockage • Fret aérien et routier • Dédouanement • Livraison —
-                votre partenaire logistique entre l’Afrique, l’Asie et l’Europe,
-                avec Brazzaville et Pointe-Noire comme hubs.
-              </p>
-              <div className="mt-5 flex flex-wrap gap-2">
-                {[
-                  "Entrepôt & stockage",
-                  "Préparation de commandes",
-                  "Livraison urbaine",
-                  "Distribution",
-                ].map((item) => (
-                  <span
-                    key={item}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-line bg-background px-3 py-1 text-xs font-medium text-muted"
-                  >
-                    <IconCheck className="size-3.5 text-brand" />
-                    {item}
-                  </span>
-                ))}
+              <SectionHead
+                eyebrow="À propos"
+                title="Une entreprise congolaise, un réseau international"
+                intro="Nous organisons l'acheminement de marchandises entre les pays d'achat et le Congo, et la distribution sur le territoire. Notre valeur tient dans une chose simple : chaque colis est enregistré, scanné et suivi, du départ à la remise."
+              />
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-line bg-background p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+                    Notre métier
+                  </p>
+                  <p className="mt-1 text-xs text-muted">
+                    Stockage • Fret aérien et maritime • Dédouanement •
+                    Livraison
+                  </p>
+                </div>
+                <div className="rounded-xl border border-line bg-background p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+                    Nos hubs
+                  </p>
+                  <p className="mt-1 text-xs text-muted">
+                    {site.city}
+                    {site.phoneSouth ? " et Pointe-Noire" : ""}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-5 flex flex-wrap gap-2.5">
+                <Link
+                  href="/destinations"
+                  className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold hover:border-brand"
+                >
+                  Voir le réseau
+                </Link>
+                <Link
+                  href="/client"
+                  className="inline-flex items-center gap-2 rounded-xl bg-brand-soft px-4 py-2.5 text-sm font-semibold text-brand-dark hover:bg-brand/15"
+                >
+                  Espace client
+                </Link>
               </div>
             </div>
           </div>
@@ -883,7 +1190,7 @@ export default async function Home() {
         {/* ------------------------------------------------------------------ */}
         {/* Appel à l'action                                                   */}
         {/* ------------------------------------------------------------------ */}
-        <section className="px-4 pb-16 sm:px-6">
+        <section className="px-4 py-14 sm:px-6">
           <div className="relative isolate mx-auto w-full max-w-7xl overflow-hidden rounded-3xl bg-brand-dark px-6 py-10 text-white sm:px-10 sm:py-12">
             <div className="absolute inset-0 -z-10">
               <Image
@@ -902,20 +1209,20 @@ export default async function Home() {
                   Un colis à envoyer ou à suivre ?
                 </h2>
                 <p className="mt-2 text-sm text-white/80">
-                  Saisissez votre numéro de suivi, ou contactez votre agence la
-                  plus proche pour déposer un colis.
+                  Saisissez votre numéro de suivi, demandez un devis, ou
+                  contactez votre agence la plus proche pour déposer un colis.
                 </p>
               </div>
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                 <Link
-                  href="/suivi"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-brand-dark transition hover:bg-white/90"
+                  href="/#devis"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-brand-dark transition hover:brightness-105"
                 >
-                  Suivre un colis
+                  Demander un devis
                   <IconArrowRight className="size-4" />
                 </Link>
                 <a
-                  href={phoneHref}
+                  href={telHref(site.phone)}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/30 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
                 >
                   <IconPhone className="size-4" />
@@ -927,7 +1234,15 @@ export default async function Home() {
         </section>
       </main>
 
-      <SiteFooter />
+      <FloatingWhatsapp site={site} />
+      <SiteFooter site={site} offices={offices} />
+
+      <script
+        type="application/ld+json"
+        // Données structurées : entreprise de déménagement/logistique,
+        // adresse et pays desservis. Pas de note ni d'avis inventés.
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
     </>
   );
 }

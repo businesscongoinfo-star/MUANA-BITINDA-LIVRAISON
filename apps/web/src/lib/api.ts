@@ -1406,6 +1406,28 @@ export type QuoteMode =
   | "LOCAL"
   | "A_CONFIRMER";
 
+/** Libellés des modes de transport (formulaire et fiche de suivi commercial). */
+export const QUOTE_MODE_LABELS: Record<QuoteMode, string> = {
+  AIR: "Aérien",
+  SEA: "Maritime",
+  ROAD: "Routier",
+  RAIL: "Ferroviaire",
+  GROUPAGE: "Groupage",
+  CONTAINER: "Conteneur complet",
+  LOCAL: "Livraison locale",
+  A_CONFIRMER: "À confirmer",
+};
+
+/** Libellés affichés dans le tableau de bord commercial. */
+export const QUOTE_STATUS_LABELS: Record<QuoteStatus, string> = {
+  NEW: "Nouvelle demande",
+  IN_PROGRESS: "En cours de traitement",
+  QUOTED: "Devis envoyé",
+  WON: "Affaire gagnée",
+  LOST: "Affaire perdue",
+  CANCELLED: "Annulée",
+};
+
 export type QuoteStatus =
   | "NEW"
   | "IN_PROGRESS"

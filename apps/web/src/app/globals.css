@@ -3,13 +3,21 @@
 :root {
   --background: #f7f8fa;
   --foreground: #14181f;
-  --brand: #0f766e;
-  --brand-dark: #115e59;
-  --brand-soft: #e6f2f0;
+  /* Vert foncé : la couleur qui porte l'identité (en-tête, pied de page,
+     titres sur fond clair). */
+  --brand: #14532d;
+  --brand-dark: #0b3b20;
+  /* Vert clair : les surfaces secondaires et les états actifs. */
+  --brand-light: #22a06b;
+  --brand-soft: #eaf5ee;
   --surface: #ffffff;
-  --border: #e3e7ec;
-  --muted: #64748b;
-  --accent: #f59e0b;
+  --border: #e2e8e4;
+  --muted: #5c6b62;
+  /* Jaune/doré : la mise en valeur (appels à l'action secondaires). */
+  --accent: #d9a520;
+  --accent-soft: #fbf1d6;
+  /* Rouge : petites touches graphiques, jamais une alerte. */
+  --accent-red: #c0392b;
 }
 
 @theme inline {
@@ -17,7 +25,10 @@
   --color-foreground: var(--foreground);
   --color-brand: var(--brand);
   --color-brand-dark: var(--brand-dark);
+  --color-brand-light: var(--brand-light);
   --color-brand-soft: var(--brand-soft);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-red: var(--accent-red);
   --color-surface: var(--surface);
   --color-line: var(--border);
   --color-muted: var(--muted);
@@ -104,9 +115,36 @@ body {
 /* Fond décoratif de l'accueil. */
 .hero-grid {
   background-image:
-    radial-gradient(circle at 12% 18%, rgba(15, 118, 110, 0.14), transparent 45%),
-    radial-gradient(circle at 88% 8%, rgba(245, 158, 11, 0.12), transparent 42%),
+    radial-gradient(circle at 12% 18%, rgba(20, 83, 45, 0.16), transparent 45%),
+    radial-gradient(circle at 88% 8%, rgba(217, 165, 32, 0.14), transparent 42%),
     linear-gradient(to bottom, #ffffff, transparent 65%);
+}
+
+/* Bandeau sombre des sections institutionnelles (hero, engagements). */
+.band-forest {
+  background-image:
+    radial-gradient(circle at 82% 12%, rgba(34, 160, 107, 0.28), transparent 46%),
+    radial-gradient(circle at 10% 88%, rgba(217, 165, 32, 0.18), transparent 44%),
+    linear-gradient(160deg, var(--brand-dark), var(--brand));
+}
+
+/* Filet doré qui sépare deux sections claires. */
+.rule-gold {
+  background-image: linear-gradient(
+    to right,
+    transparent,
+    var(--accent),
+    transparent
+  );
+}
+
+/* Ligne de temps du suivi : le trait qui relie les étapes. */
+.timeline-rail {
+  background-image: linear-gradient(
+    to bottom,
+    var(--brand-light),
+    var(--border)
+  );
 }
 
 .hero-dots {

@@ -72,8 +72,8 @@ export default async function TermsPage() {
           </p>
         </section>
 
-        <section>
-          <h2>5. Délais</h2>
+        <section id="livraison">
+          <h2>5. Délais et politique de livraison</h2>
           <p>
             Les délais communiqués sont des estimations raisonnables et
             dépendent des douanes, des vols et de la route. Un retard ne donne
@@ -83,11 +83,27 @@ export default async function TermsPage() {
         </section>
 
         <section>
-          <h2>6. Retrait</h2>
+          <h2>6. Retrait et livraison à domicile</h2>
           <p>
             Le destinataire retire son colis en agence sur présentation d’une
             pièce d’identité et du numéro de suivi. Après le délai de garde
-            annoncé, des frais de magasinage s’appliquent.
+            annoncé, des frais de magasinage s’appliquent. La livraison à
+            domicile s’organise à la demande, dans les zones desservies par
+            l’agence ; elle est confirmée par l’agence avant l’enlèvement du
+            colis.
+          </p>
+        </section>
+
+        <section id="remboursement">
+          <h2>6 bis. Politique de remboursement</h2>
+          <p>
+            Le transport est payé au dépôt, contre reçu. Une expédition annulée
+            avant son départ du pays d’origine est remboursée intégralement, sur
+            présentation du reçu. Après le départ, le transport n’est plus
+            remboursable ; seul le coût réel de la prestation non exécutée peut
+            être réexaminé, au cas par cas, sur demande écrite. Aucun
+            remboursement n’est accordé pour un colis contenant un objet
+            interdit (voir article 3).
           </p>
         </section>
 

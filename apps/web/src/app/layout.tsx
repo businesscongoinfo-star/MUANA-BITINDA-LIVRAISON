@@ -1,25 +1,39 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
-const SITE = "Muana Bitinda Logistique";
+const SITE = "Muana Bitinda Livraison";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://muana-bitinda-livraison-web.vercel.app"),
   title: {
-    default: `${SITE} — Expédition mondiale et suivi de colis`,
+    default: `${SITE} — Livraison au Congo, import-export et fret international`,
     template: `%s · ${SITE}`,
   },
   description:
-    "Fret aérien et routier depuis la Chine, la Turquie, les Émirats, le Nigeria et le Cameroun vers le Congo : dédouanement, livraison à Brazzaville et Pointe-Noire, suivi en ligne.",
+    "Livraison à Brazzaville et Pointe-Noire, importation depuis la Chine, la Turquie et Dubaï, exportation, fret aérien et maritime, conteneurs et groupage : devis en ligne et suivi de colis.",
   applicationName: SITE,
+  alternates: { canonical: "/" },
+  keywords: [
+    "livraison au Congo",
+    "livraison Brazzaville",
+    "livraison Pointe-Noire",
+    "importation Chine Congo",
+    "importation Turquie Congo",
+    "transport Dubaï Afrique",
+    "fret maritime Afrique",
+    "fret aérien Afrique",
+    "transport de conteneurs",
+    "logistique internationale",
+    "expédition de colis en Afrique",
+  ],
   manifest: "/manifest.webmanifest",
   openGraph: {
     type: "website",
     locale: "fr_FR",
     siteName: SITE,
-    title: `${SITE} — Expédition mondiale`,
+    title: `${SITE} — Livraison au Congo et fret international`,
     description:
-      "Chine, Turquie, Émirats, Nigeria, Cameroun, RDC… : fret, dédouanement et livraison au Congo, avec suivi en ligne.",
+      "Import-export, fret aérien et maritime, groupage de conteneurs et livraison locale à Brazzaville et Pointe-Noire, avec suivi en ligne.",
     images: [
       {
         url: "/photos/hero-fret.jpg",
@@ -37,13 +51,13 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: `${SITE} — Expédition mondiale`,
+    title: `${SITE} — Livraison au Congo et fret international`,
     images: ["/photos/hero-fret.jpg"],
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#024809",
+  themeColor: "#14532d",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

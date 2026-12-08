@@ -9,6 +9,7 @@ import {
   IconGrid,
   IconMail,
   IconPackage,
+  IconReceipt,
   IconTruck,
   IconShield,
   IconUsers,
@@ -107,6 +108,19 @@ const LINKS = [
     label: "Demandes",
     icon: IconTruck,
     roles: [...GOVERNANCE_ROLES, "AGENT", "TRACKING_AGENT", "CUSTOMER_SERVICE"],
+  },
+  {
+    href: "/admin/quotes",
+    // Le lien n'est qu'une commodité : l'API exige `support.manage`.
+    label: "Devis",
+    icon: IconReceipt,
+    roles: [...GOVERNANCE_ROLES, "CUSTOMER_SERVICE"],
+  },
+  {
+    href: "/admin/faq",
+    label: "FAQ du site",
+    icon: IconMail,
+    roles: ["SUPER_ADMIN", "ADMIN", "COUNTRY_ADMIN"],
   },
   {
     href: "/admin/customers",

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getSiteSettings, postalAddress } from "@/lib/api";
+import { getPublicFaq, getSiteSettings, postalAddress } from "@/lib/api";
 
 export const instant = false;
 
@@ -60,6 +60,22 @@ const FAQ: { question: string; answer: string; href?: string; linkLabel?: string
 export default async function HelpPage() {
   const site = await getSiteSettings();
 
+  // La FAQ vient de l'administration : une question ajoutée ou retirée dans le
+  // tableau de bord apparaît ici sans redéploiement. En cas d'indisponibilité
+  // de l'API, les huit questions de référence ci-dessus restent affichées.
+  let faq = FAQ;
+  try {
+    const published = await getPublicFaq();
+    if (published.length > 0) {
+      faq = published.map((entry) => ({
+        question: entry.question,
+        answer: entry.answer,
+      }));
+    }
+  } catch {
+    faq = FAQ;
+  }
+
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6">
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand">
@@ -107,7 +123,7 @@ export default async function HelpPage() {
       </div>
 
       <div className="mt-8 space-y-3">
-        {FAQ.map((item) => (
+        {faq.map((item) => (
           <details
             key={item.question}
             className="group rounded-xl border border-line bg-surface p-4"
