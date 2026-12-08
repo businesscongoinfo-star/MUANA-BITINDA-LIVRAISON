@@ -44,6 +44,12 @@ export type DemoEvent = {
   location: string | null;
   note: string | null;
   createdAt: Date;
+  /** Événement métier (`DEPARTED`, `RECEIVED_AT_OFFICE`…) quand il en existe un. */
+  event?: string;
+  agencyId?: string | null;
+  createdById?: string | null;
+  actorName?: string | null;
+  attachments?: string[];
 };
 
 export type DemoAgency = {
@@ -105,6 +111,18 @@ export type DemoRecord = {
   cancelledAt: Date | null;
   /** Propriétaire du colis à notifier (e-mail du reçu). */
   ownerEmail?: string | null;
+  /** Bureaux concernés (voir `common/transit.ts`). */
+  officeIds?: string[];
+  /** Bureaux de transit, dans l'ordre. */
+  itinerary?: string[];
+  transportMode?: string | null;
+  serviceLevel?: string | null;
+  containerId?: string | null;
+  supplier?: string | null;
+  clientRef?: string | null;
+  volumeM3?: number | null;
+  photoUrl?: string | null;
+  availableForPickup?: boolean;
   events: DemoEvent[];
 };
 
@@ -239,6 +257,11 @@ function seedStore(): Store {
     recipientId: shipment.recipient.id,
     originAgencyId: shipment.originAgency?.id ?? null,
     destinationAgencyId: shipment.destinationAgency?.id ?? null,
+    officeIds: [
+      shipment.originAgency?.id,
+      shipment.destinationAgency?.id,
+    ].filter((id): id is string => Boolean(id)),
+    itinerary: [],
     courierId: shipment.courier?.id ?? null,
     expectedAt: shipment.expectedAt,
     createdAt: shipment.createdAt,
@@ -415,6 +438,16 @@ export function presentShipment(shipment: DemoRecord) {
     recipient: customerRef(shipment.recipientId),
     originAgency: agencyRef(shipment.originAgencyId),
     destinationAgency: agencyRef(shipment.destinationAgencyId),
+    officeIds: shipment.officeIds ?? [],
+    itinerary: shipment.itinerary ?? [],
+    transportMode: shipment.transportMode ?? null,
+    serviceLevel: shipment.serviceLevel ?? null,
+    containerId: shipment.containerId ?? null,
+    supplier: shipment.supplier ?? null,
+    clientRef: shipment.clientRef ?? null,
+    volumeM3: shipment.volumeM3 ?? null,
+    photoUrl: shipment.photoUrl ?? null,
+    availableForPickup: shipment.availableForPickup ?? false,
     courier: courier
       ? { id: courier.id, fullName: courier.fullName, phone: courier.phone }
       : null,

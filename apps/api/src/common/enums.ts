@@ -226,3 +226,37 @@ export const IncidentStatus = {
 
 export type IncidentStatus =
   (typeof IncidentStatus)[keyof typeof IncidentStatus];
+
+/** État des marchandises constaté à la réception physique. */
+export const GoodsCondition = {
+  GOOD: 'GOOD',
+  DAMAGED: 'DAMAGED',
+  PARTIAL: 'PARTIAL',
+  MISSING: 'MISSING',
+} as const;
+
+export type GoodsCondition =
+  (typeof GoodsCondition)[keyof typeof GoodsCondition];
+
+/** Niveau de gravité d'un incident. */
+export const IncidentSeverity = {
+  LOW: 'LOW',
+  MEDIUM: 'MEDIUM',
+  HIGH: 'HIGH',
+} as const;
+
+export type IncidentSeverity =
+  (typeof IncidentSeverity)[keyof typeof IncidentSeverity];
+
+/** Cycle de vie d'un conteneur / groupage. */
+export const ContainerStatus = {
+  PLANNED: 'PLANNED',
+  LOADING: 'LOADING',
+  IN_TRANSIT: 'IN_TRANSIT',
+  ARRIVED: 'ARRIVED',
+  CLEARED: 'CLEARED',
+  CLOSED: 'CLOSED',
+} as const;
+
+export type ContainerStatus =
+  (typeof ContainerStatus)[keyof typeof ContainerStatus];

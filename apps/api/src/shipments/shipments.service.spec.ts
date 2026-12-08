@@ -206,7 +206,46 @@ describe('ShipmentsService — enregistrement des parties', () => {
           },
           get: async () => ({ exists: false, id, data: () => undefined }),
         }),
-        get: async () => ({ docs: [] }),
+        get: async () =>
+          name === 'agencies'
+            ? {
+                docs: [
+                  {
+                    id: 'agence-brazza',
+                    data: () => ({
+                      id: 'agence-brazza',
+                      code: 'BZV',
+                      name: 'Agence Brazzaville',
+                      city: 'Brazzaville',
+                      country: 'CG',
+                      type: 'AGENCY',
+                    }),
+                  },
+                  {
+                    id: 'agence-pnr',
+                    data: () => ({
+                      id: 'agence-pnr',
+                      code: 'PNR',
+                      name: 'Agence Pointe-Noire',
+                      city: 'Pointe-Noire',
+                      country: 'CG',
+                      type: 'AGENCY',
+                    }),
+                  },
+                  {
+                    id: 'agence-dubai',
+                    data: () => ({
+                      id: 'agence-dubai',
+                      code: 'DXB',
+                      name: 'Bureau Dubaï',
+                      city: 'Dubaï',
+                      country: 'AE',
+                      type: 'TRANSIT_HUB',
+                    }),
+                  },
+                ],
+              }
+            : { docs: [] },
       }),
     };
     const fake = {
@@ -242,6 +281,7 @@ describe('ShipmentsService — enregistrement des parties', () => {
         fullName: 'Sarah Ilunga',
         phone: '+242 06 000 00 22',
       },
+      destinationAgencyId: 'agence-brazza',
       description: 'Cartons',
     } as never);
 
@@ -261,6 +301,7 @@ describe('ShipmentsService — enregistrement des parties', () => {
       sender: { fullName: 'Établissement Mbuyi', phone: '+242 06 000 00 11' },
       recipient: { fullName: 'Sarah Ilunga', phone: '+242 06 000 00 22' },
       ownerEmail: 'proprietaire@exemple.com',
+      destinationAgencyId: 'agence-brazza',
       description: 'Cartons',
     } as never);
 
@@ -279,6 +320,7 @@ describe('ShipmentsService — enregistrement des parties', () => {
     await service.create({
       sender: { fullName: 'Business Congo', phone: '+242 06 000 00 33' },
       recipient: { fullName: 'Pharmaflow', phone: '+242 06 000 00 33' },
+      destinationAgencyId: 'agence-brazza',
       description: 'Cartons',
     } as never);
 
@@ -314,7 +356,24 @@ describe('ShipmentsService — enregistrement des parties', () => {
           },
           get: async () => ({ exists: false, id, data: () => undefined }),
         }),
-        get: async () => ({ docs: [{ id: existing.id, data: () => existing }] }),
+        get: async () =>
+          name === 'agencies'
+            ? {
+                docs: [
+                  {
+                    id: 'agence-brazza',
+                    data: () => ({
+                      id: 'agence-brazza',
+                      code: 'BZV',
+                      name: 'Agence Brazzaville',
+                      city: 'Brazzaville',
+                      country: 'CG',
+                      type: 'AGENCY',
+                    }),
+                  },
+                ],
+              }
+            : { docs: [{ id: existing.id, data: () => existing }] },
       }),
     };
     const fake = {
@@ -332,6 +391,7 @@ describe('ShipmentsService — enregistrement des parties', () => {
     await service.create({
       sender: { fullName: 'business congo', phone: '060000044' },
       recipient: { fullName: 'Sarah Ilunga', phone: '+242 06 000 00 22' },
+      destinationAgencyId: 'agence-brazza',
       description: 'Cartons',
     } as never);
 
@@ -346,6 +406,7 @@ describe('ShipmentsService — enregistrement des parties', () => {
       service.create({
         sender: { fullName: 'Sarah Ilunga', phone: '+242 06 000 00 22' },
         recipient: { fullName: 'sarah ilunga', phone: '06 000 00 22' },
+        destinationAgencyId: 'agence-brazza',
         description: 'Cartons',
       } as never),
     ).rejects.toThrow(/à la fois expéditeur et destinataire/);
