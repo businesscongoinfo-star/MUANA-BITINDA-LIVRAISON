@@ -13,6 +13,7 @@ import {
   IconShield,
   IconUsers,
   IconWarehouse,
+  IconWhatsapp,
 } from "@/components/icons";
 
 /**
@@ -94,6 +95,14 @@ const LINKS = [
     roles: GOVERNANCE_ROLES,
   },
   {
+    href: "/admin/whatsapp",
+    // Super administrateur et administrateur seulement : le canal se règle au
+    // niveau du réseau, pas d'un bureau.
+    label: "WhatsApp",
+    icon: IconWhatsapp,
+    roles: ["SUPER_ADMIN", "ADMIN"],
+  },
+  {
     href: "/admin/delivery-requests",
     label: "Demandes",
     icon: IconTruck,
@@ -149,8 +158,12 @@ const LINKS = [
 const DENIED: Record<string, { pattern: RegExp; screen: string }[]> = {
   ADMIN: [],
   SUPER_ADMIN: [],
-  MANAGER: [{ pattern: /^\/admin\/settings/, screen: "Réglages" }],
+  MANAGER: [
+    { pattern: /^\/admin\/whatsapp/, screen: "WhatsApp" },
+    { pattern: /^\/admin\/settings/, screen: "Réglages" },
+  ],
   AGENT: [
+    { pattern: /^\/admin\/whatsapp/, screen: "WhatsApp" },
     { pattern: /^\/admin\/agencies/, screen: "Agences" },
     { pattern: /^\/admin\/team/, screen: "Équipe" },
     { pattern: /^\/admin\/newsletter/, screen: "Newsletter" },

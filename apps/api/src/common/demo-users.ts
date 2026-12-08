@@ -41,6 +41,22 @@ const SEED: DemoUser[] = [
     updatedAt: hoursAgo(1),
   },
   {
+    id: '66666666-6666-4666-8666-666666666699',
+    email: 'super@muanabitinda.cd',
+    fullName: 'Super Administrateur Réseau',
+    phone: '+243 810 000 019',
+    // Super administrateur : supervise les envois de **toutes** les agences
+    // internationales (exigence de la vague 5, point 8).
+    role: Role.SUPER_ADMIN,
+    agencyId: null,
+    countries: [],
+    permissions: [],
+    isActive: true,
+    lastConnectionAt: hoursAgo(2),
+    createdAt: hoursAgo(720),
+    updatedAt: hoursAgo(2),
+  },
+  {
     id: '66666666-6666-4666-8666-666666666602',
     email: 'manager@muanabitinda.cd',
     fullName: 'Chantal Mbuyi',

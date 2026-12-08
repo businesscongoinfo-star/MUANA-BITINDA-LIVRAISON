@@ -35,6 +35,15 @@ export type DemoCustomer = {
   isActive: boolean;
   /** `true` quand le client s'est désinscrit de la newsletter. */
   newsletterOptOut?: boolean;
+  /**
+   * Canaux acceptés par le client (vague 5). Absent = accepté ; `false` =
+   * refus explicite, y compris par « STOP » sur WhatsApp.
+   */
+  notificationPrefs?: { email?: boolean; sms?: boolean; whatsapp?: boolean };
+  /** Désinscription WhatsApp (miroir de `notificationPrefs.whatsapp`). */
+  whatsappOptOut?: boolean;
+  /** Dernier message WhatsApp **entrant** : ouvre la fenêtre de 24 h. */
+  whatsappLastInboundAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };

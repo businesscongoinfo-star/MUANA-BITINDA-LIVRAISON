@@ -20,6 +20,9 @@ export async function createApp(): Promise<NestExpressApplication> {
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ['error', 'warn', 'log'],
+    // Le webhook WhatsApp est signé sur le **corps brut** : sans lui, la
+    // signature de Meta ne peut pas être recalculée et le webhook est refusé.
+    rawBody: true,
   });
 
   app.enableCors({

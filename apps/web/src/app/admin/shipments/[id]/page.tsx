@@ -8,10 +8,13 @@ import {
 import {
   formatDate,
   formatMoney,
+  getProfile,
   getShipment,
   getShipmentNotifications,
+  getShipmentWhatsapp,
   STATUS_FLOW,
   STATUS_LABELS,
+  type WhatsappShipmentView,
 } from "@/lib/api";
 import { flag } from "@/lib/flag";
 import { countryName } from "@mb/shared";
@@ -22,10 +25,21 @@ import {
   type AdminApiProblem,
 } from "@/components/admin-api-error";
 import { NotifyPanel } from "./notify-panel";
+import { WhatsappPanel } from "./whatsapp-panel";
 import { ShipmentEditForm } from "./edit-form";
 import { StatusForm } from "./status-form";
 
 export const instant = false;
+
+/** État vide d'un canal : aucun message connu pour ce dossier. */
+const emptyChannel = {
+  status: null,
+  ok: false,
+  rank: 0,
+  recipient: null,
+  lastAt: null,
+  messageId: null,
+};
 
 export default async function ShipmentDetail({
   params,
@@ -70,6 +84,26 @@ export default async function ShipmentDetail({
   const notifications = await getShipmentNotifications(id, session).catch(
     () => [],
   );
+
+  // WhatsApp : messages du dossier et état des trois canaux. Une panne de ce
+  // canal ne doit pas masquer le dossier — le panneau reste alors vide, avec
+  // son message d'attente.
+  const whatsapp: WhatsappShipmentView = await getShipmentWhatsapp(id, session).catch(
+    () => ({
+      messages: [],
+      channels: {
+        whatsapp: emptyChannel,
+        sms: emptyChannel,
+        email: emptyChannel,
+      },
+    }),
+  );
+
+  // Le bouton d'envoi suit les permissions réelles : sans `shipments.status`,
+  // l'agent lit l'historique mais ne déclenche aucun message.
+  const profile = await getProfile(session).catch(() => null);
+  const canSend =
+    profile?.effectivePermissions?.includes("shipments.status") ?? false;
 
   const currentIndex = STATUS_FLOW.indexOf(shipment.status);
   const terminal = ["CANCELLED", "RETURNED"].includes(shipment.status);
@@ -163,6 +197,14 @@ export default async function ShipmentDetail({
           />
 
           <ShipmentEditForm shipment={shipment} />
+
+          <WhatsappPanel
+            shipmentId={shipment.id}
+            messages={whatsapp.messages}
+            channels={whatsapp.channels}
+            recipientPhone={shipment.recipient.phone}
+            canSend={canSend}
+          />
 
           <NotifyPanel
             shipmentId={shipment.id}

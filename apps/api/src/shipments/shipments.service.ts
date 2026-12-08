@@ -25,6 +25,7 @@ import { isDemoMode } from '../common/demo-data.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { NotificationQueueService } from '../notifications/notification-queue.service.js';
 import { TransitService } from './transit.service.js';
+import { WhatsappNotifierService } from '../whatsapp/whatsapp-notifier.service.js';
 import { notifyShipmentCreated } from './created-notifier.js';
 import {
   computeOfficeIds,
@@ -361,6 +362,12 @@ export class ShipmentsService {
      */
     private readonly queue?: NotificationQueueService,
     private readonly transit?: TransitService,
+    /**
+     * Canal WhatsApp (vague 5). Facultatif, comme la file d'envoi : sans lui,
+     * une saisie de colis fonctionne à l'identique et seul le message WhatsApp
+     * manque. Un canal absent ne doit jamais bloquer le guichet.
+     */
+    private readonly whatsapp?: WhatsappNotifierService,
   ) {}
 
   private get db() {
@@ -587,6 +594,43 @@ export class ShipmentsService {
           agencyId: dto.destinationAgencyId,
           createdById: actor?.memberId ?? null,
         });
+      }
+
+      // WhatsApp : même événement que l'e-mail, journal séparé. Le client est
+      // prévenu dès l'enregistrement, avec son suivi, son trajet et son poids.
+      // `await` volontaire : le message est enregistré (et envoyé) avant la
+      // réponse, pour que l'agent voie immédiatement son état dans le dossier.
+      // `notify` absorbe ses propres erreurs : un canal en panne ne fait jamais
+      // échouer la saisie.
+      if (this.whatsapp) {
+        await this.whatsapp
+          .notify({
+            shipment: {
+              id,
+              trackingNumber,
+              status: record.status,
+              description: record.description,
+              weightKg: record.weightKg ?? null,
+              quantity: record.quantity,
+              price: record.price,
+              currency: record.currency,
+              paymentStatus: record.paymentStatus,
+              expectedAt: record.expectedAt,
+              createdAt: record.createdAt,
+              originCity: record.originCity ?? agencies.find((a) => a.id === record.originAgencyId)?.city ?? null,
+              originCountry: record.originCountry ?? null,
+              destinationCity: record.destinationCity ?? agencies.find((a) => a.id === record.destinationAgencyId)?.city ?? null,
+              destinationCountry: record.destinationCountry ?? null,
+              transportMode: record.transportMode ?? null,
+              recipientName: recipient.fullName,
+              recipientPhone: recipient.phone,
+            },
+            event: 'RECEIVED_AT_WAREHOUSE',
+            customerId: recipient.id,
+            agencyId: record.originAgencyId ?? dto.destinationAgencyId ?? null,
+            agencyName: agencies.find((a) => a.id === record.originAgencyId)?.name ?? null,
+            actor: actor ? { memberId: actor.memberId, fullName: actor.fullName } : null,
+          });
       }
     }
 
@@ -1569,6 +1613,36 @@ export class ShipmentsService {
 
       const recipient = shipment.recipient;
       if (!recipient) return;
+
+      // WhatsApp d'abord (vague 5) : indépendant du SMTP et du fournisseur
+      // SMS, il fonctionne même en démonstration sans e-mail configuré.
+      await this.whatsapp?.notify({
+        shipment: {
+          id: shipment.id,
+          trackingNumber: shipment.trackingNumber,
+          status: shipment.status,
+          description: shipment.description,
+          quantity: shipment.quantity,
+          price: shipment.price,
+          currency: shipment.currency,
+          paymentStatus: shipment.paymentStatus,
+          expectedAt: shipment.expectedAt,
+          createdAt: shipment.createdAt,
+          originCity: shipment.originCity,
+          destinationCity: shipment.destinationCity,
+          transportMode: (shipment as unknown as { transportMode?: string | null })
+            .transportMode ?? null,
+          recipientName: recipient.fullName,
+          recipientPhone: recipient.phone,
+        },
+        event: 'RECEIVED_AT_WAREHOUSE',
+        customerId: null,
+        agencyId:
+          (created as unknown as { originAgencyId?: string | null }).originAgencyId ??
+          (created as unknown as { destinationAgencyId?: string | null })
+            .destinationAgencyId ??
+          null,
+      });
 
       await this.notifications.shipmentCreated(
         {

@@ -6,6 +6,8 @@ import { AppModule, ObserveInstrument } from './app.module.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
+    // Signature du webhook WhatsApp (voir whatsapp-webhook.controller.ts).
+    rawBody: true,
   });
 
   // Autorise le front Next.js (dev) à appeler l'API.

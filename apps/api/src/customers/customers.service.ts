@@ -32,6 +32,8 @@ type CustomerDoc = {
   createdAt: Date;
   updatedAt: Date;
   searchKey: string;
+  /** Canaux de notification acceptés par le client (vague 5). */
+  notificationPrefs?: { email?: boolean; sms?: boolean; whatsapp?: boolean };
 };
 
 /**
@@ -150,6 +152,7 @@ export class CustomersService {
         taxId: dto.taxId ?? null,
         notes: dto.notes ?? null,
         isActive: true,
+        notificationPrefs: dto.notificationPrefs ?? undefined,
         createdAt: now,
         updatedAt: now,
       };
@@ -168,6 +171,7 @@ export class CustomersService {
       taxId: dto.taxId ?? null,
       notes: dto.notes ?? null,
       isActive: true,
+      notificationPrefs: dto.notificationPrefs ?? undefined,
       createdAt: now,
       updatedAt: now,
       searchKey: searchKey(

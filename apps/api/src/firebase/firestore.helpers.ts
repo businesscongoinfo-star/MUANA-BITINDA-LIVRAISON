@@ -32,6 +32,15 @@ export const COLLECTIONS = {
   containers: 'containers',
   /** Incidents et réclamations. */
   incidents: 'incidents',
+  /**
+   * Messages WhatsApp : une ligne par message, automatique ou manuel.
+   *
+   * Distincte de `notification_queue` parce que la vie d'un message WhatsApp
+   * ne s'arrête pas à l'acceptation par Meta : il faut suivre `delivered` et
+   * `read` rapportés par le webhook, et conserver la trace du bouton manuel
+   * (auteur, agence, texte relu par l'agent).
+   */
+  whatsappMessages: 'whatsapp_messages',
   users: 'users',
   customers: 'customers',
   shipments: 'shipments',

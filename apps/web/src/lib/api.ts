@@ -1941,3 +1941,289 @@ export function postalAddress(site: Pick<SiteSettings, "address" | "city" | "cou
     return alreadyThere ? kept : [...kept, part];
   }, []).join(", ");
 }
+
+// ---------------------------------------------------------------------------
+// WhatsApp (vague 5)
+// ---------------------------------------------------------------------------
+
+/** Statuts d'un message WhatsApp — miroir de `whatsapp.ts` côté API. */
+export type WhatsappStatus =
+  | "PENDING"
+  | "SENDING"
+  | "ACCEPTED"
+  | "DELIVERED"
+  | "READ"
+  | "FAILED"
+  | "RETRY"
+  | "SKIPPED";
+
+export const WHATSAPP_STATUS_LABELS: Record<WhatsappStatus, string> = {
+  PENDING: "En attente",
+  SENDING: "En cours d’envoi",
+  ACCEPTED: "Envoyé au fournisseur",
+  DELIVERED: "Distribué",
+  READ: "Lu",
+  FAILED: "Échec",
+  RETRY: "Nouvelle tentative programmée",
+  SKIPPED: "Non envoyé",
+};
+
+/** Une ligne du centre de notifications WhatsApp. */
+export type WhatsappMessage = {
+  id: string;
+  shipmentId: string;
+  trackingNumber: string;
+  event: string;
+  mode: "AUTOMATIC" | "MANUAL";
+  status: WhatsappStatus;
+  recipient: string | null;
+  recipientName: string | null;
+  customerId: string | null;
+  body: string;
+  templateName: string | null;
+  messageType: "template" | "text";
+  attempts: number;
+  maxAttempts: number;
+  nextAttemptAt: string | null;
+  lastError: string | null;
+  provider: string | null;
+  providerMessageId: string | null;
+  providerStatus: string | null;
+  acceptedAt: string | null;
+  deliveredAt: string | null;
+  readAt: string | null;
+  agencyId: string | null;
+  agencyName: string | null;
+  createdById: string | null;
+  createdByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** État d'un canal pour un dossier (point 9 : les trois canaux visibles). */
+export type WhatsappChannelState = {
+  status: string | null;
+  ok: boolean;
+  rank: number;
+  recipient: string | null;
+  lastAt: string | null;
+  messageId: string | null;
+};
+
+export type WhatsappShipmentChannels = {
+  whatsapp: WhatsappChannelState;
+  sms: WhatsappChannelState;
+  email: WhatsappChannelState;
+};
+
+export type WhatsappShipmentView = {
+  messages: WhatsappMessage[];
+  channels: WhatsappShipmentChannels;
+};
+
+/** Aperçu : ce que l'agent relit avant de confirmer. Rien n'est envoyé. */
+export type WhatsappPreview = {
+  recipient: string | null;
+  recipientName: string;
+  valid: boolean;
+  body: string;
+  requiresTemplate: boolean;
+  templateName: string | null;
+  language: string;
+  manualEnabled: boolean;
+  whatsappEnabled: boolean;
+  consent: boolean;
+  maxLength: number;
+};
+
+export type WhatsappSettings = {
+  enabled: boolean;
+  automaticEnabled: boolean;
+  manualEnabled: boolean;
+  phoneNumberId: string | null;
+  businessAccountId: string | null;
+  displayName: string | null;
+  language: string;
+  templateName: string | null;
+  allowedEvents: string[];
+  allowedAgencyIds: string[];
+  agencyOverrides: Record<
+    string,
+    { enabled?: boolean; automaticEnabled?: boolean }
+  >;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  transport: {
+    configured: boolean;
+    provider: "meta" | null;
+    fromEnvironment: boolean;
+    webhookSecretConfigured: boolean;
+    verifyTokenConfigured: boolean;
+  };
+  secrets?: {
+    tokenConfigured: boolean;
+    appSecretConfigured: boolean;
+    verifyTokenConfigured: boolean;
+  };
+  eventsCatalogue?: { value: string; label: string; description?: string }[];
+  canManage?: boolean;
+};
+
+export type WhatsappStats = {
+  total: number;
+  automatic: number;
+  manual: number;
+  accepted: number;
+  delivered: number;
+  read: number;
+  failed: number;
+  retrying: number;
+  skipped: number;
+  pending: number;
+  deliveryRate: number;
+  byEvent: Record<string, number>;
+  byAgency: Record<string, number>;
+  recentFailures: WhatsappMessage[];
+};
+
+/** Messages WhatsApp d'un dossier + état des trois canaux. */
+export async function getShipmentWhatsapp(
+  shipmentId: string,
+  session: ApiSession = NO_SESSION,
+): Promise<WhatsappShipmentView> {
+  const response = await fetch(`${API_URL}/whatsapp/shipments/${shipmentId}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<WhatsappShipmentView>(response);
+}
+
+/**
+ * Prépare le message à partir du dossier : numéro, nom, suivi, statut,
+ * trajet et bureau viennent du colis. **Aucun envoi.**
+ */
+export async function previewWhatsapp(
+  input: { shipmentId: string; event?: string; body?: string },
+  session: ApiSession = NO_SESSION,
+): Promise<WhatsappPreview> {
+  const response = await fetch(`${API_URL}/whatsapp/preview`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<WhatsappPreview>(response);
+}
+
+/** Confirmation : l'agent a relu, le message part (ou la raison est expliquée). */
+export async function sendWhatsapp(
+  input: { shipmentId: string; body?: string; event?: string; confirmed: true },
+  session: ApiSession = NO_SESSION,
+): Promise<{ message: WhatsappMessage; duplicate: boolean }> {
+  const response = await fetch(`${API_URL}/whatsapp/send`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<{ message: WhatsappMessage; duplicate: boolean }>(response);
+}
+
+/** Nouvelle tentative d'un message en échec. */
+export async function retryWhatsapp(
+  messageId: string,
+  session: ApiSession = NO_SESSION,
+): Promise<WhatsappMessage> {
+  const response = await fetch(`${API_URL}/whatsapp/messages/${messageId}/retry`, {
+    method: "POST",
+    headers: authHeaders(session),
+  });
+  return parse<WhatsappMessage>(response);
+}
+
+/** Centre de notifications WhatsApp (tous dossiers, filtré par périmètre). */
+export async function listWhatsappMessages(
+  query: {
+    status?: string;
+    search?: string;
+    mode?: string;
+    page?: number;
+    pageSize?: number;
+  } = {},
+  session: ApiSession = NO_SESSION,
+): Promise<{
+  data: WhatsappMessage[];
+  meta: { total: number; page: number; pageSize: number; pageCount: number };
+}> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== "") {
+      params.set(key, String(value));
+    }
+  }
+  const response = await fetch(`${API_URL}/whatsapp/messages?${params}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<{
+    data: WhatsappMessage[];
+    meta: { total: number; page: number; pageSize: number; pageCount: number };
+  }>(response);
+}
+
+export async function getWhatsappSettings(
+  session: ApiSession = NO_SESSION,
+): Promise<WhatsappSettings> {
+  const response = await fetch(`${API_URL}/whatsapp/settings`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<WhatsappSettings>(response);
+}
+
+export async function updateWhatsappSettings(
+  input: Partial<
+    Pick<
+      WhatsappSettings,
+      | "enabled"
+      | "automaticEnabled"
+      | "manualEnabled"
+      | "phoneNumberId"
+      | "businessAccountId"
+      | "displayName"
+      | "language"
+      | "templateName"
+      | "allowedEvents"
+      | "allowedAgencyIds"
+    >
+  >,
+  session: ApiSession = NO_SESSION,
+): Promise<WhatsappSettings> {
+  const response = await fetch(`${API_URL}/whatsapp/settings`, {
+    method: "PUT",
+    ...json(input, session),
+  });
+  return parse<WhatsappSettings>(response);
+}
+
+export async function getWhatsappStats(
+  query: { days?: number; agencyId?: string } = {},
+  session: ApiSession = NO_SESSION,
+): Promise<WhatsappStats> {
+  const params = new URLSearchParams();
+  if (query.days) params.set("days", String(query.days));
+  if (query.agencyId) params.set("agencyId", query.agencyId);
+  const response = await fetch(`${API_URL}/whatsapp/stats?${params}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<WhatsappStats>(response);
+}
+
+/** Consigne le consentement WhatsApp d'un client (`false` = STOP). */
+export async function setWhatsappConsent(
+  input: { customerId: string; allowed: boolean },
+  session: ApiSession = NO_SESSION,
+): Promise<{ customerId: string; whatsapp: boolean }> {
+  const response = await fetch(`${API_URL}/whatsapp/consent`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<{ customerId: string; whatsapp: boolean }>(response);
+}
