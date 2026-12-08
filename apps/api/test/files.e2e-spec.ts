@@ -174,7 +174,9 @@ describe('envoi de photos depuis l’appareil ou la galerie', () => {
       expect(res.body.path).toMatch(/^shipments\/draft\/\d+-[a-z0-9]+\.png$/);
     } else {
       expect(res.status).toBe(503);
-      expect(String(res.body.message)).toMatch(/Stockage des photos non configuré/);
+      expect(String(res.body.message)).toMatch(
+        /Stockage des photos non configuré|Aucun bucket Firebase Storage/,
+      );
     }
   });
 });

@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import {
+  bucketCandidates,
+  buildDownloadUrl,
+} from './file-storage.service.js';
 import { detectImageType, MAX_PHOTO_BYTES, UPLOAD_FOLDERS } from './files.controller.js';
 
 /**
@@ -62,5 +66,36 @@ describe('règles d’envoi', () => {
       'containers',
       'customers',
     ]);
+  });
+});
+
+describe('adresse publique des photos', () => {
+  it('encode le chemin et garde le jeton', () => {
+    const url = buildDownloadUrl(
+      'muana-bitinda-livraison.firebasestorage.app',
+      'shipments/abc/1699999999-x1y2.jpg',
+      'jeton-123',
+    );
+    expect(url).toBe(
+      'https://firebasestorage.googleapis.com/v0/b/muana-bitinda-livraison.firebasestorage.app/o/shipments%2Fabc%2F1699999999-x1y2.jpg?alt=media&token=jeton-123',
+    );
+    // Pas d'URL signée : rien ne périme au bout de sept jours.
+    expect(url).not.toContain('X-Goog-');
+  });
+
+  it('essaie le nom explicite, puis les deux noms par défaut de Firebase', () => {
+    // Un projet récent : le bucket « firebasestorage.app » existe.
+    expect(bucketCandidates(undefined, 'muana-bitinda-livraison')).toEqual([
+      'muana-bitinda-livraison.firebasestorage.app',
+      'muana-bitinda-livraison.appspot.com',
+    ]);
+    // Un bucket nommé à la main passe en premier.
+    expect(bucketCandidates('photos-colis', 'projet')).toEqual([
+      'photos-colis',
+      'projet.firebasestorage.app',
+      'projet.appspot.com',
+    ]);
+    // Rien de configuré : aucun candidat, l'API répondra 503.
+    expect(bucketCandidates(undefined, undefined)).toEqual([]);
   });
 });

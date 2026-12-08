@@ -71,10 +71,32 @@ export class FileStorageService {
 
   /** Bucket configuré (`FIREBASE_STORAGE_BUCKET`), sinon celui du projet. */
   get bucketName(): string | null {
-    const configured = process.env.FIREBASE_STORAGE_BUCKET ?? null;
-    if (configured) return configured;
-    const project = process.env.FIREBASE_PROJECT_ID ?? null;
-    if (project) return `${project}.firebasestorage.app`;
+    return (
+      bucketCandidates(
+        process.env.FIREBASE_STORAGE_BUCKET,
+        process.env.FIREBASE_PROJECT_ID,
+      )[0] ?? null
+    );
+  }
+
+  /**
+   * Bucket réellement utilisable.
+   *
+   * Firebase nomme le bucket par défaut de deux façons selon la date de
+   * création du projet : `<projet>.firebasestorage.app` (récent) ou
+   * `<projet>.appspot.com` (historique). Plutôt que d'imposer une variable
+   * d'environnement supplémentaire à l'exploitant, on essaie le nom moderne
+   * puis l'ancien et on garde celui qui existe.
+   */
+  private async resolveBucket(app: ReturnType<typeof getApps>[number]) {
+    for (const name of bucketCandidates(
+      process.env.FIREBASE_STORAGE_BUCKET,
+      process.env.FIREBASE_PROJECT_ID ?? app.options.projectId,
+    )) {
+      const bucket = getStorage(app).bucket(name);
+      const [exists] = await bucket.exists();
+      if (exists) return bucket;
+    }
     return null;
   }
 
@@ -111,8 +133,8 @@ export class FileStorageService {
   }
 
   async upload(input: UploadInput): Promise<StoredFile> {
-    const bucketName = this.bucketName;
-    if (!bucketName || !this.ensureApp()) {
+    const app = this.ensureApp();
+    if (!app) {
       // 503 explicite : l'écran peut dire « envoi de photos indisponible »
       // au lieu d'afficher une erreur serveur opaque, et n'enregistre rien.
       throw new ServiceUnavailableException(
@@ -129,7 +151,13 @@ export class FileStorageService {
     // fourni par le client n'entre dans la clé.
     const path = `${input.folder}/${safeEntity}/${Date.now()}-${randomSuffix()}.${extension}`;
 
-    const bucket = getStorage().bucket(bucketName);
+    const bucket = await this.resolveBucket(app);
+    if (!bucket) {
+      throw new ServiceUnavailableException(
+        'Aucun bucket Firebase Storage n’existe pour ce projet. Ouvrez la console Firebase → Build → Storage → Commencer, puis réessayez. Aucune photo n’a été enregistrée.',
+      );
+    }
+    const bucketName = bucket.name;
     const file = bucket.file(path);
 
     // Jeton de téléchargement : c'est le mécanisme officiel du SDK Firebase,
@@ -180,6 +208,23 @@ const EXTENSIONS = IMAGE_EXTENSIONS;
 
 function randomSuffix(): string {
   return Math.random().toString(36).slice(2, 10);
+}
+
+/**
+ * Noms possibles du bucket, dans l'ordre d'essai.
+ * Explicite (`FIREBASE_STORAGE_BUCKET`) d'abord, puis le nom moderne du bucket
+ * par défaut, puis le nom historique.
+ */
+export function bucketCandidates(
+  configured: string | undefined,
+  project: string | undefined,
+): string[] {
+  const names: string[] = [];
+  if (configured) names.push(configured);
+  if (project) {
+    names.push(`${project}.firebasestorage.app`, `${project}.appspot.com`);
+  }
+  return names;
 }
 
 /** Jeton de téléchargement : 32 octets aléatoires, non devinables. */
