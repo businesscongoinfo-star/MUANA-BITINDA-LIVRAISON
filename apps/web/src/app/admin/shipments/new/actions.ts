@@ -103,6 +103,17 @@ export async function submitShipment(
     };
   }
 
+  // Règle de la vague 4 : sans bureau de destination, le dossier n'apparaît
+  // chez personne à l'arrivée. On refuse la saisie tout de suite, avec la
+  // raison, plutôt que de laisser l'API renvoyer une erreur technique.
+  const destinationAgencyId = text(formData.get("destinationAgencyId"));
+  if (!destinationAgencyId) {
+    return {
+      error:
+        "Choisissez le bureau de destination : c'est lui qui recevra le colis et le remettra au client.",
+    };
+  }
+
   const ownerEmail = text(formData.get("ownerEmail"));
   if (ownerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
     return { error: "L'adresse e-mail du reçu est invalide." };
@@ -130,7 +141,19 @@ export async function submitShipment(
         recipient: recipient.id ? undefined : recipient,
         ownerEmail,
         originAgencyId: text(formData.get("originAgencyId")),
-        destinationAgencyId: text(formData.get("destinationAgencyId")),
+        destinationAgencyId,
+        // Itinéraire multi-étapes (Chine → Dubaï → Congo) : la liste arrive
+        // sous forme de valeurs multiples, dans l'ordre choisi.
+        itinerary: formData
+          .getAll("itinerary")
+          .map((value) => (typeof value === "string" ? value.trim() : ""))
+          .filter((value) => value !== "" && value !== destinationAgencyId),
+        transportMode: text(formData.get("transportMode")),
+        serviceLevel: text(formData.get("serviceLevel")),
+        supplier: text(formData.get("supplier")),
+        clientRef: text(formData.get("clientRef")),
+        volumeM3: number(formData.get("volumeM3")),
+        photoUrl: text(formData.get("photoUrl")),
         courierId: text(formData.get("courierId")),
         originCountry: text(formData.get("originCountry"))?.toUpperCase(),
         destinationCountry: text(

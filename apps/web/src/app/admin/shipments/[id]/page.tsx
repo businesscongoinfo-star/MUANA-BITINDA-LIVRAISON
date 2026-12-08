@@ -287,6 +287,10 @@ export default async function ShipmentDetail({
             </div>
           </section>
 
+          <ItinerarySection shipment={shipment} />
+
+          <QueueSection shipment={shipment} />
+
           <section className="rounded-xl border border-line bg-surface p-5">
             <h2 className="text-sm font-semibold">Clients</h2>
             <div className="mt-3 space-y-3 text-sm">
@@ -324,5 +328,139 @@ function Row({ label, value }: { label: string; value: string }) {
       <dt className="text-xs text-muted">{label}</dt>
       <dd className="text-right text-sm font-medium">{value}</dd>
     </div>
+  );
+}
+
+const STOP_STATUS_LABELS: Record<string, string> = {
+  ANNOUNCED: "Transmis (non reçu)",
+  DEPARTED: "Parti",
+  RECEIVED: "Reçu physiquement",
+  TRANSFERRED: "Transféré",
+  CLOSED: "Clôturé",
+};
+
+/**
+ * Itinéraire multi-étapes.
+ *
+ * La distinction « transmis » / « reçu » est affichée telle quelle : c'est la
+ * garantie demandée qu'une transmission informatique ne vaut jamais réception.
+ */
+function ItinerarySection({
+  shipment,
+}: {
+  shipment: NonNullable<Awaited<ReturnType<typeof getShipment>>>;
+}) {
+  const stops = shipment.stops ?? [];
+  if (stops.length === 0) return null;
+
+  return (
+    <section className="rounded-xl border border-line bg-surface p-5">
+      <h2 className="text-sm font-semibold">Itinéraire</h2>
+      <ol className="mt-3 space-y-3">
+        {stops.map((stop, index) => (
+          <li key={stop.id} className="flex gap-3 text-sm">
+            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-black/[0.06] text-[10px] font-semibold">
+              {index + 1}
+            </span>
+            <div className="min-w-0">
+              <p className="font-medium">
+                {stop.agencyId === shipment.originAgency?.id
+                  ? (shipment.originAgency?.city ?? "Départ")
+                  : stop.agencyId === shipment.destinationAgency?.id
+                    ? (shipment.destinationAgency?.city ?? "Arrivée")
+                    : `Étape ${index + 1}`}
+              </p>
+              <p className="text-xs text-muted">
+                {STOP_STATUS_LABELS[stop.status] ?? stop.status}
+                {stop.receivedAt
+                  ? ` · reçu le ${formatDate(stop.receivedAt)}`
+                  : stop.departedAt
+                    ? ` · parti le ${formatDate(stop.departedAt)}`
+                    : ""}
+              </p>
+              {stop.receivedByName && (
+                <p className="text-[11px] text-muted">
+                  Contrôlé par {stop.receivedByName}
+                  {stop.weightKg !== null ? ` · ${stop.weightKg} kg` : ""}
+                  {stop.condition && stop.condition !== "GOOD"
+                    ? ` · état ${stop.condition}`
+                    : ""}
+                </p>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+const QUEUE_LABELS: Record<string, string> = {
+  PENDING: "En attente",
+  SENDING: "En cours",
+  SENT: "Envoyé",
+  DELIVERED: "Distribué",
+  FAILED: "Échec",
+  RETRY: "Nouvelle tentative",
+  SKIPPED: "Non envoyé",
+};
+
+/** Messages client du dossier (file d'envoi), avec motif d'échec. */
+function QueueSection({
+  shipment,
+}: {
+  shipment: NonNullable<Awaited<ReturnType<typeof getShipment>>>;
+}) {
+  const entries = shipment.notifications ?? [];
+  if (entries.length === 0) return null;
+
+  const order: Record<string, number> = {
+    FAILED: 0,
+    RETRY: 1,
+    PENDING: 2,
+    SENDING: 3,
+    SENT: 4,
+    DELIVERED: 5,
+    SKIPPED: 6,
+  };
+  const sorted = [...entries].sort(
+    (a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9),
+  );
+
+  return (
+    <section className="rounded-xl border border-line bg-surface p-5">
+      <h2 className="text-sm font-semibold">Messages client</h2>
+      <ul className="mt-3 space-y-2 text-sm">
+        {sorted.slice(0, 8).map((entry) => (
+          <li key={entry.id} className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="truncate font-medium">
+                {entry.subject ?? entry.event}
+              </p>
+              <p className="text-xs text-muted">
+                {entry.channel.toUpperCase()} · {entry.recipient ?? "—"} ·{" "}
+                {formatDate(entry.createdAt)}
+              </p>
+              {entry.lastError && (
+                <p className="text-[11px] text-red-600">{entry.lastError}</p>
+              )}
+            </div>
+            <span
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] ${
+                entry.status === "SENT" || entry.status === "DELIVERED"
+                  ? "bg-emerald-50 text-emerald-700"
+                  : entry.status === "FAILED"
+                    ? "bg-red-50 text-red-700"
+                    : entry.status === "SKIPPED"
+                      ? "bg-slate-100 text-slate-600"
+                      : "bg-amber-50 text-amber-700"
+              }`}
+            >
+              {QUEUE_LABELS[entry.status] ?? entry.status}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
