@@ -2235,7 +2235,8 @@ export type UploadedPhoto = {
   bucket: string;
   contentType: string;
   size: number;
-  expiresIn: number;
+  /** `null` : l'URL de la photo ne périme pas. */
+  expiresIn: number | null;
   caption?: string | null;
 };
 

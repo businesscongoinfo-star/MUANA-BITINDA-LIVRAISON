@@ -163,7 +163,12 @@ describe('envoi de photos depuis l’appareil ou la galerie', () => {
     //  - stockage branché (identifiants + bucket) : URL signée renvoyée ;
     //  - stockage absent en test : refus serveur explicite.
     if (res.status === 201) {
-      expect(res.body.url).toMatch(/^https:\/\//);
+      // URL stable du bucket (jeton de téléchargement), pas une URL signée
+      // qui expirerait et laisserait une photo morte dans le dossier.
+      expect(res.body.url).toMatch(
+        /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/[^/]+\/o\/.+\?alt=media&token=/,
+      );
+      expect(res.body.expiresIn).toBeNull();
       expect(res.body.size).toBe(PNG.length);
       expect(res.body.contentType).toBe('image/png');
       expect(res.body.path).toMatch(/^shipments\/draft\/\d+-[a-z0-9]+\.png$/);
