@@ -140,3 +140,89 @@ export const SiteType = {
 } as const;
 
 export type SiteType = (typeof SiteType)[keyof typeof SiteType];
+
+/**
+ * Événements de notification client.
+ *
+ * Le cahier des charges de la vague 4 en cite huit (réception, préparation,
+ * départ, arrivée, retrait, livraison) plus les événements financiers et
+ * incidents. Ils servent de clé de gabarit **et** de clé d'idempotence : un
+ * même événement sur un même colis ne part qu'une fois par canal.
+ */
+export const DeliveryEvent = {
+  RECEIVED_AT_WAREHOUSE: 'RECEIVED_AT_WAREHOUSE',
+  PREPARING: 'PREPARING',
+  DEPARTED: 'DEPARTED',
+  ARRIVED_IN_COUNTRY: 'ARRIVED_IN_COUNTRY',
+  RECEIVED_AT_OFFICE: 'RECEIVED_AT_OFFICE',
+  READY_FOR_PICKUP: 'READY_FOR_PICKUP',
+  OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY',
+  DELIVERED: 'DELIVERED',
+  PAYMENT_RECEIVED: 'PAYMENT_RECEIVED',
+  PAYMENT_DUE: 'PAYMENT_DUE',
+  EXTRA_FEES: 'EXTRA_FEES',
+  DELAYED: 'DELAYED',
+  INCIDENT: 'INCIDENT',
+  MISSING_DOCUMENT: 'MISSING_DOCUMENT',
+  DESTINATION_CHANGED: 'DESTINATION_CHANGED',
+  DELIVERY_FAILED: 'DELIVERY_FAILED',
+} as const;
+
+export type DeliveryEvent = (typeof DeliveryEvent)[keyof typeof DeliveryEvent];
+
+/** Événements transformés en message client (les autres restent internes). */
+export const CLIENT_EVENTS: ReadonlySet<string> = new Set([
+  'RECEIVED_AT_WAREHOUSE',
+  'PREPARING',
+  'DEPARTED',
+  'ARRIVED_IN_COUNTRY',
+  'RECEIVED_AT_OFFICE',
+  'READY_FOR_PICKUP',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+  'PAYMENT_RECEIVED',
+  'PAYMENT_DUE',
+  'EXTRA_FEES',
+  'DELAYED',
+  'INCIDENT',
+  'MISSING_DOCUMENT',
+  'DESTINATION_CHANGED',
+  'DELIVERY_FAILED',
+]);
+
+/** Statuts d'un message dans la file d'envoi. */
+export const QueueStatus = {
+  PENDING: 'PENDING',
+  SENDING: 'SENDING',
+  SENT: 'SENT',
+  DELIVERED: 'DELIVERED',
+  FAILED: 'FAILED',
+  RETRY: 'RETRY',
+  /** Le client a refusé ce canal, ou il n'a pas de coordonnée. */
+  SKIPPED: 'SKIPPED',
+} as const;
+
+export type QueueStatus = (typeof QueueStatus)[keyof typeof QueueStatus];
+
+/** Types d'incident ouvrant une réclamation. */
+export const IncidentType = {
+  DAMAGED: 'DAMAGED',
+  LOST: 'LOST',
+  DELAYED: 'DELAYED',
+  WRONG_ADDRESS: 'WRONG_ADDRESS',
+  CUSTOMS: 'CUSTOMS',
+  PAYMENT: 'PAYMENT',
+  OTHER: 'OTHER',
+} as const;
+
+export type IncidentType = (typeof IncidentType)[keyof typeof IncidentType];
+
+export const IncidentStatus = {
+  OPEN: 'OPEN',
+  IN_PROGRESS: 'IN_PROGRESS',
+  RESOLVED: 'RESOLVED',
+  REJECTED: 'REJECTED',
+} as const;
+
+export type IncidentStatus =
+  (typeof IncidentStatus)[keyof typeof IncidentStatus];
