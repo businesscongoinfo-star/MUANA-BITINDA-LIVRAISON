@@ -88,7 +88,7 @@ téléphone (procédure ci-dessous).
 
 ## Vérification en production (à faire une fois)
 
-1. Ouvrir `https://muanabitindalogistique.vercel.app/admin/shipments/new` sur
+1. Ouvrir `https://muana-bitinda-livraison-web.vercel.app/admin/shipments/new` sur
    un téléphone, se connecter.
 2. Appuyer sur **Prendre une photo**, photographier un colis, valider.
 3. L'aperçu doit apparaître en moins de quelques secondes.

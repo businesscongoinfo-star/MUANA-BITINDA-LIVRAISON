@@ -8,9 +8,9 @@ les déploiements automatiques au push sont désactivés sur les projets).
 
 | Projet | Rôle | Déploiement de production | État |
 | --- | --- | --- | --- |
-| `muana_bitinda_logistique` | API NestJS (`muanabitindalogistique.vercel.app`) | `dpl_NvnQDsV4xXNPRNkKsZSmxHx1F2yu` | READY, promu en production |
+| `muana_bitinda_logistique` | API NestJS (déploiement de test, sans domaine public) | `dpl_NvnQDsV4xXNPRNkKsZSmxHx1F2yu` | READY |
 | `muana-bitinda-livraison-api` | API secondaire (`muana-bitinda-livraison-api.vercel.app`, celle qu'appelle le site) | `dpl_ArYkwBMErDvFfRpb6Uf6Zevhht7K` | READY, promu en production |
-| `muana-bitinda-livraison-web` | Site Next.js (`muana-bitinda-livraison-web.vercel.app`) | `dpl_4hnYui4ePUkxMcoMgjRRF75G9xj8` | READY, promu en production |
+| `muana-bitinda-livraison-web` | Site Next.js (`muana-bitinda-livraison-web.vercel.app` **et** `muanabitindalogistique.vercel.app`) | `dpl_4hnYui4ePUkxMcoMgjRRF75G9xj8` | READY, promu en production |
 
 Contenu mis en ligne :
 
@@ -65,3 +65,18 @@ Contenu mis en ligne :
   la disponibilité a été constatée par l'état `READY` / `PROMOTED` des
   déploiements et l'attribution des alias de production, pas par une requête
   HTTP directe.
+
+## Le lien « muanabitindalogistique.vercel.app » (corrigé le 2026-12-08)
+
+Ce nom pointait vers le **mauvais projet** : `muana_bitinda_logistique`, un
+projet qui ne contient que l'API (aucune page web). Il renvoyait donc une page
+vide ou « Protected Deployment », jamais le site.
+
+Le nom a été **déplacé** vers le projet du site (`muana-bitinda-livraison-web`),
+qui répond désormais sur les deux adresses :
+
+- <https://muanabitindalogistique.vercel.app> *(l'adresse que vous utilisiez)*
+- <https://muana-bitinda-livraison-web.vercel.app>
+
+Le projet API reste joignable sur `muana-bitinda-livraison-api.vercel.app`, qui
+est l'adresse utilisée par le site (`NEXT_PUBLIC_API_URL`).
