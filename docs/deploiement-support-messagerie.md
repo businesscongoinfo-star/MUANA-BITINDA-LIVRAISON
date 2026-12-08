@@ -1,5 +1,15 @@
 # Mise en production — support client, messagerie d'équipe (2026-12-08)
 
+> **Complément 2026-12-08 19 h 25 UTC.** Dernier essai après la fusion :
+> `create_deployment` en `production` **et** en preview renvoient encore
+> `402 api-deployments-free-per-day`. À noter pour la vérification navigateur :
+> le push sur la branche de travail a produit un déploiement **preview** déjà
+> `READY` à `ac8369a` (`muana-bitinda-livraison-api-git-arena-e7ea8-fab278-pharma-flow1.vercel.app`,
+> `dpl_3iZCgdhJPS4QxPFYpi5fe8u8fkfx`) qui contient bien les routes publiques ;
+> en revanche, aucun preview du **site** n'existe pour ce commit (quota).
+> L'alias de production `muanabitindalogistique.vercel.app` reste sur
+> `f549b7b`.
+
 > **État au 2026-12-08 19 h 20 UTC — fusionné, pas encore déployé.** La PR #79
 > est fusionnée dans `main` (`2a9ca23`). Les deux tentatives de déploiement
 > (`web` et `api`, cible `production`, dépôt `main`) sont refusées par Vercel :
