@@ -29,7 +29,7 @@ const SEED: DemoUser[] = [
   {
     id: '66666666-6666-4666-8666-666666666601',
     email: 'admin@muanabitinda.cd',
-    fullName: 'Administrateur Muana Bitinda',
+    fullName: 'Administrateur NATAPHIL',
     phone: '+243 810 000 010',
     role: Role.ADMIN,
     agencyId: '11111111-1111-4111-8111-111111111111',

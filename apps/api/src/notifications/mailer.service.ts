@@ -95,7 +95,7 @@ export class MailerService {
       process.env.MAIL_FROM ??
       process.env.RESEND_FROM ??
       process.env.SMTP_USER ??
-      'Muana Bitinda Logistique <onboarding@resend.dev>'
+      'NATAPHIL GLOBAL LOGISTICS <onboarding@resend.dev>'
     );
   }
 
@@ -396,7 +396,7 @@ export class MailerService {
     try {
       outcome = await this.sendDetailed({
         to,
-        subject: 'Test d’envoi — Muana Bitinda Logistique',
+        subject: 'Test d’envoi — NATAPHIL GLOBAL LOGISTICS',
         text: 'Ce message confirme que les e-mails de suivi et de reçu peuvent partir.',
         html: '<p>Ce message confirme que les e-mails de suivi et de reçu peuvent partir.</p>',
       });

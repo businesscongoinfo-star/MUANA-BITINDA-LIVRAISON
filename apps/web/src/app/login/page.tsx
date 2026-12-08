@@ -20,7 +20,7 @@ export default function LoginPage() {
                 Espace administration
               </h1>
               <p className="text-xs text-muted">
-                Muana Bitinda Logistique — Brazzaville &amp; Pointe-Noire
+                NATAPHIL GLOBAL LOGISTICS — Brazzaville &amp; Pointe-Noire
               </p>
             </div>
           </div>

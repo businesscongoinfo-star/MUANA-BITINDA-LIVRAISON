@@ -2,7 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
 
-const SITE = "Muana Bitinda Livraison";
+const SITE = "NATAPHIL GLOBAL LOGISTICS";
+/** Sigle : sert aux titres courts (manifeste, applications mobiles). */
+const SIGLE = "NTP";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
@@ -32,7 +34,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "fr_FR",
     siteName: SITE,
-    title: `${SITE} — Livraison au Congo et fret international`,
+    title: `${SITE} (${SIGLE}) — Livraison au Congo et fret international`,
     description:
       "Import-export, fret aérien et maritime, groupage de conteneurs et livraison locale à Brazzaville et Pointe-Noire, avec suivi en ligne.",
     images: [
@@ -52,13 +54,13 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: `${SITE} — Livraison au Congo et fret international`,
+    title: `${SITE} (${SIGLE}) — Livraison au Congo et fret international`,
     images: ["/photos/hero-fret.jpg"],
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#14532d",
+  themeColor: "#016239",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

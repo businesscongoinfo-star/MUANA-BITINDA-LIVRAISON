@@ -329,7 +329,7 @@ export class ClientAccountsService {
     if (existing) return this.accountFor(uid, email);
 
     const now = new Date();
-    const fullName = email?.split('@')[0]?.trim() || 'Client Muana Bitinda';
+    const fullName = email?.split('@')[0]?.trim() || 'Client NATAPHIL';
 
     if (!this.firestore.ready) {
       if (!isDemoMode()) {

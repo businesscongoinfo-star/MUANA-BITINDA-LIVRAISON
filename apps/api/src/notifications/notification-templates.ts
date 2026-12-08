@@ -58,7 +58,7 @@ export type NotificationTarget = ClientContact & {
 export type ReceiptOwner = Partial<ClientContact> & { attachReceipt?: boolean };
 
 const SITE = publicSiteUrl();
-const BRAND = 'Muana Bitinda Logistique';
+const BRAND = 'NATAPHIL GLOBAL LOGISTICS';
 const GREEN = '#024809';
 
 /**

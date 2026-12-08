@@ -1,14 +1,22 @@
 import Image from "next/image";
 
 /**
- * Identité visuelle Muana Bitinda Logistique.
+ * Identité visuelle NATAPHIL GLOBAL LOGISTICS (NTP).
  *
- * - `marque.svg`  : monogramme (cube jaune sur carré vert) — net à toutes les
- *   tailles, utilisé sous 64 px là où le logo complet serait illisible ;
- * - `logo.png`    : logo complet détouré (fond transparent), à partir de 64 px.
+ * - `logo.png`   : emblème complet (anneau « NATAPHIL GLOBAL LOGISTICS »,
+ *   sigle NTP, vague jaune et bleue) détouré sur fond transparent ;
+ * - `marque.svg` : monogramme seul — disque vert, NTP, vague — lisible dès
+ *   32 px, là où l'anneau de texte du logo complet deviendrait une bouillie.
  */
 const MARQUE = "/brand/marque.svg";
 const LOGO = "/brand/logo.png";
+
+/** Nom complet de la marque, tel qu'il s'écrit dans les titres et les textes. */
+export const BRAND_NAME = "NATAPHIL GLOBAL LOGISTICS";
+/** Sigle utilisé quand la place manque (en-tête, pied de page). */
+export const BRAND_SHORT = "NATAPHIL";
+/** Deuxième ligne du bloc-marque. */
+export const BRAND_SUBLINE = "Global Logistics";
 
 const SIZES = {
   xs: 32,
@@ -32,27 +40,35 @@ export function Logo({
   priority?: boolean;
 }) {
   const px = SIZES[size];
+  // Le texte de l'anneau n'est net qu'à partir de 64 px.
   const complet = px >= SIZES.lg;
 
   return (
     <Image
       src={complet ? LOGO : MARQUE}
-      alt="Muana Bitinda Logistique — stockage, préparation, livraison, distribution"
+      alt="NATAPHIL GLOBAL LOGISTICS (NTP) — transport et logistique internationale"
       width={px}
       height={px}
       priority={priority}
       sizes={`${px}px`}
       className={`shrink-0 object-contain ${className}`}
       style={{ width: px, height: px }}
+      // Le monogramme est un SVG tracé à la main : pas de flou de redimension.
+      unoptimized={!complet}
     />
   );
 }
 
-/** Logo + nom en deux lignes, pour l'en-tête et le pied de page. */
+/**
+ * Logo + nom en deux lignes, pour l'en-tête et le pied de page.
+ *
+ * « NATAPHIL » reste lisible en petits corps ; « GLOBAL LOGISTICS » passe en
+ * capitales espacées sous le nom, comme sur l'anneau du logo.
+ */
 export function LogoLockup({
   size = "sm",
   priority = false,
-  subtitle = "Logistique",
+  subtitle = BRAND_SUBLINE,
 }: {
   size?: LogoSize;
   priority?: boolean;
@@ -62,7 +78,9 @@ export function LogoLockup({
     <span className="flex items-center gap-2.5">
       <Logo size={size} priority={priority} />
       <span className="flex flex-col leading-tight">
-        <span className="text-sm font-semibold tracking-tight">Muana Bitinda</span>
+        <span className="text-sm font-semibold tracking-tight">
+          {BRAND_SHORT}
+        </span>
         <span className="text-[10px] uppercase tracking-[0.14em] text-muted">
           {subtitle}
         </span>

@@ -288,7 +288,7 @@ export function WhatsappSettingsForm({
               label: "Nom affiché dans les messages",
               value: displayName,
               set: setDisplayName,
-              placeholder: "MUANA BITINDA LIVRAISON",
+              placeholder: "NATAPHIL GLOBAL LOGISTICS",
             },
           ].map((field) => (
             <div key={field.id}>

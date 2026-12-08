@@ -50,7 +50,7 @@ export default async function ReceiptPage({
           <div className="flex items-center gap-3">
             <Logo size="md" />
             <div>
-              <p className="text-sm font-semibold">Muana Bitinda Logistique</p>
+              <p className="text-sm font-semibold">NATAPHIL GLOBAL LOGISTICS</p>
               <p className="text-xs text-muted">
                 Brazzaville &amp; Pointe-Noire
               </p>
@@ -133,7 +133,7 @@ export default async function ReceiptPage({
           disponible à tout moment avec le numéro{" "}
           <span className="font-mono">{shipment.trackingNumber}</span>.
           <br />
-          Merci de confier vos colis à Muana Bitinda Livraison.
+          Merci de confier vos colis à NATAPHIL GLOBAL LOGISTICS.
         </footer>
       </article>
     </main>

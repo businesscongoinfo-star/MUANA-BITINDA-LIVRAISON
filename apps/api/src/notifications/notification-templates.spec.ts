@@ -28,7 +28,7 @@ const shipment: ShipmentForMessage = {
   destinationCity: 'Brazzaville',
   recipientName: 'Sarah Ilunga',
   recipientPhone: '+242 06 123 45 67',
-  senderName: 'Muana Bitinda Logistique',
+  senderName: 'NATAPHIL GLOBAL LOGISTICS',
 };
 
 const recipient = {
@@ -38,7 +38,7 @@ const recipient = {
 };
 
 const owner = {
-  fullName: 'Muana Bitinda Logistique',
+  fullName: 'NATAPHIL GLOBAL LOGISTICS',
   email: 'businesscongo.info@gmail.com',
   phone: '+242 06 000 00 01',
 };

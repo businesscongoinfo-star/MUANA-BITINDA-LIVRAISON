@@ -74,9 +74,9 @@ export async function SiteHeader({
         <Link
           href="/"
           className="flex shrink-0 items-center"
-          aria-label="Accueil — Muana Bitinda Livraison"
+          aria-label="Accueil — NATAPHIL GLOBAL LOGISTICS"
         >
-          <LogoLockup size="xs" priority subtitle="Livraison" />
+          <LogoLockup size="xs" priority />
         </Link>
 
         <nav className="ml-3 hidden flex-1 items-center gap-0.5 lg:flex" aria-label="Navigation principale">
@@ -175,7 +175,7 @@ export function FloatingWhatsapp({ site }: { site?: SiteSettings }) {
 
   return (
     <a
-      href={whatsappHref(number, "Bonjour Muana Bitinda Livraison, je vous contacte depuis votre site.")}
+      href={whatsappHref(number, "Bonjour NATAPHIL GLOBAL LOGISTICS, je vous contacte depuis votre site.")}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Écrire sur WhatsApp"
@@ -221,9 +221,9 @@ export async function SiteFooter({
           <div className="flex items-center gap-2.5">
             <Logo size="sm" />
             <span className="flex flex-col leading-tight">
-              <span className="text-sm font-semibold">Muana Bitinda</span>
+              <span className="text-sm font-semibold">NATAPHIL</span>
               <span className="text-[10px] uppercase tracking-[0.14em] text-muted">
-                Livraison
+                Global Logistics
               </span>
             </span>
           </div>
@@ -391,18 +391,22 @@ export async function SiteFooter({
             Contact
           </p>
           <ul className="mt-3 space-y-1.5 text-sm text-muted">
-            <li>
-              <a href={telHref(contact.phone)} className="hover:text-brand-dark">
-                {PHONE_DISPLAY(contact.phone)}
-              </a>
-            </li>
-            {contact.phoneSouth && (
-              <li>
-                <a href={telHref(contact.phoneSouth)} className="hover:text-brand-dark">
-                  {PHONE_DISPLAY(contact.phoneSouth)} · Pointe-Noire
+            {contact.contacts.map((entry, index) => (
+              <li key={`${entry.label}-${index}`} className="flex flex-wrap items-baseline gap-x-1.5">
+                <a
+                  href={telHref(entry.phone)}
+                  className="hover:text-brand-dark"
+                >
+                  {PHONE_DISPLAY(entry.phone)}
                 </a>
+                <span className="text-[11px] text-muted">
+                  · {entry.label}
+                  {entry.location && entry.location !== entry.label
+                    ? `, ${entry.location}`
+                    : ""}
+                </span>
               </li>
-            )}
+            ))}
             <li>
               <a href={`mailto:${contact.email}`} className="break-all hover:text-brand-dark">
                 {contact.email}
@@ -423,7 +427,7 @@ export async function SiteFooter({
 
       <div className="border-t border-line">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-1 px-4 py-4 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <span>© MUANA BITINDA LIVRAISON — Tous droits réservés.</span>
+          <span>© NATAPHIL GLOBAL LOGISTICS — Tous droits réservés.</span>
           <span className="flex flex-wrap gap-x-3 gap-y-1">
             <Link href="/aide" className="hover:text-brand-dark">
               Aide

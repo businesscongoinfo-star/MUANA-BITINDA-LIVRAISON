@@ -76,18 +76,79 @@ describe('SiteService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('enregistre les coordonnées, y compris Pointe-Noire, puis les relit', async () => {
+  it('enregistre une liste de contacts de bureaux, sans plafond de nombre', async () => {
     const { service, written } = fakeFirestore({});
-    const site = await new SiteService(service).update({
-      phone: '+242 06 111 11 11',
-      phoneSouth: '+242 06 222 22 22',
-      facebook: '',
-    });
+    const contacts = [
+      { label: 'Brazzaville', phone: '+242 06 111 11 11', whatsapp: '+242 06 111 11 11' },
+      { label: 'Pointe-Noire', phone: '+242 06 222 22 22', whatsapp: '+242 06 222 22 22' },
+      { label: 'Guangzhou', phone: '+86 138 0000 0000', whatsapp: '' },
+      { label: 'Istanbul', phone: '+90 532 000 00 00', whatsapp: '' },
+      { label: 'Dubaï', phone: '+971 50 000 0000', whatsapp: '' },
+      { label: 'Lagos', phone: '+234 802 000 0000', whatsapp: '' },
+    ];
+
+    const site = await new SiteService(service).update({ contacts, facebook: '' });
 
     expect(written).toHaveLength(1);
+    // Six bureaux : la liste n'est pas tronquée.
+    expect(site.contacts).toHaveLength(6);
+    expect(site.contacts[5].label).toBe('Lagos');
+    // Un contact sans WhatsApp reste joignable : le numéro fait office de WhatsApp.
+    expect(site.contacts[2].whatsapp).toBe('+86 138 0000 0000');
+    // Les champs historiques suivent le premier contact.
     expect(site.phone).toBe('+242 06 111 11 11');
-    expect(site.phoneSouth).toBe('+242 06 222 22 22');
+    expect(site.whatsapp).toBe('+242 06 111 11 11');
     expect(site.facebook).toBe('');
+  });
+
+  it('refuse une liste de contacts vide', async () => {
+    const { service, written } = fakeFirestore({});
+
+    await expect(
+      new SiteService(service).update({ contacts: [] }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(written).toHaveLength(0);
+  });
+
+  it('refuse un numéro de contact illisible', async () => {
+    const { service, written } = fakeFirestore({});
+
+    await expect(
+      new SiteService(service).update({
+        contacts: [{ label: 'Brazzaville', phone: 'appelez-nous' }],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(written).toHaveLength(0);
+  });
+
+  it('convertit un ancien document (phone + phoneSouth) en liste de contacts', async () => {
+    const { service } = fakeFirestore({
+      phone: '+242 06 111 11 11',
+      whatsapp: '+242 06 999 99 99',
+      phoneSouth: '+242 06 222 22 22',
+      city: 'Brazzaville',
+      country: 'Congo',
+    });
+
+    const site = await new SiteService(service).read();
+
+    expect(site.contacts).toHaveLength(2);
+    expect(site.contacts[0]).toMatchObject({
+      label: 'Brazzaville',
+      phone: '+242 06 111 11 11',
+      whatsapp: '+242 06 999 99 99',
+    });
+    expect(site.contacts[1]).toMatchObject({
+      label: 'Pointe-Noire',
+      phone: '+242 06 222 22 22',
+    });
+  });
+
+  it('retombe sur les contacts par défaut si le document n’en contient aucun d’utilisable', async () => {
+    const { service } = fakeFirestore({ contacts: [{ label: '', phone: '' }] });
+    const site = await new SiteService(service).read();
+    expect(site.contacts).toEqual(DEFAULT_SITE.contacts);
+    expect(site.phone).toBe(DEFAULT_SITE.contacts[0].phone);
   });
 
   it('rejette un lien social qui n’est pas en https://', async () => {
@@ -101,12 +162,14 @@ describe('SiteService', () => {
 });
 
 describe('SiteSettingsDto', () => {
-  it('accepte le numéro de Pointe-Noire (champ publié par le pied de page)', async () => {
+  it('accepte une liste de contacts de bureaux', async () => {
     const { validate } = await import('class-validator');
     const { plainToInstance } = await import('class-transformer');
     const dto = plainToInstance(SiteSettingsDto, {
-      phone: '+242 06 111 11 11',
-      phoneSouth: '+242 06 222 22 22',
+      contacts: [
+        { label: 'Brazzaville', phone: '+242 06 111 11 11' },
+        { label: 'Guangzhou', phone: '+86 138 0000 0000', whatsapp: '+86 138 0000 0000' },
+      ],
     });
 
     // Le `ValidationPipe` global tourne en `whitelist` + `forbidNonWhitelisted` :

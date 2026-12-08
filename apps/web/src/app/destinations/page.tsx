@@ -23,7 +23,7 @@ import {
 export const metadata: Metadata = {
   title: "Destinations internationales",
   description:
-    "Les pays réellement desservis par le réseau Muana Bitinda Livraison, avec les villes couvertes, le mode de transport et le délai indicatif de chaque couloir.",
+    "Les pays réellement desservis par le réseau NATAPHIL GLOBAL LOGISTICS, avec les villes couvertes, le mode de transport et le délai indicatif de chaque couloir.",
 };
 
 export const instant = false;

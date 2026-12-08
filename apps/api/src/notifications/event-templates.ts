@@ -16,7 +16,7 @@ import { publicSiteUrl } from '../common/public-site.js';
  * repris trois heures plus tard par le worker.
  */
 
-const BRAND = 'Muana Bitinda Logistique';
+const BRAND = 'NATAPHIL GLOBAL LOGISTICS';
 const SITE = publicSiteUrl();
 
 export type EventShipment = ShipmentForMessage & {
