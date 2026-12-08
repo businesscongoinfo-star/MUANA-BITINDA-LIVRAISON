@@ -247,6 +247,7 @@ Décisions tenues :
 | --- | --- | --- |
 | Devis | `POST /api/quotes` | `DEV-2026-000001` renvoyée par l'API locale, e-mails en file (dry-run) |
 | Suivi | `/suivi` → `GET /api/public/client` | inchangé |
+| Pièces jointes du devis | `POST /api/files/quote-attachment` | route publique, type vérifié sur les octets (JPEG/PNG/WEBP/HEIC), 6 Mo, 6 envois / 10 min / IP, rangement imposé sous `quotes/draft/…` |
 | FAQ (édition) | `POST/PATCH/DELETE /api/catalog/faq` | protégé par `settings.manage` |
 
 `QuoteForm` n'affiche une confirmation **qu'après** la référence renvoyée par le
@@ -295,4 +296,30 @@ l'accueil — **sans** note ni avis. `sitemap.xml` et `robots.txt` déjà en pla
 - sélecteur de langue : **non livré** (aucune traduction existante ; un
   sélecteur factice a été écarté) ;
 - gestion des images et bannières depuis l'administration : non livrée ;
-- bucket Firebase Storage (pièces jointes de devis) toujours à créer.
+- bucket Firebase Storage : **à créer** dans la console Firebase (Build →
+  Storage → Commencer). Tant qu'il n'existe pas, l'API répond proprement
+  « l'envoi de fichiers n'est pas encore activé » et le formulaire reste
+  utilisable sans pièce jointe ; aucune donnée n'est perdue ;
+- carte géographique des agences : les agences sont listées avec adresse,
+  horaires et contacts (aucune coordonnée GPS n'existe dans le réseau, une
+  carte réelle demanderait de les saisir).
+
+
+### Dernières vérifications (2026-12-05)
+
+- FAQ portée à **11 questions** (ajout de « Quels sont les moyens de paiement
+  disponibles ? » et de la question sur les retards), toujours administrable ;
+- `/destinations` : le titre, la description SEO et le chapô ne nomment plus
+  de pays en dur, ils reprennent le réseau publié (« 1 pays desservi » en
+  démonstration, accord singulier/pluriel géré) ;
+- `/conditions` : sections « Délais et politique de livraison » (`#livraison`)
+  et « Politique de remboursement » (`#remboursement`) pour les liens du pied
+  de page ;
+- accueil : la mention « aucune certification ni garantie n'est affichée »
+  (négation maladroite) est remplacée par la formulation des quatre
+  engagements ;
+- `next build` web : 41 routes ; `tsc` API et web : 0 erreur ;
+  `vitest` : **194/194** ; e2e : **99/99** ; `next build` + `nest build` OK ;
+- smoke tests HTTP locaux : `/`, `/aide`, `/destinations`, `/suivi`, `/login`,
+  `/conditions`, `/confidentialite` → 200 ; `/admin`, `/admin/quotes`,
+  `/admin/faq`, `/expeditions` → 307 vers `/login` ; 404 personnalisée.

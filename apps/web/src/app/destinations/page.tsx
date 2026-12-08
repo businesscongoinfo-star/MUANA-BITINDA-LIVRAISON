@@ -23,7 +23,7 @@ import {
 export const metadata: Metadata = {
   title: "Destinations internationales",
   description:
-    "Expéditions depuis Brazzaville et Pointe-Noire vers la Chine, la Turquie, les Émirats, le Nigeria, le Cameroun, la RDC et d’autres pays.",
+    "Les pays réellement desservis par le réseau Muana Bitinda Livraison, avec les villes couvertes, le mode de transport et le délai indicatif de chaque couloir.",
 };
 
 export const instant = false;
@@ -61,6 +61,12 @@ const HIGHLIGHTS: Record<string, string[]> = {
   AE: ["électronique", "parfums", "pièces auto"],
   NG: ["textile", "vivres", "négoce"],
 };
+
+/** « A », « A et B », « A, B et C » — jamais de liste à rallonge. */
+function labelList(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} et ${items[items.length - 1]}`;
+}
 
 const MODES: { mode: DestinationMode; label: string; body: string }[] = [
   {
@@ -151,20 +157,31 @@ export default async function DestinationsPage() {
           <div className="relative mx-auto grid w-full max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
             <div className="rise">
               <span className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-3 py-1 text-[11px] font-medium text-brand-dark sm:text-xs">
-                {served.length} pays desservis · réseau administrable
+                {served.length > 1
+                  ? `${served.length} pays desservis · réseau administrable`
+                  : `${served.length} pays desservi · réseau administrable`}
               </span>
               <h1 className="mt-4 text-[2rem] font-semibold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.2rem]">
-                Nous expédions
+                Là où nous
                 <br />
                 <span className="bg-gradient-to-r from-brand to-emerald-500 bg-clip-text text-transparent">
-                  partout dans le monde.
+                  livrons vraiment.
                 </span>
               </h1>
               <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
-                Nos dépôts de Brazzaville et Pointe-Noire sont reliés à la
-                Chine, la Turquie, les Émirats, le Nigeria, le Cameroun, la RDC
-                et bien d’autres pays, dans les deux sens. Un seul numéro de
-                suivi, de l’enlèvement à la remise.
+                {served.length > 0 ? (
+                  <>
+                    Nos dépôts de Brazzaville et Pointe-Noire desservent{" "}
+                    {labelList(served.map((country) => country.name))}, dans les
+                    deux sens. Un seul numéro de suivi, de l’enlèvement à la
+                    remise.
+                  </>
+                ) : (
+                  <>
+                    Le réseau est en cours de mise à jour. Appelez-nous pour
+                    vérifier la disponibilité d’un couloir avant d’expédier.
+                  </>
+                )}
               </p>
 
               <div className="mt-7 flex flex-col gap-2.5 sm:flex-row">
@@ -287,7 +304,7 @@ export default async function DestinationsPage() {
                 {[
                   {
                     title: "Enlèvement chez le fournisseur",
-                    body: "Nous récupérons la marchandise en Chine, en Turquie ou dans le pays d’achat, puis la regroupons.",
+                    body: "Nous récupérons la marchandise dans le pays d’achat couvert par notre réseau, puis la regroupons chez notre correspondant.",
                   },
                   {
                     title: "Consolidation et emballage",

@@ -175,8 +175,33 @@ describe('envoi de photos depuis l’appareil ou la galerie', () => {
     } else {
       expect(res.status).toBe(503);
       expect(String(res.body.message)).toMatch(
-        /Stockage des photos non configuré|Aucun bucket Firebase Storage/,
+        /envoi de fichiers n’est pas encore activé/,
       );
     }
+  });
+
+  it('accepte une pièce jointe de devis sans compte (type vérifié)', async () => {
+    const res = await http()
+      .post('/api/files/quote-attachment')
+      .attach('file', PNG, { filename: 'facture.png', contentType: 'image/png' });
+
+    // Le visiteur n'a pas de compte : la route ne doit jamais répondre 401.
+    expect([201, 503]).toContain(res.status);
+    if (res.status === 201) {
+      expect(res.body.path).toMatch(/^quotes\/draft\/\d+-[a-z0-9]+\.png$/);
+    } else {
+      expect(String(res.body.message)).toMatch(/envoi de fichiers n’est pas encore activé/);
+    }
+  });
+
+  it('refuse un faux fichier joint à un devis', async () => {
+    const res = await http()
+      .post('/api/files/quote-attachment')
+      .attach('file', Buffer.from('pas une image'), {
+        filename: 'facture.png',
+        contentType: 'image/png',
+      });
+
+    expect(res.status).toBe(400);
   });
 });

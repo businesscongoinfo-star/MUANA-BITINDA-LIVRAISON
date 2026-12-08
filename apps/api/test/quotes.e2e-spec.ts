@@ -211,12 +211,12 @@ describe('Catalogue public de la vitrine', () => {
     expect(Array.isArray(response.body.data)).toBe(true);
   });
 
-  it('sert neuf questions fréquentes au visiteur', async () => {
+  it('sert onze questions fréquentes au visiteur', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/public/faq')
       .expect(200);
 
-    expect(response.body).toHaveLength(9);
+    expect(response.body).toHaveLength(11);
     expect(response.body[0]).toHaveProperty('question');
     expect(response.body[0]).toHaveProperty('answer');
   });

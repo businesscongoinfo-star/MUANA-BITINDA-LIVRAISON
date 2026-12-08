@@ -135,7 +135,7 @@ describe('FaqService', () => {
     const list = await new FaqService(asFirestoreService(createFakeFirestore()) as never).list();
 
     expect(list).toHaveLength(DEFAULT_FAQ.length);
-    expect(list).toHaveLength(9);
+    expect(list).toHaveLength(11);
     expect(list.every((entry) => entry.question.endsWith('?'))).toBe(true);
     expect(list.every((entry) => entry.answer.length > 40)).toBe(true);
   });

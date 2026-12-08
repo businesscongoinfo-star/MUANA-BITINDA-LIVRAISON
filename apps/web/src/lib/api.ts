@@ -2482,6 +2482,25 @@ export async function uploadPhoto(
   return parse<UploadedPhoto>(response);
 }
 
+/**
+ * Pièce jointe d'une demande de devis — route **publique**.
+ *
+ * Le visiteur n'a pas de compte : l'API n'accepte que des images (type
+ * vérifié sur les octets), les range sous `quotes/draft/…` et applique un
+ * quota serré par adresse IP. L'URL n'est transmise qu'ensuite dans
+ * `POST /api/quotes`.
+ */
+export async function uploadQuoteAttachment(file: File): Promise<UploadedPhoto> {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await fetch(`${API_URL}/files/quote-attachment`, {
+    method: "POST",
+    // Pas de `content-type` manuel : le navigateur ajoute la frontière multipart.
+    body: form,
+  });
+  return parse<UploadedPhoto>(response);
+}
+
 /** Le stockage des photos est-il configuré côté serveur ? */
 export async function getPhotoStorageStatus(
   session: ApiSession = NO_SESSION,

@@ -889,7 +889,7 @@ export default async function Home() {
           <SectionHead
             eyebrow="Nos engagements"
             title="Ce que nous tenons, concrètement"
-            intro="Aucune certification ni garantie n'est affichée ici : ce sont des engagements de fonctionnement, vérifiables dans votre suivi."
+            intro="Quatre engagements de fonctionnement, tenus au quotidien et vérifiables étape par étape dans votre suivi."
           />
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {ENGAGEMENTS.map((item) => (

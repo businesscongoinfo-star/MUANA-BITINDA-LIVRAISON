@@ -40,6 +40,14 @@ const QUOTAS: { pattern: RegExp; limit: number; windowMs: number; key: string }[
   // Un visiteur légitime en dépose une ; cinq laissent de la marge aux
   // agences partageant une connexion, sans permettre le pilonnage.
   { pattern: /^\/api\/quotes$/, limit: 5, windowMs: 15 * 60_000, key: 'quotes' },
+  // Pièces jointes d'un devis : envoi public, borné pour ne pas servir de
+  // stockage gratuit. Un visiteur joint deux ou trois photos au maximum.
+  {
+    pattern: /^\/api\/files\/quote-attachment$/,
+    limit: 6,
+    windowMs: 10 * 60_000,
+    key: 'quote-attachment',
+  },
 ];
 
 /** Quota par défaut de l'API authentifiée (par IP). */

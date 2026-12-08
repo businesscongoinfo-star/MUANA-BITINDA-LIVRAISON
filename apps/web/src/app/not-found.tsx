@@ -2,8 +2,6 @@ import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { IconArrowRight, IconSearch } from "@/components/icons";
 
-// Page rendue statiquement : voir `not-found` dans `next build`.
-
 /**
  * Page 404 en français.
  *

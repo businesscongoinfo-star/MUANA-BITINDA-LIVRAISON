@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   createQuote,
   ApiError,
+  uploadQuoteAttachment,
   type QuoteInput,
   type QuoteMode,
   type QuoteResult,
@@ -70,6 +71,20 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
     company: "",
   });
 
+  /**
+   * Pièces jointes déjà téléversées (URLs renvoyées par l'API).
+   *
+   * Les fichiers sont envoyés **immédiatement** au choix de l'utilisateur :
+   * une image de téléphone pèse plusieurs mégaoctets, l'inclure dans la
+   * requête du devis la rendrait lente et la ferait perdre en cas de coupure.
+   * Seules les URLs sont ensuite jointes au devis.
+   */
+  const [attachments, setAttachments] = useState<
+    { url: string; name: string }[]
+  >([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
   const set = (key: keyof typeof form) => (
     event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
   ) => setForm((current) => ({ ...current, [key]: event.target.value }));
@@ -83,6 +98,42 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
     if (!form.originCity || !form.destinationCity) return null;
     return `${form.originCity} → ${form.destinationCity}`;
   }, [form.originCity, form.destinationCity]);
+
+  /**
+   * Envoi d'une photo (liste de colisage, facture fournisseur…).
+   *
+   * Trois fichiers au maximum, 6 Mo chacun : le quota est aussi appliqué par
+   * l'API, ce contrôle évite seulement d'attendre pour rien.
+   */
+  async function attach(files: FileList | null) {
+    if (!files?.length) return;
+    setUploadError(null);
+    const room = 3 - attachments.length;
+    if (room <= 0) {
+      setUploadError("Trois pièces jointes au maximum.");
+      return;
+    }
+    const selected = Array.from(files).slice(0, room);
+    setUploading(true);
+    try {
+      for (const file of selected) {
+        if (file.size > 6 * 1024 * 1024) {
+          setUploadError(`${file.name} dépasse 6 Mo.`);
+          continue;
+        }
+        const stored = await uploadQuoteAttachment(file);
+        setAttachments((current) => [...current, { url: stored.url, name: file.name }]);
+      }
+    } catch (error) {
+      setUploadError(
+        error instanceof ApiError
+          ? error.message
+          : "La pièce jointe n'a pas pu être envoyée. Vous pouvez envoyer le devis sans elle.",
+      );
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -104,6 +155,7 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
       mode: form.mode,
       desiredDate: form.desiredDate || undefined,
       description: form.description || undefined,
+      attachments: attachments.length ? attachments.map((file) => file.url) : undefined,
       company: form.company,
     };
 
@@ -348,6 +400,62 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
             placeholder="Nature, emballage, contraintes particulières, adresse de livraison…"
           />
         </label>
+
+        <div className="sm:col-span-2">
+          <span className={label}>Pièces jointes (facultatif)</span>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+            Liste de colisage, facture fournisseur, photo de la marchandise.
+            Photos JPEG, PNG ou WEBP, 6 Mo maximum chacune, trois fichiers.
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <label
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs font-medium transition hover:border-brand ${
+                uploading || attachments.length >= 3
+                  ? "cursor-not-allowed opacity-50"
+                  : ""
+              }`}
+            >
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/heic"
+                multiple
+                disabled={uploading || attachments.length >= 3}
+                onChange={(event) => {
+                  void attach(event.target.files);
+                  event.target.value = "";
+                }}
+                className="sr-only"
+              />
+              {uploading ? "Envoi en cours…" : "Choisir des fichiers"}
+            </label>
+            {attachments.map((file) => (
+              <span
+                key={file.url}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-[11px] text-brand-dark"
+              >
+                <IconCheck className="size-3.5" />
+                {file.name}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAttachments((current) =>
+                      current.filter((item) => item.url !== file.url),
+                    )
+                  }
+                  className="ml-0.5 text-brand-dark/60 hover:text-accent-red"
+                  aria-label={`Retirer ${file.name}`}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+          {uploadError && (
+            <p role="status" className="mt-2 text-[11px] text-accent-red">
+              {uploadError}
+            </p>
+          )}
+        </div>
       </div>
 
       {/* Champ piège : invisible pour un humain, rempli par les robots. */}
