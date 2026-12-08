@@ -8,8 +8,11 @@ import { SupportService } from './support.service.js';
 import { AssistantService } from './assistant.service.js';
 import {
   ClientSupportController,
+  PublicSupportController,
+  StaffPublicSupportController,
   StaffSupportController,
 } from './support.controller.js';
+import { PublicSupportService } from './public-support.service.js';
 
 /**
  * Support client et assistant.
@@ -28,8 +31,13 @@ import {
     NotificationsModule,
     SiteModule,
   ],
-  controllers: [ClientSupportController, StaffSupportController],
-  providers: [SupportService, AssistantService],
-  exports: [SupportService, AssistantService],
+  controllers: [
+    ClientSupportController,
+    StaffSupportController,
+    PublicSupportController,
+    StaffPublicSupportController,
+  ],
+  providers: [SupportService, AssistantService, PublicSupportService],
+  exports: [SupportService, AssistantService, PublicSupportService],
 })
 export class SupportModule {}

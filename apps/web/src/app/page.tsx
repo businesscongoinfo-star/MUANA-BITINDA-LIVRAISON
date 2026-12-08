@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { SiteFooter, SiteHeader, FloatingWhatsapp } from "@/components/site-chrome";
+import { AssistantDock } from "@/components/assistant-panel";
 import { PHOTOS, Photo, type PhotoName } from "@/components/photo";
 import { Logo } from "@/components/logo";
 import { QuoteForm } from "@/components/quote-form";
@@ -1345,6 +1346,7 @@ export default async function Home() {
         </section>
       </main>
 
+      <AssistantDock />
       <FloatingWhatsapp site={site} />
       <SiteFooter site={site} offices={offices} />
 

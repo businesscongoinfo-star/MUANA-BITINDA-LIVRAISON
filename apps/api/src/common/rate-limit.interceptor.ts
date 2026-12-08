@@ -40,6 +40,22 @@ const QUOTAS: { pattern: RegExp; limit: number; windowMs: number; key: string }[
   // Un visiteur légitime en dépose une ; cinq laissent de la marge aux
   // agences partageant une connexion, sans permettre le pilonnage.
   { pattern: /^\/api\/quotes$/, limit: 5, windowMs: 15 * 60_000, key: 'quotes' },
+  // Assistant public : une question est bon marché, mais la route est ouverte
+  // sans session. Large assez pour une conversation, borné pour un script.
+  {
+    pattern: /^\/api\/public\/support\/assistant$/,
+    limit: 40,
+    windowMs: 60_000,
+    key: 'public-assistant',
+  },
+  // Tickets publics : écriture sans compte, comme les devis — 5 par quart
+  // d'heure et par IP. Un visiteur en ouvre un ; au-delà, c'est du pilonnage.
+  {
+    pattern: /^\/api\/public\/support\/tickets$/,
+    limit: 5,
+    windowMs: 15 * 60_000,
+    key: 'public-tickets',
+  },
   // Pièces jointes d'un devis : envoi public, borné pour ne pas servir de
   // stockage gratuit. Un visiteur joint deux ou trois photos au maximum.
   {

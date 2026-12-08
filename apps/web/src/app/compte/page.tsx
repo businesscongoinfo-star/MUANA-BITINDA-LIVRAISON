@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
+import { AssistantDock } from "@/components/assistant-panel";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { decodeSessionUser } from "@/lib/firebase-session";
 import { readSession } from "@/lib/server-api";
@@ -31,6 +32,15 @@ export default async function AccountEntry({
       ? requested
       : "/compte/espace";
 
+  // `?inscription=1` (lien « Créer mon compte » du site) ouvre directement le
+  // formulaire d'inscription, sans repasser par la connexion.
+  const wanted = params.inscription ?? params.mode;
+  const value = Array.isArray(wanted) ? wanted[0] : wanted;
+  const initialMode =
+    value === "1" || value === "inscription" || value === "signup"
+      ? "signup"
+      : "signin";
+
   const session = await readSession();
   if (session.token && decodeSessionUser(session.token)) {
     redirect(next);
@@ -60,7 +70,7 @@ export default async function AccountEntry({
             d’expédition.
           </p>
 
-          <ClientAuthForm next={next} />
+          <ClientAuthForm next={next} initialMode={initialMode} />
         </div>
 
         <p className="mt-5 text-center text-xs text-muted">
@@ -70,6 +80,8 @@ export default async function AccountEntry({
           </Link>
         </p>
       </main>
+
+      <AssistantDock />
 
       <SiteFooter />
     </>

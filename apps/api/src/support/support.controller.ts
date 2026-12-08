@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -17,8 +19,15 @@ import {
   type AuthenticatedRequest,
 } from '../firebase/auth.guard.js';
 import { ClientAuthGuard } from '../client-accounts/client-auth.guard.js';
+import { SiteService } from '../site/site.service.js';
 import { SupportService } from './support.service.js';
 import { AssistantService } from './assistant.service.js';
+import { PublicSupportService } from './public-support.service.js';
+import {
+  CreatePublicTicketDto,
+  PublicAssistantQueryDto,
+  StaffPublicReplyDto,
+} from './public-support.dto.js';
 import {
   CreateSupportThreadDto,
   ReplySupportThreadDto,
@@ -169,5 +178,98 @@ export class StaffSupportController {
     @Body() dto: { resolution?: string },
   ) {
     return this.support.resolve(id, dto?.resolution ?? '');
+  }
+}
+
+/**
+ * Support **public**, sans compte.
+ *
+ * Deux besoins réels du site vitrine :
+ *  - un visiteur veut une réponse tout de suite (assistant), sans créer de
+ *    compte pour poser une question ;
+ *  - si la réponse ne suffit pas, il ouvre un ticket et reçoit une référence.
+ *
+ * L'assistant ne lit **aucune** donnée client : uniquement les questions
+ * publiées, les réglages et le réseau d'agences. Le suivi d'un colis reste sur
+ * la page `/suivi`, qui exige le numéro et les quatre derniers chiffres du
+ * téléphone.
+ *
+ * Ces routes sont soumises à la limitation de débit globale
+ * (`common/rate-limit.interceptor.ts`) : la création de tickets y est bornée
+ * comme les demandes de devis, pour ne pas servir de boîte aux lettres
+ * ouverte au spam.
+ */
+@Controller('public/support')
+export class PublicSupportController {
+  constructor(
+    private readonly support: PublicSupportService,
+    private readonly site: SiteService,
+  ) {}
+
+  /** Question à l'assistant public (réponse immédiate, sans compte). */
+  @Post('assistant')
+  @HttpCode(HttpStatus.OK)
+  async assistant(@Body() dto: PublicAssistantQueryDto) {
+    return this.support.answer(dto.question);
+  }
+
+  /**
+   * Ouverture d'un ticket.
+   *
+   * Le nom, l'e-mail et le téléphone sont ceux saisis par le visiteur. Rien
+   * n'est rattaché à un compte existant : le ticket vit dans sa propre
+   * collection (voir `PublicSupportService`).
+   */
+  @Post('tickets')
+  @HttpCode(HttpStatus.CREATED)
+  async open(@Body() dto: CreatePublicTicketDto) {
+    return this.support.open(dto);
+  }
+
+  /** Dispositions publiées (horaires, bureaux), utiles au panneau d'aide. */
+  @Get('contact')
+  async contact() {
+    const site = await this.site.read();
+    return {
+      sites: site.contacts.map((contact) => ({
+        label: contact.label,
+        phone: contact.phone,
+        whatsapp: contact.whatsapp,
+        hours: contact.hours || site.hours,
+      })),
+      email: site.email,
+      hours: site.hours,
+    };
+  }
+}
+
+/**
+ * Tickets publics côté équipe (permission `support.manage`).
+ *
+ * Distincts des conversations de l'espace client : ils sont ouverts par des
+ * visiteurs sans compte et se répondent par e-mail.
+ */
+@Controller('support/public-tickets')
+@UseGuards(FirebaseAuthGuard, ManagerGuard('support.manage'))
+export class StaffPublicSupportController {
+  constructor(private readonly support: PublicSupportService) {}
+
+  @Get()
+  list(@Query() query: ListThreadsQueryDto) {
+    return this.support.listForStaff({
+      status: query.status,
+      search: query.search,
+    });
+  }
+
+  @Post(':id/messages')
+  reply(
+    @Param('id') id: string,
+    @Body() dto: StaffPublicReplyDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.support.replyFromStaff(id, dto, {
+      fullName: request.user?.fullName,
+    });
   }
 }

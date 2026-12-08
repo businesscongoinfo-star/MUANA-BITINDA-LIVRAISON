@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { StatusBadge } from "@/components/status-badge";
+import { AssistantDock } from "@/components/assistant-panel";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import {
   ApiError,
@@ -120,6 +121,8 @@ export default async function TrackingPage({
           </div>
         )}
       </main>
+
+      <AssistantDock />
 
       <SiteFooter />
     </>
