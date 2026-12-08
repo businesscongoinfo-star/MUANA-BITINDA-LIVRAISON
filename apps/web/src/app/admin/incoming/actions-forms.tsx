@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { PhotoField } from "@/components/photo-field";
 import {
   availableAction,
   pickupAction,
@@ -94,14 +95,12 @@ export function ReceiveForm({
         </select>
       </div>
       <div>
-        <label htmlFor={`photo-${id}`} className="text-[11px] text-muted">
-          Photo (URL)
-        </label>
-        <input
-          id={`photo-${id}`}
-          name="photoUrl"
-          placeholder="https://…"
-          className={inputClass}
+        {/* Photo de la réception : appareil photo ou galerie, aucun lien. */}
+        <PhotoField
+          folder="shipments"
+          entityId={id}
+          label="Photo de la réception"
+          hint="Photographiez le colis reçu (JPEG, PNG ou WEBP, 6 Mo max)."
         />
       </div>
       <div className="sm:col-span-2">

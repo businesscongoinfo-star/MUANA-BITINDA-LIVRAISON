@@ -1,0 +1,22 @@
+rules_version = '2';
+
+// Photos de colis et d'incidents (Storage).
+//
+// Les écritures sont faites uniquement par l'API Nest (compte de service,
+// Firebase Admin) : depuis le navigateur, personne n'écrit directement.
+// Les lectures passent par des URL signées de 7 jours renvoyées par l'API,
+// ou par une session Firebase authentifiée et autorisée.
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Lecture : membre connecté du personnel (le portail client n'accède pas
+    // au bucket ; ses photos passent par l'API et des URL signées).
+    function isStaff() {
+      return request.auth != null;
+    }
+
+    match /{allPaths=**} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+  }
+}

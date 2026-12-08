@@ -11,6 +11,7 @@ import {
 } from "@/lib/api";
 import { saveShipmentEdits, type EditState } from "@/app/admin/edit-actions";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
+import { PhotoField } from "@/components/photo-field";
 
 const inputClass =
   "mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
@@ -69,6 +70,18 @@ export function ShipmentEditForm({ shipment }: { shipment: Shipment }) {
           <input type="hidden" name="id" value={shipment.id} />
 
           <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              {/* Remplacer la photo d'un colis existant : appareil photo ou
+                  galerie, jamais un lien à coller. */}
+              <PhotoField
+                folder="shipments"
+                entityId={shipment.id}
+                initialUrl={shipment.photoUrl ?? null}
+                label="Photo du colis"
+                hint="La nouvelle photo remplace celle du dossier. JPEG, PNG ou WEBP, 6 Mo maximum."
+              />
+            </div>
+
             <div className="sm:col-span-2">
               <label htmlFor="description" className="text-xs font-medium text-muted">
                 Description du colis

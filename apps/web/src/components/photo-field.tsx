@@ -1,0 +1,209 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { ApiError, uploadPhoto, type UploadedPhoto } from "@/lib/api";
+import { currentIdToken } from "@/lib/auth-token";
+
+/**
+ * Choix d'une photo de colis.
+ *
+ * Remplace le champ « Photo du colis (URL) » : l'agent n'a plus de lien à
+ * coller. Deux boutons, deux gestes naturels sur téléphone ou tablette :
+ *  - **Prendre une photo** ouvre l'appareil photo arrière ;
+ *  - **Choisir dans la galerie** ouvre les fichiers / la pellicule.
+ *
+ * La photo est envoyée immédiatement à l'API, qui vérifie le type réel et la
+ * taille, la stocke et renvoie une URL signée. Cette URL part ensuite avec le
+ * formulaire dans un champ caché (`photoUrl`) : la soumission du colis reste
+ * une action unique, sans second envoi au moment de valider.
+ */
+
+export type PhotoFieldProps = {
+  /** Nom du champ caché envoyé avec le formulaire. */
+  name?: string;
+  /** Photo déjà enregistrée (modification d'un dossier). */
+  initialUrl?: string | null;
+  /** Dossier côté API : colis, incident, livraison, conteneur. */
+  folder: "shipments" | "incidents" | "deliveries" | "containers" | "customers";
+  /**
+   * Identifiant du dossier auquel rattacher la photo.
+   *
+   * Absent à la création d'un colis (il n'existe pas encore) : la photo est
+   * alors rangée sous un identifiant de brouillon, puis rattachée au dossier
+   * enregistré.
+   */
+  entityId?: string;
+  /** Identifiant de brouillon, utilisé tant que le dossier n'existe pas. */
+  draftId?: string;
+  label?: string;
+  hint?: string;
+  disabled?: boolean;
+  /** Appelé après un envoi réussi (aperçu, message…). */
+  onUploaded?: (photo: UploadedPhoto) => void;
+};
+
+const MAX_BYTES = 6 * 1024 * 1024;
+
+export function PhotoField({
+  name = "photoUrl",
+  initialUrl,
+  folder,
+  entityId,
+  draftId,
+  label = "Photo du colis",
+  hint = "Prenez la photo maintenant ou choisissez-la dans votre galerie. JPEG, PNG ou WEBP, 6 Mo maximum.",
+  disabled = false,
+  onUploaded,
+}: PhotoFieldProps) {
+  const [url, setUrl] = useState<string | null>(initialUrl ?? null);
+  const [preview, setPreview] = useState<string | null>(initialUrl ?? null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const camera = useRef<HTMLInputElement>(null);
+  const gallery = useRef<HTMLInputElement>(null);
+
+  async function send(file: File) {
+    setError(null);
+    setNotice(null);
+
+    if (!file.type.startsWith("image/")) {
+      setError("Ce fichier n’est pas une image : choisissez une photo.");
+      return;
+    }
+    if (file.size > MAX_BYTES) {
+      setError(
+        `Photo trop lourde (${Math.round(file.size / 1024 / 1024)} Mo) : 6 Mo maximum.`,
+      );
+      return;
+    }
+
+    // Aperçu local immédiat : l'agent voit ce qu'il a choisi, même avant envoi.
+    const localPreview = URL.createObjectURL(file);
+    setPreview(localPreview);
+    setBusy(true);
+
+    try {
+      const token = await currentIdToken();
+      if (!token) {
+        setError("Session expirée : reconnectez-vous avant d’envoyer la photo.");
+        return;
+      }
+
+      const uploaded = await uploadPhoto(
+        file,
+        { folder, entityId: entityId ?? draftId },
+        { token },
+      );
+      setUrl(uploaded.url);
+      setPreview(uploaded.url);
+      setNotice(`Photo enregistrée (${Math.round(uploaded.size / 1024)} Ko).`);
+      onUploaded?.(uploaded);
+    } catch (cause) {
+      setPreview(url);
+      setError(
+        cause instanceof ApiError
+          ? cause.message
+          : "Envoi de la photo impossible : vérifiez la connexion et réessayez.",
+      );
+    } finally {
+      setBusy(false);
+      URL.revokeObjectURL(localPreview);
+      // Permet de re-choisir exactement le même fichier après une erreur.
+      if (camera.current) camera.current.value = "";
+      if (gallery.current) gallery.current.value = "";
+    }
+  }
+
+  return (
+    <div>
+      {label && (
+        <span className="mb-1 block text-xs font-medium text-foreground">{label}</span>
+      )}
+
+      {/* Champ réellement soumis avec le formulaire. */}
+      <input type="hidden" name={name} value={url ?? ""} />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={disabled || busy}
+          onClick={() => camera.current?.click()}
+          className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-medium transition-colors hover:border-brand disabled:opacity-50"
+        >
+          📷 Prendre une photo
+        </button>
+        <button
+          type="button"
+          disabled={disabled || busy}
+          onClick={() => gallery.current?.click()}
+          className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-medium transition-colors hover:border-brand disabled:opacity-50"
+        >
+          🖼️ Choisir dans la galerie
+        </button>
+        {busy && <span className="text-xs text-muted">Envoi de la photo…</span>}
+        {url && !busy && (
+          <button
+            type="button"
+            onClick={() => {
+              setUrl(null);
+              setPreview(null);
+              setNotice(null);
+            }}
+            className="text-xs text-muted underline-offset-2 hover:text-red-700 hover:underline"
+          >
+            Retirer
+          </button>
+        )}
+      </div>
+
+      {/* Deux entrées distinctes : la caméra s'ouvre directement sur l'appareil
+          photo du téléphone, la galerie sur les fichiers. */}
+      <input
+        ref={camera}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void send(file);
+        }}
+      />
+      <input
+        ref={gallery}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void send(file);
+        }}
+      />
+
+      {hint && !error && <p className="mt-1 text-[11px] text-muted">{hint}</p>}
+
+      {preview && (
+        <div className="mt-2 flex items-start gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={preview}
+            alt="Aperçu de la photo du colis"
+            className="size-20 rounded-lg border border-line object-cover"
+          />
+          <p className="text-[11px] leading-relaxed text-muted">
+            {busy
+              ? "Enregistrement en cours…"
+              : url
+                ? "Photo enregistrée sur le serveur ; elle sera joint au dossier."
+                : "Aperçu local."}
+          </p>
+        </div>
+      )}
+
+      {notice && <p className="mt-1 text-[11px] text-emerald-700">{notice}</p>}
+      {error && <p className="mt-1 text-[11px] text-red-700">{error}</p>}
+    </div>
+  );
+}

@@ -153,7 +153,9 @@ export async function submitShipment(
         supplier: text(formData.get("supplier")),
         clientRef: text(formData.get("clientRef")),
         volumeM3: number(formData.get("volumeM3")),
-        photoUrl: text(formData.get("photoUrl")),
+        // Photo déjà envoyée au stockage par le champ de saisie (appareil ou
+        // galerie) : on ne transmet que son URL signée.
+        photoUrl: text(formData.get("photoUrl")) || undefined,
         courierId: text(formData.get("courierId")),
         originCountry: text(formData.get("originCountry"))?.toUpperCase(),
         destinationCountry: text(

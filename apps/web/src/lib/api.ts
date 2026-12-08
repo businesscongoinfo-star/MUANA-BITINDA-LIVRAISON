@@ -2227,3 +2227,61 @@ export async function setWhatsappConsent(
   });
   return parse<{ customerId: string; whatsapp: boolean }>(response);
 }
+
+/** Photo envoyée au stockage (Firebase Storage). */
+export type UploadedPhoto = {
+  url: string;
+  path: string;
+  bucket: string;
+  contentType: string;
+  size: number;
+  expiresIn: number;
+  caption?: string | null;
+};
+
+/**
+ * Envoie une photo choisie dans l'appareil ou la galerie.
+ *
+ * Multi-part vers `/api/files/photo` : l'API vérifie le type réel et la taille,
+ * stocke le fichier puis renvoie une URL signée à enregistrer dans le dossier.
+ */
+export async function uploadPhoto(
+  file: File,
+  input: {
+    folder: "shipments" | "incidents" | "deliveries" | "containers" | "customers";
+    /** Absent à la création : la photo est rangée sous le brouillon. */
+    entityId?: string;
+    caption?: string;
+  },
+  session: ApiSession = NO_SESSION,
+): Promise<UploadedPhoto> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("folder", input.folder);
+  if (input.entityId) form.append("entityId", input.entityId);
+  if (input.caption) form.append("caption", input.caption);
+
+  const response = await fetch(`${API_URL}/files/photo`, {
+    method: "POST",
+    // Pas de `content-type` manuel : le navigateur ajoute la frontière multipart.
+    headers: authHeaders(session),
+    body: form,
+  });
+  return parse<UploadedPhoto>(response);
+}
+
+/** Le stockage des photos est-il configuré côté serveur ? */
+export async function getPhotoStorageStatus(
+  session: ApiSession = NO_SESSION,
+): Promise<{ configured: boolean; bucket: string | null; maxBytes: number; accepted: string[] }> {
+  const response = await fetch(`${API_URL}/files/status`, {
+    method: "POST",
+    headers: authHeaders(session),
+  });
+  return parse<{
+    configured: boolean;
+    bucket: string | null;
+    maxBytes: number;
+    accepted: string[];
+  }>(response);
+}

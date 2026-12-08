@@ -278,6 +278,29 @@ export default async function ShipmentDetail({
                 {shipment.notes}
               </p>
             )}
+
+            {/* Photo du colis : prise au dépôt depuis l'appareil ou la galerie.
+                Affichée en clair pour que le guichet reconnaisse la
+                marchandise sans ouvrir un fichier. */}
+            {shipment.photoUrl && (
+              <div className="mt-3">
+                <p className="text-xs text-muted">Photo du colis</p>
+                <a
+                  href={shipment.photoUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 block w-fit"
+                  title="Ouvrir la photo en grand"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={shipment.photoUrl}
+                    alt={`Photo du colis ${shipment.trackingNumber}`}
+                    className="size-28 rounded-lg border border-line object-cover"
+                  />
+                </a>
+              </div>
+            )}
           </section>
 
           <section className="rounded-xl border border-line bg-surface p-5">
