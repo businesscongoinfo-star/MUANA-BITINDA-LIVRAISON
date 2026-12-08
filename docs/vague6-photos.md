@@ -28,8 +28,10 @@
    (magic bytes), pas son extension ni le type annoncé : un exécutable renommé
    `photo.jpg` est refusé en 400. Le nom d'objet est fabriqué par le serveur
    (`dossier/identifiant/horodatage-aléa.extension`), jamais repris du client.
-4. **Stockage.** Firebase Storage, bucket du projet (`FIREBASE_STORAGE_BUCKET`
-   sinon `<FIREBASE_PROJECT_ID>.firebasestorage.app`). L'API renvoie une URL
+4. **Stockage.** Firebase Storage. Le bucket est cherché dans cet ordre :
+   `FIREBASE_STORAGE_BUCKET`, puis `<projet>.firebasestorage.app`, puis
+   `<projet>.appspot.com` (ancienne convention) — le premier qui existe est
+   utilisé, aucune variable supplémentaire n'est donc nécessaire. L'API renvoie une URL
    jeton de téléchargement propre à l'objet : l'URL reste valable tant que
    la photo existe (une URL signée expirerait et laisserait des dossiers avec
    des images cassées).
@@ -91,6 +93,8 @@ téléphone (procédure ci-dessous).
 2. Appuyer sur **Prendre une photo**, photographier un colis, valider.
 3. L'aperçu doit apparaître en moins de quelques secondes.
 4. Enregistrer le colis, puis ouvrir sa fiche : la photo doit s'afficher.
-5. Si l'envoi échoue avec « Stockage des photos non configuré », renseigner
-   `FIREBASE_STORAGE_BUCKET` sur Vercel, redéployer, puis vérifier que le
-   bucket existe dans la console Firebase (Build → Storage → Commencer).
+5. Si l'envoi échoue avec « Aucun bucket Firebase Storage n'existe pour ce
+   projet », ouvrir la console Firebase → **Build → Storage → Commencer**
+   (création du bucket par défaut), puis réessayer. Si l'envoi dit « Stockage
+   des photos non configuré », c'est le compte de service
+   (`FIREBASE_SERVICE_ACCOUNT` / les trois `FIREBASE_*`) qui manque sur Vercel.
