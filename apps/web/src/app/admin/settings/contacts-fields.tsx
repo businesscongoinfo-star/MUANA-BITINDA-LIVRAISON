@@ -31,11 +31,6 @@ function toRows(contacts: SiteContact[]): Row[] {
 export function ContactsFields({ contacts }: { contacts: SiteContact[] }) {
   const [rows, setRows] = useState<Row[]>(() => toRows(contacts));
 
-  const update = (key: string, patch: Partial<SiteContact>) =>
-    setRows((current) =>
-      current.map((row) => (row.key === key ? { ...row, ...patch } : row)),
-    );
-
   const add = () =>
     setRows((current) => [
       ...current,
