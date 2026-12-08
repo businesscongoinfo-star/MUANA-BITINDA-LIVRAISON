@@ -124,6 +124,32 @@ describe('envoi de photos depuis l’appareil ou la galerie', () => {
     expect(entity.status).toBe(400);
   });
 
+  it('accepte l’identifiant de brouillon d’un dossier en cours de création', async () => {
+    // Les formulaires de création (colis, incident) photographient avant que
+    // l'enregistrement existe : l'identifiant est `draft-<uuid durée>`. Il était
+    // refusé par la validation, et la photo ne partait jamais.
+    const res = await http()
+      .post('/api/files/photo')
+      .set(auth(TOKENS.ADMIN))
+      .field('folder', 'incidents')
+      .field('entityId', 'draft-8f1c2b64-1f2e-4f0a-9c3d-77aa11bb22cc')
+      .attach('file', PNG, { filename: 'avarie.png', contentType: 'image/png' });
+
+    // 201 quand le stockage est configuré, 503 sinon : jamais un refus de forme.
+    expect([201, 503]).toContain(res.status);
+    if (res.status === 400) throw new Error(JSON.stringify(res.body));
+  });
+
+  it('refuse toujours un identifiant de dossier fabriqué', async () => {
+    const res = await http()
+      .post('/api/files/photo')
+      .set(auth(TOKENS.ADMIN))
+      .field('folder', 'incidents')
+      .field('entityId', 'draft-../../secret')
+      .attach('file', PNG, { filename: 'avarie.png', contentType: 'image/png' });
+    expect(res.status).toBe(400);
+  });
+
   it('refuse un envoi sans fichier', async () => {
     const res = await http()
       .post('/api/files/photo')

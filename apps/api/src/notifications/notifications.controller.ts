@@ -3,11 +3,16 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
+  HttpCode,
   Param,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { IsEmail, IsIn } from 'class-validator';
+import type { RawBodyRequest } from '@nestjs/common';
+import type { Request } from 'express';
 import { NotificationsService } from './notifications.service.js';
 import { MailerService } from './mailer.service.js';
 import { SmsService } from './sms.service.js';
@@ -90,5 +95,34 @@ export class NotificationsController {
   @UseGuards(FirebaseAuthGuard, ManagerGuard('shipments.status'))
   resend(@Param('id') id: string, @Body() dto: ResendDto) {
     return this.notifications.resend(id, dto.channel);
+  }
+
+  /**
+   * Webhook Resend : ce que deviennent réellement les e-mails.
+   *
+   * « Envoyé » ne veut pas dire « reçu ». Resend pousse ici `email.delivered`,
+   * `email.opened`, `email.bounced`, `email.complained`… : c'est la seule
+   * source qui autorise l'application à écrire « distribué ».
+   *
+   * Route **publique** (Resend n'a pas de jeton Firebase) mais signée
+   * Svix (`svix-id`, `svix-timestamp`, `svix-signature`) avec
+   * `RESEND_WEBHOOK_SECRET`. Sans secret configuré, la route refuse en
+   * production : mieux vaut ne pas recevoir d'accusé que d'accepter un faux
+   * « distribué ».
+   */
+  @Post('resend/webhook')
+  @HttpCode(200)
+  resendWebhook(
+    @Body() body: Record<string, any>,
+    @Headers('svix-id') svixId: string | undefined,
+    @Headers('svix-timestamp') svixTimestamp: string | undefined,
+    @Headers('svix-signature') svixSignature: string | undefined,
+    @Req() request: RawBodyRequest<Request>,
+  ) {
+    return this.notifications.applyProviderEvent(
+      { id: svixId, timestamp: svixTimestamp, signature: svixSignature },
+      request.rawBody,
+      body,
+    );
   }
 }

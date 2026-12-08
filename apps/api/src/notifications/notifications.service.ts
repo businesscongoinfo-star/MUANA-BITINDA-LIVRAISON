@@ -1,4 +1,10 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
   MailerService,
   type DeliveryOutcome,
@@ -323,6 +329,94 @@ export class NotificationsService {
   }
 
   /**
+   * Événement du fournisseur d'e-mail (webhook Resend).
+   *
+   * Resend ne renvoie que son propre identifiant de message (`id`, de la forme
+   * `re_…`) et l'adresse : on retrouve la trace dans `notifications` par
+   * `providerMessageId`. Résultat :
+   *  - `delivered` → la notification passe de `sent` à `delivered` ;
+   *  - `bounced` / `complained` → `failed`, avec la raison lisible ;
+   *  - `opened` / `clicked` → compteurs d'ouverture, jamais un statut d'échec
+   *    rétrogradé.
+   *
+   * Un événement non reconnu (message envoyé hors application, ou trace
+   * purgée) est accepté sans effet : le fournisseur ne doit pas réessayer en
+   * boucle. Rien n'est deviné : sans `providerMessageId`, aucune écriture.
+   */
+  async applyProviderEvent(
+    headers: { id?: string; timestamp?: string; signature?: string },
+    rawBody: Buffer | undefined,
+    body: Record<string, any>,
+  ): Promise<{ received: true; kind: string; matched: number }> {
+    verifySvixSignature(headers, rawBody);
+
+    const kind = String(body?.type ?? '');
+    const data = body?.data ?? {};
+    const providerMessageId: string | null = data?.email_id ?? data?.id ?? null;
+
+    if (!providerMessageId || !this.firestore.ready) {
+      return { received: true, kind, matched: 0 };
+    }
+
+    const snapshot = await this.firestore.client
+      .collection(COLLECTIONS.notifications)
+      .where('providerMessageId', '==', providerMessageId)
+      .get();
+
+    if (snapshot.empty) {
+      this.logger.log(
+        `Webhook e-mail ${kind} : aucun envoi tracé pour ${providerMessageId}.`,
+      );
+      return { received: true, kind, matched: 0 };
+    }
+
+    const status: Record<string, string> = {
+      'email.sent': 'sent',
+      'email.delivered': 'delivered',
+      'email.delivery_delayed': 'sent',
+      'email.opened': 'delivered',
+      'email.clicked': 'delivered',
+      'email.bounced': 'failed',
+      'email.complained': 'failed',
+    };
+    const next = status[kind];
+    const reason: string | null =
+      kind === 'email.bounced'
+        ? 'Adresse inexistante ou boîte pleine (rebond du fournisseur).'
+        : kind === 'email.complained'
+          ? 'Le destinataire a signalé le message comme indésirable.'
+          : null;
+
+    await Promise.all(
+      snapshot.docs.map(async (doc) => {
+        const current = doc.data() as Record<string, any>;
+        const patch: Record<string, unknown> = { lastEventAt: new Date() };
+        if (next) patch.providerStatus = next;
+        // Un échec prime sur un succès : un rebond ne doit pas être masqué par
+        // un « ouvert » arrivé plus tard.
+        if (next === 'failed') patch.status = 'failed';
+        if (next === 'delivered' && current.status !== 'failed') {
+          patch.status = 'delivered';
+        }
+        if (reason) patch.error = reason;
+        if (kind === 'email.opened') patch.openedAt = new Date();
+
+        try {
+          await doc.ref.set(patch, { merge: true });
+        } catch (error) {
+          this.logger.warn(
+            `Webhook e-mail non enregistré : ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
+        }
+      }),
+    );
+
+    return { received: true, kind, matched: snapshot.size };
+  }
+
+  /**
    * Renvoi manuel d'une notification depuis l'administration.
    *
    * `channel` : `email` (exige une adresse au dossier), `sms`, ou `both`.
@@ -425,4 +519,71 @@ function qrAttachment(trackingNumber: string): MailAttachment | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Vérifie la signature Svix utilisée par Resend pour ses webhooks.
+ *
+ * Format de l'en-tête : `v1,<base64(hmac-sha256(secret, "id.timestamp.body"))>`,
+ * les versions étant séparées par des espaces. Le secret est fourni par Resend
+ * (`whsec_…`) ; sa partie annoncée en base64 est le corps de la clé HMAC.
+ *
+ * Sans `RESEND_WEBHOOK_SECRET` : toléré hors production (tests, démonstration),
+ * refusé en production — mieux vaut ne pas recevoir d'accusé que d'accepter un
+ * faux « distribué ».
+ */
+export function verifySvixSignature(
+  headers: { id?: string; timestamp?: string; signature?: string },
+  rawBody: Buffer | undefined,
+): void {
+  const secret = process.env.RESEND_WEBHOOK_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new ForbiddenException(
+        'RESEND_WEBHOOK_SECRET n’est pas configuré : webhook refusé.',
+      );
+    }
+    return;
+  }
+
+  if (!headers.id || !headers.timestamp || !headers.signature) {
+    throw new ForbiddenException('Signature Resend manquante.');
+  }
+  if (!rawBody) {
+    throw new ForbiddenException(
+      'Corps brut indisponible : signature non vérifiable.',
+    );
+  }
+
+  // Anti-rejeu : un événement de plus de cinq minutes est refusé.
+  const age = Math.abs(Date.now() / 1000 - Number(headers.timestamp));
+  if (!Number.isFinite(age) || age > 300) {
+    throw new ForbiddenException('Horodatage du webhook trop ancien.');
+  }
+
+  const key = Buffer.from(
+    secret.startsWith('whsec_') ? secret.slice('whsec_'.length) : secret,
+    'base64',
+  );
+  const expected = createHmac('sha256', key)
+    .update(`${headers.id}.${headers.timestamp}.`)
+    .update(rawBody)
+    .digest('base64');
+
+  const candidates = headers.signature
+    .split(' ')
+    .map((part) => part.trim())
+    .filter((part) => part.startsWith('v1,'))
+    .map((part) => part.slice('v1,'.length));
+
+  const expectedBuffer = Buffer.from(expected, 'utf8');
+  const ok = candidates.some((candidate) => {
+    const received = Buffer.from(candidate, 'utf8');
+    return (
+      received.length === expectedBuffer.length &&
+      timingSafeEqual(received, expectedBuffer)
+    );
+  });
+
+  if (!ok) throw new ForbiddenException('Signature Resend invalide.');
 }

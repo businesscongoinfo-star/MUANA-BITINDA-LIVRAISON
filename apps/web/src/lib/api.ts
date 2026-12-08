@@ -354,6 +354,8 @@ export type Incident = {
   description: string;
   resolution: string | null;
   openedByName: string | null;
+  /** Photos jointes à la déclaration (avarie, colis ouvert…). */
+  photos?: string[];
   createdAt: string;
   updatedAt: string;
 };

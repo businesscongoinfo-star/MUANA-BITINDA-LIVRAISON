@@ -4,7 +4,6 @@ import { MobileNav } from "./mobile-nav";
 import { Logo, LogoLockup } from "./logo";
 import { IconArrowRight, IconPhone } from "./icons";
 import {
-  getPublicOffices,
   getSiteSettings,
   getStats,
   type PublicOffice,
@@ -108,8 +107,11 @@ export async function SiteHeader({
          * 1280 px. En dessous de 1024 px, c'est le menu déroulant qui prend le
          * relais (voir `MobileNav`).
          */}
+        {/* Dans l'espace de travail, les entrées vitrine (Services,
+            Destinations, À propos…) ne sont pas rendues : la navigation utile
+            est la barre latérale, et « Site public » ramène à la vitrine. */}
         <nav
-          className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex"
+          className={`${active === "admin" ? "hidden" : "hidden lg:flex"} min-w-0 flex-1 items-center justify-center gap-0.5`}
           aria-label="Navigation principale"
         >
           {/* Une seule liste d'entrées : celles qui ne tiennent pas entre 1024
@@ -160,20 +162,36 @@ export async function SiteHeader({
             <span className="whitespace-nowrap xl:hidden">Appeler</span>
           </a>
 
-          <Link
-            href="/suivi"
-            className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-brand/25 bg-brand-soft px-3 py-2 text-[13px] font-semibold text-brand-dark transition-colors hover:border-brand lg:flex"
-          >
-            Suivre un colis
-          </Link>
+          {/* Le suivi et le devis sont des actions **du site public**. Dans
+              l'espace de travail, place au retour : c'est ce qui faisait
+              ressembler l'administration à une page vitrine (onglets
+              Services, Destinations, À propos…) alors qu'un agent travaille
+              sur des colis. */}
+          {active !== "admin" ? (
+            <>
+              <Link
+                href="/suivi"
+                className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-brand/25 bg-brand-soft px-3 py-2 text-[13px] font-semibold text-brand-dark transition-colors hover:border-brand lg:flex"
+              >
+                Suivre un colis
+              </Link>
 
-          <Link
-            href="/#devis"
-            className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-brand-dark sm:flex"
-          >
-            Devis
-            <IconArrowRight className="size-4" />
-          </Link>
+              <Link
+                href="/#devis"
+                className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-brand-dark sm:flex"
+              >
+                Devis
+                <IconArrowRight className="size-4" />
+              </Link>
+            </>
+          ) : (
+            <Link
+              href="/"
+              className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-3 py-2 text-[13px] font-medium text-muted transition-colors hover:border-brand hover:text-brand-dark sm:flex"
+            >
+              Site public
+            </Link>
+          )}
 
           <AccountMenu />
           <MobileNav items={NAV} active={active} phone={contact.phone} />
@@ -258,8 +276,18 @@ export function FloatingWhatsapp({ site }: { site?: SiteSettings }) {
 export async function SiteFooter({
   site,
   offices,
+  compact = false,
 }: {
   site?: SiteSettings;
+  /**
+   * Pied de page réduit : une ligne de service.
+   *
+   * Dans l'espace de travail, le pied marketing (services, destinations,
+   * mentions, agences) occupait un écran entier sous chaque formulaire. Un
+   * agent n'a pas besoin du plan du site pour déclarer un incident : il garde
+   * le contact et les mentions, sur une seule bande.
+   */
+  compact?: boolean;
   /**
    * Agences à mentionner.
    *
@@ -272,6 +300,35 @@ export async function SiteFooter({
 }) {
   const contact = site ?? (await getSiteSettings());
   const shown = (offices ?? []).slice(0, 3);
+
+  if (compact) {
+    return (
+      <footer className="mt-auto border-t border-line bg-surface">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-1.5 px-4 py-4 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p>
+            © {new Date().getFullYear()} NATAPHIL GLOBAL LOGISTICS — espace de
+            travail interne
+          </p>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <a href={telHref(contact.phone)} className="hover:text-brand-dark">
+              {PHONE_DISPLAY(contact.phone)}
+            </a>
+            <span aria-hidden>·</span>
+            <a href={`mailto:${contact.supportEmail ?? contact.email}`} className="hover:text-brand-dark">
+              {contact.supportEmail ?? contact.email}
+            </a>
+            <span aria-hidden>·</span>
+            <Link href="/conditions" className="hover:text-brand-dark">
+              Conditions
+            </Link>
+            <Link href="/confidentialite" className="hover:text-brand-dark">
+              Confidentialité
+            </Link>
+          </p>
+        </div>
+      </footer>
+    );
+  }
 
   return (
     <footer className="mt-auto border-t border-line bg-surface">

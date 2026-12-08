@@ -57,6 +57,8 @@ export type DeliveryOutcome = {
   reason?: MailFailureReason;
   /** Adresse qui a réellement reçu le message (utile après un repli). */
   to?: string;
+  /** Identifiant du message chez le fournisseur (`re_…` chez Resend). */
+  id?: string;
 };
 
 /**
@@ -510,6 +512,10 @@ export class MailerService {
           body: entry.body ?? null,
           status: entry.outcome.status,
           provider: entry.outcome.provider,
+          // Identifiant du message chez le fournisseur (`re_…` chez Resend) :
+          // c'est la seule clé qui rattache ensuite un accusé de distribution
+          // ou un rebond à cet envoi.
+          providerMessageId: entry.outcome.id ?? null,
           error: entry.outcome.error ?? null,
           createdAt: new Date(),
         });

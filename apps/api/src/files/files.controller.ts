@@ -8,7 +8,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { IsIn, IsOptional, IsUUID, ValidateIf } from 'class-validator';
+import { IsIn, IsOptional, Matches, ValidateIf } from 'class-validator';
 import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
 import { FileStorageService } from './file-storage.service.js';
 
@@ -41,7 +41,15 @@ class UploadPhotoDto {
    * abandonné.
    */
   @ValidateIf((dto: UploadPhotoDto) => Boolean(dto.entityId))
-  @IsUUID()
+  // Un dossier enregistré a un identifiant UUID ; un dossier en cours de
+  // création n'existe pas encore et porte un identifiant de brouillon
+  // (`draft-<uuid>`). Refuser le second rendait toute photo impossible depuis
+  // les formulaires de création — le message « entityId must be a UUID »
+  // s'affichait sous le bouton, en anglais, sans piste de correction.
+  @Matches(/^(?:[0-9a-fA-F-]{36}|draft-[A-Za-z0-9-]{1,64})$/, {
+    message:
+      'Photo : identifiant de dossier invalide. Rechargez la page et réessayez.',
+  })
   entityId?: string;
 
   /** Précision libre (ex. `colis`, `étiquette`, `avarie`). */
