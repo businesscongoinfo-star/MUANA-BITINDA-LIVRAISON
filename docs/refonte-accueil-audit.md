@@ -323,3 +323,82 @@ l'accueil — **sans** note ni avis. `sitemap.xml` et `robots.txt` déjà en pla
 - smoke tests HTTP locaux : `/`, `/aide`, `/destinations`, `/suivi`, `/login`,
   `/conditions`, `/confidentialite` → 200 ; `/admin`, `/admin/quotes`,
   `/admin/faq`, `/expeditions` → 307 vers `/login` ; 404 personnalisée.
+
+
+### État du déploiement
+
+La refonte est **fusionnée dans `main`** (PR #70, commit `ed284af`) mais pas
+encore publiée : la création d'un déploiement de production a été refusée par
+Vercel (`402 Payment Required — api-deployments-free-per-day`, quota de 100
+déploiements par jour atteint sur le plan Hobby). La production reste donc sur
+`024e57d` (étape 1).
+
+Pour publier dès que le quota est réinitialisé (24 h) :
+
+1. tableau de bord Vercel → projet `muana-bitinda-livraison-web` →
+   *Redeploy* sur `main` (`ed284af`) ; idem pour
+   `muana-bitinda-livraison-api` (aucun changement d'API n'était requis, mais
+   la route `POST /api/files/quote-attachment` doit être déployée avec le web) ;
+2. ou depuis ce dépôt : `vercel --prod` dans `apps/api` puis `apps/web`.
+
+Après publication, vérifier `muanabitindalogistique.vercel.app` : accueil,
+`/destinations`, `/aide`, `/suivi`, `/conditions#remboursement`, et un dépôt de
+devis réel depuis le formulaire.
+
+
+---
+
+## Liens durables : quelle adresse ouvrir (2026-12-05)
+
+### Le problème
+
+Trois familles d'adresses coexistent sur Vercel :
+
+| Adresse | Nature | Durabilité |
+| --- | --- | --- |
+| `muanabitindalogistique.vercel.app` | **alias de production** du projet | **permanent** : il survit à tous les redéploiements |
+| `muana-bitinda-livraison-web.vercel.app` | alias automatique du projet | permanent (mais nom technique) |
+| `…-k3j9x2-pharma-flow1.vercel.app` | URL **de déploiement**, générée à chaque build | **éphémère** : change à chaque publication |
+| `…-git-arena-…-pharma-flow1.vercel.app` | aperçu de branche | éphémère, et protégé par SSO |
+
+L'erreur à éviter n'est donc pas l'expiration de l'alias du projet (il
+n'expire pas) mais l'usage d'une **URL de déploiement** : elle meurt à la
+publication suivante, ce qui casse aussi les liens déjà envoyés par e-mail ou
+WhatsApp.
+
+### Ce qui a été fait
+
+- `apps/web/src/lib/site-url.ts` : **source unique** de l'origine publique
+  (métadonnées, canonique, `sitemap.xml`, `robots.txt`, données structurées),
+  avec `isEphemeralDeploymentUrl()` qui reconnaît et signale les URL de
+  déploiement ;
+- `apps/api/src/common/public-site.ts` : même rôle côté API, plus
+  `publicTrackingUrl()` pour les liens de suivi des e-mails, SMS, QR codes et
+  messages WhatsApp. Avant, **deux adresses différentes** coexistaient selon
+  le fichier (`…-web.vercel.app` et `muanabitinda.site`) : un message pouvait
+  renvoyer vers un domaine qui n'était pas celui du site ;
+- valeur par défaut = **alias de production**, jamais une URL de déploiement ;
+- `PUBLIC_SITE_URL` (API) et `NEXT_PUBLIC_SITE_URL` (web) restent les seules
+  variables à définir pour basculer sur un domaine propre, sans toucher au
+  code ; elles sont documentées dans les deux `.env.example`.
+
+> **Attention** : `muanabitinda.site` n'est **pas** ce site. C'est une autre
+> vitrine statique (chiffres « 5000 clients », « 65 motards », partenaires)
+> hébergée séparément. Elle n'est donc jamais utilisée comme origine ici.
+
+### Vérifié
+
+- `sitemap.xml` et `robots.txt` servis en local renvoient bien l'alias de
+  production sur les six pages publiques ;
+- balise canonique de l'accueil : `https://muanabitindalogistique.vercel.app` ;
+- tests unitaires `public-site.spec.ts` (4) : alias stable, lien de suivi
+  encodé, aucune URL de déploiement, barre oblique finale retirée ;
+- API : `198/198` unitaires, `99/99` e2e ; web : `tsc` 0 erreur,
+  `next build` 41 routes.
+
+### Pour un lien encore plus durable
+
+Un sous-domaine propre (`www.` ou `app.`) reste la meilleure réponse : c'est
+le seul type d'adresse qui ne dépend ni du fournisseur ni du nom du projet.
+Il suffit ensuite de définir `PUBLIC_SITE_URL` et `NEXT_PUBLIC_SITE_URL` sur
+cette adresse, sans redéploiement de code.

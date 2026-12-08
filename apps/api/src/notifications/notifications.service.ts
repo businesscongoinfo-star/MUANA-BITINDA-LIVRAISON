@@ -21,6 +21,7 @@ import { FirestoreService } from '../firebase/firestore.service.js';
 import { SiteService, type SiteSettings } from '../site/site.service.js';
 import { COLLECTIONS, toPlain } from '../firebase/firestore.helpers.js';
 import { patchOne, readOne } from '../firebase/firestore.utils.js';
+import { publicSiteUrl, publicTrackingUrl } from '../common/public-site.js';
 
 /**
  * Notifications client d'une expédition : e-mail + SMS.
@@ -75,7 +76,7 @@ export class NotificationsService {
       .join(', ');
 
     return {
-      siteUrl: process.env.PUBLIC_SITE_URL ?? 'https://muanabitinda.site',
+      siteUrl: publicSiteUrl(),
       contactEmail: settings?.supportEmail ?? settings?.email ?? null,
       contactPhone: settings?.phone ?? null,
       contactAddress: cityLine || null,
@@ -414,7 +415,7 @@ export class NotificationsService {
  */
 function qrAttachment(trackingNumber: string): MailAttachment | null {
   try {
-    const link = `${(process.env.PUBLIC_SITE_URL ?? 'https://muanabitinda.site').replace(/\/+$/, '')}/suivi?numero=${encodeURIComponent(trackingNumber)}`;
+    const link = publicTrackingUrl(trackingNumber);
     return {
       filename: `qr-${trackingNumber}.png`,
       content: encodeQrPng(link),

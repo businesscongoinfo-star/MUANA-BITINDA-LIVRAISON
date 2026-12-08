@@ -1,4 +1,5 @@
 import { PAYMENT_STATUS_LABELS } from './labels.js';
+import { publicSiteUrl } from '../common/public-site.js';
 
 /**
  * Modèles de messages client (français, texte + HTML sobre).
@@ -56,8 +57,7 @@ export type NotificationTarget = ClientContact & {
  */
 export type ReceiptOwner = Partial<ClientContact> & { attachReceipt?: boolean };
 
-const SITE =
-  process.env.PUBLIC_SITE_URL ?? 'https://muana-bitinda-livraison-web.vercel.app';
+const SITE = publicSiteUrl();
 const BRAND = 'Muana Bitinda Logistique';
 const GREEN = '#024809';
 

@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { siteUrl } from "@/lib/site-url";
 
 /**
  * Plan du site.
@@ -12,9 +13,7 @@ import type { MetadataRoute } from "next";
  * une date figée serait mensongère.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = (
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://muana-bitinda-livraison-web.vercel.app"
-  ).replace(/\/$/, "");
+  const base = siteUrl();
   const lastModified = new Date();
 
   const pages: { path: string; priority: number; changeFrequency: "daily" | "weekly" | "monthly" }[] = [

@@ -11,6 +11,7 @@ import { MailerService } from '../notifications/mailer.service.js';
 import { isDemoMode } from '../common/demo-data.js';
 import { demoDb } from '../common/demo-store.js';
 import type { NewsletterDto } from './newsletter.dto.js';
+import { publicSiteUrl } from '../common/public-site.js';
 
 /**
  * Newsletter client.
@@ -218,7 +219,7 @@ export class NewsletterService {
 
   /** Gabarit HTML : sobre, lisible sur mobile, un seul lien de désinscription. */
   private html(dto: NewsletterDto, customerId: string, campaignId: string): string {
-    const site = (process.env.PUBLIC_SITE_URL ?? 'https://muanabitinda.site').replace(/\/+$/, '');
+    const site = publicSiteUrl();
     const brand = process.env.MAIL_BRAND ?? 'Muana Bitinda Logistique';
     const contact = process.env.CONTACT_EMAIL ?? 'contact@muanabitinda.site';
     const unsubscribe = `${site}/newsletter/desinscription?client=${encodeURIComponent(customerId)}&campagne=${encodeURIComponent(campaignId)}`;
@@ -270,7 +271,7 @@ export class NewsletterService {
   }
 
   private text(dto: NewsletterDto, customerId: string, campaignId: string): string {
-    const site = (process.env.PUBLIC_SITE_URL ?? 'https://muanabitinda.site').replace(/\/+$/, '');
+    const site = publicSiteUrl();
     return [
       dto.subject,
       '',

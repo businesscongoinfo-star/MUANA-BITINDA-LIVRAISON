@@ -14,6 +14,7 @@ import {
 } from '../notifications/event-templates.js';
 import type { ClientContact } from '../notifications/notification-templates.js';
 import { emailLayout } from '../notifications/notification-templates.js';
+import { publicTrackingUrl } from '../common/public-site.js';
 
 /**
  * File d'envoi des notifications client.
@@ -340,7 +341,7 @@ export class NotificationQueueService {
         { label: 'Événement', value: EVENT_TEMPLATES[entry.event]?.label ?? entry.event },
       ],
       trackingNumber: entry.trackingNumber,
-      receiptUrl: `${process.env.PUBLIC_SITE_URL ?? 'https://muana-bitinda-livraison-web.vercel.app'}/suivi?numero=${encodeURIComponent(entry.trackingNumber)}`,
+      receiptUrl: publicTrackingUrl(entry.trackingNumber),
       withQr: true,
     });
 

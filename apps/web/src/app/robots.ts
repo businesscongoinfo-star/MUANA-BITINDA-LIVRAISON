@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { siteUrl } from "@/lib/site-url";
 
 /**
  * Règles d'exploration.
@@ -9,9 +10,7 @@ import type { MetadataRoute } from "next";
  * reviendrait à publier des informations sur des clients.
  */
 export default function robots(): MetadataRoute.Robots {
-  const base = (
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://muana-bitinda-livraison-web.vercel.app"
-  ).replace(/\/$/, "");
+  const base = siteUrl();
 
   return {
     rules: [
