@@ -57,7 +57,8 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         </main>
       </div>
 
-      <SiteFooter />
+      {/* Pied de page réduit : l'espace de travail n'est pas une page vitrine. */}
+      <SiteFooter compact />
     </>
   );
 }

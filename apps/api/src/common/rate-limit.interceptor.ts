@@ -56,6 +56,14 @@ const QUOTAS: { pattern: RegExp; limit: number; windowMs: number; key: string }[
     windowMs: 15 * 60_000,
     key: 'public-tickets',
   },
+  // Webhook Resend : route publique et signée. Le quota large laisse passer
+  // les rafales d'accusés après une campagne, tout en bornant un pilonnage.
+  {
+    pattern: /^\/api\/notifications\/resend\/webhook$/,
+    limit: 120,
+    windowMs: 60_000,
+    key: 'resend-webhook',
+  },
   // Pièces jointes d'un devis : envoi public, borné pour ne pas servir de
   // stockage gratuit. Un visiteur joint deux ou trois photos au maximum.
   {

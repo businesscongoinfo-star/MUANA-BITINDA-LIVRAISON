@@ -57,9 +57,35 @@ const OPS_ROLES = [
 /** Tout le personnel (hors partenaires et clients). */
 const STAFF_ROLES = [...OPS_ROLES];
 
+/**
+ * Ordre de lecture du menu : on va du quotidien (colis) vers le réglage
+ * (administration). Le regroupement évite la liste plate de dix-huit entrées
+ * que l'on ne savait plus parcourir.
+ */
+const SECTION_ORDER = [
+  "Pilotage",
+  "Opérations",
+  "Clients",
+  "Communication",
+  "Réseau et équipe",
+  "Site",
+  "Administration",
+] as const;
+
+const SECTION_LABELS: Record<string, string> = {
+  Pilotage: "Pilotage",
+  Opérations: "Opérations",
+  Clients: "Clients et demandes",
+  Communication: "Communication",
+  "Réseau et équipe": "Réseau et équipe",
+  Site: "Site public",
+  Administration: "Administration",
+};
+
 const LINKS = [
   {
     href: "/admin",
+    section: "Pilotage",
     label: "Tableau de bord",
     icon: IconChart,
     exact: true,
@@ -67,30 +93,35 @@ const LINKS = [
   },
   {
     href: "/admin/shipments",
+    section: "Opérations",
     label: "Expéditions",
     icon: IconPackage,
     roles: OPS_ROLES,
   },
   {
     href: "/admin/incoming",
+    section: "Opérations",
     label: "Entrantes",
     icon: IconTruck,
     roles: OPS_ROLES,
   },
   {
     href: "/admin/containers",
+    section: "Opérations",
     label: "Conteneurs",
     icon: IconPackage,
     roles: [...GOVERNANCE_ROLES, "AGENT", "STOCK_KEEPER"],
   },
   {
     href: "/admin/incidents",
+    section: "Opérations",
     label: "Incidents",
     icon: IconShield,
     roles: [...GOVERNANCE_ROLES, "AGENT", "CUSTOMER_SERVICE", "TRACKING_AGENT"],
   },
   {
     href: "/admin/messages",
+    section: "Communication",
     // Ouvert à **tout le personnel** : c'est une messagerie entre collègues,
     // pas un écran de gestion. L'API ne demande aucune permission au-delà
     // d'une session de personnel.
@@ -101,12 +132,14 @@ const LINKS = [
   },
   {
     href: "/admin/notifications",
+    section: "Communication",
     label: "Envois",
     icon: IconMail,
     roles: GOVERNANCE_ROLES,
   },
   {
     href: "/admin/whatsapp",
+    section: "Communication",
     // Super administrateur et administrateur seulement : le canal se règle au
     // niveau du réseau, pas d'un bureau.
     label: "WhatsApp",
@@ -115,12 +148,14 @@ const LINKS = [
   },
   {
     href: "/admin/delivery-requests",
+    section: "Opérations",
     label: "Demandes",
     icon: IconTruck,
     roles: [...GOVERNANCE_ROLES, "AGENT", "TRACKING_AGENT", "CUSTOMER_SERVICE"],
   },
   {
     href: "/admin/support",
+    section: "Clients",
     // Support et réclamations : mêmes profils que les demandes clients.
     label: "Support",
     icon: IconMail,
@@ -128,6 +163,7 @@ const LINKS = [
   },
   {
     href: "/admin/quotes",
+    section: "Clients",
     // Le lien n'est qu'une commodité : l'API exige `support.manage`.
     label: "Devis",
     icon: IconReceipt,
@@ -135,43 +171,56 @@ const LINKS = [
   },
   {
     href: "/admin/faq",
+    section: "Site",
     label: "FAQ du site",
     icon: IconMail,
     roles: ["SUPER_ADMIN", "ADMIN", "COUNTRY_ADMIN"],
   },
   {
     href: "/admin/customers",
+    section: "Clients",
     label: "Clients",
     icon: IconUsers,
     roles: [...GOVERNANCE_ROLES, "AGENT", "TRACKING_AGENT", "CUSTOMER_SERVICE"],
   },
   {
     href: "/admin/newsletter",
+    section: "Site",
     label: "Newsletter",
     icon: IconMail,
     roles: GOVERNANCE_ROLES,
   },
   {
     href: "/admin/history",
+    section: "Pilotage",
     label: "Historique",
     icon: IconClock,
     roles: GOVERNANCE_ROLES,
   },
-  { href: "/admin/team", label: "Équipe", icon: IconGrid, roles: GOVERNANCE_ROLES },
+  {
+    href: "/admin/team",
+    label: "Équipe",
+    icon: IconGrid,
+    roles: GOVERNANCE_ROLES,
+    section: "Réseau et équipe",
+  },
   {
     href: "/admin/agencies",
+    section: "Réseau et équipe",
     label: "Agences",
     icon: IconWarehouse,
     roles: GOVERNANCE_ROLES,
   },
   {
     href: "/admin/network",
+    section: "Réseau et équipe",
     label: "Réseau",
     icon: IconGlobe,
     roles: [...GOVERNANCE_ROLES, "MANAGER"],
   },
   {
     href: "/admin/settings",
+    section: "Administration",
     label: "Réglages",
     icon: IconShield,
     roles: [...STAFF_ROLES],
@@ -269,6 +318,14 @@ export function AdminNav({
     role ? link.roles.includes(role) : link.roles.includes("ADMIN"),
   );
 
+  // Regroupement par section, dans l'ordre déclaré. Une section dont aucun lien
+  // n'est visible pour ce rôle n'apparaît pas du tout.
+  const groups = SECTION_ORDER.map((section) => ({
+    section,
+    label: SECTION_LABELS[section] ?? section,
+    items: links.filter((link) => link.section === section),
+  })).filter((group) => group.items.length > 0);
+
   const labelOf = (link: (typeof LINKS)[number]) =>
     link.exact ? (ROLE_HOME[role ?? ""] ?? link.label) : link.label;
 
@@ -277,32 +334,47 @@ export function AdminNav({
       {/* Ordinateur : barre latérale */}
       <aside className="hidden w-56 shrink-0 lg:block">
         <div className="sticky top-24">
-          <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-            Administration
-          </p>
-          <nav className="mt-2 space-y-1">
-            {links.map((link) => {
-              const active = isActive(link.href, link.exact);
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                    active
-                      ? "bg-brand text-white shadow-sm"
-                      : "text-muted hover:bg-black/[0.04] hover:text-foreground"
-                  }`}
-                >
-                  <link.icon className="size-4 shrink-0" />
-                  {labelOf(link)}
-                  {"badge" in link && unreadMessages > 0 && (
-                    <span className="ml-auto rounded-full bg-white/25 px-1.5 py-0.5 text-[10px] font-semibold">
-                      {unreadMessages}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
+          <nav className="mt-2 space-y-4">
+            {groups.map((group) => (
+              <div key={group.section}>
+                <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+                  {group.label}
+                </p>
+                <div className="space-y-0.5">
+                  {group.items.map((link) => {
+                    const active = isActive(link.href, link.exact);
+                    return (
+                      <Link
+                        key={link.href}
+                        href={link.href}
+                        aria-current={active ? "page" : undefined}
+                        className={`relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                          active
+                            ? "bg-brand-soft font-semibold text-brand-dark"
+                            : "text-muted hover:bg-black/[0.04] hover:text-foreground"
+                        }`}
+                      >
+                        {active && (
+                          <span
+                            aria-hidden
+                            className="absolute inset-y-1.5 left-0 w-1 rounded-full bg-brand"
+                          />
+                        )}
+                        <link.icon
+                          className={`size-4 shrink-0 ${active ? "text-brand" : ""}`}
+                        />
+                        {labelOf(link)}
+                        {"badge" in link && unreadMessages > 0 && (
+                          <span className="ml-auto rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                            {unreadMessages}
+                          </span>
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </nav>
 
           {role !== "COURIER" && (
