@@ -8,5 +8,8 @@
       "includeFiles": "{node_modules/**,dist/**}"
     }
   },
-  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
+  "rewrites": [
+    { "source": "/health", "destination": "/api/health" },
+    { "source": "/(.*)", "destination": "/api/index" }
+  ]
 }

@@ -41,7 +41,12 @@ export async function describeApiProblem(
   const problem = toApiProblem(cause);
 
   try {
-    const response = await fetch(`${API_URL}/health`, { cache: "no-store" });
+    // La sonde vit **hors** du préfixe `/api` (Nest est monté avec
+    // `exclude: ['health']`, et sur Vercel une réécriture dédiée relaie
+    // `/health`). Viser `${API_URL}/health` interrogerait `/api/health`, qui
+    // n'existe pas en local : le diagnostic annoncerait une panne inexistante.
+    const healthUrl = `${API_URL.replace(/\/api$/, "")}/health`;
+    const response = await fetch(healthUrl, { cache: "no-store" });
     problem.notes.push(
       response.ok
         ? "La sonde /api/health répond : le serveur d'API est en ligne."
