@@ -3,6 +3,8 @@ import { NotificationsController } from './notifications.controller.js';
 import { NotificationsService } from './notifications.service.js';
 import { MailerService } from './mailer.service.js';
 import { SmsService } from './sms.service.js';
+import { NotificationQueueService } from './notification-queue.service.js';
+import { NotificationQueueController } from './notification-queue.controller.js';
 import { SiteModule } from '../site/site.module.js';
 
 /**
@@ -13,10 +15,10 @@ import { SiteModule } from '../site/site.module.js';
  */
 @Module({
   imports: [SiteModule],
-  controllers: [NotificationsController],
-  providers: [NotificationsService, MailerService, SmsService],
+  controllers: [NotificationsController, NotificationQueueController],
+  providers: [NotificationsService, MailerService, SmsService, NotificationQueueService],
   // `MailerService` est aussi consommé par la newsletter : sans l'export, l'API
   // refuse de démarrer (UnknownDependenciesException au bootstrap).
-  exports: [NotificationsService, MailerService],
+  exports: [NotificationsService, MailerService, NotificationQueueService, SmsService],
 })
 export class NotificationsModule {}

@@ -70,6 +70,30 @@ const LINKS = [
     roles: OPS_ROLES,
   },
   {
+    href: "/admin/incoming",
+    label: "Entrantes",
+    icon: IconTruck,
+    roles: OPS_ROLES,
+  },
+  {
+    href: "/admin/containers",
+    label: "Conteneurs",
+    icon: IconPackage,
+    roles: [...GOVERNANCE_ROLES, "AGENT", "STOCK_KEEPER"],
+  },
+  {
+    href: "/admin/incidents",
+    label: "Incidents",
+    icon: IconShield,
+    roles: [...GOVERNANCE_ROLES, "AGENT", "CUSTOMER_SERVICE", "TRACKING_AGENT"],
+  },
+  {
+    href: "/admin/notifications",
+    label: "Envois",
+    icon: IconMail,
+    roles: GOVERNANCE_ROLES,
+  },
+  {
     href: "/admin/delivery-requests",
     label: "Demandes",
     icon: IconTruck,

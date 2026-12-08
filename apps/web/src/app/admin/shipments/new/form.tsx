@@ -274,6 +274,7 @@ export function ShipmentForm({
     agencies[1]?.country ?? "CD",
   );
   const [originCity, setOriginCity] = useState(agencies[0]?.city ?? "");
+  const [destinationAgencyId, setDestinationAgencyId] = useState("");
   const [destinationCity, setDestinationCity] = useState(
     agencies[1]?.city ?? "",
   );
@@ -487,22 +488,125 @@ export function ShipmentForm({
           </div>
           <div>
             <Label htmlFor="destinationAgencyId">
-              Agence d&apos;arrivée (optionnel)
+              Bureau de destination (obligatoire)
             </Label>
             <select
               id="destinationAgencyId"
               name="destinationAgencyId"
+              required
+              value={destinationAgencyId}
+              onChange={(event) => {
+                setDestinationAgencyId(event.target.value);
+                const agency = agencies.find((a) => a.id === event.target.value);
+                if (agency) {
+                  setDestinationCity(agency.city);
+                  setDestinationCountry(agency.country);
+                }
+              }}
               className={inputClass}
             >
-              <option value="">— Hors réseau —</option>
+              <option value="">— Choisir le bureau d&apos;arrivée —</option>
               {agencies
                 .filter((agency) => agency.country === destinationCountry)
                 .map((agency) => (
                   <option key={agency.id} value={agency.id}>
-                    {agency.code} — {agency.city}
+                    {agency.code} — {agency.city} ({agency.name})
                   </option>
                 ))}
             </select>
+            <p className="mt-1 text-[11px] text-muted">
+              Le dossier devient immédiatement visible dans son tableau de bord :
+              aucune double saisie.
+            </p>
+          </div>
+          <div>
+            <Label htmlFor="itinerary">Bureaux de transit (facultatif)</Label>
+            <select
+              id="itinerary"
+              name="itinerary"
+              multiple
+              size={3}
+              className="mt-1 w-full rounded-lg border border-line bg-surface px-2 py-1 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+            >
+              {agencies
+                .filter(
+                  (agency) =>
+                    agency.id !== destinationAgencyId &&
+                    agency.country !== destinationCountry,
+                )
+                .map((agency) => (
+                  <option key={agency.id} value={agency.id}>
+                    {agency.code} — {agency.city} ({agency.country})
+                  </option>
+                ))}
+            </select>
+            <p className="mt-1 text-[11px] text-muted">
+              Maintenez Ctrl (Cmd) pour choisir plusieurs étapes, dans l&apos;ordre
+              du trajet.
+            </p>
+          </div>
+          <div>
+            <Label htmlFor="transportMode">Mode de transport</Label>
+            <select
+              id="transportMode"
+              name="transportMode"
+              className={inputClass}
+              defaultValue="SEA"
+            >
+              <option value="SEA">Maritime</option>
+              <option value="AIR">Aérien</option>
+              <option value="ROAD">Routier</option>
+              <option value="RAIL">Ferroviaire</option>
+            </select>
+          </div>
+          <div>
+            <Label htmlFor="serviceLevel">Niveau de service</Label>
+            <select
+              id="serviceLevel"
+              name="serviceLevel"
+              className={inputClass}
+              defaultValue="STANDARD"
+            >
+              <option value="STANDARD">Standard</option>
+              <option value="EXPRESS">Express</option>
+            </select>
+          </div>
+          <div>
+            <Label htmlFor="supplier">Fournisseur</Label>
+            <input
+              id="supplier"
+              name="supplier"
+              placeholder="Atelier / usine d'achat"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <Label htmlFor="clientRef">Référence client</Label>
+            <input
+              id="clientRef"
+              name="clientRef"
+              placeholder="N° de commande"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <Label htmlFor="volumeM3">Volume (m³)</Label>
+            <input
+              id="volumeM3"
+              name="volumeM3"
+              inputMode="decimal"
+              placeholder="0.45"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <Label htmlFor="photoUrl">Photo du colis (URL)</Label>
+            <input
+              id="photoUrl"
+              name="photoUrl"
+              placeholder="https://…"
+              className={inputClass}
+            />
           </div>
         </div>
 

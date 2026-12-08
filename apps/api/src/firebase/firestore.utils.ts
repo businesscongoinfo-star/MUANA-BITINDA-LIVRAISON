@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Firestore } from 'firebase-admin/firestore';
+import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { toPlain } from './firestore.helpers.js';
 
 /**
@@ -57,6 +57,27 @@ export async function patchOne(
     Object.entries(data).filter(([, value]) => value !== undefined),
   );
   await db.collection(collection).doc(id).set(clean, { merge: true });
+}
+
+/**
+ * Ajoute des éléments à un tableau sans doublon, en une seule écriture.
+ *
+ * Firestore n'a pas d'`arrayUnion` conditionnel : on relit la valeur courante
+ * quand elle est disponible (document déjà chargé) et on réécrit le tableau.
+ * C'est suffisant ici — les tableaux concernés (`officeIds`, `itinerary`) sont
+ * modifiés par un seul bureau à la fois, et une écriture concurrente reste
+ * rattrapable par la réception physique, qui revalide l'étape.
+ */
+export function mergedArray(
+  current: string[] | null | undefined,
+  added: (string | null | undefined)[],
+): string[] {
+  return [...new Set([...(current ?? []), ...added.filter((v): v is string => Boolean(v))])];
+}
+
+/** Écriture d'un tableau avec les sentinelles du SDK (pour `arrayUnion`). */
+export function arrayUnion(...values: unknown[]) {
+  return FieldValue.arrayUnion(...values);
 }
 
 /** Recherche insensible à la casse dans un document via `searchKey`. */

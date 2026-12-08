@@ -70,6 +70,9 @@ describe('Firestore — parcours complet', () => {
       destinationCountry: 'CD',
       originCity: 'Brazzaville',
       destinationCity: 'Kinshasa',
+      // Depuis la vague 4, un colis sans bureau de destination est refusé :
+      // l'enregistrement doit désigner le bureau qui remettra le colis.
+      destinationAgencyId: '22222222-2222-4222-8222-222222222222',
       description: 'Colis test Firestore',
       price: 150,
     } as never);
@@ -89,6 +92,7 @@ describe('Firestore — parcours complet', () => {
       recipientId: '33333333-3333-4333-8333-333333333332',
       originCountry: 'CG',
       destinationCountry: 'CD',
+      destinationAgencyId: '22222222-2222-4222-8222-222222222222',
       description: 'Brazzaville → Kinshasa',
       price: 90,
     } as never);
@@ -131,6 +135,7 @@ describe('Firestore — parcours complet', () => {
       recipientId: '33333333-3333-4333-8333-333333333332',
       originCountry: 'CG',
       destinationCountry: 'FR',
+      destinationAgencyId: '11111111-1111-4111-8111-111111111111',
       description: 'Export France',
       price: 200,
     } as never);

@@ -255,6 +255,131 @@ export type Shipment = {
   notifyEmail?: string | null;
   events?: TrackingEvent[];
   demo?: boolean;
+  /** Bureaux concernés par le dossier (voir vague 4). */
+  officeIds?: string[];
+  /** Bureaux de transit, dans l'ordre. */
+  itinerary?: string[];
+  transportMode?: TransportMode | null;
+  serviceLevel?: ServiceLevel | null;
+  containerId?: string | null;
+  supplier?: string | null;
+  clientRef?: string | null;
+  volumeM3?: number | null;
+  photoUrl?: string | null;
+  availableForPickup?: boolean;
+  /** Étapes d'itinéraire (réception physique par bureau). */
+  stops?: ShipmentStop[];
+  /** File de notifications du dossier. */
+  notifications?: QueueEntry[];
+  /** Rubriques du bureau (tableau de bord uniquement). */
+  buckets?: OfficeBucket[];
+  officeRole?: "ORIGIN" | "TRANSIT" | "DESTINATION" | null;
+  overdue?: boolean;
+};
+
+/** Mode de transport retenu par l'entreprise. */
+export type TransportMode = "AIR" | "SEA" | "ROAD" | "RAIL";
+export type ServiceLevel = "STANDARD" | "EXPRESS";
+
+/** Étape d'itinéraire : « annoncé » n'est pas « reçu ». */
+export type ShipmentStop = {
+  id: string;
+  shipmentId: string;
+  agencyId: string;
+  position: number;
+  status: "ANNOUNCED" | "DEPARTED" | "RECEIVED" | "TRANSFERRED" | "CLOSED";
+  announcedAt: string;
+  departedAt: string | null;
+  receivedAt: string | null;
+  receivedByName: string | null;
+  weightKg: number | null;
+  condition: string | null;
+  photoUrls?: string[];
+  note: string | null;
+};
+
+export type OfficeBucket =
+  | "INCOMING"
+  | "PREPARING"
+  | "IN_TRANSIT"
+  | "ARRIVED"
+  | "TO_RECEIVE"
+  | "READY_FOR_PICKUP"
+  | "TO_DELIVER"
+  | "DELIVERED"
+  | "INCIDENTS";
+
+/** Message de la file d'envoi. */
+export type QueueEntry = {
+  id: string;
+  shipmentId: string;
+  trackingNumber: string;
+  event: string;
+  channel: "email" | "sms";
+  status: "PENDING" | "SENDING" | "SENT" | "DELIVERED" | "FAILED" | "RETRY" | "SKIPPED";
+  recipient: string | null;
+  recipientName: string | null;
+  subject: string | null;
+  body: string | null;
+  attempts: number;
+  maxAttempts: number;
+  nextAttemptAt: string | null;
+  lastError: string | null;
+  provider: string | null;
+  providerStatus: string | null;
+  sentAt: string | null;
+  createdAt: string;
+};
+
+export type InboxMessage = {
+  id: string;
+  agencyId: string;
+  shipmentId: string;
+  trackingNumber: string;
+  kind: "NEW_SHIPMENT" | "TRANSFER" | "RECEIVED" | "INCIDENT";
+  title: string;
+  body: string | null;
+  readAt: string | null;
+  createdAt: string;
+};
+
+export type Incident = {
+  id: string;
+  shipmentId: string | null;
+  trackingNumber: string | null;
+  agencyId: string | null;
+  type: string;
+  severity: string;
+  status: "OPEN" | "IN_PROGRESS" | "RESOLVED" | "REJECTED";
+  description: string;
+  resolution: string | null;
+  openedByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Container = {
+  id: string;
+  number: string;
+  sealNumber: string | null;
+  billOfLading: string | null;
+  transportMode: TransportMode;
+  departurePort: string | null;
+  arrivalPort: string | null;
+  departureAt: string | null;
+  arrivalAt: string | null;
+  carrier: string | null;
+  status: string;
+  shipments?: number;
+  parcels?: number;
+  weightKg?: number;
+};
+
+/** Tableau de bord d'un bureau : rubriques, compteurs, dossiers. */
+export type OfficeBoard = Paginated<Shipment> & {
+  counts: Record<OfficeBucket, number>;
+  labels: Record<OfficeBucket, string>;
+  agencyId: string | null;
 };
 
 export type Customer = {
@@ -423,6 +548,266 @@ export async function updateShipment(
     ...json(input, session),
   });
   return parse<Shipment>(response);
+}
+
+// ---------------------------------------------------------------------------
+// Module inter-bureaux (vague 4)
+// ---------------------------------------------------------------------------
+
+/** Tableau de bord d'un bureau : 9 rubriques + filtres. */
+export async function getOfficeBoard(
+  params: {
+    agencyId?: string;
+    bucket?: string;
+    search?: string;
+    originAgencyId?: string;
+    destinationAgencyId?: string;
+    originCountry?: string;
+    destinationCountry?: string;
+    originCity?: string;
+    destinationCity?: string;
+    transportMode?: string;
+    createdFrom?: string;
+    createdTo?: string;
+    etaFrom?: string;
+    etaTo?: string;
+    page?: number;
+    pageSize?: number;
+  },
+  session: ApiSession = NO_SESSION,
+): Promise<OfficeBoard> {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") query.set(key, String(value));
+  }
+  query.set("pageSize", String(params.pageSize ?? 15));
+
+  const response = await fetch(`${API_URL}/offices/board?${query}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<OfficeBoard>(response);
+}
+
+/** Messages internes du bureau + compteur de nouveautés. */
+export async function getOfficeInbox(session: ApiSession = NO_SESSION) {
+  const response = await fetch(`${API_URL}/offices/inbox`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<{ data: InboxMessage[]; unread: number; agencyId: string | null }>(
+    response,
+  );
+}
+
+export async function markInboxRead(
+  ids: string[] | undefined,
+  session: ApiSession = NO_SESSION,
+) {
+  const response = await fetch(`${API_URL}/offices/inbox/read`, {
+    method: "POST",
+    ...json({ ids }, session),
+  });
+  return parse<{ updated: number; unread: number }>(response);
+}
+
+/** Réception physique d'un colis (scan du QR / du numéro de suivi). */
+export async function receiveShipment(
+  id: string,
+  input: {
+    trackingNumber?: string;
+    weightKg?: number;
+    volumeM3?: number;
+    condition?: "GOOD" | "DAMAGED" | "PARTIAL" | "MISSING";
+    availableForPickup?: boolean;
+    courierId?: string;
+    photoUrls?: string[];
+    note?: string;
+    location?: string;
+  },
+  session: ApiSession = NO_SESSION,
+) {
+  const response = await fetch(`${API_URL}/shipments/${id}/receive`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse(response);
+}
+
+/** Colis disponible au retrait. */
+export async function markAvailable(id: string, session: ApiSession = NO_SESSION) {
+  const response = await fetch(`${API_URL}/shipments/${id}/available`, {
+    method: "POST",
+    ...json({}, session),
+  });
+  return parse(response);
+}
+
+/** Retrait au guichet (clôture du dossier). */
+export async function confirmPickup(
+  id: string,
+  input: { pickedUpBy?: string; note?: string; photoUrl?: string },
+  session: ApiSession = NO_SESSION,
+) {
+  const response = await fetch(`${API_URL}/shipments/${id}/pickup`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse(response);
+}
+
+/** Transmission du dossier au bureau suivant (réception à confirmer). */
+export async function transferShipment(
+  id: string,
+  input: { toAgencyId: string; reference?: string; note?: string; transportMode?: string },
+  session: ApiSession = NO_SESSION,
+) {
+  const response = await fetch(`${API_URL}/shipments/${id}/transfer`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse(response);
+}
+
+/** Départ physique du colis du bureau courant. */
+export async function departShipment(
+  id: string,
+  input: { reference?: string; note?: string },
+  session: ApiSession = NO_SESSION,
+) {
+  const response = await fetch(`${API_URL}/shipments/${id}/depart`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse(response);
+}
+
+/** Chronologie unique d'un dossier. */
+export async function getTimeline(id: string, session: ApiSession = NO_SESSION) {
+  const response = await fetch(`${API_URL}/shipments/${id}/timeline`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<{
+    shipmentId: string;
+    trackingNumber: string;
+    events: (TrackingEvent & {
+      event?: string;
+      agencyId?: string | null;
+      actorName?: string | null;
+      attachments?: string[];
+    })[];
+    stops: ShipmentStop[];
+    itinerary: string[];
+    officeIds: string[];
+  }>(response);
+}
+
+/** File de notifications (supervision). */
+export async function listNotificationQueue(
+  params: { status?: string; shipmentId?: string; page?: number; pageSize?: number },
+  session: ApiSession = NO_SESSION,
+) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") query.set(key, String(value));
+  }
+  const response = await fetch(`${API_URL}/notifications/queue?${query}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<
+    Paginated<QueueEntry> & { counts: Record<string, number> }
+  >(response);
+}
+
+/** Lance le worker (cron ou bouton « Traiter la file »). */
+export async function runNotificationQueue(limit = 20, session: ApiSession = NO_SESSION) {
+  const response = await fetch(`${API_URL}/notifications/queue/run`, {
+    method: "POST",
+    ...json({ limit }, session),
+  });
+  return parse<{
+    processed: number;
+    sent: number;
+    failed: number;
+    scheduled: number;
+    skipped: number;
+  }>(response);
+}
+
+/** Relance un message en échec. */
+export async function retryNotification(id: string, session: ApiSession = NO_SESSION) {
+  const response = await fetch(`${API_URL}/notifications/queue/${id}/retry`, {
+    method: "POST",
+    ...json({}, session),
+  });
+  return parse(response);
+}
+
+/** Incidents et réclamations. */
+export async function listIncidents(
+  params: { status?: string; agencyId?: string; page?: number; pageSize?: number },
+  session: ApiSession = NO_SESSION,
+) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") query.set(key, String(value));
+  }
+  const response = await fetch(`${API_URL}/incidents?${query}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<Paginated<Incident>>(response);
+}
+
+export async function createIncident(
+  input: {
+    shipmentId?: string;
+    type: string;
+    severity?: string;
+    description: string;
+    photoUrls?: string[];
+  },
+  session: ApiSession = NO_SESSION,
+) {
+  const response = await fetch(`${API_URL}/incidents`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<Incident>(response);
+}
+
+export async function updateIncident(
+  id: string,
+  input: { status?: string; resolution?: string; severity?: string },
+  session: ApiSession = NO_SESSION,
+) {
+  const response = await fetch(`${API_URL}/incidents/${id}`, {
+    method: "PATCH",
+    ...json(input, session),
+  });
+  return parse<Incident>(response);
+}
+
+/** Conteneurs et groupages. */
+export async function listContainers(session: ApiSession = NO_SESSION) {
+  const response = await fetch(`${API_URL}/containers`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<Container[]>(response);
+}
+
+export async function createContainer(
+  input: Record<string, unknown>,
+  session: ApiSession = NO_SESSION,
+) {
+  const response = await fetch(`${API_URL}/containers`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<Container>(response);
 }
 
 export async function updateStatus(

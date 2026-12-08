@@ -19,11 +19,13 @@ import {
 } from 'class-validator';
 import {
   Currency,
+  IncidentType,
   PaymentMethod,
   PaymentStatus,
   ShipmentPriority,
   ShipmentStatus,
 } from '../common/enums.js';
+import { ServiceLevel, TransportMode } from '../common/transit.js';
 
 /**
  * Coordonnées d'une partie (expéditeur ou destinataire), saisies au dépôt.
@@ -83,17 +85,82 @@ export class CreateShipmentDto {
   @Type(() => ShipmentPartyDto)
   recipient?: ShipmentPartyDto;
 
+  /** Entrepôt / bureau d'origine (facultatif : le colis peut venir d'un fournisseur). */
   @IsOptional()
   @IsUUID()
   originAgencyId?: string;
 
-  @IsOptional()
-  @IsUUID()
-  destinationAgencyId?: string;
+  /**
+   * Bureau de destination — **obligatoire**.
+   *
+   * C'est la règle centrale de la vague 4 : un colis sans bureau d'arrivée
+   * n'apparaît dans le tableau de bord de personne à l'arrivée, et le client
+   * n'a aucun interlocuteur local. On refuse donc la saisie plutôt que de créer
+   * un dossier orphelin. L'erreur explique quoi choisir.
+   */
+  @IsUUID(undefined, {
+    message:
+      'Choisissez le bureau de destination : c\'est lui qui recevra le colis ' +
+      'et le remettra au client.',
+  })
+  destinationAgencyId!: string;
 
   @IsOptional()
   @IsUUID()
   courierId?: string;
+
+  /**
+   * Bureaux de transit, dans l'ordre (ex. Dubaï entre la Chine et le Congo).
+   * Chacun voit le dossier et doit confirmer la réception physique.
+   */
+  @IsOptional()
+  @IsUUID(undefined, { each: true })
+  itinerary?: string[];
+
+  /** Mode de transport (maritime, aérien, routier, ferroviaire). */
+  @IsOptional()
+  @IsEnum(TransportMode)
+  transportMode?: TransportMode;
+
+  /** Niveau de service. */
+  @IsOptional()
+  @IsEnum(ServiceLevel)
+  serviceLevel?: ServiceLevel;
+
+  /** Conteneur / groupage auquel le colis est rattaché. */
+  @IsOptional()
+  @IsUUID()
+  containerId?: string;
+
+  /** Fournisseur chez qui la marchandise a été achetée (sourcing Chine…). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  supplier?: string;
+
+  /** Référence commerciale du client (n° de commande, code interne). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  clientRef?: string;
+
+  /** Volume déclaré, en mètres cubes. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  volumeM3?: number;
+
+  /** Photo du colis au dépôt (URL d'une image déjà hébergée). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  photoUrl?: string;
+
+  /** Date de réception physique chez l'expéditeur / à l'entrepôt. */
+  @IsOptional()
+  @IsISO8601()
+  receivedAt?: string;
 
   /** Pays de départ (ISO 3166-1 alpha-2). */
   @IsOptional()
@@ -297,6 +364,44 @@ export class UpdateShipmentDto {
   @IsString()
   @MaxLength(1000)
   notes?: string;
+
+  /** Bureaux de transit, dans l'ordre. */
+  @IsOptional()
+  @IsUUID(undefined, { each: true })
+  itinerary?: string[];
+
+  @IsOptional()
+  @IsEnum(TransportMode)
+  transportMode?: TransportMode;
+
+  @IsOptional()
+  @IsEnum(ServiceLevel)
+  serviceLevel?: ServiceLevel;
+
+  @IsOptional()
+  @IsUUID()
+  containerId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  supplier?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  clientRef?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  volumeM3?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  photoUrl?: string;
 }
 
 export class UpdateShipmentStatusDto {
@@ -341,6 +446,16 @@ export class ListShipmentsQueryDto {
   courierId?: string;
 
   /** Expéditions où le client est expéditeur *ou* destinataire. */
+  /** Mode de transport (filtre du tableau de bord). */
+  @IsOptional()
+  @IsEnum(TransportMode)
+  transportMode?: TransportMode;
+
+  /** Colis d'un conteneur / groupage donné. */
+  @IsOptional()
+  @IsUUID()
+  containerId?: string;
+
   @IsOptional()
   @IsUUID()
   customerId?: string;

@@ -1,0 +1,430 @@
+import Link from "next/link";
+import { flag } from "@/lib/flag";
+import {
+  ApiError,
+  formatDate,
+  getOfficeBoard,
+  getOfficeInbox,
+  getProfile,
+  listAgencies,
+  listCouriers,
+  STATUS_LABELS,
+  type OfficeBoard,
+  type OfficeBucket,
+  type Shipment,
+} from "@/lib/api";
+import { readSession } from "@/lib/server-api";
+import { StatusBadge, PaymentBadge } from "@/components/status-badge";
+import { ReceiveForm, QuickAction, TransferForm } from "./actions-forms";
+
+export const instant = false;
+
+/**
+ * Expéditions entrantes — tableau de bord d'un bureau.
+ *
+ * Les 9 rubriques demandées par le cahier des charges sont des **vues** sur le
+ * même dossier central : un colis peut être à la fois « arrivé » et « à
+ * livrer ». Les compteurs viennent de l'API, jamais d'un calcul d'écran.
+ */
+const BUCKETS: { value: OfficeBucket | ""; label: string }[] = [
+  { value: "", label: "Tout ce que voit mon bureau" },
+  { value: "INCOMING", label: "Expéditions entrantes" },
+  { value: "PREPARING", label: "En préparation" },
+  { value: "IN_TRANSIT", label: "En transit" },
+  { value: "ARRIVED", label: "Arrivées" },
+  { value: "TO_RECEIVE", label: "À réceptionner" },
+  { value: "READY_FOR_PICKUP", label: "Disponibles au retrait" },
+  { value: "TO_DELIVER", label: "À livrer" },
+  { value: "DELIVERED", label: "Livrées" },
+  { value: "INCIDENTS", label: "Incidents / réclamations" },
+];
+
+const first = (value: string | string[] | undefined): string | undefined =>
+  Array.isArray(value) ? value[0] : value;
+
+function Row({
+  shipment,
+  couriers,
+  agencies,
+  agencyId,
+}: {
+  shipment: Shipment;
+  couriers: { id: string; fullName: string }[];
+  agencies: { id: string; code: string; name: string; city: string }[];
+  agencyId: string | null;
+}) {
+  const stop = (shipment.stops ?? []).find((item) => item.agencyId === agencyId);
+  const received = stop?.status === "RECEIVED";
+  const canReceive = Boolean(stop) && !received && stop?.status !== "CLOSED";
+
+  return (
+    <li className="rounded-xl border border-line bg-surface p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <Link
+            href={`/admin/shipments/${shipment.id}`}
+            className="font-mono text-sm font-semibold text-brand-dark hover:underline"
+          >
+            {shipment.trackingNumber}
+          </Link>
+          <p className="mt-0.5 truncate text-sm">{shipment.description ?? "—"}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted">
+            <span aria-hidden>{flag(shipment.originCountry)}</span>
+            {shipment.originCity ?? "—"}
+            <span>→</span>
+            <span aria-hidden>{flag(shipment.destinationCountry)}</span>
+            {shipment.destinationCity ?? "—"}
+            {shipment.transportMode && (
+              <span className="rounded bg-black/[0.04] px-1.5 py-0.5 text-[10px]">
+                {shipment.transportMode === "AIR"
+                  ? "Aérien"
+                  : shipment.transportMode === "SEA"
+                    ? "Maritime"
+                    : shipment.transportMode === "ROAD"
+                      ? "Routier"
+                      : "Ferroviaire"}
+              </span>
+            )}
+            {shipment.overdue && (
+              <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700">
+                ETA dépassée
+              </span>
+            )}
+          </p>
+          <p className="mt-1 text-xs text-muted">
+            {shipment.recipient?.fullName ?? "—"} ·{" "}
+            {shipment.recipient?.phone ?? "—"} · reçu le{" "}
+            {formatDate(shipment.createdAt)}
+          </p>
+        </div>
+        <div className="flex flex-col items-end gap-1">
+          <StatusBadge status={shipment.status} />
+          <PaymentBadge status={shipment.paymentStatus} />
+          <span className="text-[10px] uppercase tracking-wide text-muted">
+            {stop
+              ? stop.status === "ANNOUNCED"
+                ? "Transmis (non reçu)"
+                : stop.status === "RECEIVED"
+                  ? "Reçu physiquement"
+                  : stop.status === "DEPARTED"
+                    ? "Parti"
+                    : stop.status
+              : "Hors étape"}
+          </span>
+        </div>
+      </div>
+
+      {shipment.buckets && shipment.buckets.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {shipment.buckets.map((bucket) => (
+            <span
+              key={bucket}
+              className="rounded-full bg-black/[0.04] px-2 py-0.5 text-[10px] text-muted"
+            >
+              {BUCKETS.find((item) => item.value === bucket)?.label ?? bucket}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-3 border-t border-line pt-3">
+        {canReceive ? (
+          <details>
+            <summary className="cursor-pointer text-xs font-semibold text-brand-dark">
+              Réceptionner ce colis (scan / pesée)
+            </summary>
+            <ReceiveForm
+              id={shipment.id}
+              trackingNumber={shipment.trackingNumber}
+              expectedWeight={shipment.weightKg}
+              couriers={couriers}
+            />
+          </details>
+        ) : received ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <QuickAction id={shipment.id} kind="available" />
+            <QuickAction id={shipment.id} kind="pickup" />
+          </div>
+        ) : null}
+
+        <details className="mt-3">
+          <summary className="cursor-pointer text-xs text-muted">
+            Transmettre à un autre bureau
+          </summary>
+          <TransferForm id={shipment.id} agencies={agencies} />
+        </details>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * `searchParams` est typé localement plutôt que via `PageProps<...>` : le type
+ * global n'est généré par Next qu'après un build de la route.
+ */
+export default async function IncomingPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const bucket = (first(params.bucket) ?? "") as OfficeBucket | "";
+  const search = first(params.search) ?? "";
+  const originCountry = first(params.originCountry) ?? "";
+  const destinationCountry = first(params.destinationCountry) ?? "";
+  const transportMode = first(params.transportMode) ?? "";
+  const createdFrom = first(params.createdFrom) ?? "";
+  const etaFrom = first(params.etaFrom) ?? "";
+  const page = Number.parseInt(first(params.page) ?? "1", 10) || 1;
+
+  let board: OfficeBoard | null = null;
+  let inbox: Awaited<ReturnType<typeof getOfficeInbox>> | null = null;
+  let agencies: { id: string; code: string; name: string; city: string }[] = [];
+  let couriers: { id: string; fullName: string }[] = [];
+  let profile: { agencyId?: string | null } | null = null;
+  let error: string | null = null;
+
+  try {
+    const session = await readSession();
+    profile = (await getProfile(session).catch(() => null)) as
+      | { agencyId?: string | null }
+      | null;
+
+    [board, inbox] = await Promise.all([
+      getOfficeBoard(
+        {
+          bucket: bucket || undefined,
+          search: search || undefined,
+          originCountry: originCountry || undefined,
+          destinationCountry: destinationCountry || undefined,
+          transportMode: transportMode || undefined,
+          createdFrom: createdFrom || undefined,
+          etaFrom: etaFrom || undefined,
+          page,
+          pageSize: 15,
+        },
+        session,
+      ),
+      getOfficeInbox(session).catch(() => null),
+    ]);
+
+    const [agencyPage, courierList] = await Promise.all([
+      listAgencies({ pageSize: 100 }, session).catch(() => null),
+      listCouriers(session).catch(() => []),
+    ]);
+    agencies = (agencyPage?.data ?? []).map((agency) => ({
+      id: agency.id,
+      code: agency.code,
+      name: agency.name,
+      city: agency.city,
+    }));
+    couriers = courierList;
+  } catch (cause) {
+    error =
+      cause instanceof ApiError
+        ? `L'API a répondu ${cause.status} : ${cause.message}`
+        : "Impossible de joindre l'API.";
+  }
+
+  const counts = (board?.counts ?? {}) as Record<string, number>;
+
+  return (
+    <div className="space-y-5">
+      <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            Expéditions entrantes
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            Dossiers transmis à votre bureau. Un colis n&apos;est « reçu »
+            qu&apos;après confirmation physique sur place.
+          </p>
+        </div>
+        {inbox && (
+          <div className="rounded-xl border border-line bg-surface px-3 py-2 text-xs">
+            <span className="font-semibold text-ink">
+              {inbox.unread}
+            </span>{" "}
+            nouvelle(s) transmission(s)
+            {profile?.agencyId && (
+              <span className="ml-1 text-muted">· bureau {profile.agencyId.slice(0, 8)}</span>
+            )}
+          </div>
+        )}
+      </header>
+
+      {error && (
+        <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+      )}
+
+      <nav className="flex flex-wrap gap-1.5">
+        {BUCKETS.map((item) => {
+          const active = item.value === bucket;
+          const count = item.value ? counts[item.value] ?? 0 : board?.meta.total ?? 0;
+          return (
+            <Link
+              key={item.value || "all"}
+              href={{
+                pathname: "/admin/incoming",
+                query: { ...(item.value ? { bucket: item.value } : {}) },
+              }}
+              className={`rounded-lg border px-2.5 py-1.5 text-xs ${
+                active
+                  ? "border-brand bg-brand/10 font-semibold text-brand-dark"
+                  : "border-line bg-surface text-muted hover:text-ink"
+              }`}
+            >
+              {item.label}
+              <span className="ml-1 rounded bg-black/[0.05] px-1 text-[10px]">
+                {count}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <form className="grid gap-2 rounded-xl border border-line bg-surface p-3 sm:grid-cols-3 lg:grid-cols-6">
+        <input
+          name="search"
+          defaultValue={search}
+          placeholder="N° suivi, client, description"
+          className="h-9 rounded-lg border border-line bg-surface px-2 text-sm sm:col-span-2"
+        />
+        <input
+          name="originCountry"
+          defaultValue={originCountry}
+          placeholder="Pays expéditeur (CN)"
+          maxLength={2}
+          className="h-9 rounded-lg border border-line bg-surface px-2 text-sm uppercase"
+        />
+        <input
+          name="destinationCountry"
+          defaultValue={destinationCountry}
+          placeholder="Pays destinataire (CG)"
+          maxLength={2}
+          className="h-9 rounded-lg border border-line bg-surface px-2 text-sm uppercase"
+        />
+        <select
+          name="transportMode"
+          defaultValue={transportMode}
+          className="h-9 rounded-lg border border-line bg-surface px-2 text-sm"
+        >
+          <option value="">Tout transport</option>
+          <option value="SEA">Maritime</option>
+          <option value="AIR">Aérien</option>
+          <option value="ROAD">Routier</option>
+          <option value="RAIL">Ferroviaire</option>
+        </select>
+        <input
+          type="date"
+          name="createdFrom"
+          defaultValue={createdFrom}
+          className="h-9 rounded-lg border border-line bg-surface px-2 text-sm"
+        />
+        <input
+          type="date"
+          name="etaFrom"
+          defaultValue={etaFrom}
+          className="h-9 rounded-lg border border-line bg-surface px-2 text-sm"
+        />
+        {bucket && <input type="hidden" name="bucket" value={bucket} />}
+        <button
+          type="submit"
+          className="h-9 rounded-lg bg-brand px-3 text-xs font-semibold text-white"
+        >
+          Filtrer
+        </button>
+      </form>
+
+      {board && board.data.length === 0 && (
+        <p className="rounded-xl border border-dashed border-line bg-surface p-6 text-center text-sm text-muted">
+          Aucun dossier dans cette rubrique pour votre bureau.
+        </p>
+      )}
+
+      <ul className="space-y-3">
+        {board?.data.map((shipment) => (
+          <Row
+            key={shipment.id}
+            shipment={shipment}
+            couriers={couriers}
+            agencies={agencies}
+            agencyId={board.agencyId ?? profile?.agencyId ?? null}
+          />
+        ))}
+      </ul>
+
+      {board && board.meta.totalPages > 1 && (
+        <div className="flex items-center justify-between text-xs text-muted">
+          <span>
+            Page {board.meta.page} / {board.meta.totalPages} ·{" "}
+            {board.meta.total} dossier(s)
+          </span>
+          <div className="flex gap-2">
+            {board.meta.page > 1 && (
+              <Link
+                className="rounded-lg border border-line px-2 py-1"
+                href={{
+                  pathname: "/admin/incoming",
+                  query: {
+                    ...(bucket ? { bucket } : {}),
+                    ...(search ? { search } : {}),
+                    page: board.meta.page - 1,
+                  },
+                }}
+              >
+                Précédent
+              </Link>
+            )}
+            {board.meta.page < board.meta.totalPages && (
+              <Link
+                className="rounded-lg border border-line px-2 py-1"
+                href={{
+                  pathname: "/admin/incoming",
+                  query: {
+                    ...(bucket ? { bucket } : {}),
+                    ...(search ? { search } : {}),
+                    page: board.meta.page + 1,
+                  },
+                }}
+              >
+                Suivant
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+
+      {inbox && inbox.data.length > 0 && (
+        <section className="rounded-xl border border-line bg-surface p-4">
+          <h2 className="text-sm font-semibold">Messages internes récents</h2>
+          <ul className="mt-2 space-y-1.5">
+            {inbox.data.slice(0, 8).map((message) => (
+              <li key={message.id} className="text-xs">
+                <span
+                  className={`mr-1 inline-block h-1.5 w-1.5 rounded-full ${
+                    message.readAt ? "bg-slate-300" : "bg-brand"
+                  }`}
+                />
+                <Link
+                  href={`/admin/shipments/${message.shipmentId}`}
+                  className="font-medium hover:underline"
+                >
+                  {message.title}
+                </Link>
+                <span className="text-muted"> · {formatDate(message.createdAt)}</span>
+                {message.body && (
+                  <p className="ml-3 text-muted">{message.body}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <p className="text-[11px] text-muted">
+        Statuts : {Object.values(STATUS_LABELS).join(" · ")}
+      </p>
+    </div>
+  );
+}

@@ -23,6 +23,14 @@ import {
 import { paginated, parsePagination } from '../common/utils.js';
 import { isDemoMode } from '../common/demo-data.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { NotificationQueueService } from '../notifications/notification-queue.service.js';
+import { TransitService } from './transit.service.js';
+import { notifyShipmentCreated } from './created-notifier.js';
+import {
+  computeOfficeIds,
+  isDestinationSiteType,
+  TransportMode,
+} from '../common/transit.js';
 import {
   demoDb,
   nextTrackingNumber,
@@ -157,6 +165,19 @@ type ShipmentDoc = {
   /** Copie des coordonnées du client (voir `ContactCopy`). */
   sender?: ContactCopy | null;
   recipient?: ContactCopy | null;
+  /** Bureaux autorisés à voir le dossier (voir `common/transit.ts`). */
+  officeIds?: string[];
+  /** Bureaux de transit, dans l'ordre. */
+  itinerary?: string[];
+  transportMode?: string | null;
+  serviceLevel?: string | null;
+  containerId?: string | null;
+  supplier?: string | null;
+  clientRef?: string | null;
+  volumeM3?: number | null;
+  photoUrl?: string | null;
+  availableForPickup?: boolean;
+  receivedAt?: Date | null;
   /**
    * Propriétaire du colis à notifier (e-mail du reçu). `null` : le
    * destinataire fait foi.
@@ -182,6 +203,15 @@ export type ScopeFields = {
   destinationCountry: string;
   originAgencyId?: string | null;
   destinationAgencyId?: string | null;
+  /**
+   * Bureaux concernés (`officeIds`), calculés à l'enregistrement.
+   *
+   * C'est ce qui rend un colis visible au bureau de transit et au bureau
+   * d'arrivée même quand l'un des deux n'est pas renseigné comme agence
+   * d'origine ou de destination (cas des anciens dossiers et des colis
+   * enregistrés depuis un entrepôt fournisseur).
+   */
+  officeIds?: string[] | null;
   courierId?: string | null;
   createdById?: string | null;
 };
@@ -235,6 +265,7 @@ export function scopeShipments<T extends ScopeFields>(
         (shipment) =>
           shipment.originAgencyId === actor.agencyId ||
           shipment.destinationAgencyId === actor.agencyId ||
+          (shipment.officeIds ?? []).includes(actor.agencyId!) ||
           (actor.memberId ? shipment.createdById === actor.memberId : false),
       );
     }
@@ -255,11 +286,14 @@ export function scopeShipments<T extends ScopeFields>(
   }
 
   // AGENT (et tout rôle opérationnel non listé) : son agence et ses saisies.
+  // `officeIds` couvre l'étape de transit : un agent de Dubaï voit le colis
+  // Chine → Congo qui doit passer par son hub, et rien d'autre.
   return shipments.filter(
     (shipment) =>
       (actor.agencyId
         ? shipment.originAgencyId === actor.agencyId ||
-          shipment.destinationAgencyId === actor.agencyId
+          shipment.destinationAgencyId === actor.agencyId ||
+          (shipment.officeIds ?? []).includes(actor.agencyId)
         : false) ||
       (actor.memberId ? shipment.createdById === actor.memberId : false),
   );
@@ -318,6 +352,15 @@ export class ShipmentsService {
   constructor(
     private readonly firestore: FirestoreService,
     private readonly notifications: NotificationsService,
+    /**
+     * File de notifications et module inter-bureaux.
+     *
+     * Facultatifs pour ne pas casser les appels existants (tests unitaires,
+     * scripts) : sans eux, le comportement de la vague 3 reste inchangé. En
+     * production, `ShipmentsModule` les fournit toujours.
+     */
+    private readonly queue?: NotificationQueueService,
+    private readonly transit?: TransitService,
   ) {}
 
   private get db() {
@@ -384,7 +427,13 @@ export class ShipmentsService {
           `destinataire. Choisissez une autre personne pour le destinataire.`,
       );
     }
-    this.assertAgencies(agencies, dto.originAgencyId, dto.destinationAgencyId);
+    this.assertAgencies(
+      agencies,
+      dto.originAgencyId,
+      dto.destinationAgencyId,
+      ...(dto.itinerary ?? []),
+    );
+    this.assertRouting(agencies, dto);
     if (dto.courierId && !users.some((u) => u.id === dto.courierId)) {
       throw new NotFoundException(`Livreur ${dto.courierId} introuvable`);
     }
@@ -409,6 +458,24 @@ export class ShipmentsService {
       ).toUpperCase(),
       originCity: dto.originCity ?? origin?.city ?? null,
       destinationCity: dto.destinationCity ?? destination?.city ?? null,
+      // Un seul dossier, plusieurs bureaux concernés : le calcul est centralisé
+      // dans `computeOfficeIds` pour que la liste, la fiche et la réception
+      // répondent toutes la même chose.
+      officeIds: computeOfficeIds({
+        originAgencyId: dto.originAgencyId ?? null,
+        itinerary: dto.itinerary ?? [],
+        destinationAgencyId: dto.destinationAgencyId,
+      }),
+      itinerary: dto.itinerary ?? [],
+      transportMode: dto.transportMode ?? null,
+      serviceLevel: dto.serviceLevel ?? null,
+      containerId: dto.containerId ?? null,
+      supplier: dto.supplier ?? null,
+      clientRef: dto.clientRef ?? null,
+      volumeM3: dto.volumeM3 ?? null,
+      photoUrl: dto.photoUrl ?? null,
+      receivedAt: dto.receivedAt ? new Date(dto.receivedAt) : null,
+      availableForPickup: false,
       description: dto.description ?? null,
       quantity: dto.quantity ?? 1,
       weightKg: dto.weightKg ?? null,
@@ -460,10 +527,67 @@ export class ShipmentsService {
 
     const view = this.present({ id, ...record });
 
+    // Transmission automatique au bureau de destination (et aux étapes) :
+    // le dossier devient lisible côté arrivée **sans double saisie**. Une
+    // erreur ici est journalisée mais ne défait pas la création du colis.
+    if (this.transit) {
+      try {
+        await this.transit.announceShipment(
+          { ...record, id },
+          {
+            originAgencyId: dto.originAgencyId ?? null,
+            itinerary: dto.itinerary ?? [],
+            destinationAgencyId: dto.destinationAgencyId,
+          },
+          actor,
+        );
+      } catch (error) {
+        console.warn(
+          `[interbureaux] transmission non enregistrée pour ${trackingNumber} : ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+
     // Le client est prévenu **après** l'enregistrement : une panne d'e-mail ou
     // de SMS ne doit jamais empêcher la création du colis.
     if (dto.notifyClient !== false) {
       void this.notifyCreated(id, record, customers, agencies);
+      if (this.queue) {
+        void notifyShipmentCreated({
+          queue: this.queue,
+          shipment: {
+            id,
+            trackingNumber,
+            status: record.status,
+            priority: record.priority,
+            description: record.description,
+            price: record.price,
+            currency: record.currency,
+            paymentStatus: record.paymentStatus,
+            quantity: record.quantity,
+            expectedAt: record.expectedAt,
+            createdAt: record.createdAt,
+            originCity: record.originCity,
+            destinationCity: record.destinationCity,
+            recipientName: recipient.fullName,
+            recipientPhone: recipient.phone,
+            senderName: sender.fullName,
+            transportMode: record.transportMode ?? null,
+          },
+          contact: {
+            fullName: recipient.fullName,
+            email: recipient.email ?? null,
+            phone: recipient.phone,
+          },
+          prefs:
+            (recipient as unknown as { notificationPrefs?: { email?: boolean; sms?: boolean } })
+              .notificationPrefs ?? null,
+          agencyId: dto.destinationAgencyId,
+          createdById: actor?.memberId ?? null,
+        });
+      }
     }
 
     return view;
@@ -519,8 +643,15 @@ export class ShipmentsService {
       items = items.filter(
         (s) =>
           s.originAgencyId === query.agencyId ||
-          s.destinationAgencyId === query.agencyId,
+          s.destinationAgencyId === query.agencyId ||
+          (s.officeIds ?? []).includes(query.agencyId!),
       );
+    }
+    if (query.transportMode) {
+      items = items.filter((s) => s.transportMode === query.transportMode);
+    }
+    if (query.containerId) {
+      items = items.filter((s) => s.containerId === query.containerId);
     }
     if (query.search) {
       const needle = query.search.trim().toLowerCase();
@@ -690,6 +821,29 @@ export class ShipmentsService {
       expectedAt: dto.expectedAt ? new Date(dto.expectedAt) : undefined,
       updatedAt: new Date(),
     };
+
+    // Changement de bureau de destination ou d'itinéraire : la visibilité est
+    // recalculée et **tracée**. Un dossier ne doit jamais changer de mains en
+    // silence (point 13 : « changer la destination avec traçabilité »).
+    const routingChanged =
+      (dto.destinationAgencyId && dto.destinationAgencyId !== existing.destinationAgencyId) ||
+      dto.itinerary !== undefined;
+
+    if (routingChanged) {
+      const destinationAgencyId = dto.destinationAgencyId ?? existing.destinationAgencyId;
+      const itinerary = dto.itinerary ?? existing.itinerary ?? [];
+      this.assertRouting(agencies, {
+        originAgencyId: dto.originAgencyId ?? existing.originAgencyId ?? undefined,
+        destinationAgencyId: destinationAgencyId ?? undefined,
+        itinerary,
+      });
+      patch.officeIds = computeOfficeIds({
+        originAgencyId: dto.originAgencyId ?? existing.originAgencyId ?? null,
+        itinerary,
+        destinationAgencyId: destinationAgencyId ?? null,
+      });
+      patch.itinerary = itinerary;
+    }
     if (dto.originCountry)
       patch.originCountry = dto.originCountry.toUpperCase();
     if (dto.destinationCountry) {
@@ -702,6 +856,36 @@ export class ShipmentsService {
     }
 
     await patchOne(db, COLLECTIONS.shipments, id, patch);
+
+    if (
+      dto.destinationAgencyId &&
+      dto.destinationAgencyId !== existing.destinationAgencyId
+    ) {
+      const destination = agencies.find((a) => a.id === dto.destinationAgencyId);
+      await this.appendRoutingEvent(id, existing, {
+        note: `Destination modifiée : ${existing.destinationCity ?? '—'} → ${
+          destination ? `${destination.city} (${destination.name})` : dto.destinationAgencyId
+        }`,
+        agencyId: dto.destinationAgencyId,
+        actor,
+      });
+
+      if (this.transit) {
+        try {
+          await this.transit.announceShipment(
+            { ...existing, ...(patch as object), id } as never,
+            {
+              originAgencyId: existing.originAgencyId,
+              itinerary: (patch.itinerary as string[]) ?? existing.itinerary ?? [],
+              destinationAgencyId: dto.destinationAgencyId,
+            },
+            actor,
+          );
+        } catch {
+          // La trace de l'événement suffit : la transmission reste rejouable.
+        }
+      }
+    }
 
     // Trace de la correction : qui a changé quoi, quand. Un prix ou un poids
     // modifié après coup doit rester explicable au client.
@@ -919,8 +1103,17 @@ export class ShipmentsService {
       userMap: new Map(users.map((u) => [u.id, u])),
     });
 
+    // Étapes d'itinéraire et file de notifications : la fiche colis devient le
+    // dossier complet (chronologie unique, état de chaque bureau).
+    const [stops, queued] = await Promise.all([
+      this.transit ? this.transit.stopsOf(shipment.id) : Promise.resolve([]),
+      this.queue ? this.queue.listForShipment(shipment.id) : Promise.resolve([]),
+    ]);
+
     return {
       ...view,
+      stops,
+      notifications: queued,
       events: [...eventList(shipment.events)]
         .sort(
           (a, b) =>
@@ -1064,6 +1257,39 @@ export class ShipmentsService {
       });
 
     return document;
+  }
+
+  /**
+   * Inscrit un changement de destination dans la chronologie du colis.
+   *
+   * L'historique ne s'efface pas : on **ajoute** l'événement, avec l'auteur et
+   * le bureau concerné. C'est la « traçabilité » exigée pour un changement de
+   * destination décidé par le Super Admin.
+   */
+  private async appendRoutingEvent(
+    id: string,
+    existing: ShipmentDoc,
+    entry: { note: string; agencyId: string; actor?: ShipmentActor | null },
+  ): Promise<void> {
+    const now = new Date();
+    try {
+      await patchOne(this.db, COLLECTIONS.shipments, id, {
+        events: FieldValue.arrayUnion({
+          status: existing.status,
+          event: 'DESTINATION_CHANGED',
+          location: null,
+          note: entry.note,
+          agencyId: entry.agencyId,
+          createdById: entry.actor?.memberId ?? null,
+          actorName: entry.actor?.fullName ?? null,
+          attachments: [],
+          createdAt: now,
+        }),
+        updatedAt: now,
+      });
+    } catch {
+      // Best-effort : la modification elle-même est déjà enregistrée.
+    }
   }
 
   /**
@@ -1432,8 +1658,15 @@ export class ShipmentsService {
       items = items.filter(
         (s) =>
           s.originAgencyId === query.agencyId ||
-          s.destinationAgencyId === query.agencyId,
+          s.destinationAgencyId === query.agencyId ||
+          (s.officeIds ?? []).includes(query.agencyId!),
       );
+    }
+    if (query.transportMode) {
+      items = items.filter((s) => s.transportMode === query.transportMode);
+    }
+    if (query.containerId) {
+      items = items.filter((s) => s.containerId === query.containerId);
     }
     if (query.search) {
       const needle = query.search.trim().toLowerCase();
@@ -1541,6 +1774,14 @@ export class ShipmentsService {
     if (dto.courierId && !db.users.some((u) => u.id === dto.courierId)) {
       throw new NotFoundException(`Livreur ${dto.courierId} introuvable`);
     }
+    // Mêmes règles qu'en production : sans bureau de destination, le colis
+    // n'arriverait chez personne. Le mode démonstration ne tolère pas ce que
+    // l'API refuse.
+    this.assertRouting(db.agencies as unknown as AgencyLite[], {
+      originAgencyId: dto.originAgencyId,
+      destinationAgencyId: dto.destinationAgencyId,
+      itinerary: dto.itinerary ?? [],
+    });
 
     const now = new Date();
     const origin = db.agencies.find((a) => a.id === dto.originAgencyId);
@@ -1572,6 +1813,20 @@ export class ShipmentsService {
       notes: dto.notes ?? null,
       originAgencyId: dto.originAgencyId ?? null,
       destinationAgencyId: dto.destinationAgencyId ?? null,
+      officeIds: computeOfficeIds({
+        originAgencyId: dto.originAgencyId ?? null,
+        itinerary: dto.itinerary ?? [],
+        destinationAgencyId: dto.destinationAgencyId ?? null,
+      }),
+      itinerary: dto.itinerary ?? [],
+      transportMode: dto.transportMode ?? null,
+      serviceLevel: dto.serviceLevel ?? null,
+      containerId: dto.containerId ?? null,
+      supplier: dto.supplier ?? null,
+      clientRef: dto.clientRef ?? null,
+      volumeM3: dto.volumeM3 ?? null,
+      photoUrl: dto.photoUrl ?? null,
+      availableForPickup: false,
       senderId: sender.id,
       recipientId: recipient.id,
       courierId: dto.courierId ?? null,
@@ -1592,6 +1847,60 @@ export class ShipmentsService {
     };
 
     db.shipments.unshift(record);
+
+    // Même inscription dans la file qu'en production : le mode démonstration
+    // sert à vérifier les parcours avant la mise en service.
+    if (this.queue && dto.notifyClient !== false) {
+      const recipientCustomer = db.customers.find((c) => c.id === record.recipientId);
+      const destination = db.agencies.find((a) => a.id === dto.destinationAgencyId);
+      void notifyShipmentCreated({
+        queue: this.queue,
+        shipment: {
+          id: record.id,
+          trackingNumber: record.trackingNumber,
+          status: record.status,
+          priority: record.priority,
+          description: record.description,
+          price: record.price,
+          currency: record.currency,
+          paymentStatus: record.paymentStatus,
+          quantity: record.quantity,
+          expectedAt: record.expectedAt,
+          createdAt: record.createdAt,
+          originCity: record.originCity,
+          destinationCity: record.destinationCity,
+          recipientName: recipientCustomer?.fullName ?? 'Client',
+          recipientPhone: recipientCustomer?.phone ?? '',
+          senderName: '—',
+          transportMode: record.transportMode ?? null,
+        },
+        contact: {
+          fullName: recipientCustomer?.fullName ?? 'Client',
+          email: recipientCustomer?.email ?? null,
+          phone: recipientCustomer?.phone ?? '',
+        },
+        prefs:
+          (recipientCustomer as unknown as { notificationPrefs?: { email?: boolean; sms?: boolean } })
+            ?.notificationPrefs ?? null,
+        agencyId: destination?.id ?? null,
+        createdById: memberId,
+      });
+    }
+
+    if (this.transit) {
+      void this.transit
+        .announceShipment(
+          record as never,
+          {
+            originAgencyId: dto.originAgencyId ?? null,
+            itinerary: dto.itinerary ?? [],
+            destinationAgencyId: dto.destinationAgencyId ?? null,
+          },
+          memberId ? ({ memberId } as ShipmentActor) : null,
+        )
+        .catch(() => undefined);
+    }
+
     return presentShipment(record);
   }
 
@@ -1726,6 +2035,66 @@ export class ShipmentsService {
     });
 
     return `MB-${year}-${value.toString().padStart(6, '0')}`;
+  }
+
+  /**
+   * Contrôle du routage international.
+   *
+   * Trois règles, toutes demandées par la vague 4 :
+   *  1. le bureau de destination est **obligatoire** (sinon le colis
+   *     n'apparaît chez personne et le client n'a pas d'interlocuteur) ;
+   *  2. la destination n'est pas un simple centre de transit ;
+   *  3. l'itinéraire ne repasse pas par le départ ni par l'arrivée, et le
+   *     départ n'est pas aussi l'arrivée.
+   */
+  private assertRouting(
+    agencies: AgencyLite[],
+    dto: {
+      originAgencyId?: string;
+      destinationAgencyId?: string;
+      itinerary?: string[];
+    },
+  ): void {
+    if (!dto.destinationAgencyId) {
+      throw new BadRequestException(
+        'Choisissez le bureau de destination : c\'est lui qui recevra le colis ' +
+          'et le remettra au client.',
+      );
+    }
+
+    const destination = agencies.find((a) => a.id === dto.destinationAgencyId);
+    if (
+      destination &&
+      !isDestinationSiteType((destination as { type?: string | null }).type ?? null)
+    ) {
+      throw new BadRequestException(
+        `${destination.name} est un centre de transit : il ne peut pas être la ` +
+          'destination finale d\'un colis. Choisissez le bureau qui remettra le colis au client.',
+      );
+    }
+
+    const itinerary = dto.itinerary ?? [];
+    if (new Set(itinerary).size !== itinerary.length) {
+      throw new BadRequestException(
+        'Un même bureau apparaît deux fois dans l\'itinéraire.',
+      );
+    }
+    if (dto.originAgencyId && itinerary.includes(dto.originAgencyId)) {
+      throw new BadRequestException(
+        'L\'itinéraire ne doit pas repasser par le bureau de départ.',
+      );
+    }
+    if (itinerary.includes(dto.destinationAgencyId)) {
+      throw new BadRequestException(
+        'L\'itinéraire ne doit pas contenir le bureau de destination : ' +
+          'il en est le terme.',
+      );
+    }
+    if (dto.originAgencyId && dto.originAgencyId === dto.destinationAgencyId) {
+      throw new BadRequestException(
+        'Le bureau de départ et le bureau de destination sont identiques.',
+      );
+    }
   }
 
   private assertAgencies(

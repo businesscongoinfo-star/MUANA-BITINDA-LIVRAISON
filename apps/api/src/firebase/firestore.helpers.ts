@@ -16,6 +16,22 @@ export const COLLECTIONS = {
   zones: 'zones',
   /** Demandes de livraison déposées par les clients depuis leur espace. */
   deliveryRequests: 'delivery_requests',
+  /**
+   * Étapes d'itinéraire d'un colis (une par bureau traversé).
+   *
+   * Une étape `ANNOUNCED` signifie « dossier transmis » ; `RECEIVED` signifie
+   * « colis physiquement dans les murs ». La distinction est la garantie qu'un
+   * bureau ne clôture pas un colis qu'il n'a jamais vu.
+   */
+  shipmentStops: 'shipment_stops',
+  /** File d'envoi des notifications (idempotence, tentatives, statuts). */
+  notificationQueue: 'notification_queue',
+  /** Messages internes adressés à un bureau (« nouvelles expéditions »). */
+  officeInbox: 'office_inbox',
+  /** Conteneurs et groupages. */
+  containers: 'containers',
+  /** Incidents et réclamations. */
+  incidents: 'incidents',
   users: 'users',
   customers: 'customers',
   shipments: 'shipments',
