@@ -179,3 +179,23 @@ Sortie actuelle : **22/22** pour ce fichier ; suite complète API
   la cause au guichet.
 - **Textes non traduits** : les gabarits sont en français ; les autres langues de
   la plateforme (phase 12) demanderont une version par langue du modèle.
+
+## Note d'exploitation — plan Hobby Vercel
+
+Le plan Hobby de Vercel n'autorise **qu'un seul déclenchement de cron par
+jour**. Un `*/10 * * * *` faisait échouer le déploiement du projet API
+(`muana-bitinda-livraison-api`, erreur « Hobby accounts are limited to daily
+cron jobs »), ce qui empêchait toute mise en production.
+
+Réglage retenu : **`0 6 * * *`** (une fois par jour à 06:00 UTC) dans
+`apps/api/vercel.json`. Pour le reste de la journée, la file se traite :
+
+- automatiquement après chaque envoi réussi (les éléments prêts partent
+  immédiatement) ;
+- à la demande avec le bouton **Traiter la file** du centre de notifications
+  (`POST /api/whatsapp/run`, réservé aux administrateurs) ;
+- depuis un planificateur externe (cron-job.org, GitHub Actions…) appelant
+  `GET /api/whatsapp/cron` avec l'en-tête `x-cron-secret`.
+
+Passage au plan Pro : remettre `*/10 * * * *` pour un traitement toutes les
+dix minutes.
