@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AssistantDock } from "@/components/assistant-panel";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { Photo } from "@/components/photo";
 import {
@@ -458,6 +459,8 @@ export default async function DestinationsPage() {
           </div>
         </section>
       </main>
+
+      <AssistantDock />
 
       <SiteFooter />
     </>

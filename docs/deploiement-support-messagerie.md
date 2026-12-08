@@ -1,5 +1,14 @@
 # Mise en production — support client, messagerie d'équipe (2026-12-08)
 
+> **Ajout du 2026-12-08 (soir) — à déployer ensemble.** La page `/login`
+> devient l'entrée **client** (connexion, création de compte, aide immédiate) et
+> l'assistant public + les tickets **sans compte** sont livrés côté API et site.
+> Le site et l'API doivent repartir ensemble : les écrans `/login`, `/aide` et
+> `/admin/support` appellent `POST /api/public/support/*`, absent de l'API
+> actuellement en production. Tant que l'API n'est pas redéployée, ces appels
+> répondent 404 et l'assistant affiche son message de repli (le ticket reste
+> proposé, mais échoue à l'envoi).
+
 ## Ce qui est en ligne
 
 Le site (`muana-bitinda-livraison-web`, alias **`muanabitindalogistique.vercel.app`**)

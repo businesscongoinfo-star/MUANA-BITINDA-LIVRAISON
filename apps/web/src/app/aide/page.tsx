@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { AssistantDock, AssistantPanel } from "@/components/assistant-panel";
 import { getPublicFaq, getSiteSettings, postalAddress } from "@/lib/api";
 import { PHONE_DISPLAY, telHref, whatsappHref } from "@/lib/contact";
 
@@ -95,7 +96,16 @@ export default async function HelpPage() {
         {site.hours.toLowerCase()}.
       </p>
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {/* L'assistant d'abord : beaucoup de questions trouvent leur réponse
+          sans attendre un agent, et le ticket reste à un clic. */}
+      <div className="mt-6">
+        <AssistantPanel />
+      </div>
+
+      <h2 className="mt-8 text-sm font-semibold">
+        Nos bureaux et le support
+      </h2>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {/* Un bloc par bureau : le client appelle le numéro le plus proche, et
             le nombre de bureaux n'est pas limité. */}
         {site.contacts.map((entry, index) => (
@@ -144,7 +154,8 @@ export default async function HelpPage() {
         </a>
       </div>
 
-      <div className="mt-8 space-y-3">
+      <h2 className="mt-8 text-sm font-semibold">Questions fréquentes</h2>
+      <div className="mt-3 space-y-3">
         {faq.map((item) => (
           <details
             key={item.question}
@@ -208,6 +219,8 @@ export default async function HelpPage() {
         </p>
       </section>
     </main>
+
+      <AssistantDock />
 
       <SiteFooter />
     </>

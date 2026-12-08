@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AssistantDock } from "@/components/assistant-panel";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { StatusBadge, PriorityBadge } from "@/components/status-badge";
 import {
@@ -170,6 +171,8 @@ export default async function ClientSpace({ searchParams }: PageProps<"/client">
           </div>
         )}
       </main>
+
+      <AssistantDock />
 
       <SiteFooter />
     </>

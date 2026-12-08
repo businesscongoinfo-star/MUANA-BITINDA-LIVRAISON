@@ -2123,6 +2123,111 @@ export async function askAssistant(
   return parse<AssistantAnswer>(response);
 }
 
+/* -------------------------------------------------------------------------- */
+/* Support public : assistant et tickets (sans compte)                        */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Réponse de l'assistant **public**.
+ *
+ * Distinct de `AssistantAnswer` par la route, pas par la forme : le panneau
+ * d'aide affiche la même chose dans les deux cas (texte, sources, suggestions).
+ * Ce qui change, c'est ce que l'assistant a le droit de lire — ici, aucune
+ * donnée de client, seulement le contenu publié du site.
+ */
+export type PublicTicketReceipt = {
+  id: string;
+  reference: string;
+  subject: string;
+  status: string;
+  createdAt: string;
+};
+
+export type PublicTicketInput = {
+  fullName: string;
+  email: string;
+  phone?: string;
+  subject: string;
+  message: string;
+  topic?: string;
+  question?: string;
+};
+
+/** Question à l'assistant public — aucun jeton requis. */
+export async function askPublicAssistant(
+  question: string,
+): Promise<AssistantAnswer> {
+  const response = await fetch(`${API_URL}/public/support/assistant`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ question }),
+  });
+  return parse<AssistantAnswer>(response);
+}
+
+/** Ouvre un ticket depuis le site, sans compte. */
+export async function createPublicTicket(
+  input: PublicTicketInput,
+): Promise<PublicTicketReceipt> {
+  const response = await fetch(`${API_URL}/public/support/tickets`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const body = await parse<{ thread: PublicTicketReceipt }>(response);
+  return body.thread;
+}
+
+/** File des tickets publics côté équipe (permission `support.manage`). */
+export type PublicTicket = {
+  id: string;
+  reference: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  subject: string;
+  topic: string;
+  status: "OPEN" | "PENDING" | "RESOLVED";
+  question: string | null;
+  messages: {
+    id: string;
+    author: "CLIENT" | "SUPPORT" | "INTERNAL";
+    authorName: string | null;
+    body: string;
+    createdAt: string;
+    internal?: boolean;
+  }[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export async function listPublicTickets(
+  params: { status?: string; search?: string } = {},
+  session: ApiSession = NO_SESSION,
+): Promise<PublicTicket[]> {
+  const search = new URLSearchParams();
+  if (params.status) search.set("status", params.status);
+  if (params.search) search.set("search", params.search);
+  const response = await fetch(
+    `${API_URL}/support/public-tickets?${search}`,
+    { cache: "no-store", headers: authHeaders(session) },
+  );
+  return parse<PublicTicket[]>(response);
+}
+
+/** Réponse de l'équipe à un ticket public. */
+export async function replyPublicTicket(
+  id: string,
+  input: { message: string; status?: string; internalNote?: string },
+  session: ApiSession = NO_SESSION,
+): Promise<PublicTicket> {
+  const response = await fetch(
+    `${API_URL}/support/public-tickets/${encodeURIComponent(id)}/messages`,
+    { method: "POST", ...json(input, session) },
+  );
+  return parse<PublicTicket>(response);
+}
+
 /** File de support de l'équipe (permission `support.manage`). */
 export async function listStaffThreads(
   params: { status?: string; search?: string; claim?: boolean },

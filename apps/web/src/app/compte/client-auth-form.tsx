@@ -33,9 +33,16 @@ type Mode = "signin" | "signup" | "reset";
 const inputClass =
   "mt-1 h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-foreground outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/25";
 
-export function ClientAuthForm({ next }: { next: string }) {
+export function ClientAuthForm({
+  next,
+  initialMode = "signin",
+}: {
+  next: string;
+  /** `signup` quand on arrive d'un lien « Créer mon compte ». */
+  initialMode?: Mode;
+}) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("signin");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

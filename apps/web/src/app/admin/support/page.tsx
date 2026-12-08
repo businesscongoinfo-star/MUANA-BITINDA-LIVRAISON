@@ -1,8 +1,11 @@
+import Link from "next/link";
 import {
   formatDate,
+  listPublicTickets,
   listStaffThreads,
   SUPPORT_STATUS_LABELS,
   SUPPORT_TOPIC_LABELS,
+  type PublicTicket,
   type SupportThread,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
@@ -11,6 +14,7 @@ import {
   describeApiProblem,
   type AdminApiProblem,
 } from "@/components/admin-api-error";
+import { PublicTicketReply } from "./public-ticket-reply";
 import { StaffReplyForm } from "./reply-form";
 
 export const instant = false;
@@ -55,6 +59,16 @@ export default async function AdminSupport({
     problem = await describeApiProblem(cause);
   }
 
+  // Les tickets ouverts depuis la page publique n'ont pas de session client :
+  // ils vivent dans leur propre file. On les charge à part pour qu'un souci sur
+  // l'une des deux files n'efface pas l'autre.
+  let publicTickets: PublicTicket[] = [];
+  try {
+    publicTickets = await listPublicTickets({ status, search }, session);
+  } catch {
+    publicTickets = [];
+  }
+
   if (!threads) {
     return (
       <>
@@ -84,6 +98,16 @@ export default async function AdminSupport({
             {threads.length} conversation{threads.length > 1 ? "s" : ""} ·{" "}
             {open} en cours · {waiting} sans réponse · {claims} réclamation
             {claims > 1 ? "s" : ""}
+            {publicTickets.length > 0 && (
+              <>
+                {" "}
+                ·{" "}
+                <a href="#tickets-sans-compte" className="font-medium text-brand">
+                  {publicTickets.length} ticket
+                  {publicTickets.length > 1 ? "s" : ""} sans compte
+                </a>
+              </>
+            )}
           </p>
         </div>
 
@@ -124,6 +148,103 @@ export default async function AdminSupport({
           </button>
         </form>
       </div>
+
+      {/* File des tickets ouverts sans compte (page publique, assistant). */}
+      <section id="tickets-sans-compte" className="mt-8 border-t border-line pt-5">
+        <h2 className="text-sm font-semibold">
+          Tickets sans compte
+          <span className="ml-2 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-brand-dark">
+            {publicTickets.length}
+          </span>
+        </h2>
+        <p className="mt-1 text-xs leading-relaxed text-muted">
+          Ouverts depuis la page de connexion, la page d’aide ou le bouton
+          messagerie, sans session client. Le visiteur n’a que sa référence
+          <span className="font-mono"> SUP-…</span> : toute réponse part aussi par
+          e-mail à l’adresse laissée.{" "}
+          <Link href="/login" className="font-medium text-brand hover:underline">
+            Voir la page publique
+          </Link>
+        </p>
+
+        {publicTickets.length === 0 ? (
+          <p className="mt-3 rounded-xl border border-line bg-surface p-4 text-xs text-muted">
+            Aucun ticket sans compte pour ces filtres.
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-3">
+            {publicTickets.map((ticket) => (
+              <li
+                key={ticket.id}
+                className="rounded-xl border border-line bg-surface p-4"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-[11px] text-muted">
+                    {ticket.reference}
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${
+                      STATUS_STYLES[ticket.status] ?? ""
+                    }`}
+                  >
+                    {SUPPORT_STATUS_LABELS[ticket.status] ?? ticket.status}
+                  </span>
+                  <span className="rounded-full bg-black/[0.04] px-2 py-0.5 text-[10px] font-medium text-muted">
+                    Sans compte
+                  </span>
+                  <span className="ml-auto text-[11px] text-muted">
+                    {formatDate(ticket.createdAt)}
+                  </span>
+                </div>
+
+                <h3 className="mt-1.5 text-sm font-semibold">{ticket.subject}</h3>
+                <p className="text-[11px] text-muted">
+                  {ticket.fullName} ·{" "}
+                  <a href={`mailto:${ticket.email}`} className="hover:text-brand">
+                    {ticket.email}
+                  </a>
+                  {ticket.phone ? ` · ${ticket.phone}` : ""}
+                  {ticket.topic
+                    ? ` · ${SUPPORT_TOPIC_LABELS[ticket.topic] ?? ticket.topic}`
+                    : ""}
+                </p>
+
+                {ticket.question && (
+                  <p className="mt-1 rounded bg-slate-50 px-2 py-1 text-[11px] text-slate-600">
+                    Question posée à l’assistant : « {ticket.question} »
+                  </p>
+                )}
+
+                <ol className="mt-2 max-h-56 space-y-1.5 overflow-y-auto">
+                  {ticket.messages.map((message) => (
+                    <li
+                      key={message.id}
+                      className={`rounded-lg px-2.5 py-1.5 text-xs ${
+                        message.author === "CLIENT"
+                          ? "bg-black/[0.03]"
+                          : message.author === "INTERNAL"
+                            ? "border border-dashed border-amber-300 bg-amber-50 text-amber-900"
+                            : "bg-brand-soft text-brand-dark"
+                      }`}
+                    >
+                      <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide opacity-70">
+                        {message.author === "CLIENT"
+                          ? ticket.fullName
+                          : message.author === "INTERNAL"
+                            ? "Note interne"
+                            : (message.authorName ?? "Support")}
+                      </span>
+                      <span className="whitespace-pre-line">{message.body}</span>
+                    </li>
+                  ))}
+                </ol>
+
+                <PublicTicketReply ticket={ticket} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {threads.length === 0 ? (
         <p className="mt-6 rounded-xl border border-line bg-surface p-5 text-sm text-muted">

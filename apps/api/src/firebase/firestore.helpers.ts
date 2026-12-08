@@ -58,6 +58,15 @@ export const COLLECTIONS = {
    */
   supportThreads: 'support_threads',
   /**
+   * Tickets déposés depuis le site public, **sans compte client**.
+   *
+   * Collection séparée volontairement : un ticket public porte un nom, un
+   * e-mail et un téléphone saisis librement, pas un `uid` vérifié. Le ranger
+   * avec `support_threads` l'aurait fait apparaître dans la liste des
+   * conversations d'un client authentifié au premier filtre approximatif.
+   */
+  supportPublicThreads: 'support_public_threads',
+  /**
    * Conversations internes du personnel (messages entre collègues).
    *
    * Distincte de `support_threads` : le support est visible du client, la
