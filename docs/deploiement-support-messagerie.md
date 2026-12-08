@@ -1,5 +1,29 @@
 # Mise en production — support client, messagerie d'équipe (2026-12-08)
 
+## Mise en ligne effective — 2026-12-08 (soir)
+
+Le quota s'est libéré ; **API et site sont déployés et promus en production**
+sur `main` = `77f7342` (PR #79 et #80 fusionnées).
+
+| Projet | Déploiement | État |
+| --- | --- | --- |
+| `muana-bitinda-livraison-api` | `dpl_7JiY769mTHDdKqNzKsqNVKCiN5Si` | READY, alias `muana-bitinda-livraison-api.vercel.app` |
+| `muana-bitinda-livraison-web` | `dpl_Cd3axNFRSLTLBNCA4yhBXE6h9eJK` | READY, alias `muanabitindalogistique.vercel.app` |
+
+Vérifications faites après promotion :
+
+- `GET https://muana-bitinda-livraison-api.vercel.app/health` → `{ok:true, commit:"77f7342"}` ;
+- `GET …/api/public/support/contact` → bureaux, téléphones, horaires (route neuve,
+  donc le module support public est bien chargé en production) ;
+- `/login` → « Votre espace client », création de compte, « Accès équipe »,
+  assistant et « Ouvrir un ticket sans attendre » ;
+- `/aide` → assistant en tête de page, bureaux, FAQ ;
+- `/suivi` → bouton flottant « Discuter ».
+
+Reste à surveiller : envoi d'un ticket réel depuis le navigateur (l'accusé part
+par e-mail via Resend) et réponse depuis `/admin/support` → « Tickets sans
+compte ».
+
 > **Complément 2026-12-08 19 h 25 UTC.** Dernier essai après la fusion :
 > `create_deployment` en `production` **et** en preview renvoient encore
 > `402 api-deployments-free-per-day`. À noter pour la vérification navigateur :
