@@ -74,15 +74,20 @@ export function MemberForm({ agencies }: { agencies: Agency[] }) {
         />
 
         <label className="block text-xs font-medium text-muted">
-          Agence de rattachement
+          Service (agence de rattachement)
           <select name="agencyId" className={inputClass}>
-            <option value="">Aucune</option>
+            <option value="">Aucun — ne verra que ses propres saisies</option>
             {agencies.map((agency) => (
               <option key={agency.id} value={agency.id}>
-                {agency.code} — {agency.city}
+                {agency.country} · {agency.code} — {agency.city} ({agency.name})
               </option>
             ))}
           </select>
+          <span className="mt-1 block text-[11px] font-normal text-muted">
+            Le colis enregistré par ce membre est visible par les agents de ce
+            service et par le bureau de destination. Sans rattachement, il ne
+            voit que les colis qu&apos;il a saisis lui-même.
+          </span>
         </label>
 
         <div>
