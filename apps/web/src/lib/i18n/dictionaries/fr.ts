@@ -513,7 +513,34 @@ export const fr = {
       saving: 'Enregistrement…',
       save: 'Enregistrer',
     },
+  shipment: {
+        shipmentTitle: 'Détail du colis',
+        mySpace: 'Mon espace',
+        noContent: 'Contenu non renseigné',
+        publicView: 'Vue publique du suivi',
+        details: 'Détails',
+        priority: 'Priorité',
+        quantity: 'Quantité',
+        packages: 'colis',
+        weight: 'Poids',
+        price: 'Prix',
+        payment: 'Paiement',
+        datesAndRecipient: 'Dates et destinataire',
+        droppedAt: 'Déposé le',
+        expectedAt: 'Arrivée prévue',
+        deliveredAt: 'Livré le',
+        recipient: 'Destinataire',
+        phone: 'Téléphone',
+        openReceipt: 'Ouvrir le reçu',
+        reportProblem: 'Signaler un problème sur ce colis',
+        priceDisclaimer:
+          'Un prix ou un délai ne se déduit pas d’un barème : ce qui est affiché ici est ce que l’agence a réellement enregistré sur ce colis.',
+        stepPickedUp: 'Récupéré',
+        stepInTransit: 'En transit',
+        stepDelivered: 'Livré',
+      },
   },
+
   requestStatus: {
     PENDING: 'En attente',
     REVIEWING: 'En cours d’examen',
@@ -1134,4 +1161,27 @@ export const fr = {
     refundPolicy: 'Politique de remboursement',
     internalWorkspace: 'espace de travail interne',
   },
+
+  /**
+   * Écrans techniques (404, panne serveur, écran de connexion).
+   * Ils font partie du site : les laisser en français au milieu d'une visite
+   * anglaise, c'est le premier endroit où l'on abandonne un visiteur.
+   */
+  system: {
+    notFoundKicker: 'Erreur 404',
+    notFoundTitle: 'Cette page n’existe pas',
+    notFoundText:
+      "Le lien est peut-être incomplet, ou la page a été déplacée. Votre numéro de suivi, lui, reste valable : vous pouvez le saisir directement.",
+    trackParcel: 'Suivre un colis',
+    backHome: 'Retour à l’accueil',
+    adminArea: 'Espace administration',
+    clientArea: 'Espace client',
+    errorTitle: 'Cette page n’a pas pu être chargée',
+    errorText:
+      "Le serveur a rencontré une erreur pendant l’affichage. Cela ne vient pas de votre compte : vous pouvez réessayer, et si le problème persiste, signalez l’identifiant ci-dessous.",
+    errorId: 'Identifiant',
+    retry: 'Réessayer',
+    docsTitle: 'Destinations',
+  },
+
 };

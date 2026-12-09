@@ -14,9 +14,17 @@ import {
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { currentDictionary } from "@/lib/i18n/server";
 
 export const instant = false;
-export const metadata = { title: "Détail du colis" };
+/*
+ * Le détail d'un colis suit la langue du client : le libellé était figé en
+ * français alors que le reste de l'espace client est traduit.
+ */
+export async function generateMetadata() {
+  const { t } = await currentDictionary();
+  return { title: t.clientSpace.shipment.shipmentTitle };
+}
 
 /**
  * Fiche d'un colis, vue par son propriétaire.
@@ -29,6 +37,7 @@ export default async function ClientShipmentDetail({
   params,
 }: { params: Promise<{ id: string }>; }) {
   const { id } = await params;
+  const { t } = await currentDictionary();
   const session = await readSession();
   if (!session.token) {
     redirect(`/compte?next=/compte/espace/shipments/${id}`);
@@ -57,15 +66,15 @@ export default async function ClientShipmentDetail({
     { label: "Enregistré", done: true },
     { label: "Confirmé", done: Boolean(shipment.status !== "PENDING") },
     {
-      label: "Récupéré",
+      label: t.clientSpace.shipment.stepPickedUp,
       done: Boolean(shipment.pickedUpAt) || ["IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED"].includes(shipment.status),
     },
     {
-      label: "En transit",
+      label: t.clientSpace.shipment.stepInTransit,
       done: ["IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED"].includes(shipment.status),
     },
     {
-      label: "Livré",
+      label: t.clientSpace.shipment.stepDelivered,
       done: shipment.status === "DELIVERED",
     },
   ];
@@ -77,7 +86,7 @@ export default async function ClientShipmentDetail({
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
         <nav className="text-xs text-muted">
           <Link href="/compte/espace" className="hover:text-brand-dark">
-            Mon espace
+            {t.clientSpace.shipment.mySpace}
           </Link>{" "}
           / <span className="text-foreground">{shipment.trackingNumber}</span>
         </nav>
@@ -92,7 +101,7 @@ export default async function ClientShipmentDetail({
               {shipment.destinationCity ?? shipment.destinationCountry}
             </h1>
             <p className="mt-1 text-sm text-muted">
-              {shipment.description ?? "Contenu non renseigné"}
+              {shipment.description ?? t.clientSpace.shipment.noContent}
             </p>
           </div>
           <div className="flex flex-col items-start gap-2 sm:items-end">
@@ -101,7 +110,7 @@ export default async function ClientShipmentDetail({
               href={`/suivi?numero=${encodeURIComponent(shipment.trackingNumber)}`}
               className="text-xs font-medium text-brand hover:underline"
             >
-              Vue publique du suivi
+              {t.clientSpace.shipment.publicView}
             </Link>
           </div>
         </header>
@@ -125,24 +134,24 @@ export default async function ClientShipmentDetail({
         <section className="mt-6 grid gap-4 sm:grid-cols-2">
           <div className="rounded-xl border border-line bg-surface p-4">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
-              Détails
+              {t.clientSpace.shipment.details}
             </h2>
             <dl className="mt-2 space-y-1.5 text-sm">
               <Row label="Priorité" value={PRIORITY_LABELS[shipment.priority]} />
               <Row
-                label="Quantité"
-                value={`${shipment.quantity} colis`}
+                label={t.clientSpace.shipment.quantity}
+                value={`${shipment.quantity} ${t.clientSpace.shipment.packages}`}
               />
               <Row
-                label="Poids"
+                label={t.clientSpace.shipment.weight}
                 value={shipment.weightKg ? `${shipment.weightKg} kg` : "—"}
               />
               <Row
-                label="Prix"
+                label={t.clientSpace.shipment.price}
                 value={formatMoney(shipment.price, shipment.currency)}
               />
               <Row
-                label="Paiement"
+                label={t.clientSpace.shipment.payment}
                 value={PAYMENT_LABELS[shipment.paymentStatus]}
               />
             </dl>
@@ -150,20 +159,26 @@ export default async function ClientShipmentDetail({
 
           <div className="rounded-xl border border-line bg-surface p-4">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
-              Dates et destinataire
+              {t.clientSpace.shipment.datesAndRecipient}
             </h2>
             <dl className="mt-2 space-y-1.5 text-sm">
-              <Row label="Déposé le" value={formatDate(shipment.createdAt)} />
               <Row
-                label="Arrivée prévue"
+                label={t.clientSpace.shipment.droppedAt}
+                value={formatDate(shipment.createdAt)}
+              />
+              <Row
+                label={t.clientSpace.shipment.expectedAt}
                 value={shipment.expectedAt ? formatDate(shipment.expectedAt) : "—"}
               />
               <Row
-                label="Livré le"
+                label={t.clientSpace.shipment.deliveredAt}
                 value={shipment.deliveredAt ? formatDate(shipment.deliveredAt) : "—"}
               />
-              <Row label="Destinataire" value={recipient.fullName} />
-              <Row label="Téléphone" value={recipient.phone} />
+              <Row
+                label={t.clientSpace.shipment.recipient}
+                value={recipient.fullName}
+              />
+              <Row label={t.clientSpace.shipment.phone} value={recipient.phone} />
             </dl>
           </div>
         </section>
@@ -174,20 +189,19 @@ export default async function ClientShipmentDetail({
               href={`/client/recu/${shipment.id}?tel=${encodeURIComponent(account.phone)}`}
               className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold hover:border-brand"
             >
-              Ouvrir le reçu
+              {t.clientSpace.shipment.openReceipt}
             </Link>
           )}
           <Link
             href="/compte/espace/support"
             className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
           >
-            Signaler un problème sur ce colis
+            {t.clientSpace.shipment.reportProblem}
           </Link>
         </div>
 
         <p className="mt-8 rounded-xl border border-dashed border-line p-3 text-xs leading-relaxed text-muted">
-          Un prix ou un délai ne se déduit pas d’un barème : ce qui est affiché
-          ici est ce que l’agence a réellement enregistré sur ce colis.
+          {t.clientSpace.shipment.priceDisclaimer}
         </p>
       </main>
 

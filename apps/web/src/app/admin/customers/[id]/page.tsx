@@ -5,9 +5,30 @@ import {
   formatDate,
   formatMoney,
   getCustomer,
+  listDeliveryRequests,
+  listIncidents,
+  listQuotes,
   listShipments,
+  type DeliveryRequest,
+  type Incident,
+  type QuoteRecord,
   type Shipment,
 } from "@/lib/api";
+import {
+  DOSSIER_TONES,
+  belongsTo,
+  buildDossier,
+  type DossierEntry,
+} from "@/lib/dossier-client";
+import { currentLocale } from "@/lib/i18n/server";
+import {
+  IconCheck,
+  IconClock,
+  IconPackage,
+  IconPerson,
+  IconReceipt,
+  IconTruck,
+} from "@/components/icons";
 import { readSession } from "@/lib/server-api";
 import {
   ApiErrorPanel,
@@ -28,15 +49,43 @@ export default async function CustomerDetail({
 
   let customer: Awaited<ReturnType<typeof getCustomer>> | null = null;
   let shipments: Awaited<ReturnType<typeof listShipments>> | null = null;
+  let quotes: QuoteRecord[] = [];
+  let requests: DeliveryRequest[] = [];
+  let incidents: Incident[] = [];
   let problem: AdminApiProblem | null = null;
 
   try {
     customer = await getCustomer(id, session);
     if (customer) {
-      shipments = await listShipments(
-        { customerId: id, pageSize: 50 },
-        session,
-      ).catch(() => null);
+      /*
+       * Un dossier se lit d'un seul tenant : expéditions, devis, demandes de
+       * livraison et incidents sont chargés ensemble. Chaque source est
+       * tolérante — un module en panne ne doit pas vider le dossier entier —
+       * mais l'écran dit lesquelles n'ont pas répondu, plutôt que de laisser
+       * croire à un client sans historique.
+       */
+      const [shipmentPage, quoteList, requestList, incidentPage] =
+        await Promise.all([
+          listShipments({ customerId: id, pageSize: 100 }, session).catch(
+            () => null,
+          ),
+          listQuotes(session).catch(() => ({ data: [] as QuoteRecord[] })),
+          listDeliveryRequests({}, session).catch(() => [] as DeliveryRequest[]),
+          listIncidents({ pageSize: 200 }, session).catch(() => null),
+        ]);
+      shipments = shipmentPage;
+      quotes = quoteList.data.filter((quote) => belongsTo(customer!, quote));
+      requests = requestList.filter((request) => belongsTo(customer!, request));
+      incidents = (incidentPage?.data ?? []).filter((incident) =>
+        [incident.trackingNumber]
+          .filter(Boolean)
+          .some((tracking) =>
+            [...(shipmentPage?.data ?? [])].some(
+              (shipment) =>
+                shipment.trackingNumber === tracking,
+            ),
+          ),
+      );
     }
   } catch (cause) {
     // Une panne d'API n'est pas un client inexistant : afficher la cause
@@ -62,6 +111,18 @@ export default async function CustomerDetail({
 
   const sent = (shipments?.data ?? []).filter((s) => s.sender.id === id);
   const received = (shipments?.data ?? []).filter((s) => s.recipient.id === id);
+
+  const locale = await currentLocale();
+  const dossier = buildDossier(
+    {
+      customer,
+      shipments: shipments?.data ?? [],
+      quotes,
+      requests,
+      incidents,
+    },
+    DOSSIER_TONES[locale],
+  );
 
   return (
     <>
@@ -106,35 +167,102 @@ export default async function CustomerDetail({
         <CustomerEditForm customer={customer} />
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* ------------------------------------------------------------ */}
+      {/* Dossier : ce qui bouge, ce qui reste à faire, et quand.        */}
+      {/* ------------------------------------------------------------ */}
+      <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
         {[
-          { label: "Expéditions envoyées", value: sent.length },
-          { label: "Colis reçus", value: received.length },
+          {
+            label: "Expéditions",
+            value: dossier.stats.shipments,
+            hint: `${dossier.stats.sent} envoyées · ${dossier.stats.received} reçues`,
+            tone: "neutral" as const,
+          },
+          {
+            label: "En circulation",
+            value: dossier.stats.inTransit,
+            hint: `${dossier.stats.delivered} livrées`,
+            tone: dossier.stats.inTransit > 0 ? ("good" as const) : ("neutral" as const),
+          },
+          {
+            label: "Incidents ouverts",
+            value: dossier.stats.openIncidents,
+            hint: `${dossier.stats.incidents} au total`,
+            tone: dossier.stats.openIncidents > 0 ? ("warn" as const) : ("neutral" as const),
+          },
+          {
+            label: "Devis",
+            value: dossier.stats.quotes,
+            hint: `${dossier.stats.pendingRequests} demande(s) en attente`,
+            tone: "neutral" as const,
+          },
           {
             label: "Volume facturé",
-            value: formatMoney(
-              sent.reduce((sum, s) => sum + (s.price ?? 0), 0),
-            ),
+            value: formatMoney(dossier.stats.billed),
+            hint: `${dossier.stats.currency} · client depuis ${formatDate(customer.createdAt)}`,
+            tone: "neutral" as const,
           },
-          { label: "Client depuis", value: formatDate(customer.createdAt) },
         ].map((stat) => (
           <div
             key={stat.label}
-            className="rounded-xl border border-line bg-surface p-4"
+            className={`rounded-xl border p-4 ${
+              stat.tone === "warn"
+                ? "border-amber-300 bg-amber-50"
+                : stat.tone === "good"
+                  ? "border-emerald-200 bg-emerald-50/60"
+                  : "border-line bg-surface"
+            }`}
           >
-            <p className="text-xs text-muted">{stat.label}</p>
-            <p className="mt-1 text-lg font-semibold">{stat.value}</p>
+            <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
+              {stat.label}
+            </p>
+            <p className="mt-1 text-lg font-semibold tabular-nums">{stat.value}</p>
+            <p className="mt-0.5 text-[11px] leading-snug text-muted">{stat.hint}</p>
           </div>
         ))}
+      </section>
+
+      <div className="mt-6 grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
+        <DossierTimeline entries={dossier.timeline} />
+
+        <div className="space-y-4">
+          <ShipmentList title="Expéditions envoyées" items={sent} />
+          <ShipmentList title="Colis reçus" items={received} />
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <DossierTable
+          title="Devis"
+          empty="Aucune demande de devis pour ce client."
+          rows={dossier.quotes.map((quote) => ({
+            id: quote.id,
+            at: quote.createdAt,
+            title: quote.reference,
+            detail: [quote.originCity, quote.destinationCity].filter(Boolean).join(" → "),
+            badge: DOSSIER_TONES[locale].quote[quote.status] ?? quote.status,
+            href: "/admin/quotes",
+          }))}
+        />
+        <DossierTable
+          title="Demandes de livraison"
+          empty="Aucune demande de livraison."
+          rows={dossier.requests.map((request) => ({
+            id: request.id,
+            at: request.createdAt,
+            title: request.description,
+            detail: [request.pickupCity, request.recipientCity]
+              .filter(Boolean)
+              .join(" → "),
+            badge:
+              DOSSIER_TONES[locale].request[request.status] ?? request.status,
+            href: "/admin/delivery-requests",
+          }))}
+        />
       </div>
 
       <div className="mt-4">
         <CustomerDanger customer={customer} />
-      </div>
-
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <ShipmentList title="Expéditions envoyées" items={sent} />
-        <ShipmentList title="Colis reçus" items={received} />
       </div>
 
       {(customer.address || customer.email || customer.notes) && (
@@ -163,6 +291,155 @@ export default async function CustomerDetail({
         </section>
       )}
     </>
+  );
+}
+
+/**
+ * Chronologie du dossier.
+ *
+ * Une seule colonne, du plus récent au plus ancien : c'est l'ordre dans lequel
+ * on répond au téléphone (« le colis est parti mardi, il est bloqué en
+ * douane depuis jeudi »). Chaque ligne mène à l'écran de traitement.
+ */
+function DossierTimeline({ entries }: { entries: DossierEntry[] }) {
+  /*
+   * Icônes SVG de la maison, pas des émojis : selon la police du poste, un
+   * émoji sort en carré vide — un dossier client ne peut pas s'offrir ce genre
+   * de trou.
+   */
+  const Icon: Record<DossierEntry["kind"], (props: { className?: string }) => React.JSX.Element> = {
+    expedition: IconPackage,
+    devis: IconReceipt,
+    demande: IconTruck,
+    incident: IconClock,
+    compte: IconPerson,
+  };
+
+  return (
+    <section className="rounded-xl border border-line bg-surface">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3">
+        <h2 className="text-sm font-semibold">Dossier du client</h2>
+        <span className="text-xs text-muted">{entries.length} mouvement(s)</span>
+      </div>
+      <ol className="divide-y divide-line">
+        {entries.map((entry) => {
+          const content = (
+            <>
+              <span
+                aria-hidden
+                className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full ${
+                  entry.tone === "warn"
+                    ? "bg-amber-100 text-amber-700"
+                    : entry.tone === "good"
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-black/[0.04] text-muted"
+                }`}
+              >
+                {(() => {
+                  const Glyph = Icon[entry.kind];
+                  return <Glyph className="size-3.5" />;
+                })()}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{entry.title}</p>
+                {entry.detail && (
+                  <p className="mt-0.5 line-clamp-2 text-xs text-muted">
+                    {entry.detail}
+                  </p>
+                )}
+              </div>
+              <div className="shrink-0 text-right">
+                {entry.badge && (
+                  <span
+                    className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                      entry.tone === "warn"
+                        ? "bg-amber-100 text-amber-800"
+                        : entry.tone === "good"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {entry.badge}
+                  </span>
+                )}
+                <p className="mt-1 text-[11px] text-muted">
+                  {formatDate(entry.at)}
+                </p>
+              </div>
+            </>
+          );
+
+          return (
+            <li key={entry.id}>
+              {entry.href ? (
+                <Link
+                  href={entry.href}
+                  className="flex items-start gap-3 px-4 py-3 hover:bg-black/[0.015]"
+                >
+                  {content}
+                </Link>
+              ) : (
+                <div className="flex items-start gap-3 px-4 py-3">{content}</div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+/** Petite table de dossier : devis, demandes. Dit explicitement « rien ». */
+function DossierTable({
+  title,
+  empty,
+  rows,
+}: {
+  title: string;
+  empty: string;
+  rows: {
+    id: string;
+    at: string;
+    title: string;
+    detail: string;
+    badge: string;
+    href: string;
+  }[];
+}) {
+  return (
+    <section className="rounded-xl border border-line bg-surface">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <span className="text-xs text-muted">{rows.length}</span>
+      </div>
+      {rows.length === 0 ? (
+        <p className="p-6 text-center text-sm text-muted">{empty}</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {rows.map((row) => (
+            <li key={row.id}>
+              <Link
+                href={row.href}
+                className="flex items-start justify-between gap-3 px-4 py-3 hover:bg-black/[0.015]"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{row.title}</p>
+                  <p className="text-xs text-muted">{row.detail || "—"}</p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <span className="rounded-full bg-black/[0.04] px-2 py-0.5 text-[10px] font-medium">
+                    {row.badge}
+                  </span>
+                  <p className="mt-1 text-[11px] text-muted">
+                    {formatDate(row.at)}
+                  </p>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
