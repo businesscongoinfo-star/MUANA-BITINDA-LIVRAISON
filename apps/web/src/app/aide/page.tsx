@@ -102,7 +102,9 @@ export default async function HelpPage() {
         {t.helpPage.title}
       </h1>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-        {t.helpPage.intro}
+        {/* Le créneau d'ouverture vient des Réglages : le gabarit traduit le
+            place en phrase, sinon « {hours} » s'affichait tel quel. */}
+        {t.helpPage.intro.replace("{hours}", site.hours.toLowerCase())}
       </p>
 
       {/* L'assistant d'abord : beaucoup de questions trouvent leur réponse
