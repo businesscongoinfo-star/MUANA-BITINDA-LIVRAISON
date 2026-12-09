@@ -217,6 +217,11 @@ export async function saveSite(
     facebook: text_("facebook"),
     instagram: text_("instagram"),
     linkedin: text_("linkedin"),
+    // Langue par défaut de la vitrine : un visiteur sans préférence la voit.
+    defaultLocale:
+      (["fr", "en", "pt"] as const).find(
+        (code) => code === formData.get("defaultLocale"),
+      ) ?? "fr",
   };
 
   const session = await readSession();
@@ -237,7 +242,10 @@ export async function saveSite(
   revalidatePath("/");
   revalidatePath("/contact");
   revalidatePath("/aide");
-  return { error: null, ok: "Coordonnées publiques mises à jour." };
+  return {
+    error: null,
+    ok: "Coordonnées publiques et langue par défaut mises à jour.",
+  };
 }
 
 /**

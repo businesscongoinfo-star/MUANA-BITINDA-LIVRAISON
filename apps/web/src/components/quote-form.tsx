@@ -12,6 +12,10 @@ import {
 } from "@/lib/api";
 import { IconArrowRight, IconCheck } from "@/components/icons";
 import { whatsappHref } from "@/lib/contact";
+import type { Dictionary } from "@/lib/i18n";
+
+const fill = (template: string, values: Record<string, string>) =>
+  template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 
 /**
  * Formulaire de demande de devis.
@@ -30,15 +34,21 @@ import { whatsappHref } from "@/lib/contact";
  *    n'envoie jamais de message au nom du client.
  */
 
-const MODES: { value: QuoteMode; label: string }[] = [
-  { value: "AIR", label: "Transport aérien" },
-  { value: "SEA", label: "Transport maritime" },
-  { value: "ROAD", label: "Transport routier" },
-  { value: "RAIL", label: "Transport ferroviaire" },
-  { value: "GROUPAGE", label: "Groupage" },
-  { value: "CONTAINER", label: "Conteneur complet (20' / 40')" },
-  { value: "LOCAL", label: "Livraison locale" },
-  { value: "A_CONFIRMER", label: "Je ne sais pas encore" },
+/**
+ * Modes de transport proposés.
+ *
+ * Les valeurs sont celles attendues par l'API (`QuoteMode`) : seuls les
+ * libellés changent avec la langue, jamais le contrat d'envoi.
+ */
+const modesFor = (t: Dictionary["quote"]["form"]) => [
+  { value: "AIR" as QuoteMode, label: t.modes.air },
+  { value: "SEA" as QuoteMode, label: t.modes.sea },
+  { value: "ROAD" as QuoteMode, label: t.modes.road },
+  { value: "RAIL" as QuoteMode, label: t.modes.rail },
+  { value: "GROUPAGE" as QuoteMode, label: t.modes.groupage },
+  { value: "CONTAINER" as QuoteMode, label: t.modes.container },
+  { value: "LOCAL" as QuoteMode, label: t.modes.local },
+  { value: "A_CONFIRMER" as QuoteMode, label: t.modes.unknown },
 ];
 
 type State =
@@ -51,7 +61,16 @@ const field =
   "mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/15";
 const label = "text-xs font-medium text-foreground";
 
-export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
+export function QuoteForm({
+  whatsapp,
+  t,
+}: {
+  whatsapp?: string;
+  /** Textes du devis, dans la langue de la vitrine. */
+  t: Dictionary["quote"];
+}) {
+  const f = t.form;
+  const modes = modesFor(f);
   const [state, setState] = useState<State>({ kind: "idle" });
   const [form, setForm] = useState({
     fullName: "",
@@ -110,7 +129,7 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
     setUploadError(null);
     const room = 3 - attachments.length;
     if (room <= 0) {
-      setUploadError("Trois pièces jointes au maximum.");
+      setUploadError(f.errors.tooMany);
       return;
     }
     const selected = Array.from(files).slice(0, room);
@@ -118,7 +137,7 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
     try {
       for (const file of selected) {
         if (file.size > 6 * 1024 * 1024) {
-          setUploadError(`${file.name} dépasse 6 Mo.`);
+          setUploadError(fill(f.errors.tooBig, { name: file.name }));
           continue;
         }
         const stored = await uploadQuoteAttachment(file);
@@ -128,7 +147,7 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
       setUploadError(
         error instanceof ApiError
           ? error.message
-          : "La pièce jointe n'a pas pu être envoyée. Vous pouvez envoyer le devis sans elle.",
+          : f.errors.upload,
       );
     } finally {
       setUploading(false);
@@ -168,7 +187,7 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
         message:
           error instanceof ApiError
             ? error.message
-            : "La demande n'a pas pu être envoyée. Vérifiez votre connexion puis réessayez.",
+            : f.errors.send,
       });
     }
   }
@@ -181,40 +200,40 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
           <IconCheck className="size-6" />
         </span>
         <h3 className="mt-4 text-xl font-semibold text-foreground">
-          {result.accepted ? "Votre demande est enregistrée." : "Demande reçue."}
+          {result.accepted ? f.done.registered : f.done.received}
         </h3>
         {result.accepted && (
           <p className="mt-1 text-sm text-muted">
-            Votre référence :{" "}
+            {f.done.reference}{" "}
             <span className="font-mono text-base font-semibold text-brand-dark">
               {result.reference}
             </span>
-            . Conservez-la : elle identifie votre demande dans tous nos échanges.
+            {` ${f.done.referenceHint}`}
           </p>
         )}
 
         <ul className="mt-4 space-y-2 text-sm text-muted">
           <li>
             {result.email === "sent"
-              ? "Un e-mail de confirmation vient de vous être envoyé."
+              ? f.done.emailSent
               : result.email === "failed"
-                ? "Votre demande est bien enregistrée, mais l'e-mail de confirmation n'a pas pu partir. Notre équipe la voit dans son tableau de bord."
-                : "Votre demande est enregistrée ; l'envoi d'e-mail n'est pas activé sur cet environnement."}
+                ? f.done.emailFailed
+                : f.done.emailOff}
           </li>
-          <li>Notre équipe commerciale revient vers vous avec une proposition.</li>
+          <li>{f.done.teamReply}</li>
         </ul>
 
         {whatsapp && (
           <a
             href={whatsappHref(
               whatsapp,
-              `Bonjour, je viens d'envoyer une demande de devis ${result.reference} depuis votre site.`,
+              fill(f.done.whatsappMessage, { reference: result.reference }),
             )}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#128c4b] px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110"
           >
-            Envoyer ma référence sur WhatsApp
+            {f.done.whatsapp}
           </a>
         )}
 
@@ -223,14 +242,14 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
             href="/suivi"
             className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2.5 text-sm font-medium hover:border-brand"
           >
-            Suivre un colis
+            {f.done.track}
           </Link>
           <button
             type="button"
             onClick={() => setState({ kind: "idle" })}
             className="text-sm font-medium text-muted underline-offset-4 hover:text-brand-dark hover:underline"
           >
-            Faire une autre demande
+            {f.done.again}
           </button>
         </div>
       </div>
@@ -241,7 +260,7 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
     <form onSubmit={submit} className="rounded-2xl border border-line bg-surface p-5 sm:p-7">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
-          <span className={label}>Nom complet *</span>
+          <span className={label}>{f.fields.fullName} *</span>
           <input
             required
             minLength={2}
@@ -250,11 +269,11 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
             value={form.fullName}
             onChange={set("fullName")}
             className={field}
-            placeholder="Prénom et nom"
+            placeholder={f.fields.fullNamePlaceholder}
           />
         </label>
         <label className="block">
-          <span className={label}>Téléphone *</span>
+          <span className={label}>{f.fields.phone} *</span>
           <input
             required
             type="tel"
@@ -266,7 +285,7 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
           />
         </label>
         <label className="block sm:col-span-2">
-          <span className={label}>E-mail *</span>
+          <span className={label}>{f.fields.email} *</span>
           <input
             required
             type="email"
@@ -279,7 +298,7 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
         </label>
 
         <label className="block">
-          <span className={label}>Pays de départ *</span>
+          <span className={label}>{f.fields.originCountry} *</span>
           <input
             required
             value={form.originCountry}
@@ -289,7 +308,7 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
           />
         </label>
         <label className="block">
-          <span className={label}>Ville de départ *</span>
+          <span className={label}>{f.fields.originCity} *</span>
           <input
             required
             value={form.originCity}
@@ -299,7 +318,7 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
           />
         </label>
         <label className="block">
-          <span className={label}>Pays de destination *</span>
+          <span className={label}>{f.fields.destinationCountry} *</span>
           <input
             required
             value={form.destinationCountry}
@@ -309,7 +328,7 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
           />
         </label>
         <label className="block">
-          <span className={label}>Ville de destination *</span>
+          <span className={label}>{f.fields.destinationCity} *</span>
           <input
             required
             value={form.destinationCity}
@@ -320,18 +339,18 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
         </label>
 
         <label className="block sm:col-span-2">
-          <span className={label}>Type de marchandise *</span>
+          <span className={label}>{f.fields.goodsType} *</span>
           <input
             required
             value={form.goodsType}
             onChange={set("goodsType")}
             className={field}
-            placeholder="Textile, électroménager, cosmétiques…"
+            placeholder={f.fields.goodsTypePlaceholder}
           />
         </label>
 
         <label className="block">
-          <span className={label}>Nombre de colis</span>
+          <span className={label}>{f.fields.packages}</span>
           <input
             type="number"
             min={1}
@@ -343,7 +362,7 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
           />
         </label>
         <label className="block">
-          <span className={label}>Poids estimé (kg)</span>
+          <span className={label}>{f.fields.weight}</span>
           <input
             type="number"
             min={0}
@@ -356,7 +375,7 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
           />
         </label>
         <label className="block">
-          <span className={label}>Volume estimé (m³)</span>
+          <span className={label}>{f.fields.volume}</span>
           <input
             type="number"
             min={0}
@@ -369,9 +388,9 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
           />
         </label>
         <label className="block">
-          <span className={label}>Mode de transport *</span>
+          <span className={label}>{f.fields.mode} *</span>
           <select value={form.mode} onChange={set("mode")} className={field}>
-            {MODES.map((mode) => (
+            {modes.map((mode) => (
               <option key={mode.value} value={mode.value}>
                 {mode.label}
               </option>
@@ -380,7 +399,7 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
         </label>
 
         <label className="block sm:col-span-2">
-          <span className={label}>Date souhaitée d&apos;expédition</span>
+          <span className={label}>{f.fields.date}</span>
           <input
             type="date"
             value={form.desiredDate}
@@ -390,22 +409,21 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
         </label>
 
         <label className="block sm:col-span-2">
-          <span className={label}>Description de la marchandise</span>
+          <span className={label}>{f.fields.description}</span>
           <textarea
             rows={4}
             maxLength={2000}
             value={form.description}
             onChange={set("description")}
             className={field}
-            placeholder="Nature, emballage, contraintes particulières, adresse de livraison…"
+            placeholder={f.fields.descriptionPlaceholder}
           />
         </label>
 
         <div className="sm:col-span-2">
-          <span className={label}>Pièces jointes (facultatif)</span>
+          <span className={label}>{f.fields.attachments}</span>
           <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
-            Liste de colisage, facture fournisseur, photo de la marchandise.
-            Photos JPEG, PNG ou WEBP, 6 Mo maximum chacune, trois fichiers.
+            {f.fields.attachmentsHint}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <label
@@ -426,7 +444,7 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
                 }}
                 className="sr-only"
               />
-              {uploading ? "Envoi en cours…" : "Choisir des fichiers"}
+              {uploading ? f.fields.uploading : f.fields.chooseFiles}
             </label>
             {attachments.map((file) => (
               <span
@@ -443,7 +461,7 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
                     )
                   }
                   className="ml-0.5 text-brand-dark/60 hover:text-accent-red"
-                  aria-label={`Retirer ${file.name}`}
+                  aria-label={fill(f.fields.remove, { name: file.name })}
                 >
                   ×
                 </button>
@@ -461,7 +479,7 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
       {/* Champ piège : invisible pour un humain, rempli par les robots. */}
       <div aria-hidden="true" className="absolute h-0 w-0 overflow-hidden">
         <label>
-          Société
+          {f.fields.company}
           <input
             tabIndex={-1}
             autoComplete="off"
@@ -474,12 +492,11 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
       </div>
 
       <p className="mt-4 text-[11px] leading-relaxed text-muted">
-        Les champs marqués * sont obligatoires. Vos coordonnées servent
-        uniquement à traiter cette demande — voir notre{" "}
+        {f.required} {f.privacyBefore}{" "}
         <Link href="/confidentialite" className="underline underline-offset-2">
-          politique de confidentialité
+          {f.privacyLink}
         </Link>
-        . Le formulaire n&apos;envoie aucune donnée à un tiers.
+        {f.privacyAfter}
       </p>
 
       {state.kind === "error" && (
@@ -496,12 +513,14 @@ export function QuoteForm({ whatsapp }: { whatsapp?: string }) {
         disabled={state.kind === "sending"}
         className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
       >
-        {state.kind === "sending" ? "Envoi en cours…" : "Envoyer ma demande de devis"}
+        {state.kind === "sending" ? f.sending : f.submit}
         <IconArrowRight className="size-4" />
       </button>
 
       {summary && (
-        <p className="mt-2 text-[11px] text-muted">Trajet : {summary}</p>
+        <p className="mt-2 text-[11px] text-muted">
+          {fill(f.route, { route: summary })}
+        </p>
       )}
     </form>
   );

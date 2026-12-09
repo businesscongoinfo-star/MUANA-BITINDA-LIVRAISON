@@ -12,7 +12,6 @@ import {
 import {
   DESTINATIONS,
   destinationFlag,
-  MODE_LABELS,
   type DestinationMode,
 } from "@/lib/destinations";
 import {
@@ -20,6 +19,11 @@ import {
   getPublicOffices,
   getSiteSettings,
 } from "@/lib/api";
+import { currentLocale } from "@/lib/i18n/server";
+import { dictionary, type Dictionary } from "@/lib/i18n";
+
+const fill = (template: string, values: Record<string, string>) =>
+  template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 
 export const metadata: Metadata = {
   title: "Destinations internationales",
@@ -63,38 +67,33 @@ const HIGHLIGHTS: Record<string, string[]> = {
   NG: ["textile", "vivres", "négoce"],
 };
 
-/** « A », « A et B », « A, B et C » — jamais de liste à rallonge. */
-function labelList(items: string[]): string {
+/**
+ * « A », « A et B », « A, B et C » — jamais de liste à rallonge.
+ *
+ * Le dernier séparateur vient du dictionnaire : « and » en anglais, « e » en
+ * portugais, jamais un « et » français au milieu d'une phrase anglaise.
+ */
+function labelList(items: string[], lastSeparator: string): string {
   if (items.length <= 1) return items[0] ?? "";
-  return `${items.slice(0, -1).join(", ")} et ${items[items.length - 1]}`;
+  return `${items.slice(0, -1).join(", ")} ${lastSeparator} ${items[items.length - 1]}`;
 }
 
-const MODES: { mode: DestinationMode; label: string; body: string }[] = [
-  {
-    mode: "AIR",
-    label: "Fret aérien",
-    body: "Le plus rapide pour les colis urgents et les marchandises de valeur. Départ groupé chaque semaine.",
-  },
-  {
-    mode: "ROUTE",
-    label: "Transport routier",
-    body: "Pour les volumes vers l’Afrique centrale et de l’Ouest, au meilleur coût au kilo.",
-  },
-  {
-    mode: "MER",
-    label: "Fret maritime",
-    body: "Sur devis, pour les conteneurs complets (FCL) et les gros volumes non urgents.",
-  },
-  {
-    mode: "LOCAL",
-    label: "Livraison locale",
-    body: "Brazzaville et Pointe-Noire : enlèvement, préparation et livraison à domicile ou en agence.",
-  },
-];
+/** Les quatre modes, appariés par position aux textes traduits. */
+function modes(t: Dictionary["destinationPage"]) {
+  return [
+    { mode: "AIR" as DestinationMode, ...t.modes.air },
+    { mode: "ROUTE" as DestinationMode, ...t.modes.road },
+    { mode: "MER" as DestinationMode, ...t.modes.sea },
+    { mode: "LOCAL" as DestinationMode, ...t.modes.local },
+  ];
+}
 
 export default async function DestinationsPage() {
   // Numéro publié depuis Réglages, comme sur l'accueil et le pied de page.
   const site = await getSiteSettings();
+  // Langue du visiteur : choix explicite, sinon réglage de l'administration.
+  const locale = await currentLocale(site.defaultLocale);
+  const t = dictionary(locale);
   const phoneHref = `tel:${site.phone.replace(/[^\d+]/g, "")}`;
 
   /**
@@ -158,30 +157,27 @@ export default async function DestinationsPage() {
           <div className="relative mx-auto grid w-full max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
             <div className="rise">
               <span className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-3 py-1 text-[11px] font-medium text-brand-dark sm:text-xs">
-                {served.length > 1
-                  ? `${served.length} pays desservis · réseau administrable`
-                  : `${served.length} pays desservi · réseau administrable`}
+                {fill(t.destinationPage.badge, {
+                  count: String(served.length),
+                })}
               </span>
               <h1 className="mt-4 text-[2rem] font-semibold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.2rem]">
-                Là où nous
+                {t.destinationPage.title}
                 <br />
                 <span className="bg-gradient-to-r from-brand to-emerald-500 bg-clip-text text-transparent">
-                  livrons vraiment.
+                  {t.destinationPage.titleAccent}
                 </span>
               </h1>
               <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
                 {served.length > 0 ? (
-                  <>
-                    Nos dépôts de Brazzaville et Pointe-Noire desservent{" "}
-                    {labelList(served.map((country) => country.name))}, dans les
-                    deux sens. Un seul numéro de suivi, de l’enlèvement à la
-                    remise.
-                  </>
+                  fill(t.destinationPage.intro, {
+                    countries: labelList(
+                      served.map((country) => country.name),
+                      t.destinationPage.lastSeparator,
+                    ),
+                  })
                 ) : (
-                  <>
-                    Le réseau est en cours de mise à jour. Appelez-nous pour
-                    vérifier la disponibilité d’un couloir avant d’expédier.
-                  </>
+                  t.destinationPage.introEmpty
                 )}
               </p>
 
@@ -191,23 +187,19 @@ export default async function DestinationsPage() {
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark"
                 >
                   <IconSearch className="size-4" />
-                  Suivre un colis
+                  {t.destinationPage.track}
                 </Link>
                 <a
                   href={phoneHref}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-5 py-3 text-sm font-semibold transition hover:border-brand"
                 >
                   <IconPhone className="size-4" />
-                  Demander un devis
+                  {t.destinationPage.quote}
                 </a>
               </div>
 
               <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted">
-                {[
-                  "Suivi en ligne à chaque étape",
-                  "Reçu de dépôt envoyé par e-mail",
-                  "Groupage au kilo ou au conteneur",
-                ].map((item) => (
+                {t.destinationPage.bullets.map((item) => (
                   <li key={item} className="flex items-center gap-1.5">
                     <IconCheck className="size-3.5 text-brand" />
                     {item}
@@ -225,8 +217,7 @@ export default async function DestinationsPage() {
                 className="aspect-4/3 w-full border border-line shadow-xl shadow-black/[0.08]"
               >
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-4 pb-3 pt-12 text-[11px] font-medium text-white">
-                  Du pays d’achat au dépôt de Brazzaville — un seul numéro de
-                  suivi.
+                  {t.destinationPage.photoCaption}
                 </div>
               </Photo>
             </div>
@@ -237,19 +228,18 @@ export default async function DestinationsPage() {
         <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-16">
           <div className="max-w-2xl">
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-              Comment nous expédions
+              {t.destinationPage.modesEyebrow}
             </p>
             <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-              Quatre façons d’acheminer un colis
+              {t.destinationPage.modesTitle}
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              Le mode est choisi avec vous au dépôt selon le poids, la valeur et
-              le délai souhaité. Le délai annoncé au guichet reste indicatif.
+              {t.destinationPage.modesIntro}
             </p>
           </div>
 
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {MODES.map((item) => (
+            {modes(t.destinationPage).map((item) => (
               <div
                 key={item.mode}
                 className="rounded-2xl border border-line bg-surface p-5 transition-shadow hover:shadow-md"
@@ -296,30 +286,13 @@ export default async function DestinationsPage() {
             </div>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-                Du dépôt au destinataire
+                {t.destinationPage.chainEyebrow}
               </p>
               <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-                Une chaîne maîtrisée, du pays d’achat à la remise
+                {t.destinationPage.chainTitle}
               </h2>
               <ol className="mt-5 space-y-3 text-sm">
-                {[
-                  {
-                    title: "Enlèvement chez le fournisseur",
-                    body: "Nous récupérons la marchandise dans le pays d’achat couvert par notre réseau, puis la regroupons chez notre correspondant.",
-                  },
-                  {
-                    title: "Consolidation et emballage",
-                    body: "Contrôle des quantités, pesée, emballage renforcé et étiquetage au nom du destinataire.",
-                  },
-                  {
-                    title: "Transport international",
-                    body: "Fret aérien ou routier jusqu’au hub de Brazzaville / Pointe-Noire, avec suivi à chaque étape.",
-                  },
-                  {
-                    title: "Dédouanement et remise",
-                    body: "Formalités, livraison à domicile ou retrait en agence, reçu signé et archivé.",
-                  },
-                ].map((step, index) => (
+                {t.destinationPage.chain.map((step, index) => (
                   <li key={step.title} className="flex gap-3">
                     <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand text-[11px] font-semibold text-white">
                       {index + 1}
@@ -342,21 +315,20 @@ export default async function DestinationsPage() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-2xl">
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-                Nos destinations
+                {t.destinationPage.countriesEyebrow}
               </p>
               <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-                Les pays où nous expédions
+                {t.destinationPage.countriesTitle}
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-muted">
-                Les villes listées sont celles servies régulièrement. Une autre
-                destination ? Écrivez-nous : nous étudions chaque demande.
+                {t.destinationPage.countriesIntro}
               </p>
             </div>
             <a
               href={phoneHref}
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-dark"
             >
-              Demander une destination
+              {t.destinationPage.requestDestination}
               <IconArrowRight className="size-4" />
             </a>
           </div>
@@ -378,31 +350,39 @@ export default async function DestinationsPage() {
                     <div>
                       <h4 className="text-sm font-semibold">{destination.name}</h4>
                       <p className="text-[11px] text-muted">
-                        {destination.agency ? "Agence sur place" : "Via partenaire"}
-                        {destination.warehouse ? " · entrepôt" : ""}
+                        {destination.agency
+                          ? t.destinationPage.agencyOnSite
+                          : t.destinationPage.viaPartner}
+                        {destination.warehouse
+                          ? t.destinationPage.warehouseSuffix
+                          : ""}
                       </p>
                     </div>
                   </div>
                   <span className="shrink-0 rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold text-brand-dark">
-                    Ouvert
+                    {t.destinationPage.open}
                   </span>
                 </div>
 
                 <p className="mt-3 text-xs text-muted">
-                  {destination.cities.join(" · ") || "Ville desservie"}
+                  {destination.cities.join(" · ") || t.destinationPage.servedCity}
                 </p>
 
                 <dl className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3 text-[11px]">
                   <div>
-                    <dt className="text-muted">Délai indicatif</dt>
+                    <dt className="text-muted">{t.destinationPage.transitLabel}</dt>
                     <dd className="font-medium">
-                      {TRANSIT[destination.code] ?? "sur devis"}
+                      {TRANSIT[destination.code] ?? t.destinationPage.transitFallback}
                     </dd>
                   </div>
                   <div className="text-right">
-                    <dt className="text-muted">Courant sur ce couloir</dt>
+                    <dt className="text-muted">
+                      {t.destinationPage.highlightsLabel}
+                    </dt>
                     <dd className="font-medium">
-                      {(HIGHLIGHTS[destination.code] ?? ["marchandise diverse"])
+                      {(HIGHLIGHTS[destination.code] ?? [
+                        t.destinationPage.highlightsFallback,
+                      ])
                         .slice(0, 2)
                         .join(", ")}
                     </dd>
@@ -414,15 +394,13 @@ export default async function DestinationsPage() {
 
           <p className="mt-6 text-xs text-muted">
             {fromNetwork
-              ? "Cette liste est celle de notre réseau d'agences : elle est mise à jour depuis le tableau de bord, sans redéploiement. Un pays absent n'est pas fermé — il n'a pas encore de bureau sur place."
-              : "Liste de référence : le réseau d'agences n'a pas pu être interrogé. Les itinéraires restent à confirmer au moment du devis."}
+              ? t.destinationPage.listFromNetwork
+              : t.destinationPage.listFallback}
           </p>
 
           <p className="mt-8 rounded-xl border border-brand/20 bg-brand/5 p-4 text-xs leading-relaxed text-brand-dark">
-            <strong>Bon à savoir :</strong> les délais indiqués sont des
-            moyennes observées hors formalités douanières exceptionnelles. Le
-            tarif dépend du poids, du volume et du mode choisi ; il est confirmé
-            au dépôt et inscrit sur le reçu.
+            <strong>{t.destinationPage.noticeTitle}</strong>{" "}
+            {t.destinationPage.noticeText}
           </p>
         </section>
 
@@ -432,11 +410,10 @@ export default async function DestinationsPage() {
             <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
               <div className="max-w-xl">
                 <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-                  Une marchandise à faire venir ?
+                  {t.destinationPage.ctaTitle}
                 </h2>
                 <p className="mt-2 text-sm text-white/80">
-                  Décrivez-nous le pays d’achat, la quantité et le délai
-                  souhaité : nous revenons avec un prix et un mode de transport.
+                  {t.destinationPage.ctaText}
                 </p>
               </div>
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -451,7 +428,7 @@ export default async function DestinationsPage() {
                   href="/client"
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/30 px-5 py-3 text-sm font-semibold transition hover:bg-white/10"
                 >
-                  Espace client
+                  {t.destinationPage.clientArea}
                   <IconArrowRight className="size-4" />
                 </Link>
               </div>

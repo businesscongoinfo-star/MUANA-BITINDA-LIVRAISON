@@ -4,15 +4,24 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { AssistantDock, AssistantPanel } from "@/components/assistant-panel";
 import { getPublicFaq, getSiteSettings, postalAddress } from "@/lib/api";
 import { PHONE_DISPLAY, telHref, whatsappHref } from "@/lib/contact";
+import { currentLocale } from "@/lib/i18n/server";
+import { dictionary } from "@/lib/i18n";
 
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Aide",
+  title: "Aide · Help · Ajuda",
   description:
-    "Suivre un colis, préparer un envoi, comprendre les délais, joindre le support : toutes les réponses.",
+    "Suivre un colis, préparer un envoi, comprendre les délais, joindre le support : toutes les réponses. Track a parcel, plan a shipment, understand lead times, reach support.",
 };
 
+/**
+ * Questions de référence, en français.
+ *
+ * Elles ne servent que de repli quand l'API ne répond pas : la FAQ publiée
+ * depuis l'administration reste prioritaire. Le repli est volontairement dans
+ * une seule langue — mieux vaut une réponse française qu'une page vide.
+ */
 const FAQ: { question: string; answer: string; href?: string; linkLabel?: string }[] = [
   {
     question: "Comment suivre mon colis ?",
@@ -62,6 +71,8 @@ const FAQ: { question: string; answer: string; href?: string; linkLabel?: string
 
 export default async function HelpPage() {
   const site = await getSiteSettings();
+  const locale = await currentLocale(site.defaultLocale);
+  const t = dictionary(locale);
 
   // La FAQ vient de l'administration : une question ajoutée ou retirée dans le
   // tableau de bord apparaît ici sans redéploiement. En cas d'indisponibilité
@@ -85,15 +96,13 @@ export default async function HelpPage() {
 
       <main className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6">
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand">
-        Centre d’aide
+        {t.helpPage.eyebrow}
       </p>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-        Comment pouvons-nous vous aider ?
+        {t.helpPage.title}
       </h1>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-        Suivi, délais, paiement, réclamation : les réponses aux questions les
-        plus fréquentes. Si votre cas n’y figure pas, le support répond{" "}
-        {site.hours.toLowerCase()}.
+        {t.helpPage.intro}
       </p>
 
       {/* L'assistant d'abord : beaucoup de questions trouvent leur réponse
@@ -102,9 +111,7 @@ export default async function HelpPage() {
         <AssistantPanel />
       </div>
 
-      <h2 className="mt-8 text-sm font-semibold">
-        Nos bureaux et le support
-      </h2>
+      <h2 className="mt-8 text-sm font-semibold">{t.helpPage.officesTitle}</h2>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {/* Un bloc par bureau : le client appelle le numéro le plus proche, et
             le nombre de bureaux n'est pas limité. */}
@@ -115,7 +122,9 @@ export default async function HelpPage() {
             className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand"
           >
             <p className="text-[11px] uppercase tracking-wide text-muted">
-              {index === 0 ? "Par téléphone" : `Bureau ${entry.label}`}
+              {index === 0
+                ? t.helpPage.byPhone
+                : t.helpPage.branch.replace("{label}", entry.label)}
             </p>
             <p className="mt-1 font-semibold">{PHONE_DISPLAY(entry.phone)}</p>
             <p className="text-xs text-muted">
@@ -126,24 +135,24 @@ export default async function HelpPage() {
         <a
           href={whatsappHref(
             site.contacts[0]?.whatsapp || site.whatsapp,
-            "Bonjour, je vous contacte depuis la page d'aide du site.",
+            t.helpPage.whatsappMessage,
           )}
           className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand"
           target="_blank"
           rel="noreferrer"
         >
           <p className="text-[11px] uppercase tracking-wide text-muted">
-            WhatsApp
+            {t.helpPage.whatsapp}
           </p>
           <p className="mt-1 font-semibold">{site.whatsapp}</p>
-          <p className="text-xs text-muted">Réponse du support</p>
+          <p className="text-xs text-muted">{t.helpPage.whatsappReply}</p>
         </a>
         <a
           href={`mailto:${site.supportEmail}`}
           className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand"
         >
           <p className="text-[11px] uppercase tracking-wide text-muted">
-            E-mail support
+            {t.helpPage.emailSupport}
           </p>
           {/* `break-all` coupait l'adresse en plein milieu (« muanabitinda.si /
               te ») : la police est un cran plus petite et la coupure ne se fait
@@ -154,7 +163,7 @@ export default async function HelpPage() {
         </a>
       </div>
 
-      <h2 className="mt-8 text-sm font-semibold">Questions fréquentes</h2>
+      <h2 className="mt-8 text-sm font-semibold">{t.helpPage.faqTitle}</h2>
       <div className="mt-3 space-y-3">
         {faq.map((item) => (
           <details
@@ -180,7 +189,7 @@ export default async function HelpPage() {
                 href={item.href}
                 className="mt-2 inline-block text-xs font-semibold text-brand hover:underline"
               >
-                {item.linkLabel ?? "En savoir plus"} →
+                {item.linkLabel ?? t.helpPage.seeMore} →
               </Link>
             )}
           </details>
@@ -188,11 +197,11 @@ export default async function HelpPage() {
       </div>
 
       <section className="mt-8 rounded-xl border border-line bg-surface p-5">
-        <h2 className="text-sm font-semibold">Nous joindre</h2>
+        <h2 className="text-sm font-semibold">{t.helpPage.contactTitle}</h2>
         <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-[11px] uppercase tracking-wide text-muted">
-              Adresse
+              {t.helpPage.address}
             </dt>
             <dd className="mt-0.5">
               {postalAddress(site)}
@@ -200,20 +209,19 @@ export default async function HelpPage() {
           </div>
           <div>
             <dt className="text-[11px] uppercase tracking-wide text-muted">
-              Horaires
+              {t.helpPage.hours}
             </dt>
             <dd className="mt-0.5">{site.hours}</dd>
           </div>
         </dl>
         <p className="mt-3 text-xs text-muted">
-          Pour une réclamation, indiquez le numéro de suivi : le traitement est
-          plus rapide. Voir aussi la{" "}
+          {t.helpPage.claim}{" "}
           <Link href="/confidentialite" className="text-brand hover:underline">
-            politique de confidentialité
+            {t.helpPage.privacyLink}
           </Link>{" "}
-          et les{" "}
+          {t.helpPage.and}{" "}
           <Link href="/conditions" className="text-brand hover:underline">
-            conditions d’utilisation
+            {t.helpPage.termsLink}
           </Link>
           .
         </p>

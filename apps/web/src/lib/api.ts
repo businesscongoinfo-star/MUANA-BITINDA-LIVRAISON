@@ -2504,6 +2504,8 @@ export type SiteSettings = {
   facebook: string;
   instagram: string;
   linkedin: string;
+  /** Langue par défaut de la vitrine (`fr`, `en`, `pt`). */
+  defaultLocale: "fr" | "en" | "pt";
 };
 
 export const FALLBACK_SITE: SiteSettings = {
@@ -2537,12 +2539,22 @@ export const FALLBACK_SITE: SiteSettings = {
   facebook: "",
   instagram: "",
   linkedin: "",
+  defaultLocale: "fr",
 };
 
-/** Coordonnées publiques : jamais d'erreur, valeurs de repli sinon. */
+/**
+ * Coordonnées publiques : jamais d'erreur, valeurs de repli sinon.
+ *
+ * `no-store` et non un cache de 60 s : la réponse porte aussi la langue par
+ * défaut du site. Avec un cache serveur, un administrateur qui passait la
+ * vitrine en anglais attendait jusqu'à une minute — ou, pire, gardait le
+ * français servi depuis le cache à la compilation — avant de voir le moindre
+ * changement. Une requête JSON de plus par page est un prix juste pour un
+ * réglage qui doit être immédiat.
+ */
 export async function getSiteSettings(): Promise<SiteSettings> {
   try {
-    const response = await fetch(`${API_URL}/site`, { next: { revalidate: 60 } });
+    const response = await fetch(`${API_URL}/site`, { cache: "no-store" });
     if (!response.ok) return FALLBACK_SITE;
     const data = (await response.json()) as Partial<SiteSettings>;
     const contacts = (Array.isArray(data.contacts) ? data.contacts : []).filter(
