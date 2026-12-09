@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { LOCALE_TAGS } from "@mb/shared";
+import { ClickSignal } from "@/components/click-signal";
 import { currentDictionary } from "@/lib/i18n/server";
 import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
@@ -82,6 +83,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // défaut du document, comme du réglage d'usine.
     <html lang={LOCALE_TAGS.fr} className="h-full antialiased">
       <body className="min-h-full flex flex-col bg-background text-foreground">
+        {/* Retour visuel à chaque clic — voir `components/click-signal.tsx`. */}
+        <ClickSignal />
         {children}
       </body>
     </html>

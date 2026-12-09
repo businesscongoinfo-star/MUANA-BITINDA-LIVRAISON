@@ -190,3 +190,98 @@ p {
     background: #fff;
   }
 }
+
+/* ------------------------------------------------------------------ *
+ * Signal de clic (voir `components/click-signal.tsx`)                  *
+ * ------------------------------------------------------------------ *
+ * Une onde au point du clic et une barre de chargement en haut. Les deux
+ * sont purement décoratifs : `pointer-events: none` partout, sinon ils
+ * voleraient le clic qu'ils sont censés confirmer.
+ */
+
+.click-signal-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.click-signal-ripple {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(1, 98, 57, 0.35) 0%,
+    rgba(1, 98, 57, 0.18) 45%,
+    rgba(1, 98, 57, 0) 70%
+  );
+  border: 2px solid rgba(1, 98, 57, 0.45);
+  animation: click-signal-wave 600ms cubic-bezier(0.2, 0.6, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes click-signal-wave {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  60% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(4.2);
+    opacity: 0;
+  }
+}
+
+.click-signal-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 91;
+  height: 3px;
+  width: 0;
+  opacity: 0;
+  border-radius: 0 9999px 9999px 0;
+  background: linear-gradient(90deg, var(--brand) 0%, var(--brand-light) 60%, var(--accent) 100%);
+  box-shadow: 0 0 10px rgba(1, 98, 57, 0.45);
+  pointer-events: none;
+  transition: width 6s cubic-bezier(0.1, 0.7, 0.3, 1), opacity 220ms linear;
+}
+
+/* Le champ qui reçoit le focus se signale par un halo : sans cela, on ne
+   sait pas toujours où l'on écrit, surtout dans un long formulaire de devis.
+   `:focus-visible` seul garderait le clavier ; ici on veut aussi la souris,
+   puisque le but est de montrer où va la frappe. */
+:where(input, select, textarea):focus {
+  outline: 2px solid rgba(1, 98, 57, 0.55);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+  transition: outline-color 140ms ease;
+}
+
+/* Un clic sur une carte, une ligne de tableau ou un onglet : léger
+   enfoncement, pour que la sélection se voie autrement que par la page qui
+   change. Volontairement très court — c'est un accusé, pas une animation. */
+@media (hover: hover) {
+  :where(a, button, summary, [role="button"], [role="tab"]):active:not([aria-disabled="true"]) {
+    transition: transform 90ms ease;
+    transform: scale(0.985);
+  }
+}
+
+/* Mouvement réduit : l'onde n'apporte rien, la barre reste (c'est
+   l'information « ça charge », pas un effet). */
+@media (prefers-reduced-motion: reduce) {
+  .click-signal-ripple {
+    display: none;
+  }
+
+  :where(a, button, summary, [role="button"], [role="tab"]):active:not([aria-disabled="true"]) {
+    transform: none;
+  }
+}
