@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   IsArray,
   IsEmail,
+  IsIn,
   IsOptional,
   IsString,
   MaxLength,
@@ -75,6 +76,14 @@ export class SiteSettingsDto {
   @IsOptional() @IsString() @MaxLength(300) facebook?: string;
   @IsOptional() @IsString() @MaxLength(300) instagram?: string;
   @IsOptional() @IsString() @MaxLength(300) linkedin?: string;
+  /**
+   * Langue proposée par défaut sur la vitrine.
+   *
+   * Un visiteur qui n'a rien choisi voit le site dans cette langue ; son choix
+   * personnel (cookie) reste prioritaire. Trois langues : français, anglais,
+   * portugais.
+   */
+  @IsOptional() @IsIn(['fr', 'en', 'pt']) defaultLocale?: string;
 }
 
 export type SiteSettings = {
@@ -95,6 +104,8 @@ export type SiteSettings = {
   facebook: string;
   instagram: string;
   linkedin: string;
+  /** Langue par défaut de la vitrine (`fr`, `en`, `pt`). */
+  defaultLocale: string;
 };
 
 /** Un contact public normalisé (tous les champs présents). */
@@ -137,6 +148,7 @@ export const DEFAULT_SITE: SiteSettings = {
   facebook: '',
   instagram: '',
   linkedin: '',
+  defaultLocale: 'fr',
 };
 
 /**

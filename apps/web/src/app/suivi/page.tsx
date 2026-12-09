@@ -6,11 +6,17 @@ import {
   ApiError,
   formatDate,
   getPublicLatest,
+  getSiteSettings,
   getTracking,
   STATUS_FLOW,
   STATUS_LABELS,
   type PublicTracking,
 } from "@/lib/api";
+import { currentLocale } from "@/lib/i18n/server";
+import { dictionary, type Dictionary } from "@/lib/i18n";
+
+const fill = (template: string, values: Record<string, string>) =>
+  template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 
 // Page de données : rendu à la requête (pas de pré-rendu statique).
 export const instant = false;
@@ -19,6 +25,10 @@ export default async function TrackingPage({
   searchParams,
 }: PageProps<"/suivi">) {
   const params = await searchParams;
+  // Le suivi est public : il se lit dans la langue du visiteur.
+  const site = await getSiteSettings().catch(() => null);
+  const locale = await currentLocale(site?.defaultLocale);
+  const t = dictionary(locale);
   const raw = params.numero;
   const numero = (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? "";
 
@@ -41,13 +51,15 @@ export default async function TrackingPage({
     try {
       shipment = await getTracking(numero);
       if (!shipment) {
-        error = `Aucune expédition ne correspond au numéro « ${numero.toUpperCase()} ».`;
+        error = fill(t.trackingPage.notFound, {
+          number: numero.toUpperCase(),
+        });
       }
     } catch (cause) {
       error =
         cause instanceof ApiError
-          ? `Le service de suivi ne répond pas pour le moment (${cause.status}).`
-          : "Impossible de joindre le service de suivi.";
+          ? fill(t.trackingPage.serviceError, { status: String(cause.status) })
+          : t.trackingPage.unreachable;
     }
   }
 
@@ -60,7 +72,7 @@ export default async function TrackingPage({
           href="/"
           className="text-sm text-muted transition-colors hover:text-foreground"
         >
-          ← Retour à l&apos;accueil
+          {t.trackingPage.backHome}
         </Link>
 
         <form
@@ -79,18 +91,14 @@ export default async function TrackingPage({
             type="submit"
             className="h-12 rounded-xl bg-brand px-6 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
           >
-            Rechercher
+            {t.trackingPage.search}
           </button>
         </form>
 
         {!numero && (
           <div className="mt-8 rounded-xl border border-dashed border-line bg-surface p-8 text-center">
-            <p className="text-sm font-medium">
-              Saisissez un numéro de suivi pour commencer.
-            </p>
-            <p className="mt-1 text-sm text-muted">
-              Le numéro figure sur le reçu remis lors du dépôt du colis.
-            </p>
+            <p className="text-sm font-medium">{t.trackingPage.prompt}</p>
+            <p className="mt-1 text-sm text-muted">{t.trackingPage.promptText}</p>
           </div>
         )}
 
@@ -100,12 +108,12 @@ export default async function TrackingPage({
           </div>
         )}
 
-        {shipment && <TrackingResult shipment={shipment} />}
+        {shipment && <TrackingResult shipment={shipment} t={t} />}
 
         {!numero && latest && (
           <div className="mt-8">
             <p className="text-xs uppercase tracking-wider text-muted">
-              Dernier colis en cours
+              {t.trackingPage.lastInProgress}
             </p>
             <Link
               href={`/suivi?numero=${latest.trackingNumber}`}
@@ -129,7 +137,14 @@ export default async function TrackingPage({
   );
 }
 
-function TrackingResult({ shipment }: { shipment: PublicTracking }) {
+function TrackingResult({
+  shipment,
+  t,
+}: {
+  shipment: PublicTracking;
+  t: Dictionary;
+}) {
+  const tp = t.trackingPage;
   const origin = shipment.originCity ?? shipment.originAgency?.city ?? null;
   const destination =
     shipment.destinationCity ?? shipment.destinationAgency?.city ?? null;
@@ -143,7 +158,7 @@ function TrackingResult({ shipment }: { shipment: PublicTracking }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs uppercase tracking-wider text-muted">
-              Numéro de suivi
+              {tp.trackingNumber}
             </p>
             <p className="font-mono text-lg font-semibold">
               {shipment.trackingNumber}
@@ -154,14 +169,14 @@ function TrackingResult({ shipment }: { shipment: PublicTracking }) {
 
         <dl className="mt-6 grid gap-4 sm:grid-cols-2">
           <Field
-            label="Trajet"
+            label={tp.route}
             value={
               // Les villes saisies au dépôt passent avant les agences : un colis
               // enregistré sans agence affichait « Non précisé » alors que son
               // trajet était connu.
               origin && destination
                 ? `${origin} → ${destination}`
-                : (origin ?? destination ?? "Non précisé")
+                : (origin ?? destination ?? tp.unspecified)
             }
           />
           {/*
@@ -170,25 +185,29 @@ function TrackingResult({ shipment }: { shipment: PublicTracking }) {
             étiquettes. Seule la ville reste affichée (champ ci-dessous).
           */}
           <Field
-            label="Livraison à"
-            value={shipment.recipient?.city ?? shipment.destinationCity ?? "Non précisé"}
+            label={tp.deliverTo}
+            value={
+              shipment.recipient?.city ??
+              shipment.destinationCity ??
+              tp.unspecified
+            }
           />
           <Field
-            label="Contenu"
-            value={shipment.description ?? "Non précisé"}
+            label={tp.content}
+            value={shipment.description ?? tp.unspecified}
           />
-          <Field label="Déposé le" value={formatDate(shipment.createdAt)} />
+          <Field label={tp.postedOn} value={formatDate(shipment.createdAt)} />
           <Field
-            label="Livraison prévue"
+            label={tp.expected}
             value={formatDate(shipment.expectedAt)}
           />
-          <Field label="Livré le" value={formatDate(shipment.deliveredAt)} />
+          <Field label={tp.delivered} value={formatDate(shipment.deliveredAt)} />
         </dl>
       </section>
 
       {!terminalIssue && (
         <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-          <h2 className="text-sm font-semibold">Progression</h2>
+          <h2 className="text-sm font-semibold">{tp.progress}</h2>
           <ol className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-6">
             {STATUS_FLOW.map((step, index) => {
               const done = index <= currentIndex;
@@ -214,7 +233,7 @@ function TrackingResult({ shipment }: { shipment: PublicTracking }) {
       )}
 
       <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-        <h2 className="text-sm font-semibold">Historique</h2>
+        <h2 className="text-sm font-semibold">{tp.history}</h2>
         <ol className="mt-4 space-y-4">
           {[...shipment.events].reverse().map((event, index) => (
             <li

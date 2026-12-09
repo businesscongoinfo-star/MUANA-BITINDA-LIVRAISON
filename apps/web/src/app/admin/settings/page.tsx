@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LOCALE_LABELS } from "@mb/shared";
 import {
   ApiErrorPanel,
   describeApiProblem,
@@ -130,6 +131,14 @@ function SiteSettingsReadOnly({
     ["Ville", site?.city],
     ["Pays", site?.country],
     ["Horaires", site?.hours],
+    [
+      "Langue du site public",
+      LOCALE_LABELS[
+        (site?.defaultLocale && site.defaultLocale in LOCALE_LABELS
+          ? site.defaultLocale
+          : "fr") as keyof typeof LOCALE_LABELS
+      ],
+    ],
   ];
 
   return (

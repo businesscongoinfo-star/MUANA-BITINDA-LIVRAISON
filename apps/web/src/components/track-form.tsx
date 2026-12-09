@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { IconArrowRight, IconSearch } from "@/components/icons";
+import type { Dictionary } from "@/lib/i18n";
 
 /**
  * Champ de suivi de l'accueil.
@@ -13,7 +14,14 @@ import { IconArrowRight, IconSearch } from "@/components/icons";
  * demande les 4 derniers chiffres du téléphone (protection contre l'énumération
  * des numéros MB-…).
  */
-export function TrackForm() {
+export function TrackForm({
+  t,
+  id = "tracking-accueil",
+}: {
+  /** Libellés du bloc de suivi : le formulaire ne fixe aucun texte. */
+  t: Dictionary["track"];
+  id?: string;
+}) {
   const router = useRouter();
   const [value, setValue] = useState("");
 
@@ -33,16 +41,16 @@ export function TrackForm() {
        * tronquait le texte d'invite. Le bouton pleine largeur se lit mieux. */
       className="flex flex-col gap-2"
     >
-      <label className="sr-only" htmlFor="tracking-accueil">
-        Numéro de suivi
+      <label className="sr-only" htmlFor={id}>
+        {t.label}
       </label>
       <div className="relative">
         <IconSearch className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
         <input
-          id="tracking-accueil"
+          id={id}
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          placeholder="Entrez votre numéro de suivi (MB-…)"
+          placeholder={t.placeholder}
           autoComplete="off"
           spellCheck={false}
           className="h-11 w-full rounded-xl border border-line bg-surface pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-muted/70 focus:border-brand focus:ring-2 focus:ring-brand/15"
@@ -52,7 +60,7 @@ export function TrackForm() {
         type="submit"
         className="inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-accent px-4 text-sm font-semibold text-brand-dark transition-colors hover:brightness-105"
       >
-        Suivre mon expédition
+        {t.submit}
         <IconArrowRight className="size-4" />
       </button>
     </form>

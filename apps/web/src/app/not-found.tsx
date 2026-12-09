@@ -14,6 +14,13 @@ export const metadata = {
   title: "Page introuvable",
 };
 
+/**
+ * L'en-tête de la page 404 lit la langue du visiteur (cookie) : la route ne
+ * peut donc pas être pré-rendue à la compilation. Elle est rendue à la
+ * requête, comme les autres pages de la vitrine.
+ */
+export const instant = false;
+
 export default function NotFound() {
   return (
     <>

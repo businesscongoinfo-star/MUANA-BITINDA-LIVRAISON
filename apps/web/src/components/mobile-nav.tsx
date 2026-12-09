@@ -10,11 +10,14 @@ export function MobileNav({
   items,
   active,
   phone,
+  labels,
 }: {
   items: Item[];
   active?: string;
   /** Numéro publié depuis Réglages (voir `SiteHeader`). */
   phone: string;
+  /** Libellés d'accessibilité, dans la langue de la vitrine. */
+  labels: { open: string; close: string; call: string };
 }) {
   const [open, setOpen] = useState(false);
 
@@ -24,7 +27,7 @@ export function MobileNav({
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
+        aria-label={open ? labels.close : labels.open}
         className="grid size-10 place-items-center rounded-lg border border-line text-foreground"
       >
         {open ? (
@@ -58,7 +61,7 @@ export function MobileNav({
             href={`tel:${phone.replace(/[^\d+]/g, "")}`}
             className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-muted"
           >
-            Appeler l&apos;agence · {phone}
+            {labels.call} · {phone}
           </a>
         </div>
       )}

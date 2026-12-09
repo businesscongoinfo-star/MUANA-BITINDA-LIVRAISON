@@ -176,4 +176,24 @@ describe('SiteSettingsDto', () => {
     // un champ absent du DTO ferait échouer l'enregistrement depuis Réglages.
     await expect(validate(dto)).resolves.toHaveLength(0);
   });
+
+  it('accepte les trois langues de la vitrine', async () => {
+    const { validate } = await import('class-validator');
+    const { plainToInstance } = await import('class-transformer');
+
+    for (const locale of ['fr', 'en', 'pt']) {
+      const dto = plainToInstance(SiteSettingsDto, { defaultLocale: locale });
+      await expect(validate(dto)).resolves.toHaveLength(0);
+    }
+  });
+
+  it('refuse une langue non prise en charge', async () => {
+    const { validate } = await import('class-validator');
+    const { plainToInstance } = await import('class-transformer');
+    const dto = plainToInstance(SiteSettingsDto, { defaultLocale: 'de' });
+
+    // Une langue inconnue laisserait le site sans dictionnaire : le rejet se
+    // fait au niveau du DTO, avant toute écriture en base.
+    await expect(validate(dto)).resolves.not.toHaveLength(0);
+  });
 });

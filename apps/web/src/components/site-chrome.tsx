@@ -10,6 +10,10 @@ import {
   type SiteSettings,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import { currentLocale } from "@/lib/i18n/server";
+import { dictionary, type Dictionary } from "@/lib/i18n";
+import type { Locale } from "@mb/shared";
+import { LanguageSwitcher } from "./language-switcher";
 import { PHONE_DISPLAY, telHref, whatsappHref } from "@/lib/contact";
 
 export type Section =
@@ -32,26 +36,33 @@ export type Section =
  * l'accueil : elles utilisent une ancre (`/#services`) plutôt qu'une page
  * vide. Aucun lien ne mène à une promesse sans contenu.
  */
-const NAV: { href: string; label: string; key: Section; hint: string }[] = [
-  { href: "/", label: "Accueil", key: "suivi", hint: "La vitrine" },
-  { href: "/#services", label: "Services", key: "services", hint: "7 métiers" },
-  {
-    href: "/#import-export",
-    label: "Import-export",
-    key: "import-export",
-    hint: "Chine, Turquie, Dubaï…",
-  },
-  { href: "/#livraison", label: "Livraison", key: "livraison", hint: "Dernier kilomètre" },
-  {
-    href: "/destinations",
-    label: "Destinations",
-    key: "destinations",
-    hint: "Itinéraires ouverts",
-  },
-  { href: "/#apropos", label: "À propos", key: "apropos", hint: "Notre réseau" },
-  { href: "/aide", label: "Aide", key: "aide", hint: "Support et FAQ" },
-  { href: "/#contact", label: "Contact", key: "contact", hint: "Agences et horaires" },
-];
+function navItems(t: Dictionary): { href: string; label: string; key: Section; hint: string }[] {
+  return [
+    { href: "/", label: t.nav.home, key: "suivi", hint: t.hero.eyebrow },
+    { href: "/#services", label: t.nav.services, key: "services", hint: "7" },
+    {
+      href: "/#import-export",
+      label: t.nav.importExport,
+      key: "import-export",
+      hint: t.importExport.toCongo,
+    },
+    {
+      href: "/#livraison",
+      label: t.nav.delivery,
+      key: "livraison",
+      hint: t.delivery.eyebrow,
+    },
+    {
+      href: "/destinations",
+      label: t.nav.destinations,
+      key: "destinations",
+      hint: t.destinations.openCorridors,
+    },
+    { href: "/#apropos", label: t.nav.about, key: "apropos", hint: t.commitments.eyebrow },
+    { href: "/aide", label: t.nav.help, key: "aide", hint: t.help.title },
+    { href: "/#contact", label: t.nav.contact, key: "contact", hint: t.contact.title },
+  ];
+}
 
 /**
  * Entrées de la barre horizontale.
@@ -60,7 +71,8 @@ const NAV: { href: string; label: string; key: Section; hint: string }[] = [
  * d'accueil, et sa largeur (libellé + marges) suffisait à faire déborder la
  * barre entre 1024 et 1280 px une fois les actions ajoutées.
  */
-const DESKTOP_NAV = NAV.filter((item) => item.key !== "suivi");
+const desktopNav = (t: Dictionary) =>
+  navItems(t).filter((item) => item.key !== "suivi");
 
 /**
  * Entrées affichées entre 1024 et 1279 px.
@@ -70,9 +82,10 @@ const DESKTOP_NAV = NAV.filter((item) => item.key !== "suivi");
  * entrées de section passent sans serrer ; les huit, non — c'est ce qui
  * poussait la barre à déborder. Les entrées absentes restent dans le menu.
  */
-const COMPACT_NAV = DESKTOP_NAV.filter((item) =>
-  ["services", "destinations", "aide", "contact"].includes(item.key as string),
-);
+const compactNav = (t: Dictionary) =>
+  desktopNav(t).filter((item) =>
+    ["services", "destinations", "aide", "contact"].includes(item.key as string),
+  );
 
 /**
  * Coordonnées publiées depuis Réglages.
@@ -89,6 +102,11 @@ export async function SiteHeader({
   site?: SiteSettings;
 }) {
   const contact = site ?? (await getSiteSettings());
+  // Langue de la vitrine : choix du visiteur, sinon réglage de l'administration.
+  const locale = await currentLocale(contact.defaultLocale);
+  const t = dictionary(locale);
+  const primary = desktopNav(t);
+  const compact = compactNav(t);
 
   return (
     <header className="sticky top-0 z-30 border-b border-line/80 bg-surface/95 backdrop-blur-md">
@@ -96,7 +114,7 @@ export async function SiteHeader({
         <Link
           href="/"
           className="flex shrink-0 items-center"
-          aria-label="Accueil — NATAPHIL GLOBAL LOGISTICS"
+          aria-label={`${t.nav.home} — NATAPHIL GLOBAL LOGISTICS`}
         >
           <LogoLockup size="xs" priority />
         </Link>
@@ -112,18 +130,18 @@ export async function SiteHeader({
             est la barre latérale, et « Site public » ramène à la vitrine. */}
         <nav
           className={`${active === "admin" ? "hidden" : "hidden lg:flex"} min-w-0 flex-1 items-center justify-center gap-0.5`}
-          aria-label="Navigation principale"
+          aria-label={t.nav.services}
         >
           {/* Une seule liste d'entrées : celles qui ne tiennent pas entre 1024
               et 1279 px sont masquées à ce palier, sans être retirées du
               document — pas de lien en double pour les moteurs de recherche. */}
-          {DESKTOP_NAV.map((item) => (
+          {primary.map((item) => (
             <Link
               key={item.label}
               href={item.href}
               title={item.hint}
               className={`whitespace-nowrap rounded-lg px-2 py-2 text-[13px] font-medium transition-colors ${
-                COMPACT_NAV.includes(item) ? "" : "hidden xl:block"
+                compact.includes(item) ? "" : "hidden xl:block"
               } ${
                 active === item.key
                   ? "bg-brand/10 text-brand-dark"
@@ -159,7 +177,7 @@ export async function SiteHeader({
             <span className="hidden whitespace-nowrap xl:inline">
               {PHONE_DISPLAY(contact.phone)}
             </span>
-            <span className="whitespace-nowrap xl:hidden">Appeler</span>
+            <span className="whitespace-nowrap xl:hidden">{t.nav.call}</span>
           </a>
 
           {/* Le suivi et le devis sont des actions **du site public**. Dans
@@ -173,14 +191,14 @@ export async function SiteHeader({
                 href="/suivi"
                 className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-brand/25 bg-brand-soft px-3 py-2 text-[13px] font-semibold text-brand-dark transition-colors hover:border-brand lg:flex"
               >
-                Suivre un colis
+                {t.nav.track}
               </Link>
 
               <Link
                 href="/#devis"
                 className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-brand-dark sm:flex"
               >
-                Devis
+                {t.nav.quote}
                 <IconArrowRight className="size-4" />
               </Link>
             </>
@@ -189,12 +207,30 @@ export async function SiteHeader({
               href="/"
               className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-3 py-2 text-[13px] font-medium text-muted transition-colors hover:border-brand hover:text-brand-dark sm:flex"
             >
-              Site public
+              {t.nav.publicSite}
             </Link>
           )}
 
+          {/* Le sélecteur de langue n'a pas sa place dans l'espace de travail :
+              l'administration est en français, et la préférence enregistrée
+              s'applique dès le retour sur la vitrine. */}
+          {active !== "admin" && (
+            <LanguageSwitcher
+              locale={locale}
+              siteDefault={contact.defaultLocale}
+            />
+          )}
           <AccountMenu />
-          <MobileNav items={NAV} active={active} phone={contact.phone} />
+          <MobileNav
+            items={navItems(t)}
+            active={active}
+            phone={contact.phone}
+            labels={{
+              open: t.nav.menuOpen,
+              close: t.nav.menuClose,
+              call: t.nav.callAgency,
+            }}
+          />
         </div>
       </div>
     </header>
@@ -246,16 +282,23 @@ export async function DemoBannerGate({ scope }: { scope?: string }) {
  * disparaît au lieu d'ouvrir une conversation vide — une intégration factice
  * serait pire que pas de bouton du tout.
  */
-export function FloatingWhatsapp({ site }: { site?: SiteSettings }) {
+export function FloatingWhatsapp({
+  site,
+  locale = "fr",
+}: {
+  site?: SiteSettings;
+  locale?: Locale;
+}) {
   const number = (site?.whatsapp ?? "").trim();
   if (!number) return null;
+  const t = dictionary(locale);
 
   return (
     <a
-      href={whatsappHref(number, "Bonjour NATAPHIL GLOBAL LOGISTICS, je vous contacte depuis votre site.")}
+      href={whatsappHref(number, t.whatsappIntro)}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Écrire sur WhatsApp"
+      aria-label={t.whatsappLabel}
       className="fixed bottom-5 right-4 z-40 flex items-center gap-2 rounded-full bg-[#128c4b] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-black/20 transition-transform hover:scale-[1.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:right-6"
     >
       <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 fill-current">
@@ -300,14 +343,16 @@ export async function SiteFooter({
 }) {
   const contact = site ?? (await getSiteSettings());
   const shown = (offices ?? []).slice(0, 3);
+  const locale = await currentLocale(contact.defaultLocale);
+  const t = dictionary(locale);
 
   if (compact) {
     return (
       <footer className="mt-auto border-t border-line bg-surface">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-1.5 px-4 py-4 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>
-            © {new Date().getFullYear()} NATAPHIL GLOBAL LOGISTICS — espace de
-            travail interne
+            © {new Date().getFullYear()} NATAPHIL GLOBAL LOGISTICS —{" "}
+            {t.common.internalWorkspace}
           </p>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <a href={telHref(contact.phone)} className="hover:text-brand-dark">
@@ -319,10 +364,10 @@ export async function SiteFooter({
             </a>
             <span aria-hidden>·</span>
             <Link href="/conditions" className="hover:text-brand-dark">
-              Conditions
+              {t.common.terms}
             </Link>
             <Link href="/confidentialite" className="hover:text-brand-dark">
-              Confidentialité
+              {t.common.privacy}
             </Link>
           </p>
         </div>
@@ -344,9 +389,7 @@ export async function SiteFooter({
             </span>
           </div>
           <p className="mt-3 max-w-xs text-xs leading-relaxed text-muted">
-            Livraison locale, import-export et transport international entre
-            l&apos;Afrique, l&apos;Asie, le Moyen-Orient et l&apos;Europe.
-            Brazzaville et Pointe-Noire comme hubs.
+            {t.common.footerText}
           </p>
           <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted">
             {contact.facebook && (
@@ -402,37 +445,37 @@ export async function SiteFooter({
 
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-            Nos services
+            {t.common.services}
           </p>
           <ul className="mt-3 space-y-2 text-sm">
             <li>
               <Link href="/#services" className="text-muted hover:text-brand-dark">
-                Livraison locale
+                {t.common.localDelivery}
               </Link>
             </li>
             <li>
               <Link href="/#import-export" className="text-muted hover:text-brand-dark">
-                Importation
+                {t.common.import}
               </Link>
             </li>
             <li>
               <Link href="/#import-export" className="text-muted hover:text-brand-dark">
-                Exportation
+                {t.common.export}
               </Link>
             </li>
             <li>
               <Link href="/#services" className="text-muted hover:text-brand-dark">
-                Fret maritime et aérien
+                {t.common.freight}
               </Link>
             </li>
             <li>
               <Link href="/#services" className="text-muted hover:text-brand-dark">
-                Entreposage
+                {t.common.storage}
               </Link>
             </li>
             <li>
               <Link href="/destinations" className="text-muted hover:text-brand-dark">
-                Nos destinations
+                {t.common.ourDestinations}
               </Link>
             </li>
           </ul>
@@ -440,22 +483,22 @@ export async function SiteFooter({
 
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-            Informations
+            {t.common.information}
           </p>
           <ul className="mt-3 space-y-2 text-sm">
             <li>
               <Link href="/#apropos" className="text-muted hover:text-brand-dark">
-                À propos
+                {t.common.about}
               </Link>
             </li>
             <li>
               <Link href="/#contact" className="text-muted hover:text-brand-dark">
-                Nos agences
+                {t.common.agencies}
               </Link>
             </li>
             <li>
               <Link href="/#contact" className="text-muted hover:text-brand-dark">
-                Contact
+                {t.nav.contact}
               </Link>
             </li>
             <li>
@@ -465,12 +508,12 @@ export async function SiteFooter({
             </li>
             <li>
               <Link href="/#entreprises" className="text-muted hover:text-brand-dark">
-                Devenir partenaire
+                {t.common.partner}
               </Link>
             </li>
             <li>
               <Link href="/suivi" className="text-muted hover:text-brand-dark">
-                Suivre un colis
+                {t.common.trackLink}
               </Link>
             </li>
           </ul>
@@ -478,33 +521,33 @@ export async function SiteFooter({
 
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-            Informations légales
+            {t.common.legal}
           </p>
           <ul className="mt-3 space-y-2 text-sm">
             <li>
               <Link href="/conditions" className="text-muted hover:text-brand-dark">
-                Conditions générales
+                {t.common.terms}
               </Link>
             </li>
             <li>
               <Link href="/confidentialite" className="text-muted hover:text-brand-dark">
-                Politique de confidentialité
+                {t.common.privacy}
               </Link>
             </li>
             <li>
               <Link href="/conditions#livraison" className="text-muted hover:text-brand-dark">
-                Politique de livraison
+                {t.common.deliveryPolicy}
               </Link>
             </li>
             <li>
               <Link href="/conditions#remboursement" className="text-muted hover:text-brand-dark">
-                Politique de remboursement
+                {t.common.refundPolicy}
               </Link>
             </li>
           </ul>
 
           <p className="mt-5 text-[11px] font-semibold uppercase tracking-wider text-muted">
-            Contact
+            {t.common.contactColumn}
           </p>
           <ul className="mt-3 space-y-1.5 text-sm text-muted">
             {contact.contacts.map((entry, index) => (
@@ -543,19 +586,19 @@ export async function SiteFooter({
 
       <div className="border-t border-line">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-1 px-4 py-4 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <span>© NATAPHIL GLOBAL LOGISTICS — Tous droits réservés.</span>
+          <span>© NATAPHIL GLOBAL LOGISTICS — {t.common.rights}</span>
           <span className="flex flex-wrap gap-x-3 gap-y-1">
             <Link href="/aide" className="hover:text-brand-dark">
-              Aide
+              {t.common.help}
             </Link>
             <Link href="/conditions" className="hover:text-brand-dark">
-              Conditions
+              {t.common.terms}
             </Link>
             <Link href="/confidentialite" className="hover:text-brand-dark">
-              Confidentialité
+              {t.common.privacy}
             </Link>
             <Link href="/login" className="hover:text-brand-dark">
-              Espace administration
+              {t.common.admin}
             </Link>
           </span>
         </div>

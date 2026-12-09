@@ -172,6 +172,48 @@ export function SiteForm({ site }: { site: SiteSettings }) {
           </div>
         </div>
 
+        {/* Langue de la vitrine.
+            Le visiteur garde la main : le sélecteur de l'en-tête l'emporte sur
+            ce réglage, qui ne décide que de la langue d'arrivée. */}
+        <fieldset className="rounded-xl border border-line bg-black/[0.015] p-3">
+          <legend className="px-1 text-xs font-semibold">
+            Langue du site public
+          </legend>
+          <p className="text-[11px] leading-relaxed text-muted">
+            Langue affichée aux visiteurs qui n&apos;en ont pas encore choisi
+            une. Le sélecteur de l&apos;en-tête reste prioritaire, et la
+            préférence d&apos;un visiteur est mémorisée sur son appareil.
+          </p>
+          <div className="mt-2 grid gap-1.5 sm:grid-cols-3">
+            {(
+              [
+                { code: "fr", label: "Français", hint: "Congo, RDC" },
+                { code: "en", label: "English", hint: "International" },
+                { code: "pt", label: "Português", hint: "Angola" },
+              ] as const
+            ).map((option) => (
+              <label
+                key={option.code}
+                className="flex cursor-pointer items-start gap-2 rounded-lg border border-line bg-surface px-2.5 py-2 text-xs has-[:checked]:border-brand has-[:checked]:bg-brand/5"
+              >
+                <input
+                  type="radio"
+                  name="defaultLocale"
+                  value={option.code}
+                  defaultChecked={site.defaultLocale === option.code}
+                  className="mt-0.5 size-3.5 accent-[var(--brand)]"
+                />
+                <span>
+                  <span className="block font-semibold">{option.label}</span>
+                  <span className="block text-[10px] text-muted">
+                    {option.hint}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
         {state.error && (
           <p className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800">
             {state.error}

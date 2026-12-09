@@ -33,6 +33,9 @@ import {
   type SiteSettings,
 } from "@/lib/api";
 import { PHONE_DISPLAY, telHref, whatsappHref } from "@/lib/contact";
+import { currentLocale } from "@/lib/i18n/server";
+import { dictionary, dateLocale, type Dictionary } from "@/lib/i18n";
+import type { Locale } from "@mb/shared";
 import { siteUrl } from "@/lib/site-url";
 
 export const instant = false;
@@ -51,8 +54,14 @@ export const instant = false;
  * modifiés : la page renvoie vers leurs adresses, qui restent inchangées.
  */
 
-const dateLabel = (value: string | Date) =>
-  new Date(value).toLocaleDateString("fr-FR", {
+/**
+ * Date courte, dans la langue du visiteur.
+ *
+ * `dateLocale` évite les formats ambigus : « 12 déc. » en français, « 12 Dec »
+ * en anglais, « 12 de dez. » en portugais.
+ */
+const dateLabel = (value: string | Date, locale: Locale) =>
+  new Date(value).toLocaleDateString(dateLocale(locale), {
     day: "2-digit",
     month: "short",
   });
@@ -110,146 +119,50 @@ type Service = {
   photo: PhotoName;
 };
 
-const SERVICES: Service[] = [
-  {
-    id: "livraison-locale",
-    title: "Livraison locale",
-    text: "Collecte et livraison de vos colis dans les villes desservies par notre réseau.",
-    points: [
-      "Livraison moto",
-      "Livraison express",
-      "Boutiques et restaurants",
-      "Pharmacies",
-      "Entreprises",
-      "Livraison à domicile",
-    ],
-    action: { label: "Découvrir le service", href: "/#livraison" },
-    photo: "camion-livraison",
-  },
-  {
-    id: "importation",
-    title: "Importation internationale",
-    text: "Faites venir vos marchandises depuis les principaux marchés internationaux grâce à notre réseau logistique.",
-    points: ["Chine", "Turquie", "Dubaï", "Nigeria", "Autres selon disponibilité"],
-    action: { label: "Importer une marchandise", href: "/#devis" },
-    photo: "port-conteneurs",
-  },
-  {
-    id: "exportation",
-    title: "Exportation",
-    text: "Confiez-nous vos marchandises pour organiser leur expédition vers les destinations desservies.",
-    points: [
-      "Préparation et emballage",
-      "Documents d'exportation",
-      "Remise au transporteur",
-    ],
-    action: { label: "Demander une expédition", href: "/#devis" },
-    photo: "fret-aerien",
-  },
-  {
-    id: "maritime",
-    title: "Transport maritime",
-    text: "Conteneurs complets ou groupage, au départ des ports où nous opérons.",
-    points: [
-      "Conteneurs 20' et 40'",
-      "Groupage",
-      "Fret maritime",
-      "Gestion des expéditions",
-    ],
-    action: { label: "Demander un devis maritime", href: "/#devis" },
-    photo: "port-conteneurs",
-  },
-  {
-    id: "aerien",
-    title: "Transport aérien",
-    text: "Pour les colis urgents et les marchandises légères à forte valeur.",
-    points: [
-      "Petits colis",
-      "Marchandises urgentes",
-      "Fret aérien",
-      "Expéditions internationales",
-    ],
-    action: { label: "Demander un devis aérien", href: "/#devis" },
-    photo: "fret-aerien",
-  },
-  {
-    id: "stockage",
-    title: "Entreposage et stockage",
-    text: "Solutions de stockage et de gestion de marchandises pour les particuliers et les entreprises.",
-    points: [
-      "Réception et contrôle",
-      "Stockage à l'entrepôt",
-      "Préparation de commandes",
-    ],
-    action: { label: "Découvrir nos entrepôts", href: "/#destinations" },
-    photo: "entrepot-colis",
-  },
-  {
-    id: "assistance-achats",
-    title: "Assistance aux achats",
-    text: "Besoin d'acheter des marchandises à l'étranger ? Nous vous accompagnons dans vos démarches d'achat et d'approvisionnement.",
-    points: [
-      "Recherche de fournisseurs",
-      "Contrôle à la réception",
-      "Regroupement des achats",
-    ],
-    action: { label: "Obtenir une assistance", href: "/#contact" },
-    photo: "marque-atelier",
-  },
-];
+/**
+ * Les sept métiers, dans un ordre fixe.
+ *
+ * Seuls les textes viennent du dictionnaire : l'ordre, les ancres et les
+ * photos sont décidés ici, pour qu'une traduction ne puisse pas réordonner la
+ * page ni casser un lien interne.
+ */
+function services(t: Dictionary): Service[] {
+  const s = t.services.items;
+  return [
+    { id: "livraison-locale", ...s.local, action: { label: t.services.discover, href: "/#livraison" }, photo: "camion-livraison" },
+    { id: "importation", ...s.import, action: { label: t.services.importGoods, href: "/#devis" }, photo: "port-conteneurs" },
+    { id: "exportation", ...s.export, action: { label: t.services.requestShipment, href: "/#devis" }, photo: "fret-aerien" },
+    { id: "maritime", ...s.maritime, action: { label: t.services.maritimeQuote, href: "/#devis" }, photo: "port-conteneurs" },
+    { id: "aerien", ...s.air, action: { label: t.services.airQuote, href: "/#devis" }, photo: "fret-aerien" },
+    { id: "stockage", ...s.storage, action: { label: t.services.warehousesLink, href: "/#destinations" }, photo: "entrepot-colis" },
+    { id: "assistance-achats", ...s.sourcing, action: { label: t.services.assistance, href: "/#contact" }, photo: "marque-atelier" },
+  ];
+}
 
-const STEPS = [
-  {
-    title: "Vous nous confiez votre marchandise",
-    text: "Vous déposez chez nous, ou nous organisons l'enlèvement chez votre fournisseur.",
-  },
-  {
-    title: "Nous réceptionnons et enregistrons",
-    text: "Chaque colis est pesé, contrôlé et enregistré sous un numéro MB-…",
-  },
-  {
-    title: "Nous organisons le transport et le suivi",
-    text: "Fret aérien, maritime ou routier selon l'itinéraire, avec mise à jour à chaque étape.",
-  },
-  {
-    title: "Vous récupérez ou recevez votre livraison",
-    text: "Retrait en agence ou livraison à l'adresse indiquée, avec reçu.",
-  },
-];
+/** Quatre étapes numérotées ; les textes seulement sont traduits. */
+function steps(t: Dictionary) {
+  return t.steps.items;
+}
 
-const ENGAGEMENTS = [
-  {
-    icon: IconShield,
-    title: "Fiabilité",
-    text: "Vos marchandises sont suivies à chaque étape, avec l'auteur et l'heure de chaque changement de statut.",
-  },
-  {
-    icon: IconClock,
-    title: "Transparence",
-    text: "Vous consultez l'historique complet de vos expéditions, sans passer par un appel.",
-  },
-  {
-    icon: IconUsers,
-    title: "Accompagnement",
-    text: "Notre équipe vous conseille sur le mode de transport, les documents et la réception.",
-  },
-  {
-    icon: IconGlobe,
-    title: "Réseau",
-    text: "Nos bureaux et partenaires coordonnent l'acheminement entre les pays d'achat et le Congo.",
-  },
-];
+/**
+ * Les quatre engagements, avec leur icône.
+ *
+ * L'icône fait partie du sens de l'engagement : elle est appariée par position
+ * aux textes traduits, qui conservent le même ordre dans les trois langues.
+ */
+const ENGAGEMENT_ICONS = [IconShield, IconClock, IconUsers, IconGlobe] as const;
 
-const ENTREPRISE_POINTS = [
-  "Gestion des stocks",
-  "Réception des marchandises",
-  "Préparation des commandes",
-  "Livraison aux clients",
-  "Expéditions internationales",
-  "Gestion des commandes",
-  "Suivi des colis",
-  "Solutions pour partenaires",
-];
+function engagements(t: Dictionary) {
+  return t.commitments.items.map((item, index) => ({
+    ...item,
+    icon: ENGAGEMENT_ICONS[index] ?? IconShield,
+  }));
+}
+
+/** Prestations proposées aux entreprises, traduites une à une. */
+function entreprisePoints(t: Dictionary) {
+  return t.companies.points;
+}
 
 /**
  * Carte schématique des couloirs d'acheminement.
@@ -259,7 +172,13 @@ const ENTREPRISE_POINTS = [
  * desservis apparaissent. Un tracé vers un pays fermé serait un mensonge
  * visuel.
  */
-function NetworkMap({ countries }: { countries: PublicDestination[] }) {
+function NetworkMap({
+  countries,
+  t,
+}: {
+  countries: PublicDestination[];
+  t: Dictionary;
+}) {
   const served = countries.filter((country) => country.served);
   if (served.length === 0) return null;
 
@@ -273,7 +192,7 @@ function NetworkMap({ countries }: { countries: PublicDestination[] }) {
         viewBox="0 0 100 80"
         className="mx-auto h-auto w-full max-w-[420px]"
         role="img"
-        aria-label="Couloirs d'acheminement vers le Congo"
+        aria-label={t.destinations.mapLabel}
       >
         <defs>
           <linearGradient id="map-line" x1="0" y1="0" x2="1" y2="1">
@@ -321,17 +240,23 @@ function NetworkMap({ countries }: { countries: PublicDestination[] }) {
         <circle cx={hub.x} cy={hub.y} r="3" fill="#d9a520" />
         <circle cx={hub.x} cy={hub.y} r="6" fill="none" stroke="#d9a520" strokeWidth="0.5" opacity="0.5" />
         <text x={hub.x} y={hub.y + 9} fill="#ffffff" fontSize="2.8" textAnchor="middle" fontWeight="600">
-          Congo
+          {t.destinations.mapCongo}
         </text>
       </svg>
       <p className="mt-2 text-[11px] text-white/60">
-        Couloirs ouverts à ce jour, d&apos;après le réseau d&apos;agences.
+        {t.destinations.openCorridors}
       </p>
     </div>
   );
 }
 
-function DestinationCard({ country }: { country: PublicDestination }) {
+function DestinationCard({
+  country,
+  t,
+}: {
+  country: PublicDestination;
+  t: Dictionary;
+}) {
   const cities = country.cities.filter((city) => city.served);
   const warehouse = country.cities.some((city) => city.warehouse);
 
@@ -347,21 +272,22 @@ function DestinationCard({ country }: { country: PublicDestination }) {
           <h3 className="mt-1.5 text-base font-semibold">{country.name}</h3>
         </div>
         <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-dark">
-          Ouvert
+          {t.destinations.open}
         </span>
       </div>
       <p className="mt-2 text-xs text-muted">
-        {cities.map((city) => city.name).join(" · ") || "Cité desservie"}
+        {cities.map((city) => city.name).join(" · ") ||
+          t.destinations.servedCity}
       </p>
       <div className="mt-3 flex flex-wrap gap-1.5 text-[10px] text-brand-dark">
         {warehouse && (
           <span className="rounded bg-accent-soft px-1.5 py-0.5 font-medium">
-            Entrepôt / groupage
+            {t.destinations.warehouse}
           </span>
         )}
         {cities.some((city) => city.sites.length > 0) && (
           <span className="rounded bg-brand-soft px-1.5 py-0.5 font-medium">
-            Agence sur place
+            {t.destinations.agencyOnSite}
           </span>
         )}
       </div>
@@ -372,7 +298,11 @@ function DestinationCard({ country }: { country: PublicDestination }) {
 /** Encadré de suivi : le formulaire, plus le dernier colis réellement en cours. */
 function TrackingPanel({
   latest,
+  t,
+  locale,
 }: {
+  t: Dictionary;
+  locale: Locale;
   latest: {
     trackingNumber: string;
     status: string;
@@ -393,15 +323,12 @@ function TrackingPanel({
     <div className="rounded-2xl border border-line bg-surface p-4 shadow-2xl shadow-black/20 sm:p-5">
       <div className="flex items-center gap-2 text-brand-dark">
         <IconPackage className="size-5" />
-        <p className="text-sm font-semibold">Où se trouve votre colis ?</p>
+        <p className="text-sm font-semibold">{t.track.title}</p>
       </div>
-      <p className="mt-1 text-xs leading-relaxed text-muted">
-        Saisissez le numéro remis au dépôt (MB-…). Vos informations personnelles
-        ne sont jamais affichées publiquement.
-      </p>
+      <p className="mt-1 text-xs leading-relaxed text-muted">{t.track.text}</p>
 
       <div className="mt-3.5">
-        <TrackForm />
+        <TrackForm t={t.track} />
       </div>
 
       {latest && (
@@ -413,7 +340,7 @@ function TrackingPanel({
               {latest.trackingNumber}
             </p>
             <span className="text-[10px] uppercase tracking-wide text-muted">
-              Dernière activité
+              {t.track.lastActivity}
             </span>
           </div>
           {origin && destination && (
@@ -434,8 +361,8 @@ function TrackingPanel({
           </ol>
           <p className="mt-2 text-[11px] text-muted">
             {latest.expectedAt
-              ? `Livraison estimée le ${dateLabel(latest.expectedAt)}`
-              : "Date de livraison à confirmer par l'agence."}
+              ? `${t.track.estimated} ${dateLabel(latest.expectedAt, locale)}`
+              : t.track.estimatedUnknown}
           </p>
         </div>
       )}
@@ -446,9 +373,11 @@ function TrackingPanel({
 function ContactCard({
   office,
   hours,
+  write,
 }: {
   office: PublicOffice;
   hours?: string;
+  write: string;
 }) {
   return (
     <article className="rounded-2xl border border-line bg-surface p-4">
@@ -482,7 +411,7 @@ function ContactCard({
             href={`mailto:${office.email}`}
             className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 hover:border-brand"
           >
-            <IconMail className="size-3" /> Écrire
+            <IconMail className="size-3" /> {write}
           </a>
         )}
       </div>
@@ -517,6 +446,10 @@ export default async function Home() {
   // Coordonnées publiées depuis Réglages : un nouveau numéro apparaît ici sans
   // redéploiement.
   const site: SiteSettings = await getSiteSettings();
+
+  // Langue de la vitrine : le choix du visiteur prime sur le réglage admin.
+  const locale = await currentLocale(site.defaultLocale);
+  const t = dictionary(locale);
 
   let destinations: PublicDestination[] = [];
   let offices: PublicOffice[] = [];
@@ -554,7 +487,7 @@ export default async function Home() {
     "@type": "MovingCompany",
     name: "NATAPHIL GLOBAL LOGISTICS",
     description:
-      "Livraison locale, import-export et transport international aérien, maritime et routier entre l'Afrique, l'Asie, le Moyen-Orient et l'Europe.",
+      t.meta.description,
     url: siteUrl(),
     // Chaque bureau publié dans les Réglages est un point de contact réel.
     telephone: site.phone,
@@ -605,7 +538,7 @@ export default async function Home() {
             <div className="rise">
               <p className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
                 <span className="size-1.5 rounded-full bg-accent-red" aria-hidden />
-                De l&apos;Afrique au reste du monde
+                {t.hero.eyebrow}
               </p>
               {/*
                * Titre sur deux lignes pleines : la première nomme le métier,
@@ -614,17 +547,11 @@ export default async function Home() {
                * navigateur posait un « de » orphelin en fin de première ligne.
                */}
               <h1 className="mt-4 text-[1.5rem] font-semibold leading-[1.2] tracking-tight sm:text-[1.75rem] lg:text-[1.65rem] xl:text-[2.3rem]">
-                <span className="block">Votre partenaire logistique,</span>
-                <span className="block text-accent">
-                  de l&apos;Afrique au reste du monde
-                </span>
+                <span className="block">{t.hero.titleTop}</span>
+                <span className="block text-accent">{t.hero.titleHighlight}</span>
               </h1>
               <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/80 sm:text-[15px]">
-                De la livraison locale au transport international, NATAPHIL
-                GLOBAL LOGISTICS accompagne vos marchandises à chaque étape.
-                Importation, exportation, stockage, transport aérien, maritime
-                et livraison du dernier kilomètre : nous connectons vos
-                activités au monde entier.
+                {t.hero.text}
               </p>
 
               <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
@@ -632,23 +559,23 @@ export default async function Home() {
                   href="/#devis"
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-brand-dark transition hover:brightness-105"
                 >
-                  Expédier une marchandise
+                  {t.hero.quote}
                   <IconArrowRight className="size-4" />
                 </Link>
                 <Link
                   href="/suivi"
                   className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/5 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/15"
                 >
-                  Suivre mon colis
+                  {t.hero.track}
                 </Link>
               </div>
 
               <ul className="mt-7 grid max-w-md grid-cols-1 gap-x-4 gap-y-2.5 text-[12px] text-white/85 sm:grid-cols-2">
                 {[
-                  { icon: IconTruck, label: "Livraison locale" },
-                  { icon: IconGlobe, label: "Transport international" },
-                  { icon: IconWarehouse, label: "Réseau d'entrepôts" },
-                  { icon: IconPackage, label: "Suivi des expéditions" },
+                  { icon: IconTruck, label: t.hero.badges.local },
+                  { icon: IconGlobe, label: t.hero.badges.international },
+                  { icon: IconWarehouse, label: t.hero.badges.warehouses },
+                  { icon: IconPackage, label: t.hero.badges.tracking },
                 ].map((item) => (
                   <li key={item.label} className="flex items-center gap-2 whitespace-nowrap">
                     <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/10 text-accent">
@@ -661,7 +588,7 @@ export default async function Home() {
             </div>
 
             <div className="rise-delay-1">
-              <TrackingPanel latest={latest} />
+              <TrackingPanel latest={latest} t={t} locale={locale} />
             </div>
           </div>
         </section>
@@ -671,13 +598,13 @@ export default async function Home() {
         {/* ------------------------------------------------------------------ */}
         <section id="services" className="mx-auto w-full max-w-7xl scroll-mt-20 px-4 py-14 sm:px-6 lg:py-20">
           <SectionHead
-            eyebrow="Nos services"
-            title="Sept métiers, une même chaîne logistique"
-            intro="De l'achat chez le fournisseur à la remise au destinataire, chaque étape est prise en charge par la même équipe — et visible dans le suivi."
+            eyebrow={t.services.eyebrow}
+            title={t.services.title}
+            intro={t.services.intro}
           />
 
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {SERVICES.map((service) => (
+            {services(t).map((service) => (
               <article
                 key={service.id}
                 className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-lg"
@@ -721,27 +648,25 @@ export default async function Home() {
           <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:items-center lg:py-20">
             <div>
               <SectionHead
-                eyebrow="Import - Export"
-                title="Acheter à l'étranger, livrer au Congo, expédier vers le monde"
-                intro="Nous travaillons avec les pays d'achat où un bureau ou un partenaire est réellement opérationnel. Pour les autres, une demande de devis permet de vérifier la faisabilité avant tout engagement."
+                eyebrow={t.importExport.eyebrow}
+                title={t.importExport.title}
+                intro={t.importExport.intro}
               />
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-2xl border border-line bg-background p-4">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
-                    Vers le Congo
+                    {t.importExport.toCongo}
                   </p>
                   <p className="mt-1.5 text-sm text-muted">
-                    Regroupement des achats, contrôle à la réception, fret
-                    aérien ou groupage maritime, dédouanement et remise.
+                    {t.importExport.toCongoText}
                   </p>
                 </div>
                 <div className="rounded-2xl border border-line bg-background p-4">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
-                    Depuis le Congo
+                    {t.importExport.fromCongo}
                   </p>
                   <p className="mt-1.5 text-sm text-muted">
-                    Exportation de vos produits vers les pays desservis :
-                    préparation, documentation et remise au transporteur.
+                    {t.importExport.fromCongoText}
                   </p>
                 </div>
               </div>
@@ -749,7 +674,7 @@ export default async function Home() {
                 href="/#devis"
                 className="mt-5 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-dark"
               >
-                Décrire ma marchandise
+                {t.importExport.cta}
                 <IconArrowRight className="size-4" />
               </Link>
             </div>
@@ -780,19 +705,12 @@ export default async function Home() {
             </div>
             <div>
               <SectionHead
-                eyebrow="Livraison"
-                title="La livraison du dernier kilomètre, à Brazzaville et Pointe-Noire"
-                intro="Nos agences réceptionnent le fret, contrôlent chaque colis et organisent la remise : en agence sur présentation du reçu, ou à l'adresse indiquée."
+                eyebrow={t.delivery.eyebrow}
+                title={t.delivery.title}
+                intro={t.delivery.text}
               />
               <ul className="mt-5 grid gap-2 text-sm text-muted sm:grid-cols-2">
-                {[
-                  "Livraison moto",
-                  "Express",
-                  "Boutiques et restaurants",
-                  "Pharmacies",
-                  "Entreprises",
-                  "Domicile",
-                ].map((item) => (
+                {t.delivery.points.map((item) => (
                   <li key={item} className="flex items-center gap-2">
                     <IconCheck className="size-4 shrink-0 text-brand-light" />
                     {item}
@@ -804,13 +722,13 @@ export default async function Home() {
                   href="/suivi"
                   className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold hover:border-brand"
                 >
-                  Suivre une livraison
+                  {t.delivery.track}
                 </Link>
                 <a
                   href={telHref(site.phone)}
                   className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-brand-dark hover:brightness-105"
                 >
-                  <IconPhone className="size-4" /> Appeler l&apos;agence
+                  <IconPhone className="size-4" /> {t.delivery.call}
                 </a>
               </div>
             </div>
@@ -824,12 +742,12 @@ export default async function Home() {
           <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
             <SectionHead
               align="center"
-              eyebrow="Comment ça marche"
-              title="Quatre étapes, de la marchandise à la remise"
-              intro="Le même parcours pour un carton de 5 kg que pour un conteneur de 40 pieds."
+              eyebrow={t.steps.eyebrow}
+              title={t.steps.title}
+              intro={t.steps.intro}
             />
             <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {STEPS.map((step, index) => (
+              {steps(t).map((step, index) => (
                 <li
                   key={step.title}
                   className="relative rounded-2xl border border-line bg-background p-5"
@@ -855,26 +773,26 @@ export default async function Home() {
             <div>
               <SectionHead
                 tone="dark"
-                eyebrow="Nos destinations"
-                title="Les couloirs réellement ouverts"
-                intro="Cette liste est celle de notre réseau d'agences : un pays n'y apparaît que si un bureau, un entrepôt ou un partenaire y est actif. Les autres itinéraires restent possibles, sur étude, via une demande de devis."
+                eyebrow={t.destinations.eyebrow}
+                title={t.destinations.title}
+                intro={t.destinations.intro}
               />
               <div className="mt-6">
-                <NetworkMap countries={servedCountries} />
+                <NetworkMap countries={servedCountries} t={t} />
               </div>
               <div className="mt-6 flex flex-wrap gap-2.5">
                 <Link
                   href="/destinations"
                   className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-brand-dark hover:brightness-105"
                 >
-                  Consulter nos destinations
+                  {t.destinations.seeAll}
                   <IconArrowRight className="size-4" />
                 </Link>
                 <Link
                   href="/#devis"
                   className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10"
                 >
-                  Vérifier un itinéraire
+                  {t.destinations.checkRoute}
                 </Link>
               </div>
             </div>
@@ -883,7 +801,11 @@ export default async function Home() {
               {servedCountries.length > 0 ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   {servedCountries.map((country) => (
-                    <DestinationCard key={country.code} country={country} />
+                    <DestinationCard
+                      key={country.code}
+                      country={country}
+                      t={t}
+                    />
                   ))}
                   {/* Une carte qui n'affirme rien de faux : elle rappelle la
                       seule voie possible pour un pays hors réseau, et évite
@@ -892,22 +814,20 @@ export default async function Home() {
                   <article className="flex flex-col justify-between rounded-2xl border border-dashed border-white/25 bg-white/5 p-4 text-white">
                     <div>
                       <p className="text-[10px] font-semibold uppercase tracking-wider text-accent">
-                        Autre destination
+                        {t.destinations.otherDestination}
                       </p>
                       <p className="mt-1.5 text-sm font-semibold">
-                        Votre pays n&apos;apparaît pas ?
+                        {t.destinations.notListed}
                       </p>
                       <p className="mt-1 text-xs leading-relaxed text-white/70">
-                        Nous étudions chaque itinéraire au cas par cas, selon le
-                        volume et le mode de transport. Aucun engagement avant
-                        la confirmation du devis.
+                        {t.destinations.notListedText}
                       </p>
                     </div>
                     <Link
                       href="/#devis"
                       className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent"
                     >
-                      Vérifier mon itinéraire
+                      {t.destinations.checkMine}
                       <IconArrowRight className="size-3.5" />
                     </Link>
                   </article>
@@ -915,18 +835,14 @@ export default async function Home() {
               ) : (
                 <div className="rounded-2xl border border-white/15 bg-white/5 p-6 text-sm text-white/80">
                   <p className="font-semibold text-white">
-                    Le réseau est en cours de mise à jour.
+                    {t.destinations.networkUpdating}
                   </p>
-                  <p className="mt-1.5">
-                    Les destinations publiées proviennent du tableau de bord
-                    Réseau. En attendant, une demande de devis permet de
-                    vérifier la faisabilité de votre itinéraire.
-                  </p>
+                  <p className="mt-1.5">{t.destinations.networkUpdatingText}</p>
                   <Link
                     href="/#devis"
                     className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-accent"
                   >
-                    Demander une vérification
+                    {t.destinations.requestCheck}
                     <IconArrowRight className="size-4" />
                   </Link>
                 </div>
@@ -934,7 +850,7 @@ export default async function Home() {
 
               {originCountries.length > 0 && (
                 <p className="mt-4 text-[11px] text-white/60">
-                  Pays d&apos;achat reliés au Congo :{" "}
+                  {t.destinations.linkedCountries}{" "}
                   {originCountries.map((country) => country.name).join(" · ")}
                 </p>
               )}
@@ -947,12 +863,12 @@ export default async function Home() {
         {/* ------------------------------------------------------------------ */}
         <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
           <SectionHead
-            eyebrow="Nos engagements"
-            title="Ce que nous tenons, concrètement"
-            intro="Quatre engagements de fonctionnement, tenus au quotidien et vérifiables étape par étape dans votre suivi."
+            eyebrow={t.commitments.eyebrow}
+            title={t.commitments.title}
+            intro={t.commitments.intro}
           />
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {ENGAGEMENTS.map((item) => (
+            {engagements(t).map((item) => (
               <article key={item.title} className="rounded-2xl border border-line bg-surface p-5">
                 <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand-dark">
                   <item.icon className="size-5" />
@@ -971,12 +887,12 @@ export default async function Home() {
           <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_0.9fr] lg:items-center lg:py-20">
             <div>
               <SectionHead
-                eyebrow="Espace entreprises"
-                title="Développez votre activité avec notre réseau logistique"
-                intro="E-commerçants, boutiques, importateurs : nous prenons en charge la partie logistique pour que vous restiez concentré sur la vente."
+                eyebrow={t.companies.eyebrow}
+                title={t.companies.title}
+                intro={t.companies.text}
               />
               <ul className="mt-6 grid gap-2 text-sm text-muted sm:grid-cols-2">
-                {ENTREPRISE_POINTS.map((point) => (
+                {entreprisePoints(t).map((point) => (
                   <li key={point} className="flex items-center gap-2">
                     <IconCheck className="size-4 shrink-0 text-brand-light" />
                     {point}
@@ -987,7 +903,7 @@ export default async function Home() {
                 href="/#contact"
                 className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-dark"
               >
-                Devenir partenaire
+                {t.companies.cta}
                 <IconArrowRight className="size-4" />
               </Link>
             </div>
@@ -1009,17 +925,12 @@ export default async function Home() {
           <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:items-start lg:py-20">
             <div>
               <SectionHead
-                eyebrow="Demande de devis"
-                title="Décrivez votre marchandise, nous répondons"
-                intro="Chaque demande est enregistrée dans notre outil commercial, reçoit une référence DEV-… et une confirmation par e-mail. Aucune demande n'est simulée : si l'enregistrement échoue, le site vous le dit."
+                eyebrow={t.quote.eyebrow}
+                title={t.quote.title}
+                intro={t.quote.intro}
               />
               <ul className="mt-6 space-y-3 text-sm text-muted">
-                {[
-                  "Une référence de suivi de votre dossier",
-                  "Un accusé de réception immédiat par e-mail",
-                  "Une réponse de l'équipe commerciale",
-                  "Possibilité de poursuivre l'échange sur WhatsApp",
-                ].map((item) => (
+                {t.quote.highlights.map((item) => (
                   <li key={item} className="flex items-start gap-2">
                     <IconCheck className="mt-0.5 size-4 shrink-0 text-brand-light" />
                     {item}
@@ -1027,7 +938,7 @@ export default async function Home() {
                 ))}
               </ul>
               <div className="mt-6 rounded-2xl border border-line bg-surface p-4 text-xs text-muted">
-                Besoin d&apos;un échange rapide ?
+                {t.quote.quick}
                 <div className="mt-2 flex flex-wrap gap-2">
                   <a
                     href={telHref(site.phone)}
@@ -1039,7 +950,7 @@ export default async function Home() {
                     <a
                       href={whatsappHref(
                         site.whatsapp,
-                        "Bonjour, j'ai une question sur l'envoi d'une marchandise.",
+                        t.quote.whatsappMessage,
                       )}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -1052,7 +963,7 @@ export default async function Home() {
               </div>
             </div>
 
-            <QuoteForm whatsapp={site.whatsapp} />
+            <QuoteForm whatsapp={site.whatsapp} t={t.quote} />
           </div>
         </section>
 
@@ -1062,15 +973,15 @@ export default async function Home() {
         <section id="contact" className="scroll-mt-20 border-t border-line bg-surface">
           <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
             <SectionHead
-              eyebrow="Contact"
-              title="Nos agences, nos horaires, nos coordonnées"
-              intro="Ces informations proviennent des Réglages et du réseau : les modifier dans l'administration les met à jour ici."
+              eyebrow={t.contact.eyebrow}
+              title={t.contact.title}
+              intro={t.contact.intro}
             />
 
             <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <article className="rounded-2xl border border-line bg-background p-5">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
-                  Siège
+                  {t.contact.headquarters}
                 </p>
                 <h3 className="mt-1 text-sm font-semibold">
                   {site.city}, {site.country}
@@ -1104,7 +1015,7 @@ export default async function Home() {
                     href={telHref(site.phone)}
                     className="rounded-md border border-line px-2 py-1 hover:border-brand"
                   >
-                    Appeler
+                    {t.contact.call}
                   </a>
                 </div>
               </article>
@@ -1117,7 +1028,7 @@ export default async function Home() {
                   className="rounded-2xl border border-line bg-background p-5"
                 >
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
-                    Bureau
+                    {t.contact.branch}
                   </p>
                   <h3 className="mt-1 text-sm font-semibold">
                     {entry.label}
@@ -1153,41 +1064,33 @@ export default async function Home() {
                       href={telHref(entry.phone)}
                       className="rounded-md border border-line px-2 py-1 hover:border-brand"
                     >
-                      Appeler
+                      {t.contact.call}
                     </a>
                   </div>
                 </article>
               ))}
 
               {offices.map((office) => (
-                <ContactCard key={office.id} office={office} hours={site.hours} />
+                <ContactCard
+                  key={office.id}
+                  office={office}
+                  hours={site.hours}
+                  write={t.contact.writeUs}
+                />
               ))}
             </div>
 
             {offices.length === 0 && (
               <p className="mt-4 text-xs text-muted">
-                Les agences apparaîtront ici dès qu&apos;elles seront actives dans
-                le réseau.
+                {t.contact.agenciesPending}
               </p>
             )}
 
             <div className="mt-8 grid gap-4 rounded-2xl border border-line bg-background p-5 sm:grid-cols-3">
               {[
-                {
-                  icon: IconPhone,
-                  title: "Téléphone",
-                  text: "Du lundi au samedi, pendant les horaires d'ouverture.",
-                },
-                {
-                  icon: IconMail,
-                  title: "E-mail",
-                  text: "Pour les devis, les documents et les réclamations.",
-                },
-                {
-                  icon: IconWarehouse,
-                  title: "Agences",
-                  text: "Retrait et dépôt des colis aux adresses ci-dessus.",
-                },
+                { icon: IconPhone, ...t.contact.phoneCard },
+                { icon: IconMail, ...t.contact.emailCard },
+                { icon: IconWarehouse, ...t.contact.agenciesCard },
               ].map((item) => (
                 <div key={item.title} className="flex gap-3">
                   <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-dark">
@@ -1209,24 +1112,23 @@ export default async function Home() {
         <section className="mx-auto w-full max-w-4xl px-4 py-14 sm:px-6 lg:py-20">
           <SectionHead
             align="center"
-            eyebrow="Questions fréquentes"
-            title="Ce que les clients demandent le plus"
-            intro="Ces réponses sont administrables : notre équipe les corrige directement depuis le tableau de bord."
+            eyebrow={t.faq.eyebrow}
+            title={t.faq.title}
+            intro={t.faq.intro}
           />
           <div className="mt-8">
             {faq.length > 0 ? (
               <FaqList entries={faq} />
             ) : (
               <p className="rounded-2xl border border-line bg-surface p-5 text-sm text-muted">
-                Les questions fréquentes sont momentanément indisponibles.
-                Écrivez-nous, nous répondons.
+                {t.faq.unavailable}
               </p>
             )}
           </div>
           <p className="mt-4 text-center text-xs text-muted">
-            Une autre question ?{" "}
+            {t.faq.moreQuestion}{" "}
             <Link href="/aide" className="font-medium text-brand underline-offset-4 hover:underline">
-              Consulter l&apos;aide complète
+              {t.faq.seeAllHelp}
             </Link>
           </p>
         </section>
@@ -1250,28 +1152,27 @@ export default async function Home() {
                 <div>
                   <p className="text-sm font-semibold">NATAPHIL GLOBAL LOGISTICS</p>
                   <p className="text-[10px] uppercase tracking-[0.14em] text-muted">
-                    Logistique internationale
+                    {t.about.intlLogistics}
                   </p>
                 </div>
               </div>
               <SectionHead
-                eyebrow="À propos"
-                title="Une entreprise congolaise, un réseau international"
-                intro="Nous organisons l'acheminement de marchandises entre les pays d'achat et le Congo, et la distribution sur le territoire. Notre valeur tient dans une chose simple : chaque colis est enregistré, scanné et suivi, du départ à la remise."
+                eyebrow={t.about.eyebrow}
+                title={t.about.title}
+                intro={t.about.intro}
               />
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-line bg-background p-4">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
-                    Notre métier
+                    {t.about.ourJob}
                   </p>
                   <p className="mt-1 text-xs text-muted">
-                    Stockage • Fret aérien et maritime • Dédouanement •
-                    Livraison
+                    {t.about.ourJobText}
                   </p>
                 </div>
                 <div className="rounded-xl border border-line bg-background p-4">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
-                    Nos hubs
+                    {t.about.ourHubs}
                   </p>
                   <p className="mt-1 text-xs text-muted">
                     {site.contacts
@@ -1286,13 +1187,13 @@ export default async function Home() {
                   href="/destinations"
                   className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold hover:border-brand"
                 >
-                  Voir le réseau
+                  {t.about.seeNetwork}
                 </Link>
                 <Link
                   href="/client"
                   className="inline-flex items-center gap-2 rounded-xl bg-brand-soft px-4 py-2.5 text-sm font-semibold text-brand-dark hover:bg-brand/15"
                 >
-                  Espace client
+                  {t.about.clientArea}
                 </Link>
               </div>
             </div>
@@ -1318,11 +1219,10 @@ export default async function Home() {
             <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
               <div className="max-w-xl">
                 <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-                  Un colis à envoyer ou à suivre ?
+                  {t.cta.title}
                 </h2>
                 <p className="mt-2 text-sm text-white/80">
-                  Saisissez votre numéro de suivi, demandez un devis, ou
-                  contactez votre agence la plus proche pour déposer un colis.
+                  {t.cta.text}
                 </p>
               </div>
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -1330,7 +1230,7 @@ export default async function Home() {
                   href="/#devis"
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-brand-dark transition hover:brightness-105"
                 >
-                  Demander un devis
+                  {t.cta.quote}
                   <IconArrowRight className="size-4" />
                 </Link>
                 <a
@@ -1347,7 +1247,7 @@ export default async function Home() {
       </main>
 
       <AssistantDock />
-      <FloatingWhatsapp site={site} />
+      <FloatingWhatsapp site={site} locale={locale} />
       <SiteFooter site={site} offices={offices} />
 
       <script
