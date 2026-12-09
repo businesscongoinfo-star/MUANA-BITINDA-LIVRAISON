@@ -6,6 +6,8 @@ import { PHOTOS, Photo, type PhotoName } from "@/components/photo";
 import { Logo } from "@/components/logo";
 import { QuoteForm } from "@/components/quote-form";
 import { ServiceQuoteLink } from "@/components/service-quote-link";
+import { WorldNetworkMap } from "@/components/world-network-map";
+import { buildNetworkMap } from "@/lib/network-map-data";
 import { TrackForm } from "@/components/track-form";
 import {
   IconArrowRight,
@@ -198,90 +200,13 @@ const SERVICE_GUIDE: GuideEntry[] = [
 ];
 
 /**
- * Carte schématique des couloirs d'acheminement.
+ * Carte du réseau — remplacée par une vraie carte du monde.
  *
- * Aucun service de cartographie n'est utilisé (pas de clé, pas de tuiles
- * distantes) : le réseau est dessiné en SVG, et seuls les pays réellement
- * desservis apparaissent. Un tracé vers un pays fermé serait un mensonge
- * visuel.
+ * L'ancien dessin plaçait six cercles abstraits à des positions fixes et
+ * n'affichait que les pays « servis » de la table des destinations : le Congo,
+ * où se trouvent trois agences sur quatre, n'y figurait même pas. Voir
+ * `@/components/world-network-map` et `@/lib/network-map-data`.
  */
-function NetworkMap({
-  countries,
-  t,
-}: {
-  countries: PublicDestination[];
-  t: Dictionary;
-}) {
-  const served = countries.filter((country) => country.served);
-  if (served.length === 0) return null;
-
-  const hub = { x: 50, y: 62 };
-
-  return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-white/5 p-4">
-      {/* Hauteur bornée : le schéma ne doit pas s'étirer sur toute la largeur
-          d'une colonne, sinon un seul couloir occupe un demi-écran. */}
-      <svg
-        viewBox="0 0 100 80"
-        className="mx-auto h-auto w-full max-w-[420px]"
-        role="img"
-        aria-label={t.destinations.mapLabel}
-      >
-        <defs>
-          <linearGradient id="map-line" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#d9a520" />
-            <stop offset="100%" stopColor="#22a06b" />
-          </linearGradient>
-        </defs>
-        {served.map((country, index) => {
-          const position = [
-            { x: 76, y: 34 },
-            { x: 60, y: 22 },
-            { x: 28, y: 30 },
-            { x: 20, y: 74 },
-            { x: 72, y: 52 },
-            { x: 44, y: 46 },
-          ][index % 6];
-          return (
-            <g key={country.code}>
-              <path
-                d={`M ${position.x} ${position.y} Q ${(position.x + hub.x) / 2} ${Math.min(position.y, hub.y) - 14} ${hub.x} ${hub.y}`}
-                fill="none"
-                stroke="url(#map-line)"
-                strokeWidth="0.7"
-                strokeDasharray="3 2"
-                className="dash-flow"
-                opacity="0.85"
-              />
-              <circle cx={position.x} cy={position.y} r="1.6" fill="#ffffff" />
-              {/* Le nom peut être long (« Congo-Kinshasa (RDC) ») : dans un
-                  viewBox de 100 unités il dépassait des deux côtés. On borne
-                  sa largeur pour qu'il reste dans le cadre. */}
-              <text
-                x={position.x}
-                y={position.y - 3.4}
-                fill="#ffffff"
-                fontSize="2.6"
-                textAnchor="middle"
-                opacity="0.9"
-              >
-                {country.name}
-              </text>
-            </g>
-          );
-        })}
-        <circle cx={hub.x} cy={hub.y} r="3" fill="#d9a520" />
-        <circle cx={hub.x} cy={hub.y} r="6" fill="none" stroke="#d9a520" strokeWidth="0.5" opacity="0.5" />
-        <text x={hub.x} y={hub.y + 9} fill="#ffffff" fontSize="2.8" textAnchor="middle" fontWeight="600">
-          {t.destinations.mapCongo}
-        </text>
-      </svg>
-      <p className="mt-2 text-[11px] text-white/60">
-        {t.destinations.openCorridors}
-      </p>
-    </div>
-  );
-}
 
 function DestinationCard({
   country,
@@ -511,6 +436,12 @@ export default async function Home() {
   }
 
   const servedCountries = destinations.filter((country) => country.served);
+  /*
+   * Les épingles viennent des **agences publiées** (`/public/offices`), pas de
+   * la table des destinations : c'est la même source que la page Contact, donc
+   * une agence ajoutée depuis l'administration apparaît ici sans redéploiement.
+   */
+  const networkMap = buildNetworkMap(offices);
   const originCountries = servedCountries.filter(
     (country) => country.code !== "CG" && country.code !== "CD",
   );
@@ -918,7 +849,7 @@ export default async function Home() {
                 intro={t.destinations.intro}
               />
               <div className="mt-6">
-                <NetworkMap countries={servedCountries} t={t} />
+                <WorldNetworkMap data={networkMap} t={t} />
               </div>
               <div className="mt-6 flex flex-wrap gap-2.5">
                 <Link

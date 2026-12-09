@@ -299,10 +299,15 @@ function seedStore(): Store {
   const now = new Date();
   const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000);
 
-  const agencies = DEMO_AGENCIES.map((agency) => ({
-    ...agency,
-    country: 'CD',
-  }));
+  /*
+   * Le pays vient de `DEMO_AGENCIES`, il n'est plus forcé à « CD » ici.
+   *
+   * Ce forçage masquait un défaut de fond : ajouter une agence hors RDC au jeu
+   * de démonstration la faisait apparaître dans le mauvais pays, et la carte du
+   * réseau l'aurait placée au mauvais endroit. Le pays est une donnée de la
+   * fiche agence, pas une constante du magasin.
+   */
+  const agencies = DEMO_AGENCIES.map((agency) => ({ ...agency }));
 
   const countries: DemoCountry[] = [
     {
