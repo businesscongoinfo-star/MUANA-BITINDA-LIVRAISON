@@ -5,6 +5,7 @@ import { AssistantDock } from "@/components/assistant-panel";
 import { PHOTOS, Photo, type PhotoName } from "@/components/photo";
 import { Logo } from "@/components/logo";
 import { QuoteForm } from "@/components/quote-form";
+import { ServiceQuoteLink } from "@/components/service-quote-link";
 import { TrackForm } from "@/components/track-form";
 import {
   IconArrowRight,
@@ -15,7 +16,9 @@ import {
   IconPackage,
   IconPhone,
   IconPin,
+  IconPlane,
   IconShield,
+  IconShip,
   IconTruck,
   IconUsers,
   IconWarehouse,
@@ -28,6 +31,7 @@ import {
   getSiteSettings,
   STATUS_FLOW,
   type PublicDestination,
+  type QuoteMode,
   type PublicFaqEntry,
   type PublicOffice,
   type SiteSettings,
@@ -163,6 +167,35 @@ function engagements(t: Dictionary) {
 function entreprisePoints(t: Dictionary) {
   return t.companies.points;
 }
+
+/**
+ * Les sept services, expliqués un par un.
+ *
+ * L'ordre, les ancres et les icônes sont décidés ici ; seuls les textes
+ * viennent du dictionnaire. Cela évite qu'une traduction réordonne la page ou
+ * associe une icône au mauvais métier.
+ *
+ * Chaque fiche dit trois choses qu'un visiteur cherche vraiment : ce qui est
+ * couvert, le délai habituel et ce qu'il faut fournir pour démarrer. Le bouton
+ * ouvre la demande de devis **déjà qualifiée** (mode de transport et objet), au
+ * lieu de renvoyer vers un formulaire vide.
+ */
+type GuideEntry = {
+  id: keyof Dictionary["serviceGuide"]["items"];
+  icon: typeof IconTruck;
+  anchor: string;
+  presetMode: QuoteMode;
+};
+
+const SERVICE_GUIDE: GuideEntry[] = [
+  { id: "local", icon: IconTruck, anchor: "livraison-locale", presetMode: "LOCAL" },
+  { id: "import", icon: IconGlobe, anchor: "importation", presetMode: "A_CONFIRMER" },
+  { id: "export", icon: IconPackage, anchor: "exportation", presetMode: "A_CONFIRMER" },
+  { id: "maritime", icon: IconShip, anchor: "maritime", presetMode: "SEA" },
+  { id: "air", icon: IconPlane, anchor: "aerien", presetMode: "AIR" },
+  { id: "storage", icon: IconWarehouse, anchor: "stockage", presetMode: "A_CONFIRMER" },
+  { id: "sourcing", icon: IconUsers, anchor: "achats", presetMode: "A_CONFIRMER" },
+];
 
 /**
  * Carte schématique des couloirs d'acheminement.
@@ -638,6 +671,113 @@ export default async function Home() {
                 </div>
               </article>
             ))}
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------------ */}
+        {/* Services expliqués un par un                                       */}
+        {/* ------------------------------------------------------------------ */}
+        {/*
+         * « Sept métiers » dit *quoi* ; cette section dit *comment*.
+         *
+         * Chaque fiche répond aux trois questions qu'un client pose au
+         * téléphone : qu'est-ce qui est couvert, en combien de temps, et que
+         * dois-je fournir ? Le bouton ouvre le devis pré-rempli plutôt qu'un
+         * formulaire vide, pour éviter l'aller-retour « quel mode ? ».
+         */}
+        <section
+          id="services-detail"
+          className="scroll-mt-20 border-y border-line bg-surface"
+        >
+          <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
+            <SectionHead
+              eyebrow={t.serviceGuide.eyebrow}
+              title={t.serviceGuide.title}
+              intro={t.serviceGuide.intro}
+            />
+
+            <div className="mt-8 grid gap-4 lg:grid-cols-2">
+              {SERVICE_GUIDE.map((entry) => {
+                const item = t.serviceGuide.items[entry.id];
+                const Icon = entry.icon;
+                return (
+                  <article
+                    key={entry.id}
+                    id={`service-${entry.anchor}`}
+                    className="flex h-full scroll-mt-24 flex-col rounded-2xl border border-line bg-background p-5 sm:p-6"
+                  >
+                    <div className="flex items-start gap-3">
+                      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-dark">
+                        <Icon className="size-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="text-base font-semibold leading-snug">
+                          {item.title}
+                        </h3>
+                        <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+                          {item.text}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+                          {t.serviceGuide.coversLabel}
+                        </p>
+                        <ul className="mt-2 space-y-1.5 text-[12px] text-muted">
+                          {item.covers.map((line) => (
+                            <li key={line} className="flex items-start gap-1.5">
+                              <IconCheck className="mt-0.5 size-3.5 shrink-0 text-brand-light" />
+                              {line}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="flex flex-col gap-3">
+                        <div className="rounded-xl border border-line bg-surface p-3">
+                          <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
+                            <IconClock className="size-3.5" />
+                            {t.serviceGuide.delaysLabel}
+                          </p>
+                          <p className="mt-1 text-[12px] leading-relaxed text-foreground/80">
+                            {item.delays}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+                            {t.serviceGuide.needsLabel}
+                          </p>
+                          <ul className="mt-1.5 space-y-1 text-[12px] text-muted">
+                            {item.needs.map((line) => (
+                              <li key={line} className="flex items-start gap-1.5">
+                                <span
+                                  className="mt-1.5 size-1 shrink-0 rounded-full bg-brand"
+                                  aria-hidden
+                                />
+                                {line}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Le bouton tombe en bas de carte : sur une grille à
+                        deux colonnes, des cartes de hauteurs différentes
+                        laissaient les appels à l'action flotter au milieu. */}
+                    <div className="mt-auto pt-4">
+                      <ServiceQuoteLink
+                        mode={entry.presetMode}
+                        description={t.serviceGuide.presets[entry.id]}
+                        label={t.serviceGuide.startLabel}
+                      />
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           </div>
         </section>
 

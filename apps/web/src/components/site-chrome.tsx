@@ -75,17 +75,48 @@ const desktopNav = (t: Dictionary) =>
   navItems(t).filter((item) => item.key !== "suivi");
 
 /**
- * Entrées affichées entre 1024 et 1279 px.
+ * Paliers de la barre de navigation.
  *
- * La place y est réelle mais comptée : le bloc-marque, « Appeler », « Devis »,
- * la connexion et le bouton de menu occupent environ 500 px sur 976. Quatre
- * entrées de section passent sans serrer ; les huit, non — c'est ce qui
- * poussait la barre à déborder. Les entrées absentes restent dans le menu.
+ * Ils sont exprimés en **clés de section**, jamais en références d'objets :
+ * `navItems()` reconstruit ses entrées à chaque appel, donc comparer les
+ * objets ne matchait jamais et tous les libellés finissaient au même palier
+ * (c'est ce qui laissait la barre déborder de 1280 à 1600 px).
+ *
+ * Mesures sur la largeur réellement disponible :
+ * - **1024–1279 px** — logo, « Appeler », suivi, devis, langue et connexion
+ *   prennent ~500 px sur 976. Quatre entrées passent ;
+ * - **1280–1535 px** — les sept faisaient 469 px pour 393 px disponibles :
+ *   « Services » passait sous le logo, puis « Contact » recouvrait le numéro.
+ *   Cinq entrées tiennent ;
+ * - **≥ 1536 px** — tout tient à nouveau, la barre complète revient.
  */
-const compactNav = (t: Dictionary) =>
-  desktopNav(t).filter((item) =>
-    ["services", "destinations", "aide", "contact"].includes(item.key as string),
-  );
+const NAV_UNTIL_LG = new Set(["services", "destinations", "aide"]);
+
+const NAV_UNTIL_XL = new Set(["livraison", "apropos"]);
+
+/**
+ * Entrées qui ne passent **jamais** dans la barre, quelle que soit la largeur.
+ *
+ * Le conteneur plafonne à 1280 px : même sur un grand écran, sept libellés plus
+ * le bloc-marque et les actions ne tiennent pas (546 px de libellés pour 393 px
+ * disponibles). « Import-export » fait doublon avec la section des services et
+ * « Contact » est dans le pied de page et le menu ; les deux y restent, mais
+ * hors de la barre. Aucun lien n'est perdu : le menu reprend la liste entière.
+ */
+const NAV_NEVER = new Set(["import-export", "contact"]);
+
+/**
+ * Classe de visibilité d'une entrée : c'est la largeur de l'écran qui décide,
+ * pas la présence de la clé dans une liste d'objets. `lg:` = 1024, `2xl:` =
+ * 1536 (Tailwind). Une clé inconnue (nouvelle section) reste visible dès
+ * 1536 px plutôt que de disparaître silencieusement.
+ */
+const navVisibility = (key: string): string => {
+  if (NAV_NEVER.has(key)) return "hidden";
+  if (NAV_UNTIL_LG.has(key)) return "";
+  if (NAV_UNTIL_XL.has(key)) return "hidden xl:block";
+  return "hidden xl:block";
+};
 
 /**
  * Coordonnées publiées depuis Réglages.
@@ -106,7 +137,6 @@ export async function SiteHeader({
   const locale = await currentLocale(contact.defaultLocale);
   const t = dictionary(locale);
   const primary = desktopNav(t);
-  const compact = compactNav(t);
 
   return (
     <header className="sticky top-0 z-30 border-b border-line/80 bg-surface/95 backdrop-blur-md">
@@ -132,7 +162,7 @@ export async function SiteHeader({
             Destinations, À propos…) ne sont pas rendues : la navigation utile
             est la barre latérale, et « Site public » ramène à la vitrine. */}
         <nav
-          className={`${active === "admin" ? "hidden" : "hidden lg:flex"} min-w-0 flex-1 items-center justify-center gap-0.5`}
+          className={`${active === "admin" ? "hidden" : "hidden lg:flex"} min-w-0 shrink items-center justify-center gap-0.5 overflow-hidden`}
           aria-label={t.nav.services}
         >
           {/* Une seule liste d'entrées : celles qui ne tiennent pas entre 1024
@@ -143,9 +173,9 @@ export async function SiteHeader({
               key={item.label}
               href={item.href}
               title={item.hint}
-              className={`whitespace-nowrap rounded-lg px-2 py-2 text-[13px] font-medium transition-colors ${
-                compact.includes(item) ? "" : "hidden xl:block"
-              } ${
+              className={`whitespace-nowrap rounded-lg px-2 py-2 text-[13px] font-medium transition-colors ${navVisibility(
+                item.key,
+              )} ${
                 active === item.key
                   ? "bg-brand/10 text-brand-dark"
                   : "text-muted hover:bg-brand-soft hover:text-brand-dark"
@@ -172,7 +202,7 @@ export async function SiteHeader({
           <a
             href={telHref(contact.phone)}
             title={PHONE_DISPLAY(contact.phone)}
-            className="hidden items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-left text-[11px] font-medium leading-tight text-muted transition-colors hover:border-brand hover:text-brand-dark sm:flex"
+            className="hidden items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-left text-[11px] font-medium leading-tight text-muted transition-colors hover:border-brand hover:text-brand-dark xl:flex"
           >
             <IconPhone className="size-4 shrink-0" />
             {/* Le numéro tient sur une seule ligne à partir de 1280 px ; en
