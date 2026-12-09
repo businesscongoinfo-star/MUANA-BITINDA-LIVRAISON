@@ -9,6 +9,8 @@ import {
   updateProfile,
   type User,
 } from "firebase/auth";
+import { dictionary } from "@/lib/i18n";
+import type { Locale } from "@mb/shared";
 import { getFirebaseAuth, isFirebaseConfigured } from "./firebase";
 import { SESSION_COOKIE } from "./session-cookie";
 
@@ -36,35 +38,25 @@ export function setSessionCookie(idToken: string | null): void {
   document.cookie = `${SESSION_COOKIE}=${idToken}; path=/; max-age=${COOKIE_MAX_AGE}; samesite=lax${secure}`;
 }
 
-/** Traduit les codes d'erreur Firebase en messages français lisibles. */
-export function authErrorMessage(error: unknown): string {
+/**
+ * Traduit une erreur Firebase en phrase lisible.
+ *
+ * Les messages viennent du dictionnaire de la langue affichée : sans cela, un
+ * visiteur anglophone recevait « E-mail ou mot de passe incorrect » au milieu
+ * d'un formulaire traduit.
+ */
+export function authErrorMessage(error: unknown, locale: Locale = "fr"): string {
   const code =
     typeof error === "object" && error !== null && "code" in error
       ? String((error as { code: unknown }).code)
       : "";
+  const key = code.replace(/^auth\//, "");
 
-  const messages: Record<string, string> = {
-    "auth/invalid-email": "Adresse e-mail invalide.",
-    "auth/missing-password": "Saisissez votre mot de passe.",
-    "auth/weak-password": "Mot de passe trop faible : 6 caractères minimum.",
-    "auth/email-already-in-use": "Un compte utilise déjà cette adresse.",
-    "auth/invalid-credential": "E-mail ou mot de passe incorrect.",
-    "auth/wrong-password": "E-mail ou mot de passe incorrect.",
-    "auth/user-not-found": "Aucun compte avec cette adresse.",
-    "auth/too-many-requests": "Trop de tentatives. Réessayez dans quelques minutes.",
-    "auth/network-request-failed": "Connexion impossible. Vérifiez votre réseau.",
-    "auth/operation-not-allowed":
-      "La connexion e-mail / mot de passe n’est pas activée dans Firebase.",
-    "auth/unauthorized-domain":
-      "Ce domaine n’est pas autorisé dans la console Firebase.",
-    "auth/configuration-not-found":
-      "Firebase Authentication n’est pas encore activé pour ce projet.",
-  };
-
-  return (
-    messages[code] ??
-    "Connexion impossible. Vérifiez vos identifiants et la configuration Firebase."
-  );
+  const messages = dictionary(locale).authErrors;
+  const known = Object.prototype.hasOwnProperty.call(messages, key)
+    ? messages[key as keyof typeof messages]
+    : messages.fallback;
+  return known;
 }
 
 export type SessionUser = {

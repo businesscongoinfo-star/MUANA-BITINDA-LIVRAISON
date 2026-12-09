@@ -1,3 +1,5 @@
+import type { LegalDocumentDoctype } from "./fr";
+
 import type { Dictionary } from '../types';
 
 /** Textes de la vitrine — anglais. */
@@ -21,6 +23,8 @@ export const en: Dictionary = {
     "Hello NATAPHIL GLOBAL LOGISTICS, I am contacting you from your website.",
   whatsappLabel: "Message us on WhatsApp",
   nav: {
+    language: 'Language',
+    trackShort: 'Track',
     menuOpen: 'Open menu',
     menuClose: 'Close menu',
     callAgency: 'Call the agency',
@@ -36,6 +40,490 @@ export const en: Dictionary = {
     quote: 'Get a quote',
     call: 'Call',
     publicSite: 'Public site',
+  },
+  account: {
+    login: 'Sign in',
+    myAccount: 'My account',
+    admin: 'Admin workspace',
+    track: 'Track a parcel',
+    logout: 'Sign out',
+    loggingOut: 'Signing out…',
+    firebaseMissing: 'Firebase is not configured (missing API key).',
+  },
+  trackingPublic: {
+    title: 'Track my parcel',
+    intro:
+      'Your receipt holds two pieces of information: the tracking number and the phone number left at drop-off. That is all you need — no account required.',
+    trackingLabel: 'Tracking number',
+    phoneLabel: 'Last 4 digits of the phone number',
+    submit: 'Check',
+    accountHintLead:
+      'To see all your parcels, your invoices and to request a delivery,',
+    accountHintLink: 'sign in to your account',
+    mismatch:
+      'This tracking number and phone number do not match. Check the receipt.',
+    serviceUnavailable: (status: number) => `The service is unavailable (${status}).`,
+    networkError: 'Could not reach the service.',
+    missingFields:
+      'Enter the tracking number and the last 4 digits of the phone number.',
+    errorHint: 'Both pieces of information appear on the receipt given at drop-off.',
+    droppedOn: (date: string) => `dropped off on ${date}`,
+    expected: (date: string) => `Expected delivery: ${date}`,
+    steps: 'Parcel milestones',
+    noSteps: 'No milestone recorded yet.',
+  },
+  receipt: {
+    back: '← My space',
+    title: 'Shipping receipt',
+    priority: 'Priority',
+    payment: 'Payment',
+    sender: 'Sender',
+    recipient: 'Recipient',
+    route: 'Route',
+    parcel: 'Parcel',
+    bundles: (count: number) => `${count} parcel${count === 1 ? '' : 's'}`,
+    noWeight: 'weight not measured',
+    price: 'Shipping price',
+    paymentStatus: 'Payment status',
+    expected: 'Expected delivery',
+    deliveredOn: 'Delivered on',
+    keepAndTrack:
+      'Keep this receipt and your tracking number. Public tracking is always available with the number',
+    thanks: 'Thank you for trusting NATAPHIL GLOBAL LOGISTICS with your parcels.',
+    print: 'Print the receipt',
+  },
+  accountPage: {
+    title: 'Customer area',
+    subtitle: 'NATAPHIL GLOBAL LOGISTICS — Congo, Africa and worldwide',
+    intro:
+      'Find all your parcels, request a delivery and follow the agency’s quotes. One account, whatever the shipping country.',
+    hasReceipt: 'Do you have a receipt at hand?',
+    trackParcel: 'Track a parcel',
+  },
+  login: {
+    notConfigured: 'Sign-in is not enabled on this site yet. Contact the agency.',
+    firebaseMissingConfig:
+      'Firebase is not configured: the NEXT_PUBLIC_FIREBASE_API_KEY key is missing.',
+    configWarningLead: 'Authentication not configured: provide',
+    configWarningTail: '(Firebase console → Project settings → Your apps).',
+    resetSent:
+      'If an account exists for this address, a reset email has just been sent.',
+    needName: 'Enter your full name.',
+    signIn: 'Sign in',
+    signUp: 'Create an account',
+    createAccount: 'Create my account',
+    sendLink: 'Send the link',
+    busy: 'One moment…',
+    fullName: 'Full name',
+    email: 'Email address',
+    password: 'Password',
+    passwordPlaceholder: 'Your password',
+    passwordPlaceholderShort: '6 characters minimum',
+    backToSignIn: '← Back to sign-in',
+    forgot: 'Forgot password',
+    forgotQuestion: 'Forgot your password?',
+    noAccount: 'No account yet?',
+    firstAccount: 'The first account created on the project becomes administrator.',
+    resetHelp:
+      'Enter your account address: a reset link will be sent to you.',
+    backToSite: 'back to the site',
+    trackWithoutAccount: 'Track a parcel without an account →',
+  },
+  assistant: {
+    title: 'NATAPHIL help',
+    subtitle: 'Automatic assistant — not a person',
+    writeToTeam: 'Write to the team',
+    ticketSavedShort: 'Ticket saved',
+    ticketSaved: 'Your ticket has been saved.',
+    ticketRefLead: 'Reference to quote on the phone:',
+    ticketRefTail:
+      'The team replies to the address you gave; keep this reference for any exchange.',
+    askAnother: 'Ask another question',
+    createAccount: 'Create my customer account',
+    emptyState:
+      'Ask your question: the assistant answers from the information published on the site (services, offices, terms, frequently asked questions). It does not read a customer’s parcels — tracking happens on the “Track a parcel” page, with the number and the last four digits of the phone number.',
+    searching: 'The assistant is looking…',
+    createTicket: 'Open a ticket',
+    starters: [
+      'Where is my parcel?',
+      'How much does a 10 kg shipment cost?',
+      'How do I create a customer account?',
+      'My box arrived damaged',
+    ],
+    questionLabel: 'Your question',
+    placeholder: 'Type your question…',
+    send: 'Send',
+    autoAnswers: 'Automatic answers based on the site content.',
+    openTicket: 'Open a ticket now →',
+    assistantDown:
+      'The assistant is not answering right now. You can open a ticket: the team will reply.',
+    backToChat: 'Back to the conversation',
+    close: 'Close help',
+    dockOpen: 'Chat with the assistant',
+    dockLabel: 'Chat',
+    formIntro:
+      'The team replies by email. The phone is optional, but it is the fastest way to be called back.',
+    fullName: 'Full name',
+    email: 'Email',
+    phone: 'Phone',
+    subject: 'Subject',
+    category: 'Category',
+    message: 'Your message',
+    messagePlaceholder:
+      'Describe the parcel, the date and the problem you noticed…',
+    sending: 'Sending…',
+    submitTicket: 'Send my ticket',
+    cancel: 'Cancel',
+    needName: 'Enter your full name (2 characters minimum).',
+    needEmail: 'Enter a valid email address: the reply goes there.',
+    needSubject: 'Summarise your request in a short subject (3 characters minimum).',
+    needMessage: 'Describe your request in a few words (10 characters minimum).',
+    ticketError: 'The ticket could not be saved. Try again or call the office.',
+    questionPrefix: (question: string) =>
+      `Question asked to the assistant: “${question}”.\n\n`,
+  },
+  supportTopics: {
+    COLIS: 'Parcel',
+    RECLAMATION: 'Complaint',
+    DEVIS: 'Quote',
+    PAIEMENT: 'Payment',
+    LIVRAISON: 'Delivery',
+    AUTRE: 'Other',
+  },
+  loginPage: {
+    staffTitle: 'Staff sign-in',
+    clientTitle: 'Your customer area',
+    accountTypeLabel: 'Account type',
+    clientTab: 'Customer',
+    staffTab: 'Staff',
+    clientIntro:
+      'Find all your parcels — including those dropped off at the counter with your email or phone number — your quote requests and the messaging with the team.',
+    loading: 'Loading…',
+    clientNote:
+      'Creating an account also requires a phone number: it links the parcels you drop off at the agency. You receive your parcels even without an account, with your receipt.',
+    staffIntro:
+      'Access reserved for the team: agents, agencies and administration. Each person’s rights are assigned from the dashboard.',
+    backToSite: '← Back to the site',
+    staffLink: 'Team access →',
+    helpTitle: 'Need help before signing in?',
+    helpIntro:
+      'The assistant answers straight away (opening hours, offices, lead times, tracking, account). If it does not know, it opens a ticket: you receive a reference',
+    helpIntroTail: 'to quote on the phone, and the team replies by email.',
+    publicTrackingLead: 'Public tracking stays available without an account',
+    publicTrackingLink: 'track a parcel',
+  },
+  legal: {
+    terms: {
+      kicker: 'Service framework',
+      title: 'Terms of use',
+      version: 'Version in force: December 2026',
+      sections: [
+        {
+          heading: '1. Purpose',
+          paragraphs: [
+            '{brand} arranges parcel transport between its agencies and their partners. By dropping off a parcel, the sender accepts these terms and declares its contents accurately.',
+          ],
+        },
+        {
+          heading: '2. Registration and tracking number',
+          paragraphs: [
+            'Every parcel receives a unique tracking number (format MB-YYYY-000000). This number is the reference for any claim: it must be kept and passed on to the recipient.',
+          ],
+        },
+        {
+          heading: '3. Prohibited items',
+          bullets: [
+            'Weapons, ammunition and explosive or flammable items.',
+            'Narcotics and psychotropic substances.',
+            'Protected species, ivory, products from endangered species.',
+            'Counterfeit goods, spoiled food, unauthorised pharmaceutical products.',
+            'Any item prohibited by the law of the country of departure or arrival.',
+          ],
+          after: [
+            'A parcel containing a prohibited item may be held, refused or handed to the authorities, without compensation.',
+          ],
+        },
+        {
+          heading: '4. Packaging and declared value',
+          paragraphs: [
+            'The sender guarantees packaging suited to transport. Fragile and valuable items must be declared: above the ceiling stated at drop-off, additional insurance is required.',
+          ],
+        },
+        {
+          heading: '5. Lead times and delivery policy',
+          paragraphs: [
+            'Stated lead times are reasonable estimates and depend on customs, flights and the road. A delay does not entitle the sender to a transport refund, unless agreed in writing otherwise.',
+          ],
+        },
+        {
+          heading: '6. Collection and home delivery',
+          paragraphs: [
+            'The recipient collects the parcel at the agency on presentation of an identity document and the tracking number. After the announced storage period, storage fees apply. Home delivery is arranged on request, in areas served by the agency; it is confirmed by the agency before the parcel is collected.',
+          ],
+        },
+        {
+          id: 'remboursement',
+          heading: '6 bis. Refund policy',
+          paragraphs: [
+            'Transport is paid at drop-off, against a receipt. A shipment cancelled before it leaves the country of origin is refunded in full, on presentation of the receipt. After departure, transport is no longer refundable; only the actual cost of the service not performed may be reviewed, case by case, on written request. No refund is granted for a parcel containing a prohibited item (see article 3).',
+          ],
+        },
+        {
+          heading: '7. Claims',
+          paragraphs: [
+            'Any damage or shortage must be reported at the collection point before leaving the agency, then confirmed in writing to {email} within seven days. The case is examined within 72 working hours.',
+          ],
+        },
+        {
+          heading: '8. Customer area and admin workspace',
+          paragraphs: [
+            'Access to the customer area uses the registered phone number: it must not be shared. Team accounts are named; every action is logged. Access must be reported immediately if a phone is lost or a colleague leaves.',
+          ],
+        },
+        {
+          heading: '9. Governing law',
+          paragraphs: [
+            'These terms are governed by Congolese law. In the event of a dispute, the parties favour an amicable solution before any legal action.',
+          ],
+        },
+      ],
+    },
+    privacy: {
+      kicker: 'Personal data',
+      title: 'Privacy policy',
+      updated: 'Last updated: December 2026',
+      sections: [
+        {
+          heading: 'Who processes your data',
+          paragraphs: [
+            '{brand}, {address}. The data controller can be reached at {email}.',
+          ],
+        },
+        {
+          heading: 'Data we process',
+          bullets: [
+            'Identity and contact: name, phone, email, address, city — for both sender and recipient, to carry and deliver the parcel.',
+            'Shipment details: description, weight, dimensions, declared value, price, departure and arrival agency.',
+            'Tracking: parcel milestones (date, status, place) and notifications sent (channel, status, address served).',
+            'Internal account: name, email, role and profile photo of team members, for access to the admin workspace.',
+          ],
+        },
+        {
+          heading: 'Why and on what basis',
+          paragraphs: [
+            'Processing is necessary to perform the transport service (contract), to meet our accounting and customs obligations (legal obligation) and for access security (legitimate interest). Tracking notifications are sent as part of the service; you may ask not to receive them, except those essential to delivery.',
+          ],
+        },
+        {
+          heading: 'Who can see what',
+          bullets: [
+            'The customer accesses their own parcels in the customer area, after entering their phone number.',
+            'Team members access the data needed for their role, limited to the countries and agencies assigned to them.',
+            'Technical providers (hosting, database, email, SMS) process the data on our behalf, under confidentiality commitments.',
+          ],
+        },
+        {
+          heading: 'Retention period',
+          paragraphs: [
+            'Shipment records are kept for the statutory accounting period (ten years as a rule), then archived or deleted. Technical logs are kept for twelve months at most.',
+          ],
+        },
+        {
+          heading: 'Your rights',
+          paragraphs: [
+            'You may request access to your data, its correction, its erasure where the law allows, or object to its commercial use. Write to {email} with the tracking number concerned: we answer within thirty days. You may also contact the data protection authority of your country.',
+          ],
+        },
+        {
+          heading: 'Security',
+          paragraphs: [
+            'Access to the admin workspace is named, protected by password and role; infrastructure secrets are never exposed to the browser. Payments are not stored on our servers.',
+          ],
+        },
+      ],
+    },
+  } as LegalDocumentDoctype,
+  clientAuth: {
+    firebaseMissing:
+      'Sign-in is not enabled on this site yet (missing Firebase configuration). Contact the agency.',
+    resetSent:
+      'If an account exists for this address, a reset email has just been sent.',
+    needName: 'Enter your full name.',
+    needCountry: 'Choose your country of residence.',
+    needPhone: 'Enter a valid phone number.',
+    accountCreatedSignIn:
+      'Your sign-in account has been created: you can now sign in.',
+    accountCreatedNoProfile:
+      'Your sign-in account was created, but the customer record could not be saved. Try again from your customer area.',
+    notConfigured:
+      'Authentication is not configured in this environment. Parcel tracking remains available without an account.',
+    signIn: 'Sign in',
+    signUp: 'Create an account',
+    fullName: 'Full name',
+    country: 'Country of residence',
+    countryPlaceholder: 'Choose your country',
+    countryHint: 'It determines the agency that follows your parcels.',
+    phone: 'Phone',
+    phoneHint:
+      'This is the number left at drop-off: it lets the counter find your parcels.',
+    email: 'Email address',
+    password: 'Password',
+    passwordPlaceholder: '8 characters minimum',
+    city: 'City',
+    cityCongo: 'Brazzaville or Pointe-Noire',
+    cityDefault: 'City of residence',
+    profile: 'Profile',
+    individual: 'Individual',
+    company: 'Company',
+    busy: 'One moment…',
+    sendLink: 'Send the link',
+    forgot: 'Forgot password',
+    haveAccount: 'I already have an account',
+    trackWithoutAccount: 'Track without an account →',
+  },
+  authErrors: {
+    'invalid-email': 'Invalid email address.',
+    'missing-password': 'Enter your password.',
+    'weak-password': 'Password too weak: 6 characters minimum.',
+    'email-already-in-use': 'An account already uses this address.',
+    'invalid-credential': 'Wrong email or password.',
+    'wrong-password': 'Wrong email or password.',
+    'user-not-found': 'No account with this address.',
+    'too-many-requests': 'Too many attempts. Try again in a few minutes.',
+    'network-request-failed': 'Cannot connect. Check your network.',
+    'operation-not-allowed':
+      'Email / password sign-in is not enabled in Firebase.',
+    'unauthorized-domain': 'This domain is not allowed in the Firebase console.',
+    'configuration-not-found':
+      'Firebase Authentication is not enabled for this project yet.',
+    fallback:
+      'Cannot connect. Check your credentials and the Firebase configuration.',
+  },
+  clientSpace: {
+    kicker: 'NATAPHIL customer area',
+    greeting: (name: string) => `Hello ${name}`,
+    noEmail: 'No email',
+    noPhone: 'phone to be provided',
+    support: 'Support and complaints',
+    trackWithReceiptLink: 'Track with a receipt',
+    unavailable: 'Customer area unavailable',
+    loadError: 'Could not load your area right now.',
+    reconnect: 'Sign in again',
+    trackWithReceipt: 'Track a parcel with a receipt',
+    phoneWarning:
+      'Enter your phone number below: that number protects your receipt and lets the counter link parcels dropped off under your name.',
+    stats: {
+      total: 'Parcels in total',
+      open: 'In progress',
+      requests: 'Open requests',
+      threads: 'Conversations',
+    },
+    shortcuts: {
+      support: 'Write to support',
+      supportHint: 'Question or complaint',
+      request: 'Request a delivery',
+      requestHint: 'Quote by the agency',
+      track: 'Track a parcel',
+      trackHint: 'With a receipt number',
+      help: 'Help centre',
+      helpHint: 'Frequently asked questions',
+    },
+    parcels: {
+      title: 'My parcels',
+      count: (n: number) => `${n} parcel${n === 1 ? '' : 's'}`,
+      issueLead: 'A parcel damaged, delayed or missing?',
+      issueLink: 'Open a complaint',
+      issueTail: '— every case gets a reference and a written reply.',
+      empty:
+        'No parcel yet. A parcel dropped off at the counter with your email or phone number will appear here.',
+      tracking: 'Tracking',
+      route: 'Route',
+      status: 'Status',
+      price: 'Price',
+      receipt: 'Receipt',
+      open: 'Open',
+      phoneRequired: 'phone required',
+    },
+    requests: {
+      title: 'My requests',
+      summary: (open: number, total: number) => `${open} in progress · ${total} in total`,
+      empty:
+        'No request yet. Use the form below to file one: the agency replies with a quote.',
+      droppedOn: (date: string) => `filed on ${date}`,
+      forRecipient: (name: string, phone: string) => `For ${name} (${phone})`,
+      pickup: 'pickup requested',
+      quote: 'Quote',
+      shipmentCreated: 'Shipment created by the agency from this request.',
+    },
+    priceNote:
+      'A price is never shown before the agency’s quote: rates depend on the actual weight, the route and the destination country.',
+    cancel: 'Cancel',
+    request: {
+      title: 'Request a delivery',
+      intro:
+        'Describe the shipment: the agency replies with a rate. No parcel is created before you accept the quote.',
+      recipient: 'Recipient',
+      recipientPhone: 'Recipient phone',
+      recipientCity: 'Recipient city',
+      recipientAddress: 'Recipient address',
+      content: 'Contents',
+      contentPlaceholder: '2 boxes of fabric, 1 bag of rice…',
+      quantity: 'Number of parcels',
+      weight: 'Estimated weight (kg)',
+      weightPlaceholder: 'to be weighed at drop-off',
+      pickupCity: 'Pickup city',
+      preferredDate: 'Preferred date',
+      pickupAddress: 'Pickup address',
+      pickupRequested: 'I would like the agency to collect the parcel',
+      notes: 'Details',
+      notesPlaceholder: 'Fragile, deliver before noon…',
+      sending: 'Sending…',
+      submit: 'Send my request',
+    },
+    profile: {
+      title: 'My contact details',
+      intro:
+        'The phone is used at the counter and for tracking: without it, a receipt cannot be verified.',
+      fullName: 'Full name',
+      phone: 'Phone',
+      city: 'City',
+      country: 'Country of residence',
+      countryPlaceholder: 'Choose your country',
+      profile: 'Profile',
+      individual: 'Individual',
+      company: 'Company',
+      saving: 'Saving…',
+      save: 'Save',
+    },
+  },
+  requestStatus: {
+    PENDING: 'Pending',
+    REVIEWING: 'Under review',
+    QUOTED: 'Quote sent',
+    ACCEPTED: 'Accepted',
+    REJECTED: 'Rejected',
+    COMPLETED: 'Completed',
+  },
+  status: {
+    PENDING: 'Registered',
+    CONFIRMED: 'Confirmed',
+    PICKED_UP: 'Collected',
+    IN_TRANSIT: 'In transit',
+    OUT_FOR_DELIVERY: 'Out for delivery',
+    DELIVERED: 'Delivered',
+    RETURNED: 'Returned',
+    CANCELLED: 'Cancelled',
+  },
+  payment: {
+    UNPAID: 'Unpaid',
+    PARTIALLY_PAID: 'Partial',
+    PAID: 'Paid',
+    REFUNDED: 'Refunded',
+  },
+  priority: {
+    STANDARD: 'Standard',
+    EXPRESS: 'Express',
+    SAME_DAY: 'Same day',
   },
   hero: {
     titleTop: 'Your logistics partner,',
@@ -410,6 +898,11 @@ export const en: Dictionary = {
     ctaTitle: 'Goods to bring in?',
     ctaText: 'Tell us the buying country, the quantity and your target date: we come back with a price and a transport mode.',
     clientArea: 'Customer area',
+    unitDaysFr: 'days',
+    unitDaysEn: 'days',
+    unitDaysPt: 'dias',
+    unitHours: 'h',
+    transitRangeSeparator: 'to',
   },
   helpPage: {
     eyebrow: 'Help centre',
@@ -432,12 +925,58 @@ export const en: Dictionary = {
     and: 'and our',
     termsLink: 'terms of use',
   },
+  faqFallback: [
+    {
+      question: 'How do I track my parcel?',
+      answer:
+        'Enter the tracking number received at registration (format MB-YYYY-000000) on the “Track a parcel” page. The history shows every step: received, departed, in transit, arrived, delivered.',
+      href: '/suivi',
+      linkLabel: 'Open tracking',
+    },
+    {
+      question: 'I did not receive a tracking number, what should I do?',
+      answer:
+        'The number is handed over at drop-off and appears on the receipt. If it is lost, contact support with the sender’s name and the drop-off date: we find it in the register.',
+    },
+    {
+      question: 'How are lead times calculated?',
+      answer:
+        'Lead times depend on the country of departure, the mode (air or road) and the chosen priority. The Destinations page gives the usual ranges; an Express shipment is processed first as soon as it reaches the agency.',
+      href: '/destinations',
+      linkLabel: 'See destinations',
+    },
+    {
+      question: 'Can I change a shipment that is already registered?',
+      answer:
+        'Yes. A wrong weight, city, price or customer detail is corrected from the shipment record (“Edit” button). The tracking number and the whole history are kept.',
+    },
+    {
+      question: 'Can the recipient collect the parcel without the receipt?',
+      answer:
+        'Yes, with an identity document and the tracking number. The PDF receipt stays available from the customer area and can be emailed at any time.',
+    },
+    {
+      question: 'How do I pay for transport?',
+      answer:
+        'Payment is made at the departure agency, in cash or by mobile money depending on the agency. The payment status (unpaid, partial, paid) appears on the shipment record.',
+    },
+    {
+      question: 'My email did not arrive, what should I check?',
+      answer:
+        'Check the spam folder, then the address recorded on the customer record: a typo prevents delivery. The agent can resend the message or correct the address from the admin workspace.',
+    },
+    {
+      question: 'A parcel is damaged or missing, what should I do?',
+      answer:
+        'Report it immediately at the collection point, before leaving the agency, showing the receipt. A report is drawn up and the case handled within 72 working hours.',
+    },
+  ],
   common: {
     loading: 'Loading…',
     seeMore: 'Learn more',
     backHome: 'Back to home',
     legal: 'Legal information',
-    terms: 'Terms and conditions',
+    terms: 'Terms of use',
     privacy: 'Privacy policy',
     help: 'FAQ',
     admin: 'Administration area',

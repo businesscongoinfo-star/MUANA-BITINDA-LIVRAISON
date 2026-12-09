@@ -12,7 +12,8 @@ import {
 import { isFirebaseConfigured } from "@/lib/firebase";
 import { ApiError, registerCustomer } from "@/lib/api";
 import { CountrySelect } from "@/components/country-select";
-import { dialCode, getCountry } from "@mb/shared";
+import { dialCode, getCountry, type Locale } from "@mb/shared";
+import { dictionary } from "@/lib/i18n";
 
 /**
  * Connexion et inscription du **client**.
@@ -36,12 +37,16 @@ const inputClass =
 export function ClientAuthForm({
   next,
   initialMode = "signin",
+  locale = "fr",
 }: {
   next: string;
   /** `signup` quand on arrive d'un lien « Créer mon compte ». */
   initialMode?: Mode;
+  /** Langue de la vitrine : tous les libellés viennent du dictionnaire. */
+  locale?: Locale;
 }) {
   const router = useRouter();
+  const t = dictionary(locale).clientAuth;
   const [mode, setMode] = useState<Mode>(initialMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,9 +68,7 @@ export function ClientAuthForm({
     setNotice(null);
 
     if (!isFirebaseConfigured) {
-      setError(
-        "La connexion n’est pas encore activée sur ce site (configuration Firebase manquante). Contactez l’agence.",
-      );
+      setError(t.firebaseMissing);
       return;
     }
 
@@ -73,24 +76,22 @@ export function ClientAuthForm({
     try {
       if (mode === "reset") {
         await sendReset(email);
-        setNotice(
-          "Si un compte existe pour cette adresse, un e-mail de réinitialisation vient d’être envoyé.",
-        );
+        setNotice(t.resetSent);
         setMode("signin");
         return;
       }
 
       if (mode === "signup") {
         if (!fullName.trim()) {
-          setError("Indiquez votre nom complet.");
+          setError(t.needName);
           return;
         }
         if (!country) {
-          setError("Choisissez votre pays de rattachement.");
+          setError(t.needCountry);
           return;
         }
         if (phone.replace(/\D/g, "").length < 6) {
-          setError("Indiquez un numéro de téléphone valide.");
+          setError(t.needPhone);
           return;
         }
 
@@ -110,8 +111,8 @@ export function ClientAuthForm({
         } catch (cause) {
           setError(
             cause instanceof ApiError
-              ? `${cause.message} Votre compte de connexion a bien été créé : vous pouvez vous connecter.`
-              : "Votre compte de connexion a été créé, mais la fiche client n’a pas pu être enregistrée. Réessayez depuis votre espace.",
+              ? `${cause.message} ${t.accountCreatedSignIn}`
+              : t.accountCreatedNoProfile,
           );
           setMode("signin");
           return;
@@ -123,7 +124,7 @@ export function ClientAuthForm({
       router.replace(next);
       router.refresh();
     } catch (cause) {
-      setError(authErrorMessage(cause));
+      setError(authErrorMessage(cause, locale));
     } finally {
       setBusy(false);
     }
@@ -133,8 +134,7 @@ export function ClientAuthForm({
     <div>
       {!isFirebaseConfigured && (
         <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-900">
-          Authentification non configurée sur cet environnement. Le suivi de
-          colis reste disponible sans compte.
+          {t.notConfigured}
         </p>
       )}
 
@@ -154,7 +154,7 @@ export function ClientAuthForm({
                 : "text-muted hover:text-foreground"
             }`}
           >
-            {item === "signin" ? "Se connecter" : "Créer un compte"}
+            {item === "signin" ? t.signIn : t.signUp}
           </button>
         ))}
       </div>
@@ -174,7 +174,7 @@ export function ClientAuthForm({
         {mode === "signup" && (
           <>
             <label className="block text-xs font-medium text-muted">
-              Nom complet *
+              {t.fullName} *
               <input
                 value={fullName}
                 onChange={(event) => setFullName(event.target.value)}
@@ -185,7 +185,7 @@ export function ClientAuthForm({
               />
             </label>
             <div className="block text-xs font-medium text-muted">
-              <span>Pays de rattachement *</span>
+              <span>{t.country} *</span>
               <CountrySelect
                 name="country"
                 value={country}
@@ -195,16 +195,16 @@ export function ClientAuthForm({
                   // réécrit jamais un numéro déjà saisi.
                   if (!phone.trim()) setPhone(`${dialCode(code)} `);
                 }}
-                placeholder="Choisir votre pays"
+                placeholder={t.countryPlaceholder}
                 required
               />
               <span className="mt-1 block text-[11px] font-normal text-muted">
-                Il détermine l’agence qui suit vos colis.
+                {t.countryHint}
               </span>
             </div>
 
             <label className="block text-xs font-medium text-muted">
-              Téléphone *
+              {t.phone} *
               <input
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
@@ -215,15 +215,14 @@ export function ClientAuthForm({
                 className={inputClass}
               />
               <span className="mt-1 block text-[11px] font-normal text-muted">
-                C’est le numéro laissé au dépôt : il permet de retrouver vos
-                colis au guichet.
+                {t.phoneHint}
               </span>
             </label>
           </>
         )}
 
         <label className="block text-xs font-medium text-muted">
-          Adresse e-mail *
+          {t.email} *
           <input
             value={email}
             onChange={(event) => setEmail(event.target.value)}
@@ -237,7 +236,7 @@ export function ClientAuthForm({
 
         {mode !== "reset" && (
           <label className="block text-xs font-medium text-muted">
-            Mot de passe *
+            {t.password} *
             <input
               value={password}
               onChange={(event) => setPassword(event.target.value)}
@@ -245,7 +244,7 @@ export function ClientAuthForm({
               autoComplete={mode === "signup" ? "new-password" : "current-password"}
               required
               minLength={8}
-              placeholder="8 caractères minimum"
+              placeholder={t.passwordPlaceholder}
               className={inputClass}
             />
           </label>
@@ -254,14 +253,12 @@ export function ClientAuthForm({
         {mode === "signup" && (
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs font-medium text-muted">
-              Ville
+              {t.city}
               <input
                 value={city}
                 onChange={(event) => setCity(event.target.value)}
                 placeholder={
-                  country === "CG"
-                    ? "Brazzaville ou Pointe-Noire"
-                    : "Ville de résidence"
+                  country === "CG" ? t.cityCongo : t.cityDefault
                 }
                 className={inputClass}
               />
@@ -272,7 +269,7 @@ export function ClientAuthForm({
               )}
             </label>
             <label className="block text-xs font-medium text-muted">
-              Profil
+              {t.profile}
               <select
                 value={type}
                 onChange={(event) =>
@@ -280,8 +277,8 @@ export function ClientAuthForm({
                 }
                 className={inputClass}
               >
-                <option value="INDIVIDUAL">Particulier</option>
-                <option value="COMPANY">Entreprise</option>
+                <option value="INDIVIDUAL">{t.individual}</option>
+                <option value="COMPANY">{t.company}</option>
               </select>
             </label>
           </div>
@@ -293,12 +290,12 @@ export function ClientAuthForm({
           className="mt-2 h-11 w-full rounded-xl bg-brand text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-50"
         >
           {busy
-            ? "Un instant…"
+            ? t.busy
             : mode === "signup"
-              ? "Créer mon compte"
+              ? t.signUp
               : mode === "reset"
-                ? "Envoyer le lien"
-                : "Se connecter"}
+                ? t.sendLink
+                : t.signIn}
         </button>
       </form>
 
@@ -312,7 +309,7 @@ export function ClientAuthForm({
             }}
             className="text-muted underline hover:text-foreground"
           >
-            Mot de passe oublié
+            {t.forgot}
           </button>
         ) : (
           <button
@@ -323,11 +320,11 @@ export function ClientAuthForm({
             }}
             className="text-muted underline hover:text-foreground"
           >
-            J’ai déjà un compte
+            {t.haveAccount}
           </button>
         )}
         <Link href="/client" className="text-muted hover:text-foreground">
-          Suivre sans compte →
+          {t.trackWithoutAccount}
         </Link>
       </div>
     </div>

@@ -6,6 +6,8 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { AssistantPanel } from "@/components/assistant-panel";
 import { ClientLoginForm } from "./client-login-form";
 import { LoginForm } from "./login-form";
+import { currentLocale } from "@/lib/i18n/server";
+import { dictionary } from "@/lib/i18n";
 
 // Page dépendant de `searchParams` (onglet et retour) : rendue à la requête,
 // comme les autres pages qui lisent la session ou les paramètres.
@@ -32,6 +34,8 @@ export default async function LoginPage({
   searchParams,
 }: PageProps<"/login">) {
   const params = await searchParams;
+  const locale = await currentLocale();
+  const t = dictionary(locale).loginPage;
   const rawTab = params.espace ?? params.tab;
   const tab = (Array.isArray(rawTab) ? rawTab[0] : rawTab) === "personnel"
     ? "personnel"
@@ -58,7 +62,10 @@ export default async function LoginPage({
           {/* ---------------------------------------------------------------- */}
           {/* Connexion / inscription                                          */}
           {/* ---------------------------------------------------------------- */}
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-sm sm:p-7">
+          {/* `min-w-0` sur les deux colonnes : sans cela, la largeur minimale
+              de l'assistant (boutons, en-tête) élargissait la grille et faisait
+              déborder la page de 47 px sur un écran de 320 px. */}
+          <div className="min-w-0 rounded-2xl border border-line bg-surface p-5 shadow-sm sm:p-7">
             <div className="flex items-center gap-3">
               <Logo size="md" priority />
               <div>
@@ -67,15 +74,15 @@ export default async function LoginPage({
                 </p>
                 <h1 className="text-lg font-semibold tracking-tight">
                   {tab === "personnel"
-                    ? "Connexion du personnel"
-                    : "Votre espace client"}
+                    ? t.staffTitle
+                    : t.clientTitle}
                 </h1>
               </div>
             </div>
 
             <nav
               className="mt-5 grid grid-cols-2 gap-1 rounded-xl bg-background p-1"
-              aria-label="Type de compte"
+              aria-label={t.accountTypeLabel}
             >
               <Link
                 href={`/login?espace=client&next=${encodeURIComponent(
@@ -88,7 +95,7 @@ export default async function LoginPage({
                     : "text-muted hover:text-foreground"
                 }`}
               >
-                Client
+                {t.clientTab}
               </Link>
               <Link
                 href={`/login?espace=personnel&next=${encodeURIComponent(
@@ -101,51 +108,46 @@ export default async function LoginPage({
                     : "text-muted hover:text-foreground"
                 }`}
               >
-                Personnel
+                {t.staffTab}
               </Link>
             </nav>
 
             {tab === "client" ? (
               <>
                 <p className="mt-4 text-sm leading-relaxed text-muted">
-                  Retrouvez tous vos colis — y compris ceux déposés au guichet
-                  avec votre e-mail ou votre téléphone —, vos demandes de devis
-                  et la messagerie avec l’équipe.
+                  {t.clientIntro}
                 </p>
 
                 <Suspense
                   fallback={
-                    <p className="mt-5 text-sm text-muted">Chargement…</p>
+                    <p className="mt-5 text-sm text-muted">{t.loading}</p>
                   }
                 >
-                  <ClientLoginForm next={next} />
+                  <ClientLoginForm next={next} locale={locale} />
                 </Suspense>
 
                 <div className="mt-4 rounded-xl border border-line bg-background p-3 text-[11px] leading-relaxed text-muted">
-                  La création de compte demande aussi un numéro de téléphone :
-                  c’est lui qui rattache vos colis déposés en agence. Vous
-                  recevez vos colis même sans compte, avec votre reçu.
+                  {t.clientNote}
                 </div>
               </>
             ) : (
               <>
                 <p className="mt-4 text-sm leading-relaxed text-muted">
-                  Accès réservé à l’équipe : agents, agences et administration.
-                  Les droits de chacun sont attribués depuis le tableau de bord.
+                  {t.staffIntro}
                 </p>
                 <Suspense
                   fallback={
-                    <p className="mt-5 text-sm text-muted">Chargement…</p>
+                    <p className="mt-5 text-sm text-muted">{t.loading}</p>
                   }
                 >
-                  <LoginForm />
+                  <LoginForm locale={locale} />
                 </Suspense>
               </>
             )}
 
             <p className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[11px] text-muted">
               <Link href="/" className="hover:text-foreground">
-                ← Retour au site
+                {t.backToSite}
               </Link>
               {tab === "client" && (
                 <Link
@@ -154,7 +156,7 @@ export default async function LoginPage({
                   )}`}
                   className="hover:text-foreground"
                 >
-                  Accès équipe →
+                  {t.staffLink}
                 </Link>
               )}
             </p>
@@ -163,27 +165,25 @@ export default async function LoginPage({
           {/* ---------------------------------------------------------------- */}
           {/* Aide immédiate                                                   */}
           {/* ---------------------------------------------------------------- */}
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <div className="rounded-2xl border border-brand/15 bg-brand-soft/40 p-4">
               <h2 className="text-sm font-semibold text-brand-dark">
-                Besoin d’aide avant de vous connecter ?
+                {t.helpTitle}
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-muted">
-                L’assistant répond tout de suite (horaires, bureaux, délais,
-                suivi, compte). S’il ne sait pas, il ouvre un ticket : vous
-                recevez une référence <span className="font-mono">SUP-…</span>{" "}
-                à citer au téléphone, et l’équipe répond par e-mail.
+                {t.helpIntro}{" "}
+                <span className="font-mono">SUP-…</span> {t.helpIntroTail}
               </p>
             </div>
 
-            <AssistantPanel />
+            <AssistantPanel locale={locale} />
           </div>
         </div>
 
         <p className="mt-6 text-center text-xs text-muted">
-          Le suivi public reste accessible sans compte ·{" "}
+          {t.publicTrackingLead} ·{" "}
           <Link href="/suivi" className="font-medium text-brand hover:underline">
-            suivre un colis
+            {t.publicTrackingLink}
           </Link>
         </p>
       </main>

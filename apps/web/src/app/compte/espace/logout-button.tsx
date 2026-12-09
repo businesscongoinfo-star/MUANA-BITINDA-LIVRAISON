@@ -3,9 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { logOut } from "@/lib/firebase-auth";
+import { dictionary } from "@/lib/i18n";
+import type { Locale } from "@mb/shared";
 
 /** Déconnexion : efface le cookie de session puis revient à l'accueil. */
-export function LogoutButton() {
+export function LogoutButton({ locale = "fr" }: { locale?: Locale }) {
+  const t = dictionary(locale).account;
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
@@ -25,7 +28,7 @@ export function LogoutButton() {
       }}
       className="rounded-xl border border-line px-3 py-2 text-xs font-medium text-muted transition-colors hover:border-brand hover:text-brand-dark disabled:opacity-50"
     >
-      {busy ? "Déconnexion…" : "Se déconnecter"}
+      {busy ? t.loggingOut : t.logout}
     </button>
   );
 }

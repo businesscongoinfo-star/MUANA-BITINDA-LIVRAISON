@@ -460,7 +460,7 @@ export default async function Home() {
     await Promise.allSettled([
       getPublicDestinations(),
       getPublicOffices(),
-      getPublicFaq(),
+      getPublicFaq(locale),
       getPublicLatest(),
     ]);
 
@@ -1246,7 +1246,7 @@ export default async function Home() {
         </section>
       </main>
 
-      <AssistantDock />
+      <AssistantDock locale={locale} />
       <FloatingWhatsapp site={site} locale={locale} />
       <SiteFooter site={site} offices={offices} />
 

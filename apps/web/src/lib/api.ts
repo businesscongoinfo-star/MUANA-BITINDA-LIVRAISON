@@ -1772,8 +1772,17 @@ export async function getPublicOffices(): Promise<PublicOffice[]> {
 }
 
 /** Questions fréquentes publiées (administrables). */
-export async function getPublicFaq(): Promise<PublicFaqEntry[]> {
-  const response = await fetch(`${API_URL}/public/faq`, { cache: "no-store" });
+/**
+ * Questions fréquentes publiées.
+ *
+ * `lang` est transmis à l'API, qui sert la traduction demandée quand elle
+ * existe et retombe sinon sur le texte français saisi par l'administration.
+ */
+export async function getPublicFaq(lang?: string): Promise<PublicFaqEntry[]> {
+  const query = lang && lang !== "fr" ? `?lang=${encodeURIComponent(lang)}` : "";
+  const response = await fetch(`${API_URL}/public/faq${query}`, {
+    cache: "no-store",
+  });
   return parse<PublicFaqEntry[]>(response);
 }
 

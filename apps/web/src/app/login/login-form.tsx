@@ -6,25 +6,22 @@ import { useEffect, useState } from "react";
 import { authErrorMessage, sendReset, signIn, signUp } from "@/lib/firebase-auth";
 import { isFirebaseConfigured } from "@/lib/firebase";
 import { useSession } from "@/lib/session-context";
+import { dictionary } from "@/lib/i18n";
+import type { Locale } from "@mb/shared";
 
 type Mode = "signin" | "signup" | "reset";
-
-const TITLES: Record<Mode, string> = {
-  signin: "Se connecter",
-  signup: "Créer un compte",
-  reset: "Mot de passe oublié",
-};
-
-const ACTIONS: Record<Mode, string> = {
-  signin: "Se connecter",
-  signup: "Créer mon compte",
-  reset: "Envoyer le lien",
-};
 
 const inputClass =
   "mt-1 h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-foreground outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/25";
 
-export function LoginForm() {
+/**
+ * Connexion du **personnel** (agents, agences, administration).
+ *
+ * Tous les libellés viennent du dictionnaire de la vitrine : la page reste la
+ * même pour tout le monde, seule la langue change.
+ */
+export function LoginForm({ locale = "fr" }: { locale?: Locale }) {
+  const t = dictionary(locale).login;
   const router = useRouter();
   const params = useSearchParams();
   const { user, loading } = useSession();
@@ -36,6 +33,12 @@ export function LoginForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const titles: Record<Mode, string> = {
+    signin: t.signIn,
+    signup: t.createAccount,
+    reset: t.forgot,
+  };
 
   /** Page de destination après connexion (interne uniquement). */
   const next = (() => {
@@ -54,9 +57,7 @@ export function LoginForm() {
     setNotice(null);
 
     if (!isFirebaseConfigured) {
-      setError(
-        "Firebase n’est pas configuré : la clé NEXT_PUBLIC_FIREBASE_API_KEY est manquante.",
-      );
+      setError(t.firebaseMissingConfig);
       return;
     }
 
@@ -64,16 +65,14 @@ export function LoginForm() {
     try {
       if (mode === "reset") {
         await sendReset(email);
-        setNotice(
-          "Si un compte existe pour cette adresse, un e-mail de réinitialisation vient d’être envoyé.",
-        );
+        setNotice(t.resetSent);
         setMode("signin");
         return;
       }
 
       if (mode === "signup") {
         if (!fullName.trim()) {
-          setError("Indiquez votre nom complet.");
+          setError(t.needName);
           return;
         }
         await signUp(email, password, fullName);
@@ -84,7 +83,7 @@ export function LoginForm() {
       router.replace(next);
       router.refresh();
     } catch (cause) {
-      setError(authErrorMessage(cause));
+      setError(authErrorMessage(cause, locale));
     } finally {
       setBusy(false);
     }
@@ -94,16 +93,16 @@ export function LoginForm() {
     <div className="mt-6">
       {!isFirebaseConfigured && (
         <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-900">
-          Authentification non configurée : renseignez{" "}
-          <code className="font-mono">NEXT_PUBLIC_FIREBASE_API_KEY</code> (console
-          Firebase → Paramètres du projet → Vos applications).
+          {t.configWarningLead}{" "}
+          <code className="font-mono">NEXT_PUBLIC_FIREBASE_API_KEY</code>{" "}
+          {t.configWarningTail}
         </p>
       )}
 
       <form onSubmit={submit} className="space-y-4">
         {mode === "signup" && (
           <label className="block text-xs font-medium text-muted">
-            Nom complet
+            {t.fullName}
             <input
               value={fullName}
               onChange={(event) => setFullName(event.target.value)}
@@ -116,21 +115,21 @@ export function LoginForm() {
         )}
 
         <label className="block text-xs font-medium text-muted">
-          Adresse e-mail
+          {t.email}
           <input
             type="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             autoComplete="email"
             required
-            placeholder="vous@muana-bitinda.com"
+            placeholder="vous@exemple.com"
             className={inputClass}
           />
         </label>
 
         {mode !== "reset" && (
           <label className="block text-xs font-medium text-muted">
-            Mot de passe
+            {t.password}
             <input
               type="password"
               value={password}
@@ -140,7 +139,7 @@ export function LoginForm() {
               }
               required
               minLength={6}
-              placeholder="6 caractères minimum"
+              placeholder={t.passwordPlaceholderShort}
               className={inputClass}
             />
           </label>
@@ -169,7 +168,13 @@ export function LoginForm() {
           disabled={busy}
           className="h-11 w-full rounded-xl bg-brand text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-60"
         >
-          {busy ? "Un instant…" : ACTIONS[mode]}
+          {busy
+            ? t.busy
+            : mode === "signup"
+              ? t.createAccount
+              : mode === "reset"
+                ? t.sendLink
+                : t.signIn}
         </button>
       </form>
 
@@ -184,7 +189,7 @@ export function LoginForm() {
             }}
             className="font-medium text-brand hover:underline"
           >
-            ← Revenir à la connexion
+            {t.backToSignIn}
           </button>
         )}
 
@@ -198,10 +203,10 @@ export function LoginForm() {
               }}
               className="block w-full font-medium text-brand hover:underline"
             >
-              Mot de passe oublié ?
+              {t.forgotQuestion}
             </button>
             <p>
-              Pas encore de compte ?{" "}
+              {t.noAccount}{" "}
               <button
                 type="button"
                 onClick={() => {
@@ -210,27 +215,22 @@ export function LoginForm() {
                 }}
                 className="font-semibold text-brand hover:underline"
               >
-                Créer un compte
+                {t.createAccount}
               </button>
             </p>
-            <p className="pt-1 text-[11px] leading-relaxed">
-              Le premier compte créé sur le projet devient administrateur.
-            </p>
+            <p className="pt-1 text-[11px] leading-relaxed">{t.firstAccount}</p>
           </>
         )}
 
         {mode === "reset" && (
-          <p className="text-[11px] leading-relaxed">
-            Saisissez l&apos;adresse de votre compte : un lien de
-            réinitialisation vous sera envoyé.
-          </p>
+          <p className="text-[11px] leading-relaxed">{t.resetHelp}</p>
         )}
       </div>
 
       <p className="mt-5 border-t border-line pt-4 text-center text-[11px] text-muted">
-        {TITLES[mode]} ·{" "}
+        {titles[mode]} ·{" "}
         <Link href="/" className="hover:text-foreground">
-          retour au site
+          {t.backToSite}
         </Link>
       </p>
     </div>

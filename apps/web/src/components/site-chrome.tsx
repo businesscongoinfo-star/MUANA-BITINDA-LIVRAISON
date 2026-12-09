@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AccountMenu } from "./account-menu";
 import { MobileNav } from "./mobile-nav";
 import { Logo, LogoLockup } from "./logo";
-import { IconArrowRight, IconPhone } from "./icons";
+import { IconArrowRight, IconPhone, IconSearch } from "./icons";
 import {
   getSiteSettings,
   getStats,
@@ -110,7 +110,10 @@ export async function SiteHeader({
 
   return (
     <header className="sticky top-0 z-30 border-b border-line/80 bg-surface/95 backdrop-blur-md">
-      <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-3 px-4 sm:h-16 sm:gap-4 sm:px-6 xl:h-[72px] xl:gap-5">
+      {/* Sous 400 px (iPhone SE, petits Android) la barre est pleine : marges
+          et écarts se resserrent pour que le bouton de menu ne soit jamais
+          rogné par le bord droit. */}
+      <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-2 px-3 sm:h-16 sm:gap-4 sm:px-6 xl:h-[72px] xl:gap-5">
         <Link
           href="/"
           className="flex shrink-0 items-center"
@@ -164,7 +167,8 @@ export async function SiteHeader({
          * Tous les libellés sont en `whitespace-nowrap` : un mot ne se coupe
          * plus en deux, c'est la taille du bloc qui change.
          */}
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        {/* `gap-1.5` sous 400 px : langue + compte + menu tenaient à peine. */}
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           <a
             href={telHref(contact.phone)}
             title={PHONE_DISPLAY(contact.phone)}
@@ -187,11 +191,20 @@ export async function SiteHeader({
               sur des colis. */}
           {active !== "admin" ? (
             <>
+              {/* Le suivi est l'action la plus demandée : il reste visible dès
+                  640 px, avec le libellé complet, et sous 640 px c'est le mot
+                  court qui s'affiche (icône + « Suivre ») plutôt que rien. */}
+              {/* Sous 400 px, l'icône seule (le libellé reste en `title` et en
+                  `aria-label`) : la barre ne peut pas porter logo + suivi +
+                  compte + menu sur 320 px. Le lien textuel reste dans le menu. */}
               <Link
                 href="/suivi"
-                className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-brand/25 bg-brand-soft px-3 py-2 text-[13px] font-semibold text-brand-dark transition-colors hover:border-brand lg:flex"
+                title={t.nav.track}
+                aria-label={t.nav.track}
+                className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-brand/25 bg-brand-soft px-2.5 py-2 text-[12px] font-semibold text-brand-dark transition-colors hover:border-brand min-[360px]:flex sm:px-3 sm:text-[13px]"
               >
-                {t.nav.track}
+                <IconSearch className="size-4" />
+                <span className="hidden lg:inline">{t.nav.track}</span>
               </Link>
 
               <Link
@@ -213,14 +226,19 @@ export async function SiteHeader({
 
           {/* Le sélecteur de langue n'a pas sa place dans l'espace de travail :
               l'administration est en français, et la préférence enregistrée
-              s'applique dès le retour sur la vitrine. */}
+              s'applique dès le retour sur la vitrine.
+
+              Sur téléphone il quitte la barre (elle débordait à 320 px) pour
+              le tiroir du menu et le pied de page, qui restent accessibles. */}
           {active !== "admin" && (
-            <LanguageSwitcher
-              locale={locale}
-              siteDefault={contact.defaultLocale}
-            />
+            <span className="hidden md:block">
+              <LanguageSwitcher
+                locale={locale}
+                siteDefault={contact.defaultLocale}
+              />
+            </span>
           )}
-          <AccountMenu />
+          <AccountMenu locale={locale} />
           <MobileNav
             items={navItems(t)}
             active={active}
@@ -229,7 +247,16 @@ export async function SiteHeader({
               open: t.nav.menuOpen,
               close: t.nav.menuClose,
               call: t.nav.callAgency,
+              language: t.nav.language,
             }}
+            language={
+              active !== "admin" ? (
+                <LanguageSwitcher
+                  locale={locale}
+                  siteDefault={contact.defaultLocale}
+                />
+              ) : undefined
+            }
           />
         </div>
       </div>
@@ -391,6 +418,17 @@ export async function SiteFooter({
           <p className="mt-3 max-w-xs text-xs leading-relaxed text-muted">
             {t.common.footerText}
           </p>
+          {/* La langue doit rester changeable partout : sur téléphone, la
+              barre du haut ne propose plus le sélecteur, le pied de page si. */}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+              {t.nav.language}
+            </span>
+            <LanguageSwitcher
+              locale={locale}
+              siteDefault={contact.defaultLocale}
+            />
+          </div>
           <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted">
             {contact.facebook && (
               <li>

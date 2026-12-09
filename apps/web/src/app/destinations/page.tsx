@@ -40,32 +40,73 @@ export const instant = false;
  * constatées sur les couloirs, affichées à titre d'information. Un pays sans
  * entrée ici est affiché sans délai plutôt qu'avec un chiffre inventé.
  */
-const TRANSIT: Record<string, string> = {
-  CN: "12 à 20 jours",
-  TR: "8 à 14 jours",
-  AE: "7 à 12 jours",
-  NG: "6 à 16 jours",
-  CM: "5 à 12 jours",
-  CI: "7 à 14 jours",
-  SN: "7 à 14 jours",
-  TG: "7 à 14 jours",
-  BJ: "7 à 14 jours",
-  ML: "8 à 16 jours",
-  BF: "8 à 16 jours",
-  CD: "3 à 7 jours",
-  CG: "24 à 72 h",
-  FR: "8 à 15 jours",
-  BE: "8 à 15 jours",
-  GA: "4 à 9 jours",
+const TRANSIT: Record<string, [number, number, "days" | "hours"]> = {
+  CN: [12, 20, "days"],
+  TR: [8, 14, "days"],
+  AE: [7, 12, "days"],
+  NG: [6, 16, "days"],
+  CM: [5, 12, "days"],
+  CI: [7, 14, "days"],
+  SN: [7, 14, "days"],
+  TG: [7, 14, "days"],
+  BJ: [7, 14, "days"],
+  ML: [8, 16, "days"],
+  BF: [8, 16, "days"],
+  CD: [3, 7, "days"],
+  CG: [24, 72, "hours"],
+  FR: [8, 15, "days"],
+  BE: [8, 15, "days"],
+  GA: [4, 9, "days"],
 };
 
+/** « 12 à 20 jours » / « 12 to 20 days » / « 12 a 20 dias », selon la langue. */
+function transitLabel(
+  range: [number, number, "days" | "hours"],
+  t: Dictionary["destinationPage"],
+  locale: string,
+): string {
+  const [from, to, unit] = range;
+  const label =
+    unit === "hours"
+      ? t.unitHours
+      : locale === "en"
+        ? t.unitDaysEn
+        : locale === "pt"
+          ? t.unitDaysPt
+          : t.unitDaysFr;
+  return `${from} ${t.transitRangeSeparator} ${to} ${label}`;
+}
+
 /** Courant transporté sur un couloir (repère de lecture, pas un catalogue). */
-const HIGHLIGHTS: Record<string, string[]> = {
-  CN: ["textile", "électronique", "pièces détachées"],
-  TR: ["cosmétiques", "textile", "mobilier"],
-  AE: ["électronique", "parfums", "pièces auto"],
-  NG: ["textile", "vivres", "négoce"],
+const HIGHLIGHTS: Record<string, [string, string, string][]> = {
+  // [fr, en, pt] — un courant par langue, jamais un mot français au milieu
+  // d'une page anglaise.
+  CN: [
+    ["textile", "textiles", "têxteis"],
+    ["électronique", "electronics", "eletrónica"],
+    ["pièces détachées", "spare parts", "peças sobresselentes"],
+  ],
+  TR: [
+    ["cosmétiques", "cosmetics", "cosméticos"],
+    ["textile", "textiles", "têxteis"],
+    ["mobilier", "furniture", "mobiliário"],
+  ],
+  AE: [
+    ["électronique", "electronics", "eletrónica"],
+    ["parfums", "perfumes", "perfumes"],
+    ["pièces auto", "car parts", "peças auto"],
+  ],
+  NG: [
+    ["textile", "textiles", "têxteis"],
+    ["vivres", "food staples", "alimentos"],
+    ["négoce", "trading", "comércio"],
+  ],
 };
+
+/** Indice de langue d'un triplet [fr, en, pt]. */
+function pick(locale: string, triplet: string[]): string {
+  return locale === "en" ? triplet[1] : locale === "pt" ? triplet[2] : triplet[0];
+}
 
 /**
  * « A », « A et B », « A, B et C » — jamais de liste à rallonge.
@@ -375,7 +416,9 @@ export default async function DestinationsPage() {
                   <div>
                     <dt className="text-muted">{t.destinationPage.transitLabel}</dt>
                     <dd className="font-medium">
-                      {TRANSIT[destination.code] ?? t.destinationPage.transitFallback}
+                      {TRANSIT[destination.code]
+                        ? transitLabel(TRANSIT[destination.code], t.destinationPage, locale)
+                        : t.destinationPage.transitFallback}
                     </dd>
                   </div>
                   <div className="text-right">
@@ -383,9 +426,11 @@ export default async function DestinationsPage() {
                       {t.destinationPage.highlightsLabel}
                     </dt>
                     <dd className="font-medium">
-                      {(HIGHLIGHTS[destination.code] ?? [
-                        t.destinationPage.highlightsFallback,
-                      ])
+                      {(
+                        HIGHLIGHTS[destination.code]?.map((triplet) =>
+                          pick(locale, triplet),
+                        ) ?? [t.destinationPage.highlightsFallback]
+                      )
                         .slice(0, 2)
                         .join(", ")}
                     </dd>

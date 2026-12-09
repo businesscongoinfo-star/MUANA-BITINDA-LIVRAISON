@@ -15,3 +15,24 @@ export type { Locale } from "@mb/shared";
  * être une erreur de compilation, pas un écran à moitié traduit.
  */
 export type Dictionary = typeof import("./dictionaries/fr").fr;
+
+/** Section d'une page juridique : titre + paragraphes et/ou liste. */
+export type LegalSection = {
+  /** Ancre stable (`#remboursement`), quand un lien y renvoie déjà. */
+  id?: string;
+  heading: string;
+  paragraphs?: string[];
+  /** Paragraphes affichés **après** la liste (conditions d'utilisation). */
+  after?: string[];
+  bullets?: string[];
+};
+
+/** Contenu d'une page juridique, page comprise dans la langue du visiteur. */
+export type LegalDocument = {
+  kicker: string;
+  title: string;
+  /** Version en vigueur, ou date de mise à jour (confidentialité). */
+  version?: string;
+  updated?: string;
+  sections: LegalSection[];
+};

@@ -5,7 +5,7 @@ import { AssistantDock, AssistantPanel } from "@/components/assistant-panel";
 import { getPublicFaq, getSiteSettings, postalAddress } from "@/lib/api";
 import { PHONE_DISPLAY, telHref, whatsappHref } from "@/lib/contact";
 import { currentLocale } from "@/lib/i18n/server";
-import { dictionary } from "@/lib/i18n";
+import { dictionary, type Dictionary } from "@/lib/i18n";
 
 export const instant = false;
 
@@ -22,64 +22,23 @@ export const metadata: Metadata = {
  * depuis l'administration reste prioritaire. Le repli est volontairement dans
  * une seule langue — mieux vaut une réponse française qu'une page vide.
  */
-const FAQ: { question: string; answer: string; href?: string; linkLabel?: string }[] = [
-  {
-    question: "Comment suivre mon colis ?",
-    answer:
-      "Saisissez le numéro de suivi reçu à l’enregistrement (format MB-AAAA-000000) sur la page « Suivre un colis ». L’historique affiche chaque étape : réception, départ, transit, arrivée, livraison.",
-    href: "/suivi",
-    linkLabel: "Ouvrir le suivi",
-  },
-  {
-    question: "Je n’ai pas reçu de numéro de suivi, que faire ?",
-    answer:
-      "Le numéro est remis au moment du dépôt et figure sur le reçu. S’il a été perdu, contactez le support avec le nom de l’expéditeur et la date du dépôt : nous le retrouvons dans le registre.",
-  },
-  {
-    question: "Comment sont calculés les délais ?",
-    answer:
-      "Les délais dépendent du pays de départ, du mode (aérien ou routier) et de la priorité choisie. La page Destinations donne les fourchettes habituelles ; une expédition Express est traitée en priorité dès son arrivée à l’agence.",
-    href: "/destinations",
-    linkLabel: "Voir les destinations",
-  },
-  {
-    question: "Puis-je modifier une expédition déjà enregistrée ?",
-    answer:
-      "Oui. Une erreur de poids, de ville, de prix ou de coordonnées client se corrige depuis la fiche de l’expédition (bouton « Modifier »). Le numéro de suivi et tout l’historique sont conservés.",
-  },
-  {
-    question: "Le destinataire peut-il récupérer le colis sans le reçu ?",
-    answer:
-      "Oui, avec une pièce d’identité et le numéro de suivi. Le reçu PDF reste disponible depuis l’espace client et peut être renvoyé par e-mail à tout moment.",
-  },
-  {
-    question: "Comment régler le transport ?",
-    answer:
-      "Le paiement s’effectue à l’agence de départ, en espèces ou par mobile money selon les agences. L’état du paiement (non payé, partiel, payé) apparaît sur la fiche de l’expédition.",
-  },
-  {
-    question: "Mon e-mail n’est pas arrivé, que vérifier ?",
-    answer:
-      "Vérifiez le dossier « courrier indésirable » puis l’adresse enregistrée sur la fiche client : une faute de frappe empêche la réception. L’agent peut renvoyer le message ou corriger l’adresse depuis l’espace d’administration.",
-  },
-  {
-    question: "Un colis est endommagé ou manquant, que faire ?",
-    answer:
-      "Signalez-le immédiatement au point de retrait, avant de quitter l’agence, en présentant le reçu. Un constat est établi et le dossier traité sous 72 heures ouvrées.",
-  },
-];
+/** Repli quand l’API ne répond pas : les mêmes questions, dans la langue du
+ * visiteur (voir `dictionary().faqFallback`). */
+const fallbackFaq = (t: Dictionary) =>
+  t.faqFallback.map((entry) => ({ ...entry }));
 
 export default async function HelpPage() {
   const site = await getSiteSettings();
   const locale = await currentLocale(site.defaultLocale);
   const t = dictionary(locale);
+  const FAQ = fallbackFaq(t);
 
   // La FAQ vient de l'administration : une question ajoutée ou retirée dans le
   // tableau de bord apparaît ici sans redéploiement. En cas d'indisponibilité
   // de l'API, les huit questions de référence ci-dessus restent affichées.
   let faq = FAQ;
   try {
-    const published = await getPublicFaq();
+    const published = await getPublicFaq(locale);
     if (published.length > 0) {
       faq = published.map((entry) => ({
         question: entry.question,
@@ -110,7 +69,7 @@ export default async function HelpPage() {
       {/* L'assistant d'abord : beaucoup de questions trouvent leur réponse
           sans attendre un agent, et le ticket reste à un clic. */}
       <div className="mt-6">
-        <AssistantPanel />
+        <AssistantPanel locale={locale} />
       </div>
 
       <h2 className="mt-8 text-sm font-semibold">{t.helpPage.officesTitle}</h2>
@@ -230,7 +189,7 @@ export default async function HelpPage() {
       </section>
     </main>
 
-      <AssistantDock />
+      <AssistantDock locale={locale} />
 
       <SiteFooter />
     </>

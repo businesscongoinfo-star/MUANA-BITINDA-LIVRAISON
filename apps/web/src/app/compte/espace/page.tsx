@@ -9,7 +9,6 @@ import {
   listClientRequests,
   listClientShipments,
   listSupportThreads,
-  REQUEST_STATUS_LABELS,
   type ClientAccount,
   type DeliveryRequest,
   type Paginated,
@@ -20,6 +19,8 @@ import { readSession } from "@/lib/server-api";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { CancelButton, ProfileForm, RequestForm } from "./forms";
 import { LogoutButton } from "./logout-button";
+import { currentLocale } from "@/lib/i18n/server";
+import { dictionary } from "@/lib/i18n";
 
 export const instant = false;
 export const metadata = { title: "Mon espace client" };
@@ -46,6 +47,8 @@ const REQUEST_STYLES: Record<string, string> = {
  * le titulaire, et toutes les lectures sont filtrées par son `uid`.
  */
 export default async function ClientDashboard() {
+  const locale = await currentLocale();
+  const t = dictionary(locale).clientSpace;
   const session = await readSession();
   if (!session.token) redirect("/compte?next=/compte/espace");
 
@@ -69,7 +72,7 @@ export default async function ClientDashboard() {
     error =
       cause instanceof ApiError
         ? cause.message
-        : "Impossible de charger votre espace pour le moment.";
+        : t.loadError;
   }
 
   if (!account) {
@@ -78,20 +81,20 @@ export default async function ClientDashboard() {
         <SiteHeader active="client" />
         <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10 sm:px-6">
           <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
-            <h1 className="text-lg font-semibold">Espace client indisponible</h1>
+            <h1 className="text-lg font-semibold">{t.unavailable}</h1>
             <p className="mt-2 leading-relaxed">{error}</p>
             <div className="mt-4 flex flex-wrap gap-3">
               <Link
                 href="/compte"
                 className="rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white"
               >
-                Se reconnecter
+                {t.reconnect}
               </Link>
               <Link
                 href="/client"
                 className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold"
               >
-                Suivre un colis avec un reçu
+                {t.trackWithReceipt}
               </Link>
             </div>
           </div>
@@ -114,16 +117,16 @@ export default async function ClientDashboard() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <p className="text-[11px] uppercase tracking-[0.16em] text-white/70">
-                Espace client NATAPHIL
+                {t.kicker}
               </p>
               <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
-                Bonjour {account.fullName}
+                {t.greeting(account.fullName)}
               </h1>
               <p className="mt-1 text-sm text-white/80">
-                {account.email ?? "Sans e-mail"}
+                {account.email ?? t.noEmail}
                 {account.phone
                   ? ` · ${account.phone}`
-                  : " · téléphone à renseigner"}
+                  : ` · ${t.noPhone}`}
                 {account.city ? ` · ${account.city}` : ""}
               </p>
             </div>
@@ -132,16 +135,16 @@ export default async function ClientDashboard() {
                 href="/compte/espace/support"
                 className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-brand-dark transition hover:bg-white/90"
               >
-                Support et réclamation
+                {t.support}
               </Link>
               <Link
                 href="/client"
                 className="rounded-xl border border-white/30 px-3 py-2 text-xs font-medium text-white transition hover:bg-white/10"
               >
-                Suivre avec un reçu
+                {t.trackWithReceiptLink}
               </Link>
               <span className="text-white/80">
-                <LogoutButton />
+                <LogoutButton locale={locale} />
               </span>
             </div>
           </div>
@@ -149,20 +152,20 @@ export default async function ClientDashboard() {
           {/* Indicateurs réels : comptés sur les données lues à l'instant. */}
           <dl className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
-              { label: "Colis au total", value: shipments?.meta.total ?? 0 },
+              { label: t.stats.total, value: shipments?.meta.total ?? 0 },
               {
-                label: "En cours",
+                label: t.stats.open,
                 value: (shipments?.data ?? []).filter(
                   (row) =>
                     !["DELIVERED", "CANCELLED", "RETURNED"].includes(row.status),
                 ).length,
               },
               {
-                label: "Demandes ouvertes",
+                label: t.stats.requests,
                 value: openRequests.length,
               },
               {
-                label: "Conversations",
+                label: t.stats.threads,
                 value: threads.filter((row) => row.status !== "RESOLVED").length,
               },
             ].map((item) => (
@@ -186,23 +189,23 @@ export default async function ClientDashboard() {
           {[
             {
               href: "/compte/espace/support",
-              title: "Écrire au support",
-              hint: "Question ou réclamation",
+              title: t.shortcuts.support,
+              hint: t.shortcuts.supportHint,
             },
             {
               href: "#demande",
-              title: "Demander une livraison",
-              hint: "Devis par l'agence",
+              title: t.shortcuts.request,
+              hint: t.shortcuts.requestHint,
             },
             {
               href: "/suivi",
-              title: "Suivre un colis",
-              hint: "Avec un numéro de reçu",
+              title: t.shortcuts.track,
+              hint: t.shortcuts.trackHint,
             },
             {
               href: "/aide",
-              title: "Centre d'aide",
-              hint: "Questions fréquentes",
+              title: t.shortcuts.help,
+              hint: t.shortcuts.helpHint,
             },
           ].map((action) => (
             <Link
@@ -218,9 +221,7 @@ export default async function ClientDashboard() {
 
         {!account.phone && (
           <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
-            Renseignez votre téléphone ci-dessous : c’est ce numéro qui protège
-            votre reçu et permet au guichet de rattacher les colis déposés à
-            votre nom.
+            {t.phoneWarning}
           </p>
         )}
 
@@ -233,38 +234,39 @@ export default async function ClientDashboard() {
         {/* --- Colis ------------------------------------------------------- */}
         <section className="mt-8">
           <div className="flex items-end justify-between">
-            <h2 className="text-sm font-semibold">Mes colis</h2>
+            <h2 className="text-sm font-semibold">{t.parcels.title}</h2>
             <span className="text-xs text-muted">
-              {shipments ? `${shipments.meta.total} colis` : "—"}
+              {shipments ? t.parcels.count(shipments.meta.total) : "—"}
             </span>
           </div>
 
           <p className="mt-2 text-xs text-muted">
-            Un colis abîmé, en retard ou introuvable ?{" "}
+            {t.parcels.issueLead}{" "}
             <Link
               href="/compte/espace/support"
               className="font-medium text-brand hover:underline"
             >
-              Ouvrir une réclamation
+              {t.parcels.issueLink}
             </Link>{" "}
-            — chaque dossier reçoit une référence et une réponse écrite.
+            {t.parcels.issueTail}
           </p>
 
+          {/* Cinq colonnes ne tiennent pas sous 400 px : trajet et prix sont
+              masqués sur téléphone, le numéro, le statut et le reçu restent. */}
           <div className="mt-3 overflow-hidden rounded-xl border border-line bg-surface">
             {!shipments || shipments.data.length === 0 ? (
               <p className="p-5 text-sm text-muted">
-                Aucun colis pour l’instant. Un colis déposé au guichet avec votre
-                e-mail ou votre téléphone apparaîtra ici.
+                {t.parcels.empty}
               </p>
             ) : (
               <table className="w-full text-sm">
                 <thead className="bg-black/[0.02] text-left text-[11px] uppercase tracking-wider text-muted">
                   <tr>
-                    <th className="px-4 py-2 font-medium">Suivi</th>
-                    <th className="px-4 py-2 font-medium">Trajet</th>
-                    <th className="px-4 py-2 font-medium">Statut</th>
-                    <th className="px-4 py-2 text-right font-medium">Prix</th>
-                    <th className="px-4 py-2 text-right font-medium">Reçu</th>
+                    <th className="px-4 py-2 font-medium">{t.parcels.tracking}</th>
+                    <th className="hidden px-4 py-2 font-medium sm:table-cell">{t.parcels.route}</th>
+                    <th className="px-4 py-2 font-medium">{t.parcels.status}</th>
+                    <th className="hidden px-4 py-2 text-right font-medium sm:table-cell">{t.parcels.price}</th>
+                    <th className="px-4 py-2 text-right font-medium">{t.parcels.receipt}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -278,7 +280,7 @@ export default async function ClientDashboard() {
                           {shipment.trackingNumber}
                         </Link>
                       </td>
-                      <td className="px-4 py-3 text-xs">
+                      <td className="hidden px-4 py-3 text-xs sm:table-cell">
                         {shipment.originCity ?? shipment.originCountry} →{" "}
                         {shipment.destinationCity ?? shipment.destinationCountry}
                         <span className="block text-[11px] text-muted">
@@ -286,9 +288,9 @@ export default async function ClientDashboard() {
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        <StatusBadge status={shipment.status} />
+                        <StatusBadge status={shipment.status} locale={locale} />
                       </td>
-                      <td className="px-4 py-3 text-right text-xs">
+                      <td className="hidden px-4 py-3 text-right text-xs sm:table-cell">
                         {formatMoney(shipment.price, shipment.currency)}
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -297,11 +299,11 @@ export default async function ClientDashboard() {
                             href={`/client/recu/${shipment.id}?tel=${encodeURIComponent(account.phone)}`}
                             className="text-xs font-medium text-brand hover:underline"
                           >
-                            Ouvrir
+                            {t.parcels.open}
                           </Link>
                         ) : (
                           <span className="text-[11px] text-muted">
-                            téléphone requis
+                            {t.parcels.phoneRequired}
                           </span>
                         )}
                       </td>
@@ -316,17 +318,16 @@ export default async function ClientDashboard() {
         {/* --- Demandes ---------------------------------------------------- */}
         <section className="mt-8">
           <div className="flex items-end justify-between">
-            <h2 className="text-sm font-semibold">Mes demandes</h2>
+            <h2 className="text-sm font-semibold">{t.requests.title}</h2>
             <span className="text-xs text-muted">
-              {openRequests.length} en cours · {requests.length} au total
+              {t.requests.summary(openRequests.length, requests.length)}
             </span>
           </div>
 
           <div className="mt-3 space-y-3">
             {requests.length === 0 ? (
               <p className="rounded-xl border border-line bg-surface p-5 text-sm text-muted">
-                Aucune demande. Utilisez le formulaire ci-dessous pour en
-                déposer une : l’agence revient vers vous avec un devis.
+                {t.requests.empty}
               </p>
             ) : (
               requests.map((request) => (
@@ -340,32 +341,37 @@ export default async function ClientDashboard() {
                         REQUEST_STYLES[request.status] ?? ""
                       }`}
                     >
-                      {REQUEST_STATUS_LABELS[request.status] ?? request.status}
+                      {dictionary(locale).requestStatus[request.status] ?? request.status}
                     </span>
                     <span className="text-xs text-muted">
-                      déposée le {formatDate(request.createdAt)}
+                      {t.requests.droppedOn(formatDate(request.createdAt))}
                     </span>
                     {["PENDING", "REVIEWING"].includes(request.status) && (
                       <span className="ml-auto">
-                        <CancelButton id={request.id} />
+                        <CancelButton id={request.id} locale={locale} />
                       </span>
                     )}
                   </div>
 
                   <p className="mt-2 text-sm font-medium">
                     {request.description}
-                    {request.quantity > 1 ? ` · ${request.quantity} colis` : ""}
+                    {request.quantity > 1
+                      ? ` · ${t.parcels.count(request.quantity)}`
+                      : ""}
                   </p>
                   <p className="text-xs text-muted">
-                    Pour {request.recipientName} ({request.recipientPhone})
+                    {t.requests.forRecipient(
+                      request.recipientName,
+                      request.recipientPhone,
+                    )}
                     {request.recipientCity ? ` — ${request.recipientCity}` : ""}
-                    {request.pickupRequested ? " · collecte demandée" : ""}
+                    {request.pickupRequested ? ` · ${t.requests.pickup}` : ""}
                   </p>
 
                   {request.status === "QUOTED" || request.status === "ACCEPTED" ? (
                     <div className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
                       <p className="font-semibold">
-                        Devis :{" "}
+                        {t.requests.quote} :{" "}
                         {formatMoney(
                           request.quotedPrice,
                           (request.quotedCurrency ?? "XAF") as never,
@@ -381,7 +387,7 @@ export default async function ClientDashboard() {
 
                   {request.shipmentId && (
                     <p className="mt-2 text-[11px] text-muted">
-                      Expédition créée par l’agence à partir de cette demande.
+                      {t.requests.shipmentCreated}
                     </p>
                   )}
                 </article>
@@ -395,8 +401,9 @@ export default async function ClientDashboard() {
           id="demande"
           className="mt-8 grid scroll-mt-20 gap-6 lg:grid-cols-[1.4fr_1fr]"
         >
-          <RequestForm />
+          <RequestForm locale={locale} />
           <ProfileForm
+            locale={locale}
             fullName={account.fullName}
             phone={account.phone}
             city={account.city}
@@ -406,8 +413,7 @@ export default async function ClientDashboard() {
         </div>
 
         <p className="mt-8 rounded-xl border border-dashed border-line p-3 text-xs leading-relaxed text-muted">
-          Un prix n’est jamais affiché avant le devis de l’agence : les tarifs
-          dépendent du poids réel, du trajet et du pays d’arrivée.
+          {t.priceNote}
         </p>
       </main>
 

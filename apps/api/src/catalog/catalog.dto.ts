@@ -27,6 +27,15 @@ export class CreateFaqDto {
   @MaxLength(2000)
   answer!: string;
 
+  /**
+   * Traductions facultatives (anglais, portugais).
+   *
+   * Le champ est volontairement libre : l'administration peut n'en fournir
+   * qu'une, l'autre langue retombe sur le français.
+   */
+  @IsOptional()
+  translations?: Record<string, { question?: string; answer?: string }>;
+
   /** Regroupement affiché sur le site (« Suivi », « Import », « Devis »…). */
   @IsOptional()
   @IsString()
@@ -45,6 +54,10 @@ export class CreateFaqDto {
 }
 
 export class UpdateFaqDto {
+  /** Traductions facultatives (voir `CreateFaqDto`). */
+  @IsOptional()
+  translations?: Record<string, { question?: string; answer?: string }>;
+
   @IsOptional()
   @IsString()
   @MinLength(3)

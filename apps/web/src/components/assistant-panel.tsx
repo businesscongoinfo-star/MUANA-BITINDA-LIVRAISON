@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { dictionary } from "@/lib/i18n";
+import type { Locale } from "@mb/shared";
 import {
   ApiError,
   askPublicAssistant,
   createPublicTicket,
-  SUPPORT_TOPIC_LABELS,
   type AssistantAnswer,
   type PublicTicketReceipt,
 } from "@/lib/api";
@@ -29,13 +30,6 @@ import {
  * partout sans dupliquer la logique.
  */
 
-const STARTERS = [
-  "Où est mon colis ?",
-  "Combien coûte un envoi de 10 kg ?",
-  "Comment créer mon compte client ?",
-  "Mon carton est arrivé abîmé",
-];
-
 type Turn =
   | { role: "user"; text: string }
   | { role: "assistant"; answer: AssistantAnswer };
@@ -48,10 +42,13 @@ const inputClass =
 export function AssistantPanel({
   variant = "inline",
   onClose,
+  locale = "fr",
 }: {
   variant?: "inline" | "dock";
   onClose?: () => void;
+  locale?: Locale;
 }) {
+  const t = dictionary(locale).assistant;
   const [turns, setTurns] = useState<Turn[]>([]);
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState(false);
@@ -76,7 +73,7 @@ export function AssistantPanel({
       setError(
         cause instanceof ApiError
           ? cause.message
-          : "L’assistant ne répond pas pour le moment. Vous pouvez ouvrir un ticket : l’équipe vous répondra.",
+          : t.assistantDown,
       );
     } finally {
       setPending(false);
@@ -98,21 +95,20 @@ export function AssistantPanel({
   if (ticket) {
     return (
       <div className={wrapperClass(variant)}>
-        <Header onClose={onClose} subtitle="Ticket enregistré" />
+        <Header onClose={onClose} subtitle={t.ticketSavedShort} labels={t} />
         <div className="space-y-3 p-4">
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
             <p className="text-sm font-semibold text-emerald-900">
-              Votre ticket est enregistré.
+              {t.ticketSaved}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-emerald-900/80">
-              Référence à citer au téléphone :{" "}
+              {t.ticketRefLead}{" "}
               <span className="font-mono font-semibold">{ticket.reference}</span>
-              . L’équipe répond à l’adresse indiquée ; vous gardez cette
-              référence pour tout échange.
+              . {t.ticketRefTail}
             </p>
           </div>
           <p className="text-xs text-muted">
-            Sujet : {ticket.subject}
+            {t.subject} : {ticket.subject}
           </p>
           <div className="flex flex-wrap gap-2">
             <button
@@ -123,13 +119,13 @@ export function AssistantPanel({
               }}
               className="rounded-lg border border-line px-3 py-2 text-xs font-medium text-muted hover:border-brand hover:text-brand-dark"
             >
-              Poser une autre question
+              {t.askAnother}
             </button>
             <Link
               href="/compte"
               className="rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white hover:bg-brand-dark"
             >
-              Créer mon compte client
+              {t.createAccount}
             </Link>
           </div>
         </div>
@@ -142,11 +138,13 @@ export function AssistantPanel({
       <div className={wrapperClass(variant)}>
         <Header
           onClose={onClose}
-          subtitle="Écrire à l’équipe"
+          labels={t}
+          subtitle={t.writeToTeam}
           onBack={() => setMode("chat")}
         />
         <div className="max-h-[min(70vh,560px)] overflow-y-auto p-4">
           <TicketForm
+            locale={locale}
             question={asked}
             onCreated={(receipt) => setTicket(receipt)}
             onCancel={() => setMode("chat")}
@@ -160,7 +158,8 @@ export function AssistantPanel({
     <div className={wrapperClass(variant)}>
       <Header
         onClose={onClose}
-        subtitle="Assistant automatique — pas un agent"
+        labels={t}
+        subtitle={t.subtitle}
       />
 
       {/* La hauteur ne s'applique qu'au-delà de la première question : vide,
@@ -175,11 +174,7 @@ export function AssistantPanel({
       >
         {turns.length === 0 && (
           <p className="text-xs leading-relaxed text-muted">
-            Posez votre question : l’assistant répond à partir des
-            informations publiées sur le site (services, bureaux, conditions,
-            questions fréquentes). Il ne lit pas les colis d’un client — le
-            suivi se fait sur la page « Suivre un colis », avec le numéro et
-            les quatre derniers chiffres du téléphone.
+            {t.emptyState}
           </p>
         )}
 
@@ -218,7 +213,7 @@ export function AssistantPanel({
 
         {pending && (
           <p className="text-xs text-muted" role="status">
-            L’assistant cherche…
+            {t.searching}
           </p>
         )}
 
@@ -249,7 +244,7 @@ export function AssistantPanel({
               onClick={() => setMode("ticket")}
               className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-brand-dark"
             >
-              Créer un ticket
+              {t.createTicket}
             </button>
           </div>
         )}
@@ -260,7 +255,7 @@ export function AssistantPanel({
       <div className="border-t border-line p-3">
         {turns.length === 0 && (
           <div className="mb-2 flex flex-wrap gap-1.5">
-            {STARTERS.map((starter) => (
+            {t.starters.map((starter) => (
               <button
                 key={starter}
                 type="button"
@@ -280,13 +275,13 @@ export function AssistantPanel({
           className="flex gap-2"
         >
           <label className="sr-only" htmlFor="assistant-question">
-            Votre question
+            {t.questionLabel}
           </label>
           <input
             id="assistant-question"
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
-            placeholder="Écrivez votre question…"
+            placeholder={t.placeholder}
             className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
           />
           <button
@@ -294,11 +289,11 @@ export function AssistantPanel({
             disabled={pending || question.trim().length < 2}
             className="h-10 shrink-0 rounded-lg bg-brand px-3.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
           >
-            Envoyer
+            {t.send}
           </button>
         </form>
         <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10px] leading-relaxed text-muted">
-          <span>Réponses automatiques sur la base du site.</span>
+          <span>{t.autoAnswers}</span>
           {/* Sortie de secours toujours visible : sans elle, il fallait poser
               une question avant de voir le bouton « Créer un ticket ». */}
           <button
@@ -306,7 +301,7 @@ export function AssistantPanel({
             onClick={() => setMode("ticket")}
             className="font-semibold text-brand hover:underline"
           >
-            Ouvrir un ticket sans attendre →
+            {t.openTicket}
           </button>
         </p>
       </div>
@@ -316,18 +311,20 @@ export function AssistantPanel({
 
 function wrapperClass(variant: "inline" | "dock") {
   return variant === "dock"
-    ? "overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl shadow-black/20"
-    : "overflow-hidden rounded-2xl border border-line bg-surface";
+    ? "max-w-full overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl shadow-black/20"
+    : "max-w-full overflow-hidden rounded-2xl border border-line bg-surface";
 }
 
 function Header({
   subtitle,
   onClose,
   onBack,
+  labels,
 }: {
   subtitle: string;
   onClose?: () => void;
   onBack?: () => void;
+  labels: ReturnType<typeof dictionary>["assistant"];
 }) {
   return (
     <header className="flex items-center gap-2 border-b border-line bg-brand-soft/60 px-3 py-2.5">
@@ -335,7 +332,7 @@ function Header({
         <button
           type="button"
           onClick={onBack}
-          aria-label="Revenir à la discussion"
+          aria-label={labels.backToChat}
           className="grid size-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-black/[0.05]"
         >
           ←
@@ -345,14 +342,14 @@ function Header({
         NTP
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold leading-tight">Aide NATAPHIL</p>
+        <p className="text-sm font-semibold leading-tight">{labels.title}</p>
         <p className="truncate text-[11px] text-muted">{subtitle}</p>
       </div>
       {onClose && (
         <button
           type="button"
           onClick={onClose}
-          aria-label="Fermer l’aide"
+          aria-label={labels.close}
           className="grid size-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-black/[0.05]"
         >
           ✕
@@ -370,11 +367,15 @@ function TicketForm({
   question,
   onCreated,
   onCancel,
+  locale,
 }: {
   question: string | null;
   onCreated: (receipt: PublicTicketReceipt) => void;
   onCancel: () => void;
+  locale: Locale;
 }) {
+  const t = dictionary(locale).assistant;
+  const topics = dictionary(locale).supportTopics;
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -384,7 +385,7 @@ function TicketForm({
   );
   const [message, setMessage] = useState(
     question
-      ? `Question posée à l’assistant : « ${question} ».\n\n`
+      ? t.questionPrefix(question)
       : "",
   );
   const [busy, setBusy] = useState(false);
@@ -399,19 +400,19 @@ function TicketForm({
     // pas en français, et ne disent pas *quel* champ manque dans un formulaire
     // aussi long.
     if (fullName.trim().length < 2) {
-      setError("Indiquez votre nom complet (2 caractères minimum).");
+      setError(t.needName);
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError("Indiquez une adresse e-mail valide : c’est là que la réponse arrive.");
+      setError(t.needEmail);
       return;
     }
     if (subject.trim().length < 3) {
-      setError("Résumez votre demande en un sujet court (3 caractères minimum).");
+      setError(t.needSubject);
       return;
     }
     if (message.trim().length < 10) {
-      setError("Décrivez votre demande en quelques mots (10 caractères minimum).");
+      setError(t.needMessage);
       return;
     }
 
@@ -431,7 +432,7 @@ function TicketForm({
       setError(
         cause instanceof ApiError
           ? cause.message
-          : "Le ticket n’a pas pu être enregistré. Réessayez ou appelez le bureau.",
+          : t.ticketError,
       );
     } finally {
       setBusy(false);
@@ -441,12 +442,11 @@ function TicketForm({
   return (
     <form onSubmit={submit} noValidate className="space-y-2.5">
       <p className="text-xs leading-relaxed text-muted">
-        L’équipe répond par e-mail. Le téléphone est facultatif, mais c’est le
-        moyen le plus rapide d’être rappelé.
+        {t.formIntro}
       </p>
 
       <label className="block text-[11px] font-medium text-muted">
-        Nom complet *
+        {t.fullName} *
         <input
           value={fullName}
           onChange={(event) => setFullName(event.target.value)}
@@ -459,7 +459,7 @@ function TicketForm({
 
       <div className="grid gap-2.5 sm:grid-cols-2">
         <label className="block text-[11px] font-medium text-muted">
-          E-mail *
+          {t.email} *
           <input
             type="email"
             value={email}
@@ -471,7 +471,7 @@ function TicketForm({
           />
         </label>
         <label className="block text-[11px] font-medium text-muted">
-          Téléphone
+          {t.phone}
           <input
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
@@ -483,7 +483,7 @@ function TicketForm({
       </div>
 
       <label className="block text-[11px] font-medium text-muted">
-        Sujet *
+        {t.subject} *
         <input
           value={subject}
           onChange={(event) => setSubject(event.target.value)}
@@ -495,7 +495,7 @@ function TicketForm({
       </label>
 
       <label className="block text-[11px] font-medium text-muted">
-        Catégorie
+        {t.category}
         <select
           value={topic}
           onChange={(event) => setTopic(event.target.value)}
@@ -503,14 +503,14 @@ function TicketForm({
         >
           {TOPICS.map((value) => (
             <option key={value} value={value}>
-              {SUPPORT_TOPIC_LABELS[value] ?? value}
+              {topics[value as keyof typeof topics] ?? value}
             </option>
           ))}
         </select>
       </label>
 
       <label className="block text-[11px] font-medium text-muted">
-        Votre message *
+        {t.message} *
         <textarea
           value={message}
           onChange={(event) => setMessage(event.target.value)}
@@ -518,7 +518,7 @@ function TicketForm({
           minLength={10}
           maxLength={4000}
           rows={4}
-          placeholder="Décrivez le colis, la date et le problème constaté…"
+          placeholder={t.messagePlaceholder}
           className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
         />
       </label>
@@ -538,14 +538,14 @@ function TicketForm({
           disabled={busy}
           className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
         >
-          {busy ? "Envoi…" : "Envoyer mon ticket"}
+          {busy ? t.sending : t.submitTicket}
         </button>
         <button
           type="button"
           onClick={onCancel}
           className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-muted hover:border-brand"
         >
-          Annuler
+          {t.cancel}
         </button>
       </div>
     </form>
@@ -563,8 +563,9 @@ function TicketForm({
  * occupe presque toute la largeur ; le bouton WhatsApp reste distinct pour ne
  * pas mélanger deux canaux.
  */
-export function AssistantDock() {
+export function AssistantDock({ locale = "fr" }: { locale?: Locale }) {
   const [open, setOpen] = useState(false);
+  const t = dictionary(locale).assistant;
 
   return (
     <>
@@ -572,9 +573,9 @@ export function AssistantDock() {
         <div
           className="fixed inset-x-3 bottom-20 z-50 sm:inset-x-auto sm:right-6 sm:w-[380px]"
           role="dialog"
-          aria-label="Aide NATAPHIL"
+          aria-label={t.title}
         >
-          <AssistantPanel variant="dock" onClose={() => setOpen(false)} />
+          <AssistantPanel variant="dock" onClose={() => setOpen(false)} locale={locale} />
         </div>
       )}
 
@@ -582,7 +583,7 @@ export function AssistantDock() {
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        aria-label={open ? "Fermer l’aide" : "Discuter avec l’assistant"}
+        aria-label={open ? t.close : t.dockOpen}
         className="fixed bottom-5 left-4 z-50 flex items-center gap-2 rounded-full bg-[#02578e] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-black/25 transition-transform hover:scale-[1.03] sm:left-6"
       >
         <span aria-hidden className="grid size-5 place-items-center">
@@ -590,7 +591,7 @@ export function AssistantDock() {
             <path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.4 9 9 0 0 1-3.9-.9L3 21l1.9-5.3A8.4 8.4 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z" />
           </svg>
         </span>
-        <span className="hidden sm:inline">Discuter</span>
+        <span className="hidden sm:inline">{t.dockLabel}</span>
       </button>
     </>
   );

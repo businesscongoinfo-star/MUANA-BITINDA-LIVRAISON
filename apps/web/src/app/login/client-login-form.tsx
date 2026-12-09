@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { authErrorMessage, sendReset, signIn } from "@/lib/firebase-auth";
 import { isFirebaseConfigured } from "@/lib/firebase";
 import { useSession } from "@/lib/session-context";
+import { dictionary } from "@/lib/i18n";
+import type { Locale } from "@mb/shared";
 
 /**
  * Connexion **client** depuis la page d'entrée du site.
@@ -16,7 +18,14 @@ import { useSession } from "@/lib/session-context";
  * Dupliquer cette inscription ici créerait deux chemins à maintenir, et un
  * risque réel de compte sans fiche client.
  */
-export function ClientLoginForm({ next }: { next: string }) {
+export function ClientLoginForm({
+  next,
+  locale = "fr",
+}: {
+  next: string;
+  locale?: Locale;
+}) {
+  const t = dictionary(locale).login;
   const router = useRouter();
   const params = useSearchParams();
   const { user, loading } = useSession();
@@ -39,9 +48,7 @@ export function ClientLoginForm({ next }: { next: string }) {
     setError(null);
 
     if (!isFirebaseConfigured) {
-      setError(
-        "La connexion n’est pas encore activée sur ce site. Contactez l’agence.",
-      );
+      setError(t.notConfigured);
       return;
     }
 
@@ -49,9 +56,7 @@ export function ClientLoginForm({ next }: { next: string }) {
     try {
       if (reset) {
         await sendReset(email);
-        setNotice(
-          "Si un compte existe pour cette adresse, un e-mail de réinitialisation vient d’être envoyé.",
-        );
+        setNotice(t.resetSent);
         setReset(false);
         return;
       }
@@ -59,7 +64,7 @@ export function ClientLoginForm({ next }: { next: string }) {
       router.replace(target);
       router.refresh();
     } catch (cause) {
-      setError(authErrorMessage(cause));
+      setError(authErrorMessage(cause, locale));
     } finally {
       setBusy(false);
     }
@@ -68,7 +73,7 @@ export function ClientLoginForm({ next }: { next: string }) {
   return (
     <form onSubmit={submit} className="mt-5 space-y-3.5">
       <label className="block text-xs font-medium text-muted">
-        Adresse e-mail
+        {t.email}
         <input
           type="email"
           value={email}
@@ -82,7 +87,7 @@ export function ClientLoginForm({ next }: { next: string }) {
 
       {!reset && (
       <label className="block text-xs font-medium text-muted">
-        Mot de passe
+        {t.password}
         <input
           type="password"
           value={password}
@@ -90,7 +95,7 @@ export function ClientLoginForm({ next }: { next: string }) {
           autoComplete="current-password"
           required
           minLength={6}
-          placeholder="Votre mot de passe"
+          placeholder={t.passwordPlaceholder}
           className="mt-1 h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
         />
       </label>
@@ -119,7 +124,7 @@ export function ClientLoginForm({ next }: { next: string }) {
         disabled={busy}
         className="h-11 w-full rounded-xl bg-brand text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-60"
       >
-        {busy ? "Un instant…" : reset ? "Envoyer le lien" : "Se connecter"}
+        {busy ? t.busy : reset ? t.sendLink : t.signIn}
       </button>
 
       <div className="space-y-1.5 pt-1 text-center text-xs text-muted">
@@ -132,19 +137,19 @@ export function ClientLoginForm({ next }: { next: string }) {
           }}
           className="block w-full font-medium text-brand hover:underline"
         >
-          {reset ? "← Revenir à la connexion" : "Mot de passe oublié ?"}
+          {reset ? t.backToSignIn : t.forgot}
         </button>
         <p>
-          Pas encore de compte ?{" "}
+          {t.noAccount}{" "}
           <Link
             href={`/compte?inscription=1&next=${encodeURIComponent(target)}`}
             className="font-semibold text-brand hover:underline"
           >
-            Créer mon compte
+            {t.createAccount}
           </Link>
         </p>
         <Link href="/suivi" className="block text-[11px] hover:text-foreground">
-          Suivre un colis sans compte →
+          {t.trackWithoutAccount}
         </Link>
       </div>
     </form>
