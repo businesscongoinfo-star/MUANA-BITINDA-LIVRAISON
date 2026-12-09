@@ -168,57 +168,79 @@ export default async function AdminTeam({
         </form>
       </div>
 
+      {/* Effectif puis répartition par rôle.
+          Une carte par rôle remplissait deux écrans de tuiles presque vides ;
+          une rangée de pastilles donne la même information d'un seul regard. */}
       {overview && (
-        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-xl border border-line bg-surface p-4">
-            <p className="text-xs text-muted">Membres</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums sm:text-2xl">
-              {overview.total}
-            </p>
-            <p className="text-[11px] text-muted">{overview.active} actifs</p>
-          </div>
-          {ROLES.map((option) => (
-            <Link
-              key={option}
-              href={`/admin/team?role=${option}`}
-              className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand"
-            >
-              <p className="text-xs text-muted">{ROLE_LABELS[option]}</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums sm:text-2xl">
-                {overview.byRole[option] ?? 0}
+        <section className="mt-5 rounded-xl border border-line bg-surface">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line px-4 py-3">
+            <div>
+              <p className="text-[11px] uppercase tracking-wider text-muted">
+                Effectif
               </p>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      {overview && overview.byCountry.length > 0 && (
-        <div className="mt-3 rounded-xl border border-line bg-surface p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-            Pays couverts par l&apos;équipe
-          </p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {overview.byCountry.map(({ code, count }) => (
-              <Link
-                key={code}
-                href={`/admin/team?country=${code}`}
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                  country === code
-                    ? "bg-brand text-white"
-                    : "bg-black/[0.04] text-muted hover:bg-brand/10 hover:text-brand-dark"
-                }`}
-              >
-                <span aria-hidden>{flag(code)}</span>
-                {countryName(code)}
-                <span className="opacity-60">{count}</span>
-              </Link>
-            ))}
+              <p className="text-xl font-semibold tabular-nums">
+                {overview.total}
+                <span className="ml-2 text-xs font-normal text-muted">
+                  {overview.active} actifs
+                </span>
+              </p>
+            </div>
+            <div className="h-8 w-px bg-line" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] uppercase tracking-wider text-muted">
+                Par rôle
+              </p>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {ROLES.filter((option) => (overview.byRole[option] ?? 0) > 0).map(
+                  (option) => (
+                    <Link
+                      key={option}
+                      href={`/admin/team?role=${option}`}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset transition-colors ${
+                        role === option
+                          ? "bg-brand text-white ring-brand"
+                          : `${ROLE_STYLES[option]} hover:brightness-95`
+                      }`}
+                    >
+                      {ROLE_LABELS[option]}
+                      <span className="tabular-nums opacity-70">
+                        {overview.byRole[option]}
+                      </span>
+                    </Link>
+                  ),
+                )}
+              </div>
+            </div>
           </div>
-        </div>
+          {overview.byCountry.length > 0 && (
+            <div className="px-4 py-3">
+              <p className="text-[11px] uppercase tracking-wider text-muted">
+                Pays couverts par l&apos;équipe
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {overview.byCountry.map(({ code, count }) => (
+                  <Link
+                    key={code}
+                    href={`/admin/team?country=${code}`}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      country === code
+                        ? "bg-brand text-white"
+                        : "bg-black/[0.04] text-muted hover:bg-brand/10 hover:text-brand-dark"
+                    }`}
+                  >
+                    <span aria-hidden>{flag(code)}</span>
+                    {countryName(code)}
+                    <span className="tabular-nums opacity-60">{count}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
       )}
 
-      <div className="mt-6 grid gap-5 xl:grid-cols-[1.55fr_0.85fr]">
-        <div className="space-y-2">
+      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)]">
+        <div className="space-y-1.5">
           {team ? (
             <TeamList team={team} />
           ) : (
@@ -284,23 +306,18 @@ function MemberCard({ member }: { member: TeamMember }) {
   return (
     <Link
       href={`/admin/team/${member.id}`}
-      className="block rounded-xl border border-line bg-surface p-4 transition-shadow hover:shadow-sm"
+      className="block rounded-xl border border-line bg-surface px-4 py-3 transition-colors hover:border-brand/50 hover:bg-black/[0.015]"
     >
-      <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand/10 text-xs font-bold text-brand-dark">
+      <div className="flex items-center gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand/10 text-[11px] font-bold text-brand-dark">
           {initials(member.fullName)}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="truncate text-sm font-semibold">{member.fullName}</p>
-            <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${ROLE_STYLES[member.role]}`}
-            >
-              {ROLE_LABELS[member.role]}
-            </span>
             {!member.isActive && (
               <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
                   member.countries.length === 0
                     ? "bg-rose-50 text-rose-700"
                     : "bg-slate-100 text-slate-500"
@@ -310,36 +327,44 @@ function MemberCard({ member }: { member: TeamMember }) {
               </span>
             )}
           </div>
-          <p className="truncate text-xs text-muted">{member.email}</p>
-          <p className="mt-0.5 text-[11px] text-muted">
+          <p className="truncate text-[11px] text-muted">{member.email}</p>
+        </div>
+        <div className="hidden shrink-0 text-right sm:block">
+          <p className="text-[11px] text-muted">
             {member.agency
               ? `${member.agency.code} — ${member.agency.city}`
               : "Sans agence"}
-            {" · "}
+          </p>
+          <p className="text-[10px] text-muted">
             {formatRelative(member.lastConnectionAt)}
           </p>
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
+        <span
+          className={`rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${ROLE_STYLES[member.role]}`}
+        >
+          {ROLE_LABELS[member.role]}
+        </span>
         {member.countries.length === 0 ? (
           <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-medium text-brand-dark">
             Tous les pays
           </span>
         ) : (
-          member.countries.slice(0, 8).map((code) => (
+          member.countries.slice(0, 6).map((code) => (
             <span
               key={code}
-              className="inline-flex items-center gap-1 rounded-full bg-black/[0.04] px-2 py-0.5 text-[10px]"
+              className="inline-flex items-center gap-1 rounded-full bg-black/[0.04] px-1.5 py-0.5 text-[10px]"
             >
               <span aria-hidden>{flag(code)}</span>
               {code}
             </span>
           ))
         )}
-        {member.countries.length > 8 && (
+        {member.countries.length > 6 && (
           <span className="text-[10px] text-muted">
-            +{member.countries.length - 8}
+            +{member.countries.length - 6}
           </span>
         )}
         <span className="ml-auto text-[10px] text-muted">

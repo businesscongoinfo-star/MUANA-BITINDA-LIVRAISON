@@ -331,9 +331,12 @@ export function AdminNav({
 
   return (
     <>
-      {/* Ordinateur : barre latérale */}
-      <aside className="hidden w-56 shrink-0 lg:block">
-        <div className="sticky top-24">
+      {/* Ordinateur : barre latérale.
+          Elle reste en place pendant que le contenu défile, et défile seule
+          quand la fenêtre est trop courte pour la montrer en entier : la lire
+          ne fait plus perdre le fil du tableau de droite. */}
+      <aside className="sticky top-20 hidden max-h-[calc(100dvh-6rem)] w-56 shrink-0 self-start overflow-y-auto overscroll-contain pb-4 lg:block">
+        <div>
           <nav className="mt-2 space-y-4">
             {groups.map((group) => (
               <div key={group.section}>

@@ -4,8 +4,6 @@ import { useActionState, useState } from "react";
 import {
   ALL_PERMISSIONS,
   PERMISSION_LABELS,
-  ROLE_DESCRIPTIONS,
-  ROLE_LABELS,
   ROLE_PERMISSIONS,
   type Role,
 } from "@mb/shared";
@@ -13,6 +11,7 @@ import { STAFF_ROLE_OPTIONS } from "@/lib/roles";
 import { CountryMultiSelect } from "@/components/country-select";
 import type { Agency, TeamMember } from "@/lib/api";
 import { saveMember, type FormState } from "../actions";
+import { RoleSelect } from "../role-select";
 
 const initial: FormState = { error: null, ok: null };
 const ROLES: Role[] = STAFF_ROLE_OPTIONS;
@@ -58,31 +57,12 @@ export function MemberEditor({
       )}
 
       <div className="mt-4 space-y-4">
-        <div>
-          <p className="text-xs font-medium text-muted">Rôle</p>
-          <div className="mt-1 grid gap-1.5 sm:grid-cols-2">
-            {ROLES.map((option) => (
-              <button
-                key={option}
-                type="button"
-                onClick={() => setRole(option)}
-                className={`rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
-                  role === option
-                    ? "border-brand bg-brand/10 text-brand-dark"
-                    : "border-line text-muted hover:border-brand/40"
-                }`}
-              >
-                <span className="block font-semibold">
-                  {ROLE_LABELS[option]}
-                </span>
-                <span className="block text-[10px] opacity-80">
-                  {ROLE_DESCRIPTIONS[option]}
-                </span>
-              </button>
-            ))}
-          </div>
-          <input type="hidden" name="role" value={role} />
-        </div>
+        <RoleSelect
+          name="role"
+          value={role}
+          onChange={setRole}
+          roles={ROLES}
+        />
 
         <label className="block text-xs font-medium text-muted">
           Agence de rattachement

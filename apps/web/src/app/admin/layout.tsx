@@ -44,7 +44,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
       <SiteHeader active="admin" />
       <DemoBannerGate />
 
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:gap-8 lg:py-8">
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col items-start gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:gap-8 lg:py-8">
         <AdminNav
           email={user.email ?? null}
           name={displayName}
@@ -52,7 +52,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
           avatarUrl={profile?.avatarUrl ?? null}
           unreadMessages={unread}
         />
-        <main className="min-w-0 flex-1">
+        <main className="w-full min-w-0 flex-1">
           <AccessGate role={role}>{children}</AccessGate>
         </main>
       </div>
