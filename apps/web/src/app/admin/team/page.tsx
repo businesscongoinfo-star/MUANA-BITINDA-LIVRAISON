@@ -1,13 +1,13 @@
 import Link from "next/link";
 import {
   ROLE_DESCRIPTIONS,
-  ROLE_LABELS,
   countryName,
   effectivePermissions,
   ROLE_PERMISSIONS,
   type Role,
 } from "@mb/shared";
 import { STAFF_ROLE_OPTIONS } from "@/lib/roles";
+import { currentDictionary } from "@/lib/i18n/server";
 import { flag } from "@/lib/flag";
 import {
   formatRelative,
@@ -69,6 +69,8 @@ const ROLE_STYLES: Record<string, string> = {
 export default async function AdminTeam({
   searchParams,
 }: PageProps<"/admin/team">) {
+  const { t } = await currentDictionary();
+
   const params = await searchParams;
   const search = first(params.search) ?? "";
   const role = first(params.role) ?? "";
@@ -124,7 +126,7 @@ export default async function AdminTeam({
           </p>
         </div>
         {problem && <ApiErrorPanel problem={problem} />}
-        {team && <TeamList team={team} />}
+        {team && <TeamList team={team} roleLabels={t.admin.roles} />}
       </>
     );
   }
@@ -202,7 +204,7 @@ export default async function AdminTeam({
                           : `${ROLE_STYLES[option]} hover:brightness-95`
                       }`}
                     >
-                      {ROLE_LABELS[option]}
+                      {t.admin.roles[option]}
                       <span className="tabular-nums opacity-70">
                         {overview.byRole[option]}
                       </span>
@@ -242,7 +244,7 @@ export default async function AdminTeam({
       <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)]">
         <div className="space-y-1.5">
           {team ? (
-            <TeamList team={team} />
+            <TeamList team={team} roleLabels={t.admin.roles} />
           ) : (
             <div className="rounded-xl border border-dashed border-line bg-surface p-10 text-center text-sm text-muted">
               La liste des membres n&apos;a pas pu être chargée.
@@ -260,7 +262,7 @@ export default async function AdminTeam({
             <ul className="mt-3 space-y-3">
               {ROLES.map((option) => (
                 <li key={option}>
-                  <p className="text-xs font-semibold">{ROLE_LABELS[option]}</p>
+                  <p className="text-xs font-semibold">{t.admin.roles[option]}</p>
                   <p className="text-[11px] text-muted">
                     {ROLE_DESCRIPTIONS[option]}
                   </p>
@@ -285,11 +287,21 @@ export default async function AdminTeam({
 }
 
 /** Liste des membres (réutilisée quand seule une partie des données répond). */
-function TeamList({ team }: { team: { data: TeamMember[] } }) {
+function TeamList({
+  team,
+  roleLabels,
+}: {
+  team: { data: TeamMember[] };
+  roleLabels: Record<string, string>;
+}) {
   return (
     <>
       {team.data.map((member) => (
-        <MemberCard key={member.id} member={member} />
+        <MemberCard
+            key={member.id}
+            member={member}
+            roleLabels={roleLabels}
+          />
       ))}
       {team.data.length === 0 && (
         <div className="rounded-xl border border-dashed border-line bg-surface p-10 text-center text-sm text-muted">
@@ -300,7 +312,13 @@ function TeamList({ team }: { team: { data: TeamMember[] } }) {
   );
 }
 
-function MemberCard({ member }: { member: TeamMember }) {
+function MemberCard({
+  member,
+  roleLabels,
+}: {
+  member: TeamMember;
+  roleLabels: Record<string, string>;
+}) {
   const permissions = effectivePermissions(member.role, member.permissions);
 
   return (
@@ -345,7 +363,7 @@ function MemberCard({ member }: { member: TeamMember }) {
         <span
           className={`rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${ROLE_STYLES[member.role]}`}
         >
-          {ROLE_LABELS[member.role]}
+          {roleLabels[member.role]}
         </span>
         {member.countries.length === 0 ? (
           <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-medium text-brand-dark">

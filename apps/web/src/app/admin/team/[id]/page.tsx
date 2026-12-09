@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  ROLE_LABELS,
   countryName,
   effectivePermissions,
   PERMISSION_LABELS,
   type Permission,
 } from "@mb/shared";
 import { flag } from "@/lib/flag";
+import { currentDictionary } from "@/lib/i18n/server";
 import { StatusBadge } from "@/components/status-badge";
 import {
   formatDate,
@@ -30,6 +30,8 @@ export const instant = false;
 export default async function MemberDetail({
   params,
 }: PageProps<"/admin/team/[id]">) {
+  const { t } = await currentDictionary();
+
   const { id } = await params;
   const session = await readSession();
 
@@ -98,7 +100,7 @@ export default async function MemberDetail({
                 {member.fullName}
               </h1>
               <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-medium text-brand-dark">
-                {ROLE_LABELS[member.role]}
+                {t.admin.roles[member.role]}
               </span>
               <span
                 className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${

@@ -1,4 +1,6 @@
+import { statusesFr } from "./admin/statuses-fr";
 import type { LegalDocument } from "../types";
+import { adminFr } from "./admin/fr";
 
 /** Les deux pages juridiques d’un dictionnaire. */
 export type LegalDocumentDoctype = {
@@ -1162,11 +1164,15 @@ export const fr = {
     internalWorkspace: 'espace de travail interne',
   },
 
+  admin: adminFr,
+
   /**
    * Écrans techniques (404, panne serveur, écran de connexion).
    * Ils font partie du site : les laisser en français au milieu d'une visite
    * anglaise, c'est le premier endroit où l'on abandonne un visiteur.
    */
+  statuses: statusesFr,
+
   system: {
     notFoundKicker: 'Erreur 404',
     notFoundTitle: 'Cette page n’existe pas',

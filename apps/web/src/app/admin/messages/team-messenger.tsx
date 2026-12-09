@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ROLE_LABELS, type Role } from "@mb/shared";
+import type { Role } from "@mb/shared";
+import { useDictionary } from "@/lib/i18n/client";
 import {
   ApiError,
   listColleagues,
@@ -43,6 +44,7 @@ export function TeamMessenger({
   /** Collègue pré-sélectionné, quand on arrive depuis sa fiche. */
   initialRecipients?: string[];
 }) {
+  const { t } = useDictionary();
   const [threads, setThreads] = useState<InternalThread[]>(initialThreads);
   const [activeId, setActiveId] = useState<string | null>(
     initialThreads[0]?.id ?? null,
@@ -227,6 +229,7 @@ function Composer({
   onCreated: (thread: InternalThread) => void;
   onCancel: () => void;
 }) {
+  const { t } = useDictionary();
   const [selected, setSelected] = useState<string[]>(initialRecipients);
   const [subject, setSubject] = useState("");
   const [kind, setKind] = useState<InternalThread["kind"]>("MESSAGE");
@@ -328,7 +331,7 @@ function Composer({
                 />
                 <span className="font-medium">{colleague.fullName}</span>
                 <span className="text-muted">
-                  {ROLE_LABELS[colleague.role as Role] ?? colleague.role}
+                  {t.admin.roles[colleague.role as Role] ?? colleague.role}
                   {colleague.agencyName ? ` · ${colleague.agencyName}` : ""}
                 </span>
               </label>

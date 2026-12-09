@@ -1,6 +1,8 @@
 import type { LegalDocumentDoctype } from "./fr";
 
+import { statusesEn } from "./admin/statuses-en";
 import type { Dictionary } from '../types';
+import { adminEn } from "./admin/en";
 
 /** Textes de la vitrine — anglais. */
 export const en: Dictionary = {
@@ -1139,6 +1141,10 @@ export const en: Dictionary = {
     refundPolicy: 'Refund policy',
     internalWorkspace: 'internal workspace',
   },
+
+  admin: adminEn,
+
+  statuses: statusesEn,
 
   system: {
     notFoundKicker: 'Error 404',

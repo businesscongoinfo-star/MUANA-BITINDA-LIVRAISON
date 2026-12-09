@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useDictionary } from "@/lib/i18n/client";
+import type { AdminDictionary } from "@/lib/i18n/dictionaries/admin/fr";
 import {
   IconChart,
   IconClock,
@@ -62,166 +64,158 @@ const STAFF_ROLES = [...OPS_ROLES];
  * (administration). Le regroupement évite la liste plate de dix-huit entrées
  * que l'on ne savait plus parcourir.
  */
-const SECTION_ORDER = [
-  "Pilotage",
-  "Opérations",
-  "Clients",
-  "Communication",
-  "Réseau et équipe",
-  "Site",
-  "Administration",
-] as const;
+type Section = keyof AdminDictionary["nav"]["sections"];
 
-const SECTION_LABELS: Record<string, string> = {
-  Pilotage: "Pilotage",
-  Opérations: "Opérations",
-  Clients: "Clients et demandes",
-  Communication: "Communication",
-  "Réseau et équipe": "Réseau et équipe",
-  Site: "Site public",
-  Administration: "Administration",
-};
+const SECTION_ORDER: Section[] = [
+  "dashboard",
+  "operations",
+  "clients",
+  "communication",
+  "network",
+  "site",
+  "administration",
+];
 
 const LINKS = [
   {
     href: "/admin",
-    section: "Pilotage",
-    label: "Tableau de bord",
+    section: "dashboard",
+    label: "dashboard" as const,
     icon: IconChart,
     exact: true,
     roles: STAFF_ROLES,
   },
   {
     href: "/admin/shipments",
-    section: "Opérations",
-    label: "Expéditions",
+    section: "operations",
+    label: "shipments" as const,
     icon: IconPackage,
     roles: OPS_ROLES,
   },
   {
     href: "/admin/incoming",
-    section: "Opérations",
-    label: "Entrantes",
+    section: "operations",
+    label: "incoming" as const,
     icon: IconTruck,
     roles: OPS_ROLES,
   },
   {
     href: "/admin/containers",
-    section: "Opérations",
-    label: "Conteneurs",
+    section: "operations",
+    label: "containers" as const,
     icon: IconPackage,
     roles: [...GOVERNANCE_ROLES, "AGENT", "STOCK_KEEPER"],
   },
   {
     href: "/admin/incidents",
-    section: "Opérations",
-    label: "Incidents",
+    section: "operations",
+    label: "incidents" as const,
     icon: IconShield,
     roles: [...GOVERNANCE_ROLES, "AGENT", "CUSTOMER_SERVICE", "TRACKING_AGENT"],
   },
   {
     href: "/admin/messages",
-    section: "Communication",
+    section: "communication",
     // Ouvert à **tout le personnel** : c'est une messagerie entre collègues,
     // pas un écran de gestion. L'API ne demande aucune permission au-delà
     // d'une session de personnel.
-    label: "Messages",
+    label: "messages" as const,
     icon: IconMail,
     roles: STAFF_ROLES,
     badge: true,
   },
   {
     href: "/admin/notifications",
-    section: "Communication",
-    label: "Envois",
+    section: "communication",
+    label: "notifications" as const,
     icon: IconMail,
     roles: GOVERNANCE_ROLES,
   },
   {
     href: "/admin/whatsapp",
-    section: "Communication",
+    section: "communication",
     // Super administrateur et administrateur seulement : le canal se règle au
     // niveau du réseau, pas d'un bureau.
-    label: "WhatsApp",
+    label: "whatsapp" as const,
     icon: IconWhatsapp,
     roles: ["SUPER_ADMIN", "ADMIN"],
   },
   {
     href: "/admin/delivery-requests",
-    section: "Opérations",
-    label: "Demandes",
+    section: "operations",
+    label: "deliveryRequests" as const,
     icon: IconTruck,
     roles: [...GOVERNANCE_ROLES, "AGENT", "TRACKING_AGENT", "CUSTOMER_SERVICE"],
   },
   {
     href: "/admin/support",
-    section: "Clients",
+    section: "clients",
     // Support et réclamations : mêmes profils que les demandes clients.
-    label: "Support",
+    label: "support" as const,
     icon: IconMail,
     roles: [...GOVERNANCE_ROLES, "AGENT", "TRACKING_AGENT", "CUSTOMER_SERVICE"],
   },
   {
     href: "/admin/quotes",
-    section: "Clients",
+    section: "clients",
     // Le lien n'est qu'une commodité : l'API exige `support.manage`.
-    label: "Devis",
+    label: "quotes" as const,
     icon: IconReceipt,
     roles: [...GOVERNANCE_ROLES, "CUSTOMER_SERVICE"],
   },
   {
     href: "/admin/faq",
-    section: "Site",
-    label: "FAQ du site",
+    section: "site",
+    label: "faq" as const,
     icon: IconMail,
     roles: ["SUPER_ADMIN", "ADMIN", "COUNTRY_ADMIN"],
   },
   {
     href: "/admin/customers",
-    section: "Clients",
-    label: "Clients",
+    section: "clients",
+    label: "customers" as const,
     icon: IconUsers,
     roles: [...GOVERNANCE_ROLES, "AGENT", "TRACKING_AGENT", "CUSTOMER_SERVICE"],
   },
   {
     href: "/admin/newsletter",
-    section: "Site",
-    label: "Newsletter",
+    section: "site",
+    label: "newsletter" as const,
     icon: IconMail,
     roles: GOVERNANCE_ROLES,
   },
   {
     href: "/admin/history",
-    section: "Pilotage",
-    label: "Historique",
+    section: "dashboard",
+    label: "history" as const,
     icon: IconClock,
     roles: GOVERNANCE_ROLES,
   },
   {
     href: "/admin/team",
-    label: "Équipe",
+    label: "team" as const,
     icon: IconGrid,
     roles: GOVERNANCE_ROLES,
-    section: "Réseau et équipe",
+    section: "network" as Section,
   },
   {
     href: "/admin/agencies",
-    section: "Réseau et équipe",
-    label: "Agences",
+    section: "network" as Section,
+    label: "agencies" as const,
     icon: IconWarehouse,
     roles: GOVERNANCE_ROLES,
   },
   {
     href: "/admin/network",
-    section: "Réseau et équipe",
-    label: "Réseau",
+    section: "network" as Section,
+    label: "network" as const,
     icon: IconGlobe,
     roles: [...GOVERNANCE_ROLES, "MANAGER"],
   },
   {
     href: "/admin/settings",
-    section: "Administration",
-    label: "Réglages",
+    section: "administration",
+    label: "settings" as const,
     icon: IconShield,
     roles: [...STAFF_ROLES],
   },
@@ -235,64 +229,80 @@ const LINKS = [
  * expliquer le refus (`AccessNotice`) au lieu d'afficher un écran vide criblé
  * d'erreurs 403.
  */
-const DENIED: Record<string, { pattern: RegExp; screen: string }[]> = {
+const DENIED: Record<
+  string,
+  { pattern: RegExp; screen: keyof AdminDictionary["nav"]["deniedScreens"] }[]
+> = {
   ADMIN: [],
   SUPER_ADMIN: [],
   MANAGER: [
-    { pattern: /^\/admin\/whatsapp/, screen: "WhatsApp" },
-    { pattern: /^\/admin\/settings/, screen: "Réglages" },
+    { pattern: /^\/admin\/whatsapp/, screen: "whatsapp" as const },
+    { pattern: /^\/admin\/settings/, screen: "settings" as const },
   ],
   AGENT: [
-    { pattern: /^\/admin\/whatsapp/, screen: "WhatsApp" },
-    { pattern: /^\/admin\/agencies/, screen: "Agences" },
-    { pattern: /^\/admin\/team/, screen: "Équipe" },
-    { pattern: /^\/admin\/newsletter/, screen: "Newsletter" },
-    { pattern: /^\/admin\/history/, screen: "Historique" },
+    { pattern: /^\/admin\/whatsapp/, screen: "whatsapp" as const },
+    { pattern: /^\/admin\/agencies/, screen: "agencies" as const },
+    { pattern: /^\/admin\/team/, screen: "team" as const },
+    { pattern: /^\/admin\/newsletter/, screen: "newsletter" as const },
+    { pattern: /^\/admin\/history/, screen: "history" as const },
   ],
   COURIER: [
-    { pattern: /^\/admin\/delivery-requests/, screen: "Demandes de livraison" },
-    { pattern: /^\/admin\/agencies/, screen: "Agences" },
-    { pattern: /^\/admin\/team/, screen: "Équipe" },
-    { pattern: /^\/admin\/newsletter/, screen: "Newsletter" },
-    { pattern: /^\/admin\/history/, screen: "Historique" },
-    { pattern: /^\/admin\/customers/, screen: "Clients" },
+    { pattern: /^\/admin\/delivery-requests/, screen: "deliveryRequests" as const },
+    { pattern: /^\/admin\/agencies/, screen: "agencies" as const },
+    { pattern: /^\/admin\/team/, screen: "team" as const },
+    { pattern: /^\/admin\/newsletter/, screen: "newsletter" as const },
+    { pattern: /^\/admin\/history/, screen: "history" as const },
+    { pattern: /^\/admin\/customers/, screen: "customers" as const },
   ],
 };
 
 /** Écran demandé mais interdit au rôle courant, s'il y en a un. */
-export function deniedScreen(pathname: string, role?: string | null) {
+export function deniedScreen(
+  pathname: string,
+  role?: string | null,
+): keyof AdminDictionary["nav"]["deniedScreens"] | null {
   if (!role) return null;
   return DENIED[role]?.find((entry) => entry.pattern.test(pathname))?.screen ?? null;
 }
 
-/** Libellé du premier écran pour un livreur : ses livraisons. */
-const ROLE_HOME: Record<string, string> = {
-  COURIER: "Mes livraisons",
+/** Libellé du premier écran pour un livreur : ses livraisons (clé de menu). */
+const ROLE_HOME: Record<string, keyof AdminDictionary["nav"]["links"]> = {
+  COURIER: "dashboard",
 };
 
-/** Libellés lisibles des rôles de la fiche équipe. */
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Administrateur",
-  ADMIN: "Administrateur",
-  COUNTRY_ADMIN: "Administrateur pays",
-  MANAGER: "Responsable",
-  LOGISTICS_MANAGER: "Resp. logistique",
-  IMPORT_EXPORT_MANAGER: "Resp. import-export",
-  WAREHOUSE_MANAGER: "Resp. entrepôt",
-  DELIVERY_MANAGER: "Resp. livraisons",
-  FINANCE_MANAGER: "Resp. financier",
-  SALES_MANAGER: "Resp. commercial",
-  AGENT: "Agent",
-  TRACKING_AGENT: "Agent de suivi",
-  CUSTOMER_SERVICE: "Service client",
-  STOCK_KEEPER: "Gestion de stock",
-  DRIVER: "Chauffeur",
-  COURIER: "Livreur",
-  PARTNER: "Partenaire",
-  CUSTOMER_COMPANY: "Client entreprise",
-  CUSTOMER_INDIVIDUAL: "Client particulier",
-};
-
+/**
+ * Libellés lisibles des rôles (clés du dictionnaire d'administration).
+ *
+ * La fiche équipe, le filtre de rôles et la barre de navigation s'appuient sur
+ * ces clés pour afficher le rôle dans la langue du visiteur.
+ */
+/**
+ * Rôles connus, dans l'ordre d'affichage des fiches d'équipe.
+ *
+ * Les libellés vivent dans le dictionnaire (`t.admin.roles`) : cet ordre ne
+ * sert qu'à parcourir les rôles sans en oublier un.
+ */
+export const ROLE_KEYS = [
+  "SUPER_ADMIN",
+  "ADMIN",
+  "COUNTRY_ADMIN",
+  "MANAGER",
+  "LOGISTICS_MANAGER",
+  "IMPORT_EXPORT_MANAGER",
+  "WAREHOUSE_MANAGER",
+  "DELIVERY_MANAGER",
+  "FINANCE_MANAGER",
+  "SALES_MANAGER",
+  "AGENT",
+  "TRACKING_AGENT",
+  "CUSTOMER_SERVICE",
+  "STOCK_KEEPER",
+  "DRIVER",
+  "COURIER",
+  "PARTNER",
+  "CUSTOMER_COMPANY",
+  "CUSTOMER_INDIVIDUAL",
+] as const;
 export function AdminNav({
   email,
   name,
@@ -308,6 +318,7 @@ export function AdminNav({
   unreadMessages?: number;
 } = {}) {
   const pathname = usePathname() ?? "/admin";
+  const { t } = useDictionary();
 
   const isActive = (href: string, exact?: boolean) =>
     exact ? pathname === href : pathname.startsWith(href);
@@ -322,12 +333,18 @@ export function AdminNav({
   // n'est visible pour ce rôle n'apparaît pas du tout.
   const groups = SECTION_ORDER.map((section) => ({
     section,
-    label: SECTION_LABELS[section] ?? section,
+    label: t.admin.nav.sections[section],
     items: links.filter((link) => link.section === section),
   })).filter((group) => group.items.length > 0);
 
-  const labelOf = (link: (typeof LINKS)[number]) =>
-    link.exact ? (ROLE_HOME[role ?? ""] ?? link.label) : link.label;
+  // Un livreur atterrit sur « Mes livraisons » : son écran d'accueil porte ce
+  // nom, pas celui du tableau de bord.
+  const labelOf = (link: (typeof LINKS)[number]) => {
+    const key = link.exact ? (ROLE_HOME[role ?? ""] ?? link.label) : link.label;
+    return role === "COURIER" && link.exact && ROLE_HOME.COURIER === key
+      ? t.admin.nav.courierHome
+      : t.admin.nav.links[key];
+  };
 
   return (
     /* `min-w-0` : sans lui, la rangée d'onglets mobile (`w-max`, volontairement
@@ -389,33 +406,33 @@ export function AdminNav({
               href="/admin/shipments/new"
               className="mt-4 flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-brand/40 bg-brand/5 px-3 py-2.5 text-sm font-semibold text-brand-dark transition-colors hover:bg-brand/10"
             >
-              + Nouvelle expédition
+              {t.admin.nav.newShipment}
             </Link>
           )}
 
           <div className="mt-4 rounded-lg border border-line bg-surface p-3">
             <div className="flex items-center gap-2 text-[11px] font-medium text-muted">
               <IconGrid className="size-3.5" />
-              Raccourcis
+              {t.admin.nav.shortcuts}
             </div>
             <Link
               href="/client"
               className="mt-2 block text-xs font-medium text-brand hover:underline"
             >
-              Espace client ↗
+              {t.admin.nav.clientSpace}
             </Link>
             <Link
               href="/suivi"
               className="mt-1 block text-xs font-medium text-brand hover:underline"
             >
-              Suivi public ↗
+              {t.admin.nav.publicTracking}
             </Link>
           </div>
 
           {(name || email) && (
             <div className="mt-4 rounded-lg border border-line bg-surface p-3">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-                Connecté
+                {t.admin.nav.signedIn}
               </p>
               <div className="mt-1 flex items-center gap-2">
                 {avatarUrl ? (
@@ -439,14 +456,14 @@ export function AdminNav({
               )}
               {role && (
                 <p className="mt-1 inline-flex rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand-dark">
-                  {ROLE_LABELS[role] ?? role}
+                  {t.admin.roles[role as keyof typeof t.admin.roles] ?? role}
                 </p>
               )}
               <Link
                 href="/admin/settings"
                 className="mt-2 inline-block text-[11px] font-medium text-brand hover:underline"
               >
-                Réglages du compte
+                {t.admin.nav.accountSettings}
               </Link>
             </div>
           )}

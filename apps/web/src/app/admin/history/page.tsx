@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { AUDIT_LABELS, getAuditLog, type AuditEntry } from "@/lib/api";
+import { getAuditLog, type AuditEntry } from "@/lib/api";
+import { currentDictionary } from "@/lib/i18n/server";
 import { readSession } from "@/lib/server-api";
 import {
   ApiErrorPanel,
@@ -8,13 +9,6 @@ import {
 } from "@/components/admin-api-error";
 
 export const instant = false;
-
-const ROLE_LABELS: Record<string, string> = {
-  ADMIN: "Administrateur",
-  MANAGER: "Responsable",
-  AGENT: "Agent",
-  COURIER: "Livreur",
-};
 
 /**
  * Historique des modifications.
@@ -30,6 +24,7 @@ export default async function AdminHistory({
 }) {
   const params = await searchParams;
   const search = first(params.search) ?? "";
+  const { t } = await currentDictionary();
 
   const session = await readSession();
 
@@ -136,7 +131,9 @@ export default async function AdminHistory({
                     </td>
                     <td className="px-3 py-3">
                       <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand-dark">
-                        {AUDIT_LABELS[entry.action] ?? entry.action}
+                        {t.statuses.audit[
+                          entry.action as keyof typeof t.statuses.audit
+                        ] ?? entry.action}
                       </span>
                     </td>
                     <td className="px-3 py-3 font-mono text-xs">
@@ -154,7 +151,9 @@ export default async function AdminHistory({
                       {entry.actorName ?? "—"}
                       {entry.actorRole && (
                         <span className="ml-1 text-muted">
-                          ({ROLE_LABELS[entry.actorRole] ?? entry.actorRole})
+                          ({t.admin.roles[
+                            entry.actorRole as keyof typeof t.admin.roles
+                          ] ?? entry.actorRole})
                         </span>
                       )}
                     </td>

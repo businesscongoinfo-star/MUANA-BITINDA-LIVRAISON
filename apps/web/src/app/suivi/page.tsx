@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { currentDictionary } from "@/lib/i18n/server";
 import { StatusBadge } from "@/components/status-badge";
 import { AssistantDock } from "@/components/assistant-panel";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
@@ -9,7 +10,6 @@ import {
   getSiteSettings,
   getTracking,
   STATUS_FLOW,
-  STATUS_LABELS,
   type PublicTracking,
 } from "@/lib/api";
 import { currentLocale } from "@/lib/i18n/server";
@@ -223,7 +223,7 @@ function TrackingResult({
                       done ? "font-medium text-foreground" : "text-muted"
                     }`}
                   >
-                    {STATUS_LABELS[step]}
+                    {t.statuses.shipment[step]}
                   </span>
                 </li>
               );
@@ -252,7 +252,7 @@ function TrackingResult({
               </div>
               <div className="pb-1">
                 <p className="text-sm font-medium">
-                  {STATUS_LABELS[event.status]}
+                  {t.statuses.shipment[event.status]}
                 </p>
                 {event.note && (
                   <p className="text-sm text-muted">{event.note}</p>

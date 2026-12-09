@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ROLE_DESCRIPTIONS, ROLE_LABELS, type Role } from "@mb/shared";
+import type { Role } from "@mb/shared";
+import { useDictionary } from "@/lib/i18n/client";
 
 /**
  * Choix du rôle, en liste repliable.
@@ -47,15 +48,21 @@ export function RoleSelect({
     };
   }, [open]);
 
+  const { t } = useDictionary();
+  const roleLabels = t.admin.roles;
+  const roleDescriptions = t.admin.roleDescriptions;
+
+  // Le filtre porte sur ce qui est **affiché** : chercher « chauffeur » en
+  // français ne doit pas échouer quand l'interface est en anglais.
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return roles;
     return roles.filter(
       (role) =>
-        ROLE_LABELS[role].toLowerCase().includes(needle) ||
-        ROLE_DESCRIPTIONS[role].toLowerCase().includes(needle),
+        roleLabels[role].toLowerCase().includes(needle) ||
+        roleDescriptions[role].toLowerCase().includes(needle),
     );
-  }, [query, roles]);
+  }, [query, roles, roleLabels, roleDescriptions]);
 
   return (
     <div className="relative" ref={boxRef}>
@@ -71,10 +78,10 @@ export function RoleSelect({
       >
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold">
-            {ROLE_LABELS[value]}
+            {roleLabels[value]}
           </span>
           <span className="block truncate text-[11px] text-muted">
-            {ROLE_DESCRIPTIONS[value]}
+            {roleDescriptions[value]}
           </span>
         </span>
         <svg
@@ -125,10 +132,10 @@ export function RoleSelect({
                     }`}
                   >
                     <span className="block text-xs font-semibold">
-                      {ROLE_LABELS[role]}
+                      {roleLabels[role]}
                     </span>
                     <span className="block text-[11px] text-muted">
-                      {ROLE_DESCRIPTIONS[role]}
+                      {roleDescriptions[role]}
                     </span>
                   </button>
                 </li>
