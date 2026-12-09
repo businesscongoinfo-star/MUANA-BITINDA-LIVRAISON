@@ -1,3 +1,11 @@
+import type { LegalDocument } from "../types";
+
+/** Les deux pages juridiques d’un dictionnaire. */
+export type LegalDocumentDoctype = {
+  terms: LegalDocument;
+  privacy: LegalDocument;
+};
+
 /**
  * Textes de la vitrine — français.
  *
@@ -25,6 +33,8 @@ export const fr = {
     "Bonjour NATAPHIL GLOBAL LOGISTICS, je vous contacte depuis votre site.",
   whatsappLabel: "Écrire sur WhatsApp",
   nav: {
+    language: 'Langue',
+    trackShort: 'Suivre',
     menuOpen: 'Ouvrir le menu',
     menuClose: 'Fermer le menu',
     callAgency: 'Appeler l’agence',
@@ -40,6 +50,498 @@ export const fr = {
     quote: 'Devis',
     call: 'Appeler',
     publicSite: 'Site public',
+  },
+  account: {
+    login: 'Connexion',
+    myAccount: 'Mon compte',
+    admin: 'Espace administration',
+    track: 'Suivre un colis',
+    logout: 'Se déconnecter',
+    loggingOut: 'Déconnexion…',
+    firebaseMissing: 'Firebase n’est pas configuré (clé API manquante).',
+  },
+  trackingPublic: {
+    title: 'Suivre mon colis',
+    intro:
+      'Deux informations figurent sur votre reçu : le numéro de suivi et le téléphone laissé au dépôt. Elles suffisent, sans créer de compte.',
+    trackingLabel: 'Numéro de suivi',
+    phoneLabel: '4 derniers chiffres du téléphone',
+    submit: 'Vérifier',
+    accountHintLead:
+      'Pour retrouver tous vos colis, vos factures et déposer une demande de livraison,',
+    accountHintLink: 'connectez-vous à votre compte',
+    mismatch:
+      'Ce numéro de suivi et ce téléphone ne correspondent pas. Vérifiez le reçu.',
+    serviceUnavailable: (status: number) => `Le service est indisponible (${status}).`,
+    networkError: 'Impossible de joindre le service.',
+    missingFields:
+      'Renseignez le numéro de suivi et les 4 derniers chiffres du téléphone.',
+    errorHint: 'Ces deux informations figurent sur le reçu remis au dépôt.',
+    droppedOn: (date: string) => `déposé le ${date}`,
+    expected: (date: string) => `Livraison prévue : ${date}`,
+    steps: 'Étapes du colis',
+    noSteps: 'Aucune étape enregistrée.',
+  },
+  receipt: {
+    back: '← Mon espace',
+    title: 'Reçu d’expédition',
+    priority: 'Priorité',
+    payment: 'Paiement',
+    sender: 'Expéditeur',
+    recipient: 'Destinataire',
+    route: 'Trajet',
+    parcel: 'Colis',
+    bundles: (count: number) => `${count} colis`,
+    noWeight: 'poids non pesé',
+    price: 'Prix de l’expédition',
+    paymentStatus: 'Statut du paiement',
+    expected: 'Livraison prévue',
+    deliveredOn: 'Livré le',
+    keepAndTrack:
+      'Conservez ce reçu et votre numéro de suivi. Le suivi public est disponible à tout moment avec le numéro',
+    thanks: 'Merci de confier vos colis à NATAPHIL GLOBAL LOGISTICS.',
+    print: 'Imprimer le reçu',
+  },
+  accountPage: {
+    title: 'Espace client',
+    subtitle: 'NATAPHIL GLOBAL LOGISTICS — Congo, Afrique et international',
+    intro:
+      'Retrouvez tous vos colis, déposez une demande de livraison et suivez les devis de l’agence. Un seul compte, quel que soit le pays d’expédition.',
+    hasReceipt: 'Vous avez un reçu sous la main ?',
+    trackParcel: 'Suivre un colis',
+  },
+  login: {
+    notConfigured:
+      'La connexion n’est pas encore activée sur ce site. Contactez l’agence.',
+    firebaseMissingConfig:
+      'Firebase n’est pas configuré : la clé NEXT_PUBLIC_FIREBASE_API_KEY est manquante.',
+    configWarningLead: 'Authentification non configurée : renseignez',
+    configWarningTail: '(console Firebase → Paramètres du projet → Vos applications).',
+    resetSent:
+      'Si un compte existe pour cette adresse, un e-mail de réinitialisation vient d’être envoyé.',
+    needName: 'Indiquez votre nom complet.',
+    signIn: 'Se connecter',
+    signUp: 'Créer un compte',
+    createAccount: 'Créer mon compte',
+    sendLink: 'Envoyer le lien',
+    busy: 'Un instant…',
+    fullName: 'Nom complet',
+    email: 'Adresse e-mail',
+    password: 'Mot de passe',
+    passwordPlaceholder: 'Votre mot de passe',
+    passwordPlaceholderShort: '6 caractères minimum',
+    backToSignIn: '← Revenir à la connexion',
+    forgot: 'Mot de passe oublié',
+    forgotQuestion: 'Mot de passe oublié ?',
+    noAccount: 'Pas encore de compte ?',
+    firstAccount:
+      'Le premier compte créé sur le projet devient administrateur.',
+    resetHelp:
+      'Saisissez l’adresse de votre compte : un lien de réinitialisation vous sera envoyé.',
+    backToSite: 'retour au site',
+    trackWithoutAccount: 'Suivre un colis sans compte →',
+  },
+  assistant: {
+    title: 'Aide NATAPHIL',
+    subtitle: 'Assistant automatique — pas un agent',
+    writeToTeam: 'Écrire à l’équipe',
+    ticketSavedShort: 'Ticket enregistré',
+    ticketSaved: 'Votre ticket est enregistré.',
+    ticketRefLead: 'Référence à citer au téléphone :',
+    ticketRefTail:
+      'L’équipe répond à l’adresse indiquée ; vous gardez cette référence pour tout échange.',
+    askAnother: 'Poser une autre question',
+    createAccount: 'Créer mon compte client',
+    emptyState:
+      'Posez votre question : l’assistant répond à partir des informations publiées sur le site (services, bureaux, conditions, questions fréquentes). Il ne lit pas les colis d’un client — le suivi se fait sur la page « Suivre un colis », avec le numéro et les quatre derniers chiffres du téléphone.',
+    searching: 'L’assistant cherche…',
+    createTicket: 'Créer un ticket',
+    starters: [
+      'Où est mon colis ?',
+      'Combien coûte un envoi de 10 kg ?',
+      'Comment créer mon compte client ?',
+      'Mon carton est arrivé abîmé',
+    ],
+    questionLabel: 'Votre question',
+    placeholder: 'Écrivez votre question…',
+    send: 'Envoyer',
+    autoAnswers: 'Réponses automatiques sur la base du site.',
+    openTicket: 'Ouvrir un ticket sans attendre →',
+    assistantDown:
+      'L’assistant ne répond pas pour le moment. Vous pouvez ouvrir un ticket : l’équipe vous répondra.',
+    backToChat: 'Revenir à la discussion',
+    close: 'Fermer l’aide',
+    dockOpen: 'Discuter avec l’assistant',
+    dockLabel: 'Discuter',
+    formIntro:
+      'L’équipe répond par e-mail. Le téléphone est facultatif, mais c’est le moyen le plus rapide d’être rappelé.',
+    fullName: 'Nom complet',
+    email: 'E-mail',
+    phone: 'Téléphone',
+    subject: 'Sujet',
+    category: 'Catégorie',
+    message: 'Votre message',
+    messagePlaceholder:
+      'Décrivez le colis, la date et le problème constaté…',
+    sending: 'Envoi…',
+    submitTicket: 'Envoyer mon ticket',
+    cancel: 'Annuler',
+    needName: 'Indiquez votre nom complet (2 caractères minimum).',
+    needEmail:
+      'Indiquez une adresse e-mail valide : c’est là que la réponse arrive.',
+    needSubject: 'Résumez votre demande en un sujet court (3 caractères minimum).',
+    needMessage:
+      'Décrivez votre demande en quelques mots (10 caractères minimum).',
+    ticketError:
+      'Le ticket n’a pas pu être enregistré. Réessayez ou appelez le bureau.',
+    questionPrefix: (question: string) =>
+      `Question posée à l’assistant : « ${question} ».\n\n`,
+  },
+  supportTopics: {
+    COLIS: 'Colis',
+    RECLAMATION: 'Réclamation',
+    DEVIS: 'Devis',
+    PAIEMENT: 'Paiement',
+    LIVRAISON: 'Livraison',
+    AUTRE: 'Autre',
+  },
+  loginPage: {
+    staffTitle: 'Connexion du personnel',
+    clientTitle: 'Votre espace client',
+    accountTypeLabel: 'Type de compte',
+    clientTab: 'Client',
+    staffTab: 'Personnel',
+    clientIntro:
+      'Retrouvez tous vos colis — y compris ceux déposés au guichet avec votre e-mail ou votre téléphone —, vos demandes de devis et la messagerie avec l’équipe.',
+    loading: 'Chargement…',
+    clientNote:
+      'La création de compte demande aussi un numéro de téléphone : c’est lui qui rattache vos colis déposés en agence. Vous recevez vos colis même sans compte, avec votre reçu.',
+    staffIntro:
+      'Accès réservé à l’équipe : agents, agences et administration. Les droits de chacun sont attribués depuis le tableau de bord.',
+    backToSite: '← Retour au site',
+    staffLink: 'Accès équipe →',
+    helpTitle: 'Besoin d’aide avant de vous connecter ?',
+    helpIntro:
+      'L’assistant répond tout de suite (horaires, bureaux, délais, suivi, compte). S’il ne sait pas, il ouvre un ticket : vous recevez une référence',
+    helpIntroTail:
+      'à citer au téléphone, et l’équipe répond par e-mail.',
+    publicTrackingLead: 'Le suivi public reste accessible sans compte',
+    publicTrackingLink: 'suivre un colis',
+  },
+  legal: {
+    terms: {
+      kicker: 'Cadre du service',
+      title: 'Conditions d’utilisation',
+      version: 'Version en vigueur : décembre 2026' as const,
+      sections: [
+        {
+          heading: '1. Objet',
+          paragraphs: [
+            '{brand} organise le transport de colis entre ses agences et leurs partenaires. En déposant un colis, l’expéditeur accepte les présentes conditions et déclare exactement son contenu.',
+          ],
+        },
+        {
+          heading: '2. Enregistrement et numéro de suivi',
+          paragraphs: [
+            'Chaque colis reçoit un numéro de suivi unique (format MB-AAAA-000000). Ce numéro est la référence de toute réclamation : il doit être conservé et communiqué au destinataire.',
+          ],
+        },
+        {
+          heading: '3. Objets interdits',
+          bullets: [
+            'Armes, munitions et objets explosifs ou inflammables.',
+            'Stupéfiants et substances psychotropes.',
+            'Espèces protégées, ivoire, produits issus d’espèces menacées.',
+            'Marchandises contrefaites, denrées avariées, produits pharmaceutiques non autorisés.',
+            'Tout objet interdit par la loi du pays de départ ou d’arrivée.',
+          ],
+          after: [
+            'Un colis contenant un objet interdit peut être retenu, refusé ou remis aux autorités, sans indemnisation.',
+          ],
+        },
+        {
+          heading: '4. Emballage et valeur déclarée',
+          paragraphs: [
+            'L’expéditeur garantit un emballage adapté au transport. Les objets fragiles et de valeur doivent être déclarés : au-delà du plafond indiqué au dépôt, une assurance complémentaire est requise.',
+          ],
+        },
+        {
+          heading: '5. Délais et politique de livraison',
+          paragraphs: [
+            'Les délais communiqués sont des estimations raisonnables et dépendent des douanes, des vols et de la route. Un retard ne donne pas droit à remboursement du transport, sauf engagement écrit contraire.',
+          ],
+        },
+        {
+          heading: '6. Retrait et livraison à domicile',
+          paragraphs: [
+            'Le destinataire retire son colis en agence sur présentation d’une pièce d’identité et du numéro de suivi. Après le délai de garde annoncé, des frais de magasinage s’appliquent. La livraison à domicile s’organise à la demande, dans les zones desservies par l’agence ; elle est confirmée par l’agence avant l’enlèvement du colis.',
+          ],
+        },
+        {
+          id: 'remboursement',
+          heading: '6 bis. Politique de remboursement',
+          paragraphs: [
+            'Le transport est payé au dépôt, contre reçu. Une expédition annulée avant son départ du pays d’origine est remboursée intégralement, sur présentation du reçu. Après le départ, le transport n’est plus remboursable ; seul le coût réel de la prestation non exécutée peut être réexaminé, au cas par cas, sur demande écrite. Aucun remboursement n’est accordé pour un colis contenant un objet interdit (voir article 3).',
+          ],
+        },
+        {
+          heading: '7. Réclamations',
+          paragraphs: [
+            'Tout dommage ou manque doit être signalé au point de retrait avant de quitter l’agence, puis confirmé par écrit à {email} dans les sept jours. Le dossier est instruit sous 72 heures ouvrées.',
+          ],
+        },
+        {
+          heading: '8. Espace client et espace d’administration',
+          paragraphs: [
+            'L’accès à l’espace client se fait avec le numéro de téléphone enregistré : il ne doit pas être partagé. Les comptes de l’équipe sont nominatifs ; toute action est tracée. Un accès doit être signalé immédiatement en cas de perte de téléphone ou de départ d’un collaborateur.',
+          ],
+        },
+        {
+          heading: '9. Droit applicable',
+          paragraphs: [
+            'Les présentes conditions relèvent du droit congolais. En cas de différend, les parties privilégient une solution amiable avant toute action judiciaire.',
+          ],
+        },
+      ],
+    },
+    privacy: {
+      kicker: 'Données personnelles',
+      title: 'Politique de confidentialité',
+      updated: 'Dernière mise à jour : décembre 2026',
+      sections: [
+        {
+          heading: 'Qui traite vos données',
+          paragraphs: [
+            '{brand}, {address}. Le responsable du traitement est joignable à {email}.',
+          ],
+        },
+        {
+          heading: 'Données que nous traitons',
+          bullets: [
+            'Identité et contact : nom, téléphone, e-mail, adresse, ville — de l’expéditeur comme du destinataire, pour acheminer et livrer le colis.',
+            'Détail de l’envoi : description, poids, dimensions, valeur déclarée, prix, agence de départ et d’arrivée.',
+            'Suivi : étapes du colis (date, statut, lieu) et notifications envoyées (canal, statut, adresse servie).',
+            'Compte interne : nom, e-mail, rôle et photo de profil des membres de l’équipe, pour l’accès à l’espace d’administration.',
+          ],
+        },
+        {
+          heading: 'Pourquoi et sur quelle base',
+          paragraphs: [
+            'Le traitement est nécessaire à l’exécution du service de transport (contrat), à la tenue de nos obligations comptables et douanières (obligation légale), et à la sécurité des accès (intérêt légitime). Les notifications de suivi sont envoyées dans le cadre du service ; vous pouvez demander à ne plus les recevoir, sauf celles indispensables à la livraison.',
+          ],
+        },
+        {
+          heading: 'Qui peut voir quoi',
+          bullets: [
+            'Le client accède à ses propres colis dans l’espace client, après saisie de son numéro de téléphone.',
+            'Les membres de l’équipe accèdent aux données nécessaires à leur rôle, limitées aux pays et agences qui leur sont assignés.',
+            'Les prestataires techniques (hébergement, base de données, envoi d’e-mails, SMS) traitent les données pour notre compte, avec des engagements de confidentialité.',
+          ],
+        },
+        {
+          heading: 'Durée de conservation',
+          paragraphs: [
+            'Les dossiers d’expédition sont conservés pendant la durée légale comptable (dix ans en règle générale), puis archivés ou supprimés. Les journaux techniques sont conservés au maximum douze mois.',
+          ],
+        },
+        {
+          heading: 'Vos droits',
+          paragraphs: [
+            'Vous pouvez demander l’accès à vos données, leur rectification, leur effacement lorsque la loi le permet, ou vous opposer à leur usage commercial. Écrivez à {email} avec le numéro de suivi concerné : nous répondons sous trente jours. Vous pouvez également saisir l’autorité de protection des données de votre pays.',
+          ],
+        },
+        {
+          heading: 'Sécurité',
+          paragraphs: [
+            'Les accès à l’espace d’administration sont nominatifs, protégés par mot de passe et par rôle ; les secrets d’infrastructure ne sont jamais exposés au navigateur. Les paiements ne sont pas stockés sur nos serveurs.',
+          ],
+        },
+      ],
+    },
+  } as LegalDocumentDoctype,
+  clientAuth: {
+    firebaseMissing:
+      'La connexion n’est pas encore activée sur ce site (configuration Firebase manquante). Contactez l’agence.',
+    resetSent:
+      'Si un compte existe pour cette adresse, un e-mail de réinitialisation vient d’être envoyé.',
+    needName: 'Indiquez votre nom complet.',
+    needCountry: 'Choisissez votre pays de rattachement.',
+    needPhone: 'Indiquez un numéro de téléphone valide.',
+    accountCreatedSignIn:
+      'Votre compte de connexion a bien été créé : vous pouvez vous connecter.',
+    accountCreatedNoProfile:
+      'Votre compte de connexion a été créé, mais la fiche client n’a pas pu être enregistrée. Réessayez depuis votre espace.',
+    notConfigured:
+      'Authentification non configurée sur cet environnement. Le suivi de colis reste disponible sans compte.',
+    signIn: 'Se connecter',
+    signUp: 'Créer un compte',
+    fullName: 'Nom complet',
+    country: 'Pays de rattachement',
+    countryPlaceholder: 'Choisir votre pays',
+    countryHint: 'Il détermine l’agence qui suit vos colis.',
+    phone: 'Téléphone',
+    phoneHint:
+      'C’est le numéro laissé au dépôt : il permet de retrouver vos colis au guichet.',
+    email: 'Adresse e-mail',
+    password: 'Mot de passe',
+    passwordPlaceholder: '8 caractères minimum',
+    city: 'Ville',
+    cityCongo: 'Brazzaville ou Pointe-Noire',
+    cityDefault: 'Ville de résidence',
+    profile: 'Profil',
+    individual: 'Particulier',
+    company: 'Entreprise',
+    busy: 'Un instant…',
+    sendLink: 'Envoyer le lien',
+    forgot: 'Mot de passe oublié',
+    haveAccount: 'J’ai déjà un compte',
+    trackWithoutAccount: 'Suivre sans compte →',
+  },
+  authErrors: {
+    'invalid-email': 'Adresse e-mail invalide.',
+    'missing-password': 'Saisissez votre mot de passe.',
+    'weak-password': 'Mot de passe trop faible : 6 caractères minimum.',
+    'email-already-in-use': 'Un compte utilise déjà cette adresse.',
+    'invalid-credential': 'E-mail ou mot de passe incorrect.',
+    'wrong-password': 'E-mail ou mot de passe incorrect.',
+    'user-not-found': 'Aucun compte avec cette adresse.',
+    'too-many-requests': 'Trop de tentatives. Réessayez dans quelques minutes.',
+    'network-request-failed': 'Connexion impossible. Vérifiez votre réseau.',
+    'operation-not-allowed':
+      'La connexion e-mail / mot de passe n’est pas activée dans Firebase.',
+    'unauthorized-domain':
+      'Ce domaine n’est pas autorisé dans la console Firebase.',
+    'configuration-not-found':
+      'Firebase Authentication n’est pas encore activé pour ce projet.',
+    fallback:
+      'Connexion impossible. Vérifiez vos identifiants et la configuration Firebase.',
+  },
+  clientSpace: {
+    kicker: 'Espace client NATAPHIL',
+    greeting: (name: string) => `Bonjour ${name}`,
+    noEmail: 'Sans e-mail',
+    noPhone: 'téléphone à renseigner',
+    support: 'Support et réclamation',
+    trackWithReceiptLink: 'Suivre avec un reçu',
+    unavailable: 'Espace client indisponible',
+    loadError: 'Impossible de charger votre espace pour le moment.',
+    reconnect: 'Se reconnecter',
+    trackWithReceipt: 'Suivre un colis avec un reçu',
+    phoneWarning:
+      'Renseignez votre téléphone ci-dessous : c’est ce numéro qui protège votre reçu et permet au guichet de rattacher les colis déposés à votre nom.',
+    stats: {
+      total: 'Colis au total',
+      open: 'En cours',
+      requests: 'Demandes ouvertes',
+      threads: 'Conversations',
+    },
+    shortcuts: {
+      support: 'Écrire au support',
+      supportHint: 'Question ou réclamation',
+      request: 'Demander une livraison',
+      requestHint: 'Devis par l’agence',
+      track: 'Suivre un colis',
+      trackHint: 'Avec un numéro de reçu',
+      help: 'Centre d’aide',
+      helpHint: 'Questions fréquentes',
+    },
+    parcels: {
+      title: 'Mes colis',
+      count: (n: number) => `${n} colis`,
+      issueLead: 'Un colis abîmé, en retard ou introuvable ?',
+      issueLink: 'Ouvrir une réclamation',
+      issueTail:
+        '— chaque dossier reçoit une référence et une réponse écrite.',
+      empty:
+        'Aucun colis pour l’instant. Un colis déposé au guichet avec votre e-mail ou votre téléphone apparaîtra ici.',
+      tracking: 'Suivi',
+      route: 'Trajet',
+      status: 'Statut',
+      price: 'Prix',
+      receipt: 'Reçu',
+      open: 'Ouvrir',
+      phoneRequired: 'téléphone requis',
+    },
+    requests: {
+      title: 'Mes demandes',
+      summary: (open: number, total: number) => `${open} en cours · ${total} au total`,
+      empty:
+        'Aucune demande. Utilisez le formulaire ci-dessous pour en déposer une : l’agence revient vers vous avec un devis.',
+      droppedOn: (date: string) => `déposée le ${date}`,
+      forRecipient: (name: string, phone: string) => `Pour ${name} (${phone})`,
+      pickup: 'collecte demandée',
+      quote: 'Devis',
+      shipmentCreated: 'Expédition créée par l’agence à partir de cette demande.',
+    },
+    priceNote:
+      'Un prix n’est jamais affiché avant le devis de l’agence : les tarifs dépendent du poids réel, du trajet et du pays d’arrivée.',
+    cancel: 'Annuler',
+    request: {
+      title: 'Demander une livraison',
+      intro:
+        'Décrivez l’envoi : l’agence vous répond avec un tarif. Aucun colis n’est créé avant votre accord sur le devis.',
+      recipient: 'Destinataire',
+      recipientPhone: 'Téléphone du destinataire',
+      recipientCity: 'Ville du destinataire',
+      recipientAddress: 'Adresse du destinataire',
+      content: 'Contenu',
+      contentPlaceholder: '2 cartons de tissus, 1 sac de riz…',
+      quantity: 'Nombre de colis',
+      weight: 'Poids estimé (kg)',
+      weightPlaceholder: 'à peser au dépôt',
+      pickupCity: 'Ville de collecte',
+      preferredDate: 'Date souhaitée',
+      pickupAddress: 'Adresse de collecte',
+      pickupRequested: 'Je souhaite que l’agence vienne chercher le colis',
+      notes: 'Précisions',
+      notesPlaceholder: 'Fragile, à livrer avant midi…',
+      sending: 'Envoi…',
+      submit: 'Envoyer ma demande',
+    },
+    profile: {
+      title: 'Mes coordonnées',
+      intro:
+        'Le téléphone sert au guichet et au suivi : sans lui, un reçu ne peut pas être vérifié.',
+      fullName: 'Nom complet',
+      phone: 'Téléphone',
+      city: 'Ville',
+      country: 'Pays de rattachement',
+      countryPlaceholder: 'Choisir votre pays',
+      profile: 'Profil',
+      individual: 'Particulier',
+      company: 'Entreprise',
+      saving: 'Enregistrement…',
+      save: 'Enregistrer',
+    },
+  },
+  requestStatus: {
+    PENDING: 'En attente',
+    REVIEWING: 'En cours d’examen',
+    QUOTED: 'Devis envoyé',
+    ACCEPTED: 'Acceptée',
+    REJECTED: 'Refusée',
+    COMPLETED: 'Terminée',
+  },
+  status: {
+    PENDING: 'Enregistrée',
+    CONFIRMED: 'Confirmée',
+    PICKED_UP: 'Récupérée',
+    IN_TRANSIT: 'En transit',
+    OUT_FOR_DELIVERY: 'En livraison',
+    DELIVERED: 'Livrée',
+    RETURNED: 'Retournée',
+    CANCELLED: 'Annulée',
+  },
+  payment: {
+    UNPAID: 'Non payé',
+    PARTIALLY_PAID: 'Partiel',
+    PAID: 'Payé',
+    REFUNDED: 'Remboursé',
+  },
+  priority: {
+    STANDARD: 'Standard',
+    EXPRESS: 'Express',
+    SAME_DAY: 'Jour même',
   },
   hero: {
     titleTop: 'Votre partenaire logistique,',
@@ -416,6 +918,11 @@ export const fr = {
     ctaTitle: 'Une marchandise à faire venir ?',
     ctaText: 'Décrivez-nous le pays d’achat, la quantité et le délai souhaité : nous revenons avec un prix et un mode de transport.',
     clientArea: 'Espace client',
+    unitDaysFr: 'jours',
+    unitDaysEn: 'days',
+    unitDaysPt: 'dias',
+    unitHours: 'h',
+    transitRangeSeparator: 'à',
   },
   helpPage: {
     eyebrow: 'Centre d’aide',
@@ -438,6 +945,52 @@ export const fr = {
     and: 'et les',
     termsLink: 'conditions d’utilisation',
   },
+  faqFallback: [
+    {
+      question: 'Comment suivre mon colis ?',
+      answer:
+        'Saisissez le numéro de suivi reçu à l’enregistrement (format MB-AAAA-000000) sur la page « Suivre un colis ». L’historique affiche chaque étape : réception, départ, transit, arrivée, livraison.',
+      href: '/suivi',
+      linkLabel: 'Ouvrir le suivi',
+    },
+    {
+      question: 'Je n’ai pas reçu de numéro de suivi, que faire ?',
+      answer:
+        'Le numéro est remis au moment du dépôt et figure sur le reçu. S’il a été perdu, contactez le support avec le nom de l’expéditeur et la date du dépôt : nous le retrouvons dans le registre.',
+    },
+    {
+      question: 'Comment sont calculés les délais ?',
+      answer:
+        'Les délais dépendent du pays de départ, du mode (aérien ou routier) et de la priorité choisie. La page Destinations donne les fourchettes habituelles ; une expédition Express est traitée en priorité dès son arrivée à l’agence.',
+      href: '/destinations',
+      linkLabel: 'Voir les destinations',
+    },
+    {
+      question: 'Puis-je modifier une expédition déjà enregistrée ?',
+      answer:
+        'Oui. Une erreur de poids, de ville, de prix ou de coordonnées client se corrige depuis la fiche de l’expédition (bouton « Modifier »). Le numéro de suivi et tout l’historique sont conservés.',
+    },
+    {
+      question: 'Le destinataire peut-il récupérer le colis sans le reçu ?',
+      answer:
+        'Oui, avec une pièce d’identité et le numéro de suivi. Le reçu PDF reste disponible depuis l’espace client et peut être renvoyé par e-mail à tout moment.',
+    },
+    {
+      question: 'Comment régler le transport ?',
+      answer:
+        'Le paiement s’effectue à l’agence de départ, en espèces ou par mobile money selon les agences. L’état du paiement (non payé, partiel, payé) apparaît sur la fiche de l’expédition.',
+    },
+    {
+      question: 'Mon e-mail n’est pas arrivé, que vérifier ?',
+      answer:
+        'Vérifiez le dossier « courrier indésirable » puis l’adresse enregistrée sur la fiche client : une faute de frappe empêche la réception. L’agent peut renvoyer le message ou corriger l’adresse depuis l’espace d’administration.',
+    },
+    {
+      question: 'Un colis est endommagé ou manquant, que faire ?',
+      answer:
+        'Signalez-le immédiatement au point de retrait, avant de quitter l’agence, en présentant le reçu. Un constat est établi et le dossier traité sous 72 heures ouvrées.',
+    },
+  ],
   common: {
     loading: 'Chargement…',
     seeMore: 'En savoir plus',

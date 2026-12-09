@@ -8,6 +8,9 @@ import { logOut } from "@/lib/firebase-auth";
 import { useSession } from "@/lib/session-context";
 import { currentIdToken } from "@/lib/auth-token";
 import { getProfile, type Profile } from "@/lib/api";
+import { IconPerson } from "./icons";
+import { dictionary } from "@/lib/i18n";
+import { LOCALE_TAGS, type Locale } from "@mb/shared";
 
 const MARQUE = "/brand/marque.svg";
 
@@ -18,8 +21,9 @@ const MARQUE = "/brand/marque.svg";
  * - Avec session : montre le nom, le rôle et les actions (espace admin, suivi,
  *   déconnexion).
  */
-export function AccountMenu() {
+export function AccountMenu({ locale = "fr" }: { locale?: Locale }) {
   const { user, loading, configured } = useSession();
+  const t = dictionary(locale).account;
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -58,21 +62,34 @@ export function AccountMenu() {
   }, [open, user, profile]);
 
   if (loading) {
-    return <span className="size-9 animate-pulse rounded-full bg-black/[0.06]" />;
+    /*
+     * Le squelette a exactement la taille du lien « Connexion » : sans cela,
+     * son apparition puis sa disparition décalaient la barre (et faisaient
+     * déborder le bouton de menu sur un écran de 320 px).
+     */
+    return (
+      <span
+        aria-hidden
+        className="h-9 w-[76px] animate-pulse rounded-lg border border-line bg-black/[0.04]"
+      />
+    );
   }
 
   if (!user) {
     return (
       <Link
         href="/login"
-        className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-brand hover:text-brand-dark"
+        aria-label={t.login}
+        title={t.login}
+        className="flex h-9 items-center gap-1.5 rounded-lg border border-line px-2 text-xs font-semibold text-foreground transition-colors hover:border-brand hover:text-brand-dark min-[400px]:px-3"
       >
-        Connexion
+        <IconPerson className="size-4 min-[400px]:hidden" />
+        <span className="hidden min-[400px]:inline">{t.login}</span>
       </Link>
     );
   }
 
-  const label = profile?.fullName ?? user.displayName ?? user.email ?? "Mon compte";
+  const label = profile?.fullName ?? user.displayName ?? user.email ?? t.myAccount;
   const initials = label
     .split(/[\s@.]+/)
     .filter(Boolean)
@@ -86,7 +103,7 @@ export function AccountMenu() {
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        aria-label="Mon compte"
+        aria-label={t.myAccount}
         className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-2.5 text-xs font-medium transition-colors hover:border-brand"
       >
         <span className="grid size-7 place-items-center overflow-hidden rounded-full bg-brand/10 text-[11px] font-bold text-brand-dark">
@@ -117,17 +134,17 @@ export function AccountMenu() {
               href="/admin"
               className="block rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-black/[0.04] hover:text-foreground"
             >
-              Espace administration
+              {t.admin}
             </Link>
             <Link
               href="/suivi"
               className="block rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-black/[0.04] hover:text-foreground"
             >
-              Suivre un colis
+              {t.track}
             </Link>
             {!configured && (
               <p className="px-3 py-2 text-[11px] text-amber-800">
-                Firebase n’est pas configuré (clé API manquante).
+                {t.firebaseMissing}
               </p>
             )}
             <button
@@ -146,7 +163,7 @@ export function AccountMenu() {
               }}
               className="mt-1 block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50"
             >
-              {leaving ? "Déconnexion…" : "Se déconnecter"}
+              {leaving ? t.loggingOut : t.logout}
             </button>
           </nav>
         </div>

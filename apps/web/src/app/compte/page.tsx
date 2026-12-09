@@ -6,6 +6,8 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { decodeSessionUser } from "@/lib/firebase-session";
 import { readSession } from "@/lib/server-api";
 import { ClientAuthForm } from "./client-auth-form";
+import { currentLocale } from "@/lib/i18n/server";
+import { dictionary } from "@/lib/i18n";
 
 export const instant = false;
 export const metadata = { title: "Mon compte client" };
@@ -41,6 +43,8 @@ export default async function AccountEntry({
       ? "signup"
       : "signin";
 
+  const locale = await currentLocale();
+  const t = dictionary(locale).accountPage;
   const session = await readSession();
   if (session.token && decodeSessionUser(session.token)) {
     redirect(next);
@@ -56,32 +60,30 @@ export default async function AccountEntry({
             <Logo size="md" priority />
             <div>
               <h1 className="text-lg font-semibold tracking-tight">
-                Espace client
+                {t.title}
               </h1>
               <p className="text-xs text-muted">
-                NATAPHIL GLOBAL LOGISTICS — Congo, Afrique et international
+                {t.subtitle}
               </p>
             </div>
           </div>
 
           <p className="mt-5 text-sm leading-relaxed text-muted">
-            Retrouvez tous vos colis, déposez une demande de livraison et suivez
-            les devis de l’agence. Un seul compte, quel que soit le pays
-            d’expédition.
+            {t.intro}
           </p>
 
-          <ClientAuthForm next={next} initialMode={initialMode} />
+          <ClientAuthForm next={next} initialMode={initialMode} locale={locale} />
         </div>
 
         <p className="mt-5 text-center text-xs text-muted">
-          Vous avez un reçu sous la main ?{" "}
+          {t.hasReceipt}{" "}
           <Link href="/client" className="font-medium text-brand hover:underline">
-            Suivre un colis
+            {t.trackParcel}
           </Link>
         </p>
       </main>
 
-      <AssistantDock />
+      <AssistantDock locale={locale} />
 
       <SiteFooter />
     </>

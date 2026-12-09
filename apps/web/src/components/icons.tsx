@@ -186,3 +186,22 @@ export function IconWhatsapp(props: IconProps) {
     </svg>
   );
 }
+
+/** Silhouette de personne : bouton « Connexion » réduit à son icône. */
+export function IconPerson(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+    </svg>
+  );
+}

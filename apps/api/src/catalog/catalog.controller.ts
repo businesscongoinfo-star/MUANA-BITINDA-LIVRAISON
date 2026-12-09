@@ -1,13 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Patch,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
 import { DestinationsService } from './destinations.service.js';
 import { FaqService } from './faq.service.js';
@@ -43,8 +34,9 @@ export class PublicCatalogController {
 
   /** Questions fréquentes publiées. */
   @Get('faq')
-  faqList() {
-    return this.faq.list();
+  faqList(@Query('lang') lang?: string) {
+    // `?lang=en` sert la FAQ traduite ; sans paramètre, le français.
+    return this.faq.list(lang);
   }
 }
 

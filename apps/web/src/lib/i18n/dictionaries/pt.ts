@@ -1,3 +1,5 @@
+import type { LegalDocumentDoctype } from "./fr";
+
 import type { Dictionary } from '../types';
 
 /** Textes de la vitrine — portugais. */
@@ -21,6 +23,8 @@ export const pt: Dictionary = {
     "Olá NATAPHIL GLOBAL LOGISTICS, contacto-vos a partir do vosso site.",
   whatsappLabel: "Escrever no WhatsApp",
   nav: {
+    language: 'Idioma',
+    trackShort: 'Seguir',
     menuOpen: 'Abrir o menu',
     menuClose: 'Fechar o menu',
     callAgency: 'Ligar para a agência',
@@ -36,6 +40,493 @@ export const pt: Dictionary = {
     quote: 'Orçamento',
     call: 'Ligar',
     publicSite: 'Site público',
+  },
+  account: {
+    login: 'Entrar',
+    myAccount: 'Minha conta',
+    admin: 'Área administrativa',
+    track: 'Acompanhar encomenda',
+    logout: 'Terminar sessão',
+    loggingOut: 'Saindo…',
+    firebaseMissing: 'O Firebase não está configurado (chave de API ausente).',
+  },
+  trackingPublic: {
+    title: 'Acompanhar a minha encomenda',
+    intro:
+      'O recibo contém duas informações: o número de rastreio e o telefone deixado na entrega. É tudo o que precisa — sem criar conta.',
+    trackingLabel: 'Número de rastreio',
+    phoneLabel: 'Últimos 4 dígitos do telefone',
+    submit: 'Verificar',
+    accountHintLead:
+      'Para ver todas as suas encomendas, as suas faturas e pedir uma entrega,',
+    accountHintLink: 'entre na sua conta',
+    mismatch:
+      'Este número de rastreio e este telefone não correspondem. Verifique o recibo.',
+    serviceUnavailable: (status: number) => `O serviço está indisponível (${status}).`,
+    networkError: 'Não foi possível contactar o serviço.',
+    missingFields:
+      'Indique o número de rastreio e os últimos 4 dígitos do telefone.',
+    errorHint: 'Estas duas informações constam do recibo entregue no balcão.',
+    droppedOn: (date: string) => `depositada em ${date}`,
+    expected: (date: string) => `Entrega prevista: ${date}`,
+    steps: 'Etapas da encomenda',
+    noSteps: 'Nenhuma etapa registada.',
+  },
+  receipt: {
+    back: '← A minha área',
+    title: 'Recibo de expedição',
+    priority: 'Prioridade',
+    payment: 'Pagamento',
+    sender: 'Remetente',
+    recipient: 'Destinatário',
+    route: 'Percurso',
+    parcel: 'Encomenda',
+    bundles: (count: number) => `${count} encomenda${count === 1 ? '' : 's'}`,
+    noWeight: 'peso não medido',
+    price: 'Preço da expedição',
+    paymentStatus: 'Estado do pagamento',
+    expected: 'Entrega prevista',
+    deliveredOn: 'Entregue em',
+    keepAndTrack:
+      'Guarde este recibo e o número de rastreio. O rastreio público está sempre disponível com o número',
+    thanks: 'Obrigado por confiar as suas encomendas à NATAPHIL GLOBAL LOGISTICS.',
+    print: 'Imprimir o recibo',
+  },
+  accountPage: {
+    title: 'Área do cliente',
+    subtitle: 'NATAPHIL GLOBAL LOGISTICS — Congo, África e internacional',
+    intro:
+      'Encontre todas as suas encomendas, peça uma entrega e acompanhe os orçamentos da agência. Uma só conta, qualquer que seja o país de expedição.',
+    hasReceipt: 'Tem um recibo à mão?',
+    trackParcel: 'Acompanhar uma encomenda',
+  },
+  login: {
+    notConfigured:
+      'O início de sessão ainda não está ativo neste site. Contacte a agência.',
+    firebaseMissingConfig:
+      'O Firebase não está configurado: falta a chave NEXT_PUBLIC_FIREBASE_API_KEY.',
+    configWarningLead: 'Autenticação não configurada: indique',
+    configWarningTail: '(consola Firebase → Definições do projeto → As suas aplicações).',
+    resetSent:
+      'Se existir uma conta para este endereço, foi agora enviado um e-mail de recuperação.',
+    needName: 'Indique o seu nome completo.',
+    signIn: 'Entrar',
+    signUp: 'Criar conta',
+    createAccount: 'Criar a minha conta',
+    sendLink: 'Enviar a ligação',
+    busy: 'Um momento…',
+    fullName: 'Nome completo',
+    email: 'Endereço de e-mail',
+    password: 'Palavra-passe',
+    passwordPlaceholder: 'A sua palavra-passe',
+    passwordPlaceholderShort: 'Mínimo 6 caracteres',
+    backToSignIn: '← Voltar ao início de sessão',
+    forgot: 'Palavra-passe esquecida',
+    forgotQuestion: 'Esqueceu a palavra-passe?',
+    noAccount: 'Ainda não tem conta?',
+    firstAccount: 'A primeira conta criada no projeto torna-se administradora.',
+    resetHelp:
+      'Indique o endereço da sua conta: será enviada uma ligação de recuperação.',
+    backToSite: 'voltar ao site',
+    trackWithoutAccount: 'Acompanhar uma encomenda sem conta →',
+  },
+  assistant: {
+    title: 'Ajuda NATAPHIL',
+    subtitle: 'Assistente automático — não é uma pessoa',
+    writeToTeam: 'Escrever à equipa',
+    ticketSavedShort: 'Ticket registado',
+    ticketSaved: 'O seu ticket foi registado.',
+    ticketRefLead: 'Referência a indicar ao telefone:',
+    ticketRefTail:
+      'A equipa responde ao endereço indicado; guarde esta referência para qualquer contacto.',
+    askAnother: 'Fazer outra pergunta',
+    createAccount: 'Criar a minha conta de cliente',
+    emptyState:
+      'Faça a sua pergunta: o assistente responde com base nas informações publicadas no site (serviços, escritórios, condições, perguntas frequentes). Não consulta as encomendas de um cliente — o rastreio faz-se na página «Acompanhar uma encomenda», com o número e os quatro últimos dígitos do telefone.',
+    searching: 'O assistente está a procurar…',
+    createTicket: 'Criar um ticket',
+    starters: [
+      'Onde está a minha encomenda?',
+      'Quanto custa um envio de 10 kg?',
+      'Como criar a minha conta de cliente?',
+      'A minha caixa chegou danificada',
+    ],
+    questionLabel: 'A sua pergunta',
+    placeholder: 'Escreva a sua pergunta…',
+    send: 'Enviar',
+    autoAnswers: 'Respostas automáticas com base no site.',
+    openTicket: 'Abrir um ticket sem esperar →',
+    assistantDown:
+      'O assistente não está a responder de momento. Pode abrir um ticket: a equipa responderá.',
+    backToChat: 'Voltar à conversa',
+    close: 'Fechar a ajuda',
+    dockOpen: 'Conversar com o assistente',
+    dockLabel: 'Conversar',
+    formIntro:
+      'A equipa responde por e-mail. O telefone é opcional, mas é a forma mais rápida de ser contactado.',
+    fullName: 'Nome completo',
+    email: 'E-mail',
+    phone: 'Telefone',
+    subject: 'Assunto',
+    category: 'Categoria',
+    message: 'A sua mensagem',
+    messagePlaceholder:
+      'Descreva a encomenda, a data e o problema verificado…',
+    sending: 'A enviar…',
+    submitTicket: 'Enviar o meu ticket',
+    cancel: 'Cancelar',
+    needName: 'Indique o seu nome completo (mínimo 2 caracteres).',
+    needEmail: 'Indique um e-mail válido: é aí que chega a resposta.',
+    needSubject: 'Resuma o pedido num assunto curto (mínimo 3 caracteres).',
+    needMessage: 'Descreva o pedido em poucas palavras (mínimo 10 caracteres).',
+    ticketError:
+      'Não foi possível registar o ticket. Tente novamente ou ligue para o balcão.',
+    questionPrefix: (question: string) =>
+      `Pergunta feita ao assistente: «${question}».\n\n`,
+  },
+  supportTopics: {
+    COLIS: 'Encomenda',
+    RECLAMATION: 'Reclamação',
+    DEVIS: 'Orçamento',
+    PAIEMENT: 'Pagamento',
+    LIVRAISON: 'Entrega',
+    AUTRE: 'Outro',
+  },
+  loginPage: {
+    staffTitle: 'Início de sessão do pessoal',
+    clientTitle: 'A sua área de cliente',
+    accountTypeLabel: 'Tipo de conta',
+    clientTab: 'Cliente',
+    staffTab: 'Pessoal',
+    clientIntro:
+      'Encontre todas as suas encomendas — incluindo as depositadas no balcão com o seu e-mail ou telefone —, os seus pedidos de orçamento e as mensagens com a equipa.',
+    loading: 'A carregar…',
+    clientNote:
+      'A criação de conta exige também um número de telefone: é ele que associa as encomendas depositadas na agência. Recebe as suas encomendas mesmo sem conta, com o seu recibo.',
+    staffIntro:
+      'Acesso reservado à equipa: agentes, agências e administração. As permissões de cada um são atribuídas no painel.',
+    backToSite: '← Voltar ao site',
+    staffLink: 'Acesso da equipa →',
+    helpTitle: 'Precisa de ajuda antes de entrar?',
+    helpIntro:
+      'O assistente responde de imediato (horários, escritórios, prazos, rastreio, conta). Se não souber, abre um ticket: recebe uma referência',
+    helpIntroTail: 'para indicar ao telefone, e a equipa responde por e-mail.',
+    publicTrackingLead: 'O rastreio público continua acessível sem conta',
+    publicTrackingLink: 'acompanhar uma encomenda',
+  },
+  legal: {
+    terms: {
+      kicker: 'Enquadramento do serviço',
+      title: 'Condições de utilização',
+      version: 'Versão em vigor: dezembro de 2026',
+      sections: [
+        {
+          heading: '1. Objeto',
+          paragraphs: [
+            '{brand} organiza o transporte de encomendas entre as suas agências e os seus parceiros. Ao depositar uma encomenda, o remetente aceita as presentes condições e declara exatamente o seu conteúdo.',
+          ],
+        },
+        {
+          heading: '2. Registo e número de rastreio',
+          paragraphs: [
+            'Cada encomenda recebe um número de rastreio único (formato MB-AAAA-000000). Este número é a referência de qualquer reclamação: deve ser guardado e comunicado ao destinatário.',
+          ],
+        },
+        {
+          heading: '3. Objetos proibidos',
+          bullets: [
+            'Armas, munições e objetos explosivos ou inflamáveis.',
+            'Estupefacientes e substâncias psicotrópicas.',
+            'Espécies protegidas, marfim, produtos de espécies ameaçadas.',
+            'Mercadorias contrafeitas, alimentos deteriorados, produtos farmacêuticos não autorizados.',
+            'Qualquer objeto proibido pela lei do país de partida ou de chegada.',
+          ],
+          after: [
+            'Uma encomenda que contenha um objeto proibido pode ser retida, recusada ou entregue às autoridades, sem indemnização.',
+          ],
+        },
+        {
+          heading: '4. Embalagem e valor declarado',
+          paragraphs: [
+            'O remetente garante uma embalagem adequada ao transporte. Os objetos frágeis e de valor devem ser declarados: acima do limite indicado no balcão, é exigido um seguro complementar.',
+          ],
+        },
+        {
+          heading: '5. Prazos e política de entrega',
+          paragraphs: [
+            'Os prazos comunicados são estimativas razoáveis e dependem das alfândegas, dos voos e da estrada. Um atraso não dá direito ao reembolso do transporte, salvo acordo escrito em contrário.',
+          ],
+        },
+        {
+          heading: '6. Levantamento e entrega ao domicílio',
+          paragraphs: [
+            'O destinatário levanta a encomenda na agência mediante apresentação de um documento de identidade e do número de rastreio. Após o prazo de guarda anunciado, aplicam-se custos de armazenagem. A entrega ao domicílio organiza-se a pedido, nas zonas servidas pela agência; é confirmada pela agência antes do levantamento da encomenda.',
+          ],
+        },
+        {
+          id: 'remboursement',
+          heading: '6 bis. Política de reembolso',
+          paragraphs: [
+            'O transporte é pago no balcão, contra recibo. Uma expedição cancelada antes da partida do país de origem é reembolsada integralmente, mediante apresentação do recibo. Após a partida, o transporte deixa de ser reembolsável; apenas o custo real do serviço não executado pode ser reexaminado, caso a caso, mediante pedido escrito. Não é concedido qualquer reembolso por uma encomenda que contenha um objeto proibido (ver artigo 3).',
+          ],
+        },
+        {
+          heading: '7. Reclamações',
+          paragraphs: [
+            'Qualquer dano ou falta deve ser sinalizado no ponto de levantamento antes de sair da agência e depois confirmado por escrito para {email} no prazo de sete dias. O processo é analisado em 72 horas úteis.',
+          ],
+        },
+        {
+          heading: '8. Área de cliente e área administrativa',
+          paragraphs: [
+            'O acesso à área de cliente faz-se com o número de telefone registado: não deve ser partilhado. As contas da equipa são nominais; todas as ações são registadas. Um acesso deve ser comunicado imediatamente em caso de perda do telefone ou de saída de um colaborador.',
+          ],
+        },
+        {
+          heading: '9. Lei aplicável',
+          paragraphs: [
+            'As presentes condições regem-se pela lei congolesa. Em caso de litígio, as partes privilegiam uma solução amigável antes de qualquer ação judicial.',
+          ],
+        },
+      ],
+    },
+    privacy: {
+      kicker: 'Dados pessoais',
+      title: 'Política de privacidade',
+      updated: 'Última atualização: dezembro de 2026',
+      sections: [
+        {
+          heading: 'Quem trata os seus dados',
+          paragraphs: [
+            '{brand}, {address}. O responsável pelo tratamento pode ser contactado em {email}.',
+          ],
+        },
+        {
+          heading: 'Dados que tratamos',
+          bullets: [
+            'Identidade e contacto: nome, telefone, e-mail, endereço, cidade — do remetente e do destinatário, para encaminhar e entregar a encomenda.',
+            'Detalhe do envio: descrição, peso, dimensões, valor declarado, preço, agência de partida e de chegada.',
+            'Rastreio: etapas da encomenda (data, estado, local) e notificações enviadas (canal, estado, endereço usado).',
+            'Conta interna: nome, e-mail, função e fotografia de perfil dos membros da equipa, para acesso à área administrativa.',
+          ],
+        },
+        {
+          heading: 'Porquê e com que base',
+          paragraphs: [
+            'O tratamento é necessário para a execução do serviço de transporte (contrato), para cumprir as nossas obrigações contabilísticas e aduaneiras (obrigação legal) e para a segurança dos acessos (interesse legítimo). As notificações de rastreio são enviadas no âmbito do serviço; pode pedir para deixar de as receber, exceto as indispensáveis à entrega.',
+          ],
+        },
+        {
+          heading: 'Quem pode ver o quê',
+          bullets: [
+            'O cliente acede às suas próprias encomendas na área de cliente, após introduzir o seu número de telefone.',
+            'Os membros da equipa acedem aos dados necessários à sua função, limitados aos países e agências que lhes estão atribuídos.',
+            'Os prestadores técnicos (alojamento, base de dados, envio de e-mails, SMS) tratam os dados por nossa conta, com compromissos de confidencialidade.',
+          ],
+        },
+        {
+          heading: 'Prazo de conservação',
+          paragraphs: [
+            'Os processos de expedição são conservados durante o prazo legal contabilístico (dez anos, em regra), depois arquivados ou eliminados. Os registos técnicos são conservados no máximo doze meses.',
+          ],
+        },
+        {
+          heading: 'Os seus direitos',
+          paragraphs: [
+            'Pode pedir o acesso aos seus dados, a sua retificação, a sua eliminação quando a lei o permita, ou opor-se à sua utilização comercial. Escreva para {email} com o número de rastreio em causa: respondemos em trinta dias. Pode também contactar a autoridade de proteção de dados do seu país.',
+          ],
+        },
+        {
+          heading: 'Segurança',
+          paragraphs: [
+            'Os acessos à área administrativa são nominais, protegidos por palavra-passe e por função; os segredos de infraestrutura nunca são expostos ao navegador. Os pagamentos não são armazenados nos nossos servidores.',
+          ],
+        },
+      ],
+    },
+  } as LegalDocumentDoctype,
+  clientAuth: {
+    firebaseMissing:
+      'O início de sessão ainda não está ativo neste site (configuração Firebase em falta). Contacte a agência.',
+    resetSent:
+      'Se existir uma conta para este endereço, foi agora enviado um e-mail de recuperação.',
+    needName: 'Indique o seu nome completo.',
+    needCountry: 'Escolha o seu país de residência.',
+    needPhone: 'Indique um número de telefone válido.',
+    accountCreatedSignIn:
+      'A sua conta de acesso foi criada: já pode iniciar sessão.',
+    accountCreatedNoProfile:
+      'A conta de acesso foi criada, mas a ficha de cliente não pôde ser registada. Tente novamente a partir da sua área.',
+    notConfigured:
+      'Autenticação não configurada neste ambiente. O rastreio de encomendas continua disponível sem conta.',
+    signIn: 'Entrar',
+    signUp: 'Criar conta',
+    fullName: 'Nome completo',
+    country: 'País de residência',
+    countryPlaceholder: 'Escolher o seu país',
+    countryHint: 'Determina a agência que acompanha as suas encomendas.',
+    phone: 'Telefone',
+    phoneHint:
+      'É o número deixado no balcão: permite localizar as suas encomendas.',
+    email: 'Endereço de e-mail',
+    password: 'Palavra-passe',
+    passwordPlaceholder: 'Mínimo 8 caracteres',
+    city: 'Cidade',
+    cityCongo: 'Brazzaville ou Pointe-Noire',
+    cityDefault: 'Cidade de residência',
+    profile: 'Perfil',
+    individual: 'Particular',
+    company: 'Empresa',
+    busy: 'Um momento…',
+    sendLink: 'Enviar a ligação',
+    forgot: 'Palavra-passe esquecida',
+    haveAccount: 'Já tenho conta',
+    trackWithoutAccount: 'Acompanhar sem conta →',
+  },
+  authErrors: {
+    'invalid-email': 'Endereço de e-mail inválido.',
+    'missing-password': 'Introduza a sua palavra-passe.',
+    'weak-password': 'Palavra-passe demasiado fraca: mínimo 6 caracteres.',
+    'email-already-in-use': 'Já existe uma conta com este endereço.',
+    'invalid-credential': 'E-mail ou palavra-passe incorretos.',
+    'wrong-password': 'E-mail ou palavra-passe incorretos.',
+    'user-not-found': 'Nenhuma conta com este endereço.',
+    'too-many-requests': 'Demasiadas tentativas. Tente novamente dentro de minutos.',
+    'network-request-failed': 'Não foi possível ligar. Verifique a sua rede.',
+    'operation-not-allowed':
+      'O início de sessão por e-mail / palavra-passe não está ativo no Firebase.',
+    'unauthorized-domain':
+      'Este domínio não está autorizado na consola do Firebase.',
+    'configuration-not-found':
+      'O Firebase Authentication ainda não está ativo neste projeto.',
+    fallback:
+      'Não foi possível iniciar sessão. Verifique os dados e a configuração do Firebase.',
+  },
+  clientSpace: {
+    kicker: 'Área de cliente NATAPHIL',
+    greeting: (name: string) => `Olá ${name}`,
+    noEmail: 'Sem e-mail',
+    noPhone: 'telefone a indicar',
+    support: 'Apoio e reclamação',
+    trackWithReceiptLink: 'Acompanhar com um recibo',
+    unavailable: 'Área de cliente indisponível',
+    loadError: 'Não foi possível carregar a sua área de momento.',
+    reconnect: 'Entrar novamente',
+    trackWithReceipt: 'Acompanhar uma encomenda com um recibo',
+    phoneWarning:
+      'Indique o seu telefone abaixo: é este número que protege o seu recibo e permite ao balcão associar as encomendas depositadas em seu nome.',
+    stats: {
+      total: 'Encomendas no total',
+      open: 'Em curso',
+      requests: 'Pedidos abertos',
+      threads: 'Conversas',
+    },
+    shortcuts: {
+      support: 'Escrever ao apoio',
+      supportHint: 'Pergunta ou reclamação',
+      request: 'Pedir uma entrega',
+      requestHint: 'Orçamento pela agência',
+      track: 'Acompanhar uma encomenda',
+      trackHint: 'Com um número de recibo',
+      help: 'Centro de ajuda',
+      helpHint: 'Perguntas frequentes',
+    },
+    parcels: {
+      title: 'As minhas encomendas',
+      count: (n: number) => `${n} encomenda${n === 1 ? '' : 's'}`,
+      issueLead: 'Uma encomenda danificada, atrasada ou em falta?',
+      issueLink: 'Abrir uma reclamação',
+      issueTail: '— cada processo recebe uma referência e uma resposta escrita.',
+      empty:
+        'Ainda não há encomendas. Uma encomenda depositada no balcão com o seu e-mail ou telefone aparecerá aqui.',
+      tracking: 'Rastreio',
+      route: 'Percurso',
+      status: 'Estado',
+      price: 'Preço',
+      receipt: 'Recibo',
+      open: 'Abrir',
+      phoneRequired: 'telefone necessário',
+    },
+    requests: {
+      title: 'Os meus pedidos',
+      summary: (open: number, total: number) => `${open} em curso · ${total} no total`,
+      empty:
+        'Nenhum pedido. Use o formulário abaixo para enviar um: a agência responde com um orçamento.',
+      droppedOn: (date: string) => `enviado em ${date}`,
+      forRecipient: (name: string, phone: string) => `Para ${name} (${phone})`,
+      pickup: 'recolha pedida',
+      quote: 'Orçamento',
+      shipmentCreated: 'Expedição criada pela agência a partir deste pedido.',
+    },
+    priceNote:
+      'O preço nunca é mostrado antes do orçamento da agência: as tarifas dependem do peso real, do percurso e do país de chegada.',
+    cancel: 'Cancelar',
+    request: {
+      title: 'Pedir uma entrega',
+      intro:
+        'Descreva o envio: a agência responde com uma tarifa. Nenhuma encomenda é criada antes do seu acordo sobre o orçamento.',
+      recipient: 'Destinatário',
+      recipientPhone: 'Telefone do destinatário',
+      recipientCity: 'Cidade do destinatário',
+      recipientAddress: 'Endereço do destinatário',
+      content: 'Conteúdo',
+      contentPlaceholder: '2 caixas de tecido, 1 saco de arroz…',
+      quantity: 'Número de encomendas',
+      weight: 'Peso estimado (kg)',
+      weightPlaceholder: 'a pesar no balcão',
+      pickupCity: 'Cidade de recolha',
+      preferredDate: 'Data pretendida',
+      pickupAddress: 'Endereço de recolha',
+      pickupRequested: 'Quero que a agência venha buscar a encomenda',
+      notes: 'Detalhes',
+      notesPlaceholder: 'Frágil, entregar antes do meio-dia…',
+      sending: 'A enviar…',
+      submit: 'Enviar o meu pedido',
+    },
+    profile: {
+      title: 'Os meus dados',
+      intro:
+        'O telefone serve o balcão e o rastreio: sem ele, um recibo não pode ser verificado.',
+      fullName: 'Nome completo',
+      phone: 'Telefone',
+      city: 'Cidade',
+      country: 'País de residência',
+      countryPlaceholder: 'Escolher o seu país',
+      profile: 'Perfil',
+      individual: 'Particular',
+      company: 'Empresa',
+      saving: 'A guardar…',
+      save: 'Guardar',
+    },
+  },
+  requestStatus: {
+    PENDING: 'Em espera',
+    REVIEWING: 'Em análise',
+    QUOTED: 'Orçamento enviado',
+    ACCEPTED: 'Aceite',
+    REJECTED: 'Recusado',
+    COMPLETED: 'Concluído',
+  },
+  status: {
+    PENDING: 'Registada',
+    CONFIRMED: 'Confirmada',
+    PICKED_UP: 'Recolhida',
+    IN_TRANSIT: 'Em trânsito',
+    OUT_FOR_DELIVERY: 'Em entrega',
+    DELIVERED: 'Entregue',
+    RETURNED: 'Devolvida',
+    CANCELLED: 'Cancelada',
+  },
+  payment: {
+    UNPAID: 'Não pago',
+    PARTIALLY_PAID: 'Parcial',
+    PAID: 'Pago',
+    REFUNDED: 'Reembolsado',
+  },
+  priority: {
+    STANDARD: 'Padrão',
+    EXPRESS: 'Expresso',
+    SAME_DAY: 'No mesmo dia',
   },
   hero: {
     titleTop: 'O seu parceiro logístico,',
@@ -410,6 +901,11 @@ export const pt: Dictionary = {
     ctaTitle: 'Mercadoria para trazer?',
     ctaText: 'Diga-nos o país de compra, a quantidade e o prazo desejado: voltamos com um preço e um modo de transporte.',
     clientArea: 'Área de cliente',
+    unitDaysFr: 'dias',
+    unitDaysEn: 'days',
+    unitDaysPt: 'dias',
+    unitHours: 'h',
+    transitRangeSeparator: 'a',
   },
   helpPage: {
     eyebrow: 'Centro de ajuda',
@@ -432,6 +928,52 @@ export const pt: Dictionary = {
     and: 'e as',
     termsLink: 'condições de utilização',
   },
+  faqFallback: [
+    {
+      question: 'Como acompanhar a minha encomenda?',
+      answer:
+        'Introduza o número de rastreio recebido no registo (formato MB-AAAA-000000) na página «Acompanhar uma encomenda». O histórico mostra cada etapa: receção, partida, trânsito, chegada, entrega.',
+      href: '/suivi',
+      linkLabel: 'Abrir o rastreio',
+    },
+    {
+      question: 'Não recebi um número de rastreio, o que fazer?',
+      answer:
+        'O número é entregue no momento do depósito e consta do recibo. Se se perdeu, contacte o apoio com o nome do remetente e a data do depósito: encontramo-lo no registo.',
+    },
+    {
+      question: 'Como são calculados os prazos?',
+      answer:
+        'Os prazos dependem do país de partida, do modo (aéreo ou rodoviário) e da prioridade escolhida. A página Destinos indica as intervalos habituais; uma expedição Expresso é tratada primeiro à chegada à agência.',
+      href: '/destinations',
+      linkLabel: 'Ver os destinos',
+    },
+    {
+      question: 'Posso alterar uma expedição já registada?',
+      answer:
+        'Sim. Um erro de peso, de cidade, de preço ou de dados do cliente corrige-se na ficha da expedição (botão «Editar»). O número de rastreio e todo o histórico são mantidos.',
+    },
+    {
+      question: 'O destinatário pode levantar a encomenda sem o recibo?',
+      answer:
+        'Sim, com um documento de identidade e o número de rastreio. O recibo PDF continua disponível na área de cliente e pode ser reenviado por e-mail a qualquer momento.',
+    },
+    {
+      question: 'Como pagar o transporte?',
+      answer:
+        'O pagamento é efetuado na agência de partida, em dinheiro ou por mobile money conforme as agências. O estado do pagamento (não pago, parcial, pago) aparece na ficha da expedição.',
+    },
+    {
+      question: 'O meu e-mail não chegou, o que verificar?',
+      answer:
+        'Verifique a pasta de correio indesejado e depois o endereço registado na ficha do cliente: um erro de escrita impede a receção. O agente pode reenviar a mensagem ou corrigir o endereço na área administrativa.',
+    },
+    {
+      question: 'Uma encomenda está danificada ou em falta, o que fazer?',
+      answer:
+        'Sinalize imediatamente no ponto de levantamento, antes de sair da agência, apresentando o recibo. É elaborado um auto e o processo é tratado em 72 horas úteis.',
+    },
+  ],
   common: {
     loading: 'A carregar…',
     seeMore: 'Saber mais',

@@ -1,4 +1,6 @@
-import { STATUS_LABELS, type ShipmentStatus } from "@/lib/api";
+import { type ShipmentStatus } from "@/lib/api";
+import { dictionary } from "@/lib/i18n";
+import type { Locale } from "@mb/shared";
 
 const STYLES: Record<ShipmentStatus, string> = {
   PENDING: "bg-slate-100 text-slate-700 ring-slate-200",
@@ -22,13 +24,26 @@ const DOTS: Record<ShipmentStatus, string> = {
   CANCELLED: "bg-rose-500",
 };
 
-export function StatusBadge({ status }: { status: ShipmentStatus }) {
+/**
+ * Pastille de statut d'un colis.
+ *
+ * Le libellé vient du dictionnaire (`status.*`) : la vitrine, le suivi public
+ * et l'espace client parlent donc la langue du visiteur, alors que
+ * l'administration, qui reste en français, garde les mêmes mots.
+ */
+export function StatusBadge({
+  status,
+  locale = "fr",
+}: {
+  status: ShipmentStatus;
+  locale?: Locale;
+}) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${STYLES[status]}`}
     >
       <span className={`size-1.5 rounded-full ${DOTS[status]}`} aria-hidden />
-      {STATUS_LABELS[status]}
+      {dictionary(locale).status[status]}
     </span>
   );
 }
@@ -40,32 +55,34 @@ const PAYMENT_STYLES = {
   REFUNDED: "bg-slate-100 text-slate-600 ring-slate-200",
 } as const;
 
-const PAYMENT_LABELS = {
-  UNPAID: "Non payé",
-  PARTIALLY_PAID: "Partiel",
-  PAID: "Payé",
-  REFUNDED: "Remboursé",
-} as const;
-
 export function PaymentBadge({
   status,
+  locale = "fr",
 }: {
   status: keyof typeof PAYMENT_STYLES;
+  locale?: Locale;
 }) {
   return (
     <span
       className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${PAYMENT_STYLES[status]}`}
     >
-      {PAYMENT_LABELS[status]}
+      {dictionary(locale).payment[status]}
     </span>
   );
 }
 
-export function PriorityBadge({ priority }: { priority: string }) {
+export function PriorityBadge({
+  priority,
+  locale = "fr",
+}: {
+  priority: string;
+  locale?: Locale;
+}) {
+  const labels = dictionary(locale).priority;
   const map: Record<string, { label: string; className: string }> = {
-    STANDARD: { label: "Standard", className: "bg-slate-100 text-slate-600" },
-    EXPRESS: { label: "Express", className: "bg-sky-100 text-sky-700" },
-    SAME_DAY: { label: "Jour même", className: "bg-fuchsia-100 text-fuchsia-700" },
+    STANDARD: { label: labels.STANDARD, className: "bg-slate-100 text-slate-600" },
+    EXPRESS: { label: labels.EXPRESS, className: "bg-sky-100 text-sky-700" },
+    SAME_DAY: { label: labels.SAME_DAY, className: "bg-fuchsia-100 text-fuchsia-700" },
   };
   const item = map[priority] ?? map.STANDARD;
   return (

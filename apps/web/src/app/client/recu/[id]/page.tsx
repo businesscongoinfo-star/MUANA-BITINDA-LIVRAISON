@@ -3,13 +3,9 @@ import { PdfDownloadForm } from "@/components/pdf-download-form";
 import { notFound, redirect } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { StatusBadge } from "@/components/status-badge";
-import {
-  formatDate,
-  formatMoney,
-  getPublicReceipt,
-  PAYMENT_LABELS,
-  PRIORITY_LABELS,
-} from "@/lib/api";
+import { formatDate, formatMoney, getPublicReceipt, type PaymentStatus } from "@/lib/api";
+import { currentLocale } from "@/lib/i18n/server";
+import { dictionary } from "@/lib/i18n";
 import { PrintButton } from "./print-button";
 
 export const instant = false;
@@ -19,6 +15,8 @@ export default async function ReceiptPage({
   searchParams,
 }: PageProps<"/client/recu/[id]">) {
   const { id } = await params;
+  const locale = await currentLocale();
+  const t = dictionary(locale).receipt;
   const query = await searchParams;
   const raw = query.tel;
   const tel = (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? "";
@@ -31,21 +29,21 @@ export default async function ReceiptPage({
   if (!shipment) notFound();
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-10">
+    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-5 sm:py-10">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
         <Link
           href={`/client?tel=${encodeURIComponent(tel)}`}
           className="text-sm text-muted hover:text-foreground"
         >
-          ← Mon espace
+          {t.back}
         </Link>
         <div className="flex items-center gap-2">
           <PdfDownloadForm shipmentId={shipment.id} tel={tel} />
-          <PrintButton />
+          <PrintButton label={t.print} />
         </div>
       </div>
 
-      <article className="rounded-2xl border border-line bg-surface p-8 print:border-0 print:p-0">
+      <article className="rounded-2xl border border-line bg-surface p-4 print:border-0 print:p-0 sm:p-8">
         <header className="flex items-start justify-between gap-4 border-b border-line pb-5">
           <div className="flex items-center gap-3">
             <Logo size="md" />
@@ -58,7 +56,7 @@ export default async function ReceiptPage({
           </div>
           <div className="text-right">
             <p className="text-xs uppercase tracking-wider text-muted">
-              Reçu d&apos;expédition
+              {t.title}
             </p>
             <p className="font-mono text-sm font-semibold">
               {shipment.trackingNumber}
@@ -70,31 +68,32 @@ export default async function ReceiptPage({
         </header>
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <StatusBadge status={shipment.status} />
+          <StatusBadge status={shipment.status} locale={locale} />
           <span className="text-xs text-muted">
-            Priorité : {PRIORITY_LABELS[shipment.priority]}
+            {t.priority} : {dictionary(locale).priority[shipment.priority]}
           </span>
           <span className="text-xs text-muted">
-            Paiement : {PAYMENT_LABELS[shipment.paymentStatus]}
+            {t.payment} :{" "}
+            {dictionary(locale).payment[shipment.paymentStatus as PaymentStatus]}
           </span>
         </div>
 
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
-          <Block title="Expéditeur">
+          <Block title={t.sender}>
             <p className="text-sm font-medium">{shipment.sender.fullName}</p>
             <p className="text-xs text-muted">{shipment.sender.phone}</p>
             {shipment.sender.city && (
               <p className="text-xs text-muted">{shipment.sender.city}</p>
             )}
           </Block>
-          <Block title="Destinataire">
+          <Block title={t.recipient}>
             <p className="text-sm font-medium">{shipment.recipient.fullName}</p>
             <p className="text-xs text-muted">{shipment.recipient.phone}</p>
             {shipment.recipient.city && (
               <p className="text-xs text-muted">{shipment.recipient.city}</p>
             )}
           </Block>
-          <Block title="Trajet">
+          <Block title={t.route}>
             <p className="text-sm font-medium">
               {shipment.originAgency?.city ?? "—"} →{" "}
               {shipment.destinationAgency?.city ?? "—"}
@@ -104,36 +103,35 @@ export default async function ReceiptPage({
               {shipment.destinationAgency?.name ?? ""}
             </p>
           </Block>
-          <Block title="Colis">
+          <Block title={t.parcel}>
             <p className="text-sm font-medium">{shipment.description ?? "—"}</p>
             <p className="text-xs text-muted">
-              {shipment.quantity} colis ·{" "}
-              {shipment.weightKg ? `${shipment.weightKg} kg` : "poids non pesé"}
+              {t.bundles(shipment.quantity)} ·{" "}
+              {shipment.weightKg ? `${shipment.weightKg} kg` : t.noWeight}
             </p>
           </Block>
         </div>
 
         <table className="mt-6 w-full border-t border-line text-sm">
           <tbody>
-            <Row label="Prix de l'expédition">
+            <Row label={t.price}>
               {formatMoney(shipment.price, shipment.currency)}
             </Row>
-            <Row label="Statut du paiement">
-              {PAYMENT_LABELS[shipment.paymentStatus]}
+            <Row label={t.paymentStatus}>
+              {dictionary(locale).payment[shipment.paymentStatus as PaymentStatus]}
             </Row>
-            <Row label="Livraison prévue">
+            <Row label={t.expected}>
               {formatDate(shipment.expectedAt)}
             </Row>
-            <Row label="Livré le">{formatDate(shipment.deliveredAt)}</Row>
+            <Row label={t.deliveredOn}>{formatDate(shipment.deliveredAt)}</Row>
           </tbody>
         </table>
 
         <footer className="mt-6 border-t border-line pt-4 text-[11px] leading-relaxed text-muted">
-          Conservez ce reçu et votre numéro de suivi. Le suivi public est
-          disponible à tout moment avec le numéro{" "}
+          {t.keepAndTrack}{" "}
           <span className="font-mono">{shipment.trackingNumber}</span>.
           <br />
-          Merci de confier vos colis à NATAPHIL GLOBAL LOGISTICS.
+          {t.thanks}
         </footer>
       </article>
     </main>

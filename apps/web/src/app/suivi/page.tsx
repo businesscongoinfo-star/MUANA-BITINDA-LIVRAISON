@@ -130,7 +130,7 @@ export default async function TrackingPage({
         )}
       </main>
 
-      <AssistantDock />
+      <AssistantDock locale={locale} />
 
       <SiteFooter />
     </>

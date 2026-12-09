@@ -2,6 +2,8 @@ import Link from "next/link";
 import { AssistantDock } from "@/components/assistant-panel";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { StatusBadge, PriorityBadge } from "@/components/status-badge";
+import { currentLocale } from "@/lib/i18n/server";
+import { dictionary } from "@/lib/i18n";
 import {
   ApiError,
   formatDate,
@@ -25,6 +27,8 @@ export const instant = false;
  */
 export default async function ClientSpace({ searchParams }: PageProps<"/client">) {
   const params = await searchParams;
+  const locale = await currentLocale();
+  const t = dictionary(locale).trackingPublic;
   const tracking = (first(params.tracking) ?? "").trim();
   const tel = (first(params.tel) ?? "").trim();
 
@@ -36,7 +40,7 @@ export default async function ClientSpace({ searchParams }: PageProps<"/client">
       shipment = await getVerifiedTracking(tracking, tel);
       if (!shipment) {
         error =
-          "Ce numéro de suivi et ce téléphone ne correspondent pas. Vérifiez le reçu.";
+          t.mismatch;
       }
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 400) {
@@ -44,12 +48,12 @@ export default async function ClientSpace({ searchParams }: PageProps<"/client">
       } else {
         error =
           cause instanceof ApiError
-            ? `Le service est indisponible (${cause.status}).`
-            : "Impossible de joindre le service.";
+            ? t.serviceUnavailable(cause.status)
+            : t.networkError;
       }
     }
   } else if (tracking || tel) {
-    error = "Renseignez le numéro de suivi et les 4 derniers chiffres du téléphone.";
+    error = t.missingFields;
   }
 
   return (
@@ -59,16 +63,15 @@ export default async function ClientSpace({ searchParams }: PageProps<"/client">
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
         <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-            Suivre mon colis
+            {t.title}
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Deux informations figurent sur votre reçu : le numéro de suivi et le
-            téléphone laissé au dépôt. Elles suffisent, sans créer de compte.
+            {t.intro}
           </p>
 
           <form action="/client" className="mt-5 grid gap-3 sm:grid-cols-[1.3fr_1fr_auto]">
             <label className="text-xs font-medium text-muted">
-              Numéro de suivi
+              {t.trackingLabel}
               <input
                 name="tracking"
                 defaultValue={tracking}
@@ -78,7 +81,7 @@ export default async function ClientSpace({ searchParams }: PageProps<"/client">
               />
             </label>
             <label className="text-xs font-medium text-muted">
-              4 derniers chiffres du téléphone
+              {t.phoneLabel}
               <input
                 name="tel"
                 defaultValue={tel}
@@ -94,17 +97,15 @@ export default async function ClientSpace({ searchParams }: PageProps<"/client">
               type="submit"
               className="h-11 self-end rounded-xl bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
             >
-              Vérifier
+              {t.submit}
             </button>
           </form>
 
           <p className="mt-3 text-[11px] text-muted">
-            Pour retrouver <strong>tous</strong> vos colis, vos factures et
-            déposer une demande de livraison,{" "}
+            {t.accountHintLead}{" "}
             <Link href="/compte" className="font-semibold text-brand-dark underline">
-              connectez-vous à votre compte
+              {t.accountHintLink}
             </Link>
-            .
           </p>
         </div>
 
@@ -112,7 +113,7 @@ export default async function ClientSpace({ searchParams }: PageProps<"/client">
           <div className="rise mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
             {error}
             <p className="mt-1 text-xs text-rose-700">
-              Ces deux informations figurent sur le reçu remis au dépôt.
+              {t.errorHint}
             </p>
           </div>
         )}
@@ -128,35 +129,35 @@ export default async function ClientSpace({ searchParams }: PageProps<"/client">
                   <p className="mt-1 text-sm">{shipment.description ?? "—"}</p>
                   <p className="text-xs text-muted">
                     {shipment.originCity ?? "—"} → {shipment.destinationCity ?? "—"} ·
-                    déposé le {formatDate(shipment.createdAt)}
+                    {t.droppedOn(formatDate(shipment.createdAt))}
                   </p>
                 </div>
                 <div className="text-right">
-                  <StatusBadge status={shipment.status} />
+                  <StatusBadge status={shipment.status} locale={locale} />
                   <div className="mt-1 flex justify-end">
-                    <PriorityBadge priority={shipment.priority} />
+                    <PriorityBadge priority={shipment.priority} locale={locale} />
                   </div>
                 </div>
               </div>
               {shipment.expectedAt && (
                 <p className="mt-3 text-xs text-muted">
-                  Livraison prévue : {formatDate(shipment.expectedAt)}
+                  {t.expected(formatDate(shipment.expectedAt))}
                 </p>
               )}
             </section>
 
             <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-              <h2 className="text-sm font-semibold">Étapes du colis</h2>
+              <h2 className="text-sm font-semibold">{t.steps}</h2>
               <ol className="mt-3 space-y-3">
                 {shipment.events.length === 0 && (
-                  <li className="text-sm text-muted">Aucune étape enregistrée.</li>
+                  <li className="text-sm text-muted">{t.noSteps}</li>
                 )}
                 {shipment.events.map((event, index) => (
                   <li key={`${event.status}-${index}`} className="flex gap-3">
                     <span className="mt-1.5 size-2 shrink-0 rounded-full bg-brand" />
                     <div>
                       <p className="text-sm font-medium">
-                        <StatusBadge status={event.status} />
+                        <StatusBadge status={event.status} locale={locale} />
                       </p>
                       <p className="text-xs text-muted">
                         {formatDate(event.createdAt)}
@@ -172,7 +173,7 @@ export default async function ClientSpace({ searchParams }: PageProps<"/client">
         )}
       </main>
 
-      <AssistantDock />
+      <AssistantDock locale={locale} />
 
       <SiteFooter />
     </>
