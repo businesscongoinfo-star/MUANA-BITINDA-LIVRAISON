@@ -157,9 +157,12 @@ export default async function DestinationsPage() {
           <div className="relative mx-auto grid w-full max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
             <div className="rise">
               <span className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-3 py-1 text-[11px] font-medium text-brand-dark sm:text-xs">
-                {fill(t.destinationPage.badge, {
-                  count: String(served.length),
-                })}
+                {fill(
+                  served.length === 1
+                    ? t.destinationPage.badgeOne
+                    : t.destinationPage.badgeMany,
+                  { count: String(served.length) },
+                )}
               </span>
               <h1 className="mt-4 text-[2rem] font-semibold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.2rem]">
                 {t.destinationPage.title}

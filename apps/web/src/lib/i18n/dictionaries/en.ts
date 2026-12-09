@@ -359,7 +359,8 @@ export const en: Dictionary = {
   },
   destinationPage: {
     lastSeparator: 'and',
-    badge: '{count} countries served · managed network',
+    badgeOne: '1 country served · managed network',
+    badgeMany: '{count} countries served · managed network',
     title: 'Where we',
     titleAccent: 'really deliver.',
     intro: 'Our Brazzaville and Pointe-Noire depots serve {countries}, in both directions. One tracking number, from pickup to handover.',

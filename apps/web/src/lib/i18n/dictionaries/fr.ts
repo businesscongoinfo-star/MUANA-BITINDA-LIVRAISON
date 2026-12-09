@@ -363,7 +363,10 @@ export const fr = {
   },
   destinationPage: {
     lastSeparator: 'et',
-    badge: '{count} pays desservis · réseau administrable',
+    // Singulier et pluriel écrits séparément : « 1 pays desservis » se lisait
+    // mal, et composer la phrase à la volée donnerait le même défaut en anglais.
+    badgeOne: '1 pays desservi · réseau administrable',
+    badgeMany: '{count} pays desservis · réseau administrable',
     title: 'Là où nous',
     titleAccent: 'livrons vraiment.',
     intro: 'Nos dépôts de Brazzaville et Pointe-Noire desservent {countries}, dans les deux sens. Un seul numéro de suivi, de l’enlèvement à la remise.',

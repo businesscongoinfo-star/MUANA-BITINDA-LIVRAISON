@@ -359,7 +359,8 @@ export const pt: Dictionary = {
   },
   destinationPage: {
     lastSeparator: 'e',
-    badge: '{count} países servidos · rede gerível',
+    badgeOne: '1 país servido · rede gerível',
+    badgeMany: '{count} países servidos · rede gerível',
     title: 'Onde nós',
     titleAccent: 'entregamos de verdade.',
     intro: 'Os nossos depósitos de Brazzaville e Pointe-Noire servem {countries}, nos dois sentidos. Um único número de seguimento, da recolha à entrega.',
