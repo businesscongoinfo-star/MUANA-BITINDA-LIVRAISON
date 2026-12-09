@@ -21,8 +21,12 @@ import {
 import type { AgencyActor } from './agencies.service.js';
 import { CreateAgencyDto, ListAgenciesQueryDto, UpdateAgencyDto } from './agency.dto.js';
 
-const actorOf = (request: AuthenticatedRequest): AgencyActor => ({
+const actorOf = (
+  request: AuthenticatedRequest,
+): AgencyActor & { memberId: string | null; fullName?: string | null } => ({
   role: request.user?.role ?? null,
+  memberId: request.user?.memberId ?? null,
+  fullName: request.user?.fullName ?? request.user?.name ?? null,
   agencyId: request.user?.agencyId ?? null,
   countries: request.user?.countries ?? [],
   adminCountry: request.user?.adminCountry ?? null,
@@ -59,10 +63,16 @@ export class AgenciesController {
     return this.agencies.update(id, dto);
   }
 
+  /**
+   * Supprime une agence : elle quitte le réseau, son historique reste.
+   *
+   * L'auteur est transmis pour que la suppression soit tracée : sur une
+   * agence effacée, la trace est la seule chose qui reste à consulter.
+   */
   @Delete(':id')
   @UseGuards(FirebaseAuthGuard, ManagerGuard('agencies.manage'))
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@Param('id') id: string) {
-    return this.agencies.remove(id);
+  remove(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    return this.agencies.remove(id, actorOf(request));
   }
 }

@@ -19,9 +19,12 @@ const inputClass =
  *
  * Trois gestes distincts, trois conséquences distinctes :
  *  - **enregistrer** corrige une fiche ;
- *  - **fermer** retire l'agence du réseau actif en gardant son historique ;
- *  - **supprimer** efface la fiche — possible seulement si l'agence n'a jamais
- *    traité de colis. Sinon l'API refuse et le texte explique pourquoi.
+ *  - **fermer** retire l'agence du réseau actif : elle reste dans cette liste,
+ *    avec son historique et son responsable ;
+ *  - **supprimer** efface la fiche pour de bon. Les colis qui la citent
+ *    conservent son nom (gravé au moment de la suppression), et la suppression
+ *    laisse une trace dans l'historique. C'est le geste à choisir pour une
+ *    agence créée par erreur — pas pour un bureau qui ferme.
  */
 export function AgencyManager({ agency }: { agency: Agency }) {
   const [state, action, pending] = useActionState(saveAgency, initial);
@@ -161,17 +164,20 @@ export function AgencyManager({ agency }: { agency: Agency }) {
         </form>
       )}
 
-      {/* Suppression réelle. L'API refuse si des colis citent l'agence : on
-          affiche alors sa réponse, et « Fermer » reste la solution. */}
+      {/* Suppression réelle : la fiche disparaît, les colis gardent son nom. */}
       <form
         action={deleteAction}
         className="mt-3 rounded-lg border border-rose-200 bg-rose-50/60 p-2.5"
       >
         <input type="hidden" name="id" value={agency.id} />
+        {/* Le nom voyage avec la suppression : la carte disparaît, la
+            confirmation s'affiche en bannière en haut de la liste. */}
+        <input type="hidden" name="name" value={agency.name} />
         <p className="text-[11px] leading-relaxed text-rose-900">
-          <span className="font-semibold">Supprimer définitivement.</span> La
-          fiche disparaît de la liste. Refusé si des colis citent cette agence :
-          le reçu et le suivi les rendraient anonymes.
+          <span className="font-semibold">Supprimer l&apos;agence.</span> Elle
+          quitte le réseau et disparaît de cette liste. Les colis déjà traités
+          gardent son nom sur le suivi et les reçus, et la suppression est
+          enregistrée dans l&apos;historique avec votre nom.
         </p>
         {deleteState.error && (
           <p className="mt-1 text-[11px] text-rose-800">{deleteState.error}</p>
@@ -179,13 +185,19 @@ export function AgencyManager({ agency }: { agency: Agency }) {
         {deleteState.ok && (
           <p className="mt-1 text-[11px] text-emerald-800">{deleteState.ok}</p>
         )}
+        {/* Une agence créée par erreur se supprime ; un bureau qui ferme se
+            ferme. Le rappel évite le clic réflexe sur le bouton rouge. */}
+        <p className="mt-1 text-[10px] leading-relaxed text-rose-700/80">
+          Pour un bureau qui cesse son activité, préférez « Fermer » : la fiche,
+          son responsable et l&apos;historique restent visibles.
+        </p>
         <button
           type="submit"
           disabled={deleting}
           onClick={(event) => {
             if (
               !window.confirm(
-                `Supprimer définitivement « ${agency.name} » ? Cette action est irréversible.`,
+                `Supprimer « ${agency.name} » ? La fiche disparaît pour de bon. Les colis passés par elle gardent son nom, et la suppression est tracée dans l'historique.`,
               )
             ) {
               event.preventDefault();

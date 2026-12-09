@@ -20,6 +20,17 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  /**
+   * Prévisualisation Arena : le site est servi sous un hôte proxifié
+   * (`<port>-<sandbox>.e2b.app`) et parfois ouvert en `127.0.0.1`. Next bloque
+   * par défaut ses ressources de développement depuis ces origines, ce qui
+   * coupait l'hydratation en local — la page paraissait figée. Ces entrées ne
+   * concernent que `next dev`.
+   */
+  allowedDevOrigins: [
+    "127.0.0.1",
+    "*.e2b.app",
+  ],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

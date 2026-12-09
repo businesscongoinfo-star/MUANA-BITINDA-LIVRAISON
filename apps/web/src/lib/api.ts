@@ -1378,6 +1378,8 @@ export type AuditEntry = {
   action: string;
   target: string | null;
   fields: string[];
+  /** Précision libre (ex. « 4 colis conservent le nom … »). */
+  detail?: string | null;
   actorId?: string | null;
   actorName?: string | null;
   actorRole?: string | null;
@@ -1392,6 +1394,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   "user.create": "Création de membre",
   "user.update": "Modification de membre",
   "site.update": "Mise à jour des informations du site",
+  "agency.delete": "Suppression d’une agence",
 };
 
 /** Historique des modifications (admin et responsables). */

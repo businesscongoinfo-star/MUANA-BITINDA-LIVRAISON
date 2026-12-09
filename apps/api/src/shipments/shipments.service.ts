@@ -162,6 +162,16 @@ type ShipmentDoc = {
   recipientId: string;
   originAgencyId: string | null;
   destinationAgencyId: string | null;
+  /**
+   * Copies du nom des agences, gravées quand une agence est supprimée.
+   *
+   * Sans elles, un colis dont le bureau d'origine a été effacé n'afficherait
+   * plus aucun lieu : le suivi, le reçu et la liste perdraient le nom que le
+   * client a vu à l'envoi. L'API de suppression les écrit, `present()` et
+   * `track()` les lisent.
+   */
+  originAgencyName?: string | null;
+  destinationAgencyName?: string | null;
   courierId: string | null;
   /** Fiche du membre qui a enregistré le colis (périmètre de l'agent). */
   createdById?: string | null;
@@ -937,6 +947,14 @@ export class ShipmentsService {
     const destination = agencies.find(
       (a) => a.id === shipment.destinationAgencyId,
     );
+    // Nom conservé quand la fiche du bureau a été supprimée : le client qui
+    // suit son colis doit toujours lire le nom de l'agence de départ.
+    const originName =
+      origin?.name?.trim() || (shipment.originAgencyName ?? '').trim() || null;
+    const destinationName =
+      destination?.name?.trim() ||
+      (shipment.destinationAgencyName ?? '').trim() ||
+      null;
 
     return {
       trackingNumber: shipment.trackingNumber,
@@ -950,9 +968,14 @@ export class ShipmentsService {
       destinationCountry: shipment.destinationCountry,
       originCity: shipment.originCity,
       destinationCity: shipment.destinationCity,
-      originAgency: origin ? { name: origin.name, city: origin.city } : null,
-      destinationAgency: destination
-        ? { name: destination.name, city: destination.city }
+      originAgency: originName
+        ? { name: originName, city: origin?.city ?? shipment.originCity ?? null }
+        : null,
+      destinationAgency: destinationName
+        ? {
+            name: destinationName,
+            city: destination?.city ?? shipment.destinationCity ?? null,
+          }
         : null,
       // Suivi public : le nom complet du destinataire n'a pas à circuler sur
       // une page indexable. Seule la ville aide le client à reconnaître son
@@ -1265,16 +1288,25 @@ export class ShipmentsService {
           }
         : null;
     };
-    const agency = (id: string | null) => {
+    /**
+     * Agence d'un colis : la fiche quand elle existe, sinon le nom conservé.
+     *
+     * Un bureau supprimé renvoie `{ id: null, name, city }` : l'écran affiche
+     * le nom d'origine, le lien vers la fiche disparaît (elle n'existe plus).
+     */
+    const agency = (id: string | null, savedName?: string | null, city?: string | null) => {
       const found = id ? lookups?.agencyMap.get(id) : undefined;
-      return found
-        ? {
-            id: found.id,
-            code: found.code,
-            name: found.name,
-            city: found.city,
-          }
-        : null;
+      if (found) {
+        return {
+          id: found.id,
+          code: found.code,
+          name: found.name,
+          city: found.city,
+        };
+      }
+      const name = (savedName ?? '').trim();
+      if (!name) return null;
+      return { id: null, code: null, name, city: (city ?? '').trim() || null };
     };
     const courier = (id: string | null) => {
       const found = id ? lookups?.userMap.get(id) : undefined;
@@ -1287,8 +1319,16 @@ export class ShipmentsService {
       ...shipment,
       sender: customer(shipment.senderId),
       recipient: customer(shipment.recipientId),
-      originAgency: agency(shipment.originAgencyId),
-      destinationAgency: agency(shipment.destinationAgencyId),
+      originAgency: agency(
+        shipment.originAgencyId,
+        shipment.originAgencyName,
+        shipment.originCity,
+      ),
+      destinationAgency: agency(
+        shipment.destinationAgencyId,
+        shipment.destinationAgencyName,
+        shipment.destinationCity,
+      ),
       courier: courier(shipment.courierId),
     };
   }

@@ -92,9 +92,9 @@ export default async function AdminHistory({
 
       {log && log.demo && (
         <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          Mode démonstration : les données sont reconstruites à chaque
-          démarrage, l’historique ne conserve donc rien. En production, chaque
-          correction est enregistrée avec son auteur.
+          Mode démonstration : les entrées ci-dessous sont réelles, mais elles
+          vivent en mémoire et disparaissent au redémarrage du serveur. En
+          production, chaque action est conservée et signée par son auteur.
         </div>
       )}
 
@@ -141,6 +141,11 @@ export default async function AdminHistory({
                     </td>
                     <td className="px-3 py-3 font-mono text-xs">
                       {entry.target ?? "—"}
+                      {entry.detail && (
+                        <span className="mt-0.5 block font-sans text-[11px] text-muted">
+                          {entry.detail}
+                        </span>
+                      )}
                     </td>
                     <td className="hidden px-3 py-3 text-xs text-muted sm:table-cell">
                       {entry.fields.length > 0 ? entry.fields.join(", ") : "—"}

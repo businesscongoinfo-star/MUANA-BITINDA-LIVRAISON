@@ -3,6 +3,7 @@ import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS, toPlain } from '../firebase/firestore.helpers.js';
 import { readAll } from '../firebase/firestore.utils.js';
 import { isDemoMode } from '../common/demo-data.js';
+import { demoAudit } from '../agencies/agencies.service.js';
 
 /**
  * Historique des actions sensibles.
@@ -21,6 +22,8 @@ export type AuditEntry = {
   action: string;
   target: string | null;
   fields: string[];
+  /** Précision libre, affichée sous la cible (ex. sort d'un historique). */
+  detail?: string | null;
   actorId?: string | null;
   actorName?: string | null;
   actorRole?: string | null;
@@ -34,6 +37,7 @@ const ACTION_LABELS: Record<string, string> = {
   'user.create': 'Création de membre',
   'user.update': 'Modification de membre',
   'site.update': 'Mise à jour des informations du site',
+  'agency.delete': 'Suppression d’une agence',
 };
 
 export function auditActionLabel(action: string): string {
@@ -53,10 +57,29 @@ export class AuditService {
     const limit = Math.min(Math.max(options.limit ?? 100, 1), 500);
     const needle = (options.search ?? '').trim().toLowerCase();
 
-    // Aucun historique en mode démonstration : les données sont recréées à
-    // chaque démarrage, une trace n'aurait rien à raconter.
+    /*
+     * En mode démonstration, les écritures ne sont pas conservées au-delà du
+     * redémarrage, mais elles ont bien eu lieu : une suppression d'agence
+     * laisse une trace en mémoire (`demoAudit`). La renvoyer permet de vérifier
+     * sur l'écran, et pas seulement en test, que « supprimer » s'accompagne
+     * toujours d'un historique.
+     */
     if (isDemoMode() || !this.firestore.ready) {
-      return { entries: [], total: 0, demo: true };
+      const rows = demoAudit().map((row) => toPlain<Record<string, unknown>>(row));
+      const filtered = needle
+        ? rows.filter((row) =>
+            `${String(row.action ?? '')} ${String(row.target ?? '')} ${
+              String(row.actorName ?? '')
+            } ${String(row.detail ?? '')}`
+              .toLowerCase()
+              .includes(needle),
+          )
+        : rows;
+      return {
+        entries: filtered.slice(0, limit) as unknown as AuditEntry[],
+        total: filtered.length,
+        demo: true,
+      };
     }
 
     let rows: Record<string, unknown>[] = [];
@@ -75,6 +98,7 @@ export class AuditService {
         action: String(row.action ?? ''),
         target: (row.target as string | null) ?? null,
         fields: Array.isArray(row.fields) ? (row.fields as string[]) : [],
+        detail: (row.detail as string | null) ?? null,
         actorId: (row.actorId as string | null) ?? null,
         actorName: (row.actorName as string | null) ?? null,
         actorRole: (row.actorRole as string | null) ?? null,

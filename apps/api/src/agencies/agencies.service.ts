@@ -41,6 +41,36 @@ type ShipmentLite = {
 };
 
 /**
+ * Champs d'un colis qui citent une agence.
+ *
+ * `originAgencyName` / `destinationAgencyName` sont les **copies de nom** :
+ * écrites au moment où une agence disparaît, elles permettent au suivi, au reçu
+ * et à la liste des expéditions de continuer à nommer le bureau sans sa fiche.
+ * (Lues par `shipments.service.ts`, présentées sous `originAgency.name`.)
+ */
+type ShipmentAgencyRefs = {
+  originAgencyId: string | null;
+  destinationAgencyId: string | null;
+  originAgencyName?: string | null;
+  destinationAgencyName?: string | null;
+  originCity: string | null;
+  destinationCity: string | null;
+  officeIds?: string[] | null;
+  itinerary?: string[] | null;
+  events?: { agencyId?: string | null }[] | null;
+};
+
+/**
+ * Journal des actions sensibles, en mémoire (mode démonstration).
+ *
+ * La collection `audit` n'existe pas dans le magasin de démonstration ; sans
+ * ce tableau, une suppression d'agence ne laisserait aucune trace alors que le
+ * mode démonstration sert précisément à montrer le comportement réel.
+ */
+const demoAuditEntries: Record<string, unknown>[] = [];
+export const demoAudit = () => demoAuditEntries;
+
+/**
  * Périmètre d'accès aux agences/sites.
  *
  * - direction : tout le réseau ;
@@ -431,61 +461,149 @@ export class AgenciesService {
   }
 
   /**
-   * Supprime définitivement une agence.
+   * Supprime une agence : **elle disparaît, son historique reste**.
    *
-   * Une agence qui n'a **jamais** traité de colis disparaît de la base : c'est
-   * ce que l'administrateur attend d'une suppression (une erreur de saisie ne
-   * doit pas laisser une coquille dans le réseau).
+   * Trois gestes, dans cet ordre, pour que rien ne devienne anonyme :
    *
-   * Une agence qui a un historique n'est pas effacée : ses colis, ses reçus et
-   * ses e-mails la citent par son code. L'API refuse alors la suppression et
-   * explique quoi faire — la fermer (`PATCH isActive: false`), ce qui la retire
-   * du réseau actif sans rendre l'historique illisible.
+   * 1. les colis qui la citent reçoivent une **copie du nom** (`originAgencyName`
+   *    / `destinationAgencyName`, ou `originCity` quand le nom manque). Le suivi
+   *    et le reçu continuent d'afficher « Agence de Goma », même quand la fiche
+   *    n'existe plus ;
+   * 2. les autres références par identifiant sont nettoyées (membres détachés,
+   *    étapes d'itinéraire, bureaux autorisés) : plus aucun écran ne pointe vers
+   *    une fiche morte ;
+   * 3. la suppression est **tracée** dans `audit` — qui, quand, quel code, quel
+   *    nom et combien de colis portaient ce nom — puis la fiche est effacée.
+   *
+   * Le nom du champ de copie est lu à deux endroits (`shipments.service.ts`
+   * pour l'affichage, ici pour l'écriture) : c'est le prix d'un historique
+   * lisible sans fiche d'agence, et il est verrouillé par un test.
    */
-  async remove(id: string) {
+  async remove(id: string, actor?: AgencyActor & { memberId?: string | null }) {
     if (isDemoMode()) {
-      const db = demoDb();
-      const index = db.agencies.findIndex((a) => a.id === id);
-      if (index === -1) throw new NotFoundException(`Agence ${id} introuvable`);
-
-      const linked = db.shipments.filter(
-        (s) => s.originAgencyId === id || s.destinationAgencyId === id,
-      ).length;
-      if (linked > 0) {
-        throw new ConflictException(
-          `Cette agence a traité ${linked} colis : elle ne peut pas être effacée. ` +
-            "Fermez-la pour la retirer du réseau actif ; son historique reste lisible.",
-        );
-      }
-
-      db.agencies.splice(index, 1);
-      const members = demoUsers();
-      for (const member of members) {
-        if (member.agencyId === id) member.agencyId = null;
-      }
+      await this.removeDemo(id, actor);
       return;
     }
 
     const existing = await readOne<AgencyDoc>(this.db, COLLECTIONS.agencies, id);
     if (!existing) throw new NotFoundException(`Agence ${id} introuvable`);
 
-    const shipments = await readAll<ShipmentLite>(
+    const shipments = await readAll<ShipmentAgencyRefs>(
       this.db,
       COLLECTIONS.shipments,
     ).catch(() => []);
+
     const linked = shipments.filter(
       (s) => s.originAgencyId === id || s.destinationAgencyId === id,
-    ).length;
+    );
 
-    if (linked > 0) {
-      throw new ConflictException(
-        `Cette agence a traité ${linked} colis : elle ne peut pas être effacée. ` +
-          "Fermez-la pour la retirer du réseau actif ; son historique reste lisible.",
+    // 1. Copie du nom sur chaque colis concerné : c'est elle qui garde
+    //    l'historique lisible après la disparition de la fiche.
+    const snapshot = cleanName(existing.name) ?? existing.code;
+    await Promise.all(
+      linked.map((shipment) => {
+        const patch: Record<string, unknown> = { updatedAt: new Date() };
+        if (shipment.originAgencyId === id) {
+          patch.originAgencyName = shippedName(
+            shipment,
+            'origin',
+            snapshot,
+            existing.city,
+          );
+        }
+        if (shipment.destinationAgencyId === id) {
+          patch.destinationAgencyName = shippedName(
+            shipment,
+            'destination',
+            snapshot,
+            existing.city,
+          );
+        }
+        return patchOne(this.db, COLLECTIONS.shipments, shipment.id, patch);
+      }),
+    );
+
+    // 2. Références résiduelles.
+    await this.detachReferences(id, shipments);
+
+    // 3. Trace, avant l'effacement : après, il ne reste plus rien à décrire.
+    await this.traceRemoval(existing, linked.length, actor);
+
+    await deleteOne(this.db, COLLECTIONS.agencies, id);
+  }
+
+  /**
+   * Efface l'agence du magasin de démonstration, avec les mêmes conséquences :
+   * copies de nom sur les colis, références nettoyées, trace conservée.
+   */
+  private async removeDemo(
+    id: string,
+    actor?: AgencyActor & { memberId?: string | null },
+  ) {
+    const db = demoDb();
+    const index = db.agencies.findIndex((a) => a.id === id);
+    if (index === -1) throw new NotFoundException(`Agence ${id} introuvable`);
+
+    const agency = db.agencies[index];
+    const snapshot = cleanName(agency.name) ?? agency.code;
+    const linked = db.shipments.filter(
+      (s) => s.originAgencyId === id || s.destinationAgencyId === id,
+    );
+
+    for (const shipment of linked) {
+      if (shipment.originAgencyId === id) {
+        (shipment as Record<string, unknown>).originAgencyName = shippedName(
+          shipment as unknown as ShipmentAgencyRefs,
+          'origin',
+          snapshot,
+          agency.city,
+        );
+      }
+      if (shipment.destinationAgencyId === id) {
+        (shipment as Record<string, unknown>).destinationAgencyName =
+          shippedName(
+            shipment as unknown as ShipmentAgencyRefs,
+            'destination',
+            snapshot,
+            agency.city,
+          );
+      }
+      shipment.updatedAt = new Date();
+    }
+
+    db.agencies.splice(index, 1);
+
+    for (const member of demoUsers()) {
+      if (member.agencyId === id) member.agencyId = null;
+    }
+    for (const zone of db.zones) {
+      if (zone.agencyId === id) zone.agencyId = null;
+    }
+    for (const shipment of db.shipments) {
+      shipment.officeIds = (shipment.officeIds ?? []).filter(
+        (officeId) => officeId !== id,
+      );
+      shipment.itinerary = (shipment.itinerary ?? []).filter(
+        (stop) => stop !== id,
+      );
+      shipment.events = (shipment.events ?? []).map((event) =>
+        event.agencyId === id ? { ...event, agencyId: null } : event,
       );
     }
 
-    // Les membres rattachés ne doivent pas pointer vers une agence disparue :
-    // ils perdent leur affectation, pas leur compte.
+    await this.traceRemoval(agency, linked.length, actor);
+  }
+
+  /**
+   * Nettoie les références par identifiant à une agence qui disparaît.
+   *
+   * Sans cela, une étape d'itinéraire ou un bureau autorisé pointerait vers un
+   * document inexistant : l'écran afficherait « — » là où il attend un nom.
+   */
+  private async detachReferences(
+    id: string,
+    shipments: (ShipmentAgencyRefs & { id: string })[],
+  ) {
     const users = await readAll<{ agencyId: string | null }>(
       this.db,
       COLLECTIONS.users,
@@ -501,6 +619,107 @@ export class AgenciesService {
         ),
     );
 
-    await deleteOne(this.db, COLLECTIONS.agencies, id);
+    const zones = await readAll<{ agencyId: string | null }>(
+      this.db,
+      COLLECTIONS.zones,
+    ).catch(() => []);
+    await Promise.all(
+      zones
+        .filter((zone) => zone.agencyId === id)
+        .map((zone) =>
+          patchOne(this.db, COLLECTIONS.zones, zone.id, { agencyId: null }),
+        ),
+    );
+
+    // Colis concernés : bureaux autorisés et itinéraire. Les étapes de suivi
+    // gardent leur texte, elles perdent seulement le lien vers la fiche.
+    await Promise.all(
+      shipments
+        .filter(
+          (shipment) =>
+            (shipment.officeIds ?? []).includes(id) ||
+            (shipment.itinerary ?? []).includes(id),
+        )
+        .map((shipment) =>
+          patchOne(this.db, COLLECTIONS.shipments, shipment.id, {
+            officeIds: (shipment.officeIds ?? []).filter((o) => o !== id),
+            itinerary: (shipment.itinerary ?? []).filter((stop) => stop !== id),
+          }),
+        ),
+    );
   }
+
+  /**
+   * Trace la suppression dans `audit`.
+   *
+   * L'entrée porte le code, le nom et le nombre de colis : c'est la seule
+   * chose qui reste à consulter sur une agence effacée, et elle répond à
+   * « qui a supprimé quoi, et qu'est-ce qui s'est passé ensuite ? ».
+   */
+  private async traceRemoval(
+    agency: { code: string; name: string; city: string; country: string },
+    shipments: number,
+    actor?: AgencyActor & { memberId?: string | null },
+  ) {
+    const entry = {
+      id: newId(),
+      action: 'agency.delete',
+      target: `${agency.code} ${agency.name}`.trim(),
+      fields: ['code', 'name', 'city', 'country', 'shipments'],
+      detail:
+        `${shipments} colis conservent le nom « ${agency.name} » ` +
+        `(${agency.city}, ${agency.country}).`,
+      actorId: actor?.memberId ?? null,
+      // Le nom est ce qui rend la trace lisible six mois plus tard : sans lui,
+      // l'écran n'affiche qu'un tiret et la question « qui a supprimé ? »
+      // reste sans réponse.
+      actorName: (actor as { fullName?: string | null } | undefined)?.fullName ?? null,
+      actorRole: actor?.role ?? null,
+      createdAt: new Date(),
+    };
+
+    try {
+      if (!this.firestore.ready) {
+        demoAudit().unshift(entry);
+        return;
+      }
+      await this.db.collection(COLLECTIONS.audit).doc(entry.id).set(entry);
+    } catch (error) {
+      // Une trace manquante ne doit pas annuler la suppression demandée.
+      this.logger.warn(
+        `Suppression de l'agence ${agency.code} non tracée : ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
+}
+
+/**
+ * Nom à graver dans les colis quand une agence disparaît.
+ *
+ * On ne garde pas une chaîne vide : un colis « sans agence d'origine » serait
+ * plus difficile à expliquer qu'un colis « Agence de Goma », nom que le client
+ * a vu sur son reçu.
+ */
+function cleanName(name: string | null | undefined): string | null {
+  const trimmed = (name ?? '').trim();
+  return trimmed === '' ? null : trimmed;
+}
+
+function shippedName(
+  shipment: ShipmentAgencyRefs,
+  side: 'origin' | 'destination',
+  snapshot: string,
+  city: string,
+): string {
+  const already =
+    side === 'origin' ? shipment.originAgencyName : shipment.destinationAgencyName;
+  // Une copie déjà écrite fait foi (une seconde suppression ne la réécrit pas).
+  if (cleanName(already)) return already as string;
+  // Ensuite le nom de l'agence, plus parlant qu'une ville seule : « Agence de
+  // Goma » plutôt que « Goma ». La ville ne sert que de dernier recours.
+  if (cleanName(snapshot)) return snapshot;
+  const stored = side === 'origin' ? shipment.originCity : shipment.destinationCity;
+  return cleanName(stored) ?? city;
 }

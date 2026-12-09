@@ -330,7 +330,11 @@ export function AdminNav({
     link.exact ? (ROLE_HOME[role ?? ""] ?? link.label) : link.label;
 
   return (
-    <>
+    /* `min-w-0` : sans lui, la rangée d'onglets mobile (`w-max`, volontairement
+       large pour défiler) imposait sa largeur à toute la colonne, et la page
+       entière débordait horizontalement de ~1800 px. Le défilement des onglets
+       doit rester *dans* leur bande, pas sur le document. */
+    <div className="w-full min-w-0 lg:w-auto lg:shrink-0">
       {/* Ordinateur : barre latérale.
           Elle reste en place pendant que le contenu défile, et défile seule
           quand la fenêtre est trop courte pour la montrer en entier : la lire
@@ -480,6 +484,6 @@ export function AdminNav({
           })}
         </nav>
       </div>
-    </>
+    </div>
   );
 }

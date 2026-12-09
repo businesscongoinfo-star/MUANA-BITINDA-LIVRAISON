@@ -91,29 +91,38 @@ export function AgencyForm() {
         </label>
       </div>
 
+      {/*
+        Le responsable est **facultatif**. L'API accepte une agence sans
+        responsable (et l'écran sait déjà l'afficher : « Aucun responsable »).
+        Les champs étaient pourtant marqués `required` : le navigateur bloquait
+        la création sans rien expliquer, alors que le métier l'autorise — un
+        dépôt peut ouvrir avant que son responsable ne soit nommé.
+      */}
       <div className="mt-5 rounded-lg border border-line/80 bg-black/[0.015] p-3">
-        <h3 className="text-xs font-semibold">Responsable de l&apos;agence</h3>
+        <h3 className="text-xs font-semibold">
+          Responsable de l&apos;agence{" "}
+          <span className="font-normal text-muted">(facultatif)</span>
+        </h3>
         <p className="mt-1 text-[11px] text-muted">
           Il reçoit un accès de connexion avec le rôle Responsable, rattaché à
           cette agence : il en gère les colis, les clients et son équipe.
+          Laissez vide pour nommer le responsable plus tard depuis Équipe.
         </p>
 
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
           <label className="text-xs font-medium text-muted">
-            Nom complet *
+            Nom complet
             <input
               name="adminName"
-              required
               placeholder="Nom du responsable"
               className={inputClass}
             />
           </label>
           <label className="text-xs font-medium text-muted">
-            E-mail *
+            E-mail
             <input
               name="adminEmail"
               type="email"
-              required
               placeholder="responsable@exemple.com"
               className={inputClass}
             />
