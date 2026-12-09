@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import {
   ApiError,
-  archiveTeamMember,
+  deleteTeamMember,
   createTeamMember,
   updateTeamMember,
 } from "@/lib/api";
@@ -185,7 +185,7 @@ export async function removeMember(
   const session = await readSession();
 
   try {
-    await archiveTeamMember(id, session);
+    await deleteTeamMember(id, session);
   } catch (cause) {
     return {
       error:
@@ -198,12 +198,7 @@ export async function removeMember(
   revalidatePath(`/admin/team/${id}`);
   return {
     error: null,
-    // Le message doit dire où regarder : la fiche reste dans la liste, marquée
-    // « Retiré ». Sans cette phrase, le retrait semblait n'avoir rien fait.
-    ok:
-      "Membre retiré : accès suspendu, fiche conservée et marquée « Retiré » " +
-      "dans la liste (historique des colis intact). Utilisez « Réactiver " +
-      "l'accès » sur sa fiche pour le réintégrer.",
+    ok: "Membre supprimé : sa fiche a disparu de l'équipe.",
   };
 }
 

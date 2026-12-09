@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { ApiError, archiveAgency, updateAgency } from "@/lib/api";
+import { ApiError, deleteAgency, updateAgency } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 
 /**
@@ -91,6 +91,36 @@ export async function reopenAgency(
   return { error: null, ok: "Agence rouverte : elle accepte de nouveau des colis." };
 }
 
+/**
+ * Supprime définitivement une agence.
+ *
+ * L'API efface la fiche quand l'agence n'a jamais traité de colis ; sinon elle
+ * répond 409 et le message explique qu'il faut la fermer. On ne masque pas
+ * l'erreur : l'administrateur doit savoir pourquoi la ligne reste.
+ */
+export async function deleteAgencyAction(
+  _previous: ManageState,
+  formData: FormData,
+): Promise<ManageState> {
+  const id = text(formData.get("id"));
+  if (!id) return { error: "Agence introuvable.", ok: null };
+
+  const session = await readSession();
+
+  try {
+    await deleteAgency(id, session);
+  } catch (cause) {
+    return {
+      error: cause instanceof ApiError ? cause.message : "Suppression impossible.",
+      ok: null,
+    };
+  }
+
+  revalidatePath("/admin/agencies");
+  revalidatePath("/admin/network");
+  return { error: null, ok: "Agence supprimée : elle a disparu du réseau." };
+}
+
 /** Ferme une agence : elle n'accueille plus de colis, son historique reste. */
 export async function closeAgency(
   _previous: ManageState,
@@ -102,7 +132,8 @@ export async function closeAgency(
   const session = await readSession();
 
   try {
-    await archiveAgency(id, session);
+    // Fermer, c'est désactiver — pas supprimer : l'agence garde ses colis.
+    await updateAgency(id, { isActive: false }, session);
   } catch (cause) {
     return {
       error: cause instanceof ApiError ? cause.message : "Fermeture impossible.",

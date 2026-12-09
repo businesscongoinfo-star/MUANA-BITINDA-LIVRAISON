@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import type { Agency } from "@/lib/api";
 import {
   closeAgency,
+  deleteAgencyAction,
   reopenAgency,
   saveAgency,
   type ManageState,
@@ -14,12 +15,13 @@ const inputClass =
   "mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15";
 
 /**
- * Carte de gestion d'une agence : renommer, déplacer, suspendre, rouvrir.
+ * Carte de gestion d'une agence : renommer, fermer, rouvrir, supprimer.
  *
- * Les deux gestes sont séparés parce qu'ils n'ont pas la même conséquence :
- * enregistrer corrige une fiche, fermer retire l'agence du réseau actif. Le
- * bouton de fermeture demande donc une confirmation, et le texte dit ce qui
- * reste (l'historique) et ce qui s'arrête (les nouveaux colis).
+ * Trois gestes distincts, trois conséquences distinctes :
+ *  - **enregistrer** corrige une fiche ;
+ *  - **fermer** retire l'agence du réseau actif en gardant son historique ;
+ *  - **supprimer** efface la fiche — possible seulement si l'agence n'a jamais
+ *    traité de colis. Sinon l'API refuse et le texte explique pourquoi.
  */
 export function AgencyManager({ agency }: { agency: Agency }) {
   const [state, action, pending] = useActionState(saveAgency, initial);
@@ -29,6 +31,10 @@ export function AgencyManager({ agency }: { agency: Agency }) {
   );
   const [reopenState, reopenAction, reopening] = useActionState(
     reopenAgency,
+    initial,
+  );
+  const [deleteState, deleteAction, deleting] = useActionState(
+    deleteAgencyAction,
     initial,
   );
 
@@ -154,6 +160,42 @@ export function AgencyManager({ agency }: { agency: Agency }) {
           </button>
         </form>
       )}
+
+      {/* Suppression réelle. L'API refuse si des colis citent l'agence : on
+          affiche alors sa réponse, et « Fermer » reste la solution. */}
+      <form
+        action={deleteAction}
+        className="mt-3 rounded-lg border border-rose-200 bg-rose-50/60 p-2.5"
+      >
+        <input type="hidden" name="id" value={agency.id} />
+        <p className="text-[11px] leading-relaxed text-rose-900">
+          <span className="font-semibold">Supprimer définitivement.</span> La
+          fiche disparaît de la liste. Refusé si des colis citent cette agence :
+          le reçu et le suivi les rendraient anonymes.
+        </p>
+        {deleteState.error && (
+          <p className="mt-1 text-[11px] text-rose-800">{deleteState.error}</p>
+        )}
+        {deleteState.ok && (
+          <p className="mt-1 text-[11px] text-emerald-800">{deleteState.ok}</p>
+        )}
+        <button
+          type="submit"
+          disabled={deleting}
+          onClick={(event) => {
+            if (
+              !window.confirm(
+                `Supprimer définitivement « ${agency.name} » ? Cette action est irréversible.`,
+              )
+            ) {
+              event.preventDefault();
+            }
+          }}
+          className="mt-2 rounded-lg bg-rose-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
+        >
+          {deleting ? "Suppression…" : "Supprimer l'agence"}
+        </button>
+      </form>
 
       {/* Agence déjà fermée : on propose de la rouvrir, et on dit clairement
           qu'elle reste dans la liste — la suppression n'efface pas les colis

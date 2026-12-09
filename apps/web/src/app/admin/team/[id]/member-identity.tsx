@@ -179,12 +179,14 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
 
       <section className="rounded-xl border border-dashed border-rose-200 bg-rose-50/40 p-5">
         <h2 className="text-sm font-semibold text-rose-900">
-          Retirer de l&apos;équipe
+          Supprimer ce membre
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-rose-800">
-          Le compte est suspendu et le membre n&apos;a plus de pays de travail.
-          Les colis qu&apos;il a traités gardent son nom : un historique
-          d&apos;expédition ne se réécrit pas.
+          La fiche disparaît de la liste de l&apos;équipe. Si la personne a
+          traité des colis, la suppression est refusée : ces dossiers gardent
+          son nom, et l&apos;effacer rendrait les reçus anonymes. Utilisez alors
+          « Suspendre l&apos;accès » — la connexion est coupée, l&apos;historique
+          reste lisible.
         </p>
 
         {removeState.error && (
@@ -194,10 +196,10 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
           <div className="mt-2 rounded-lg bg-emerald-50 p-2">
             <p className="text-xs text-emerald-800">{removeState.ok}</p>
             <Link
-              href="/admin/team?active=1"
+              href="/admin/team"
               className="mt-1 inline-block text-[11px] font-semibold text-emerald-900 underline"
             >
-              Voir les membres actifs
+              Retour à l&apos;équipe
             </Link>
           </div>
         )}
@@ -210,7 +212,7 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
             onClick={(event) => {
               if (
                 !window.confirm(
-                  `Retirer ${member.fullName} de l'équipe ? Son accès sera suspendu.`,
+                  `Supprimer définitivement ${member.fullName} ? Si des colis citent cette personne, la suppression sera refusée.`,
                 )
               ) {
                 event.preventDefault();
@@ -218,7 +220,7 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
             }}
             className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
           >
-            {removePending ? "Retrait…" : "Retirer de l'équipe"}
+            {removePending ? "Suppression…" : "Supprimer le membre"}
           </button>
         </form>
       </section>

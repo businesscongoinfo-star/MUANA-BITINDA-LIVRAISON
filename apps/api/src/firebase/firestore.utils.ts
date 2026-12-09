@@ -46,6 +46,22 @@ export async function writeOne<T extends Record<string, unknown>>(
   await db.collection(collection).doc(id).set(data, { merge: true });
 }
 
+/**
+ * Supprime définitivement un document.
+ *
+ * Réservé aux fiches que l'administrateur retire volontairement (agence
+ * fermée, agent qui quitte l'entreprise). Les expéditions gardent leurs
+ * copies de nom (`originCity`, `trackingNumber`, chronologie), donc l'historique
+ * reste lisible après l'effacement.
+ */
+export async function deleteOne(
+  db: Firestore,
+  collection: string,
+  id: string,
+): Promise<void> {
+  await db.collection(collection).doc(id).delete();
+}
+
 /** Met à jour partiellement un document ; ignore les valeurs `undefined`. */
 export async function patchOne(
   db: Firestore,

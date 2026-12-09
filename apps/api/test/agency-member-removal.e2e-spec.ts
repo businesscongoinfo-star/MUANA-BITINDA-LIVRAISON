@@ -9,17 +9,21 @@ import { demoUsers } from './../src/common/demo-users.js';
 import { demoDb } from './../src/common/demo-store.js';
 
 /**
- * Fermeture d'une agence et retrait d'un membre — les deux gestes que les
- * administrateurs décrivent comme « la suppression ».
+ * Fermeture d'une agence et suspension d'un membre.
  *
- * Ces deux opérations **ne suppriment pas** : elles désactivent. Un colis traité
- * par quelqu'un ou passé par une agence doit garder sa trace. Ce fichier verrouille
- * ce contrat et les conséquences visibles côté écrans :
+ * Ces deux gestes ne suppriment rien : ils coupent l'usage. La suppression
+ * réelle, elle, est testée dans `removal-is-real.e2e-spec.ts` — elle n'est
+ * possible que si aucune expédition ne cite la fiche.
+ *
+ * Ce fichier verrouille le contrat de la désactivation :
  *  - l'agence fermée quitte le réseau actif mais reste lisible (et rouvrable) ;
- *  - le membre retiré garde ses pays (sinon plus rien ne distingue « retiré » de
- *    « suspendu », et le retrait semble revenir en arrière à la réactivation) ;
+ *  - le compte suspendu garde ses pays (sinon rien ne distingue « suspendu »
+ *    d'une fiche vidée, et la réactivation le laisserait sans périmètre) ;
  *  - `?active=true` masque les comptes désactivés là où l'on choisit quelqu'un ;
  *  - l'effectif d'une agence n'affiche que les membres actifs.
+ *
+ * « Fermer » et « suspendre » passent désormais par `PATCH` : `DELETE` supprime
+ * pour de bon.
  *
  * `FirebaseAuthService.verifyIdToken` est remplacé, comme dans `roles.e2e-spec.ts`.
  */
@@ -92,9 +96,10 @@ describe('Fermeture d’une agence', () => {
     const agency = demoDb().agencies[0];
 
     await http()
-      .delete(`/api/agencies/${agency.id}`)
+      .patch(`/api/agencies/${agency.id}`)
       .set(auth('ADMIN'))
-      .expect(204);
+      .send({ isActive: false })
+      .expect(200);
 
     const list = await http()
       .get('/api/agencies?pageSize=100')
@@ -128,8 +133,9 @@ describe('Fermeture d’une agence', () => {
     // Un MANAGER a `users.manage` mais pas `agencies.manage` : la permission,
     // et non le rôle « gestionnaire », décide.
     await http()
-      .delete(`/api/agencies/${agency.id}`)
+      .patch(`/api/agencies/${agency.id}`)
       .set(auth('MANAGER'))
+      .send({ isActive: false })
       .expect(403);
 
     expect(demoDb().agencies.find((row) => row.id === agency.id)?.isActive).toBe(
@@ -138,14 +144,18 @@ describe('Fermeture d’une agence', () => {
   });
 });
 
-describe('Retrait d’un membre', () => {
+describe('Suspension d’un membre', () => {
   it('désactive le compte en conservant ses pays', async () => {
     const target = demoUsers().find(
       (user) => user.email === 'agent.lubumbashi@muanabitinda.cd',
     )!;
     const countries = [...target.countries];
 
-    await http().delete(`/api/users/${target.id}`).set(auth('ADMIN')).expect(204);
+    await http()
+      .patch(`/api/users/${target.id}`)
+      .set(auth('ADMIN'))
+      .send({ isActive: false })
+      .expect(200);
 
     const after = demoUsers().find((user) => user.id === target.id)!;
     expect(after.isActive).toBe(false);
@@ -204,7 +214,11 @@ describe('Effectif d’une agence', () => {
     // sans cible, il n'y a rien à vérifier.
     if (!member) return;
 
-    await http().delete(`/api/users/${member.id}`).set(auth('ADMIN')).expect(204);
+    await http()
+      .patch(`/api/users/${member.id}`)
+      .set(auth('ADMIN'))
+      .send({ isActive: false })
+      .expect(200);
 
     const res = await http()
       .get(`/api/agencies/${agency.id}`)

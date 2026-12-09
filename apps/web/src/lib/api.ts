@@ -902,6 +902,29 @@ export async function updateCustomer(
   return parse<Customer>(response);
 }
 
+/**
+ * Supprime définitivement la fiche d'un client.
+ *
+ * `DELETE /customers/:id` efface le document quand aucune expédition ne cite
+ * la personne, et répond 409 quand elle est expéditrice ou destinataire : les
+ * reçus et le suivi doivent garder le nom. L'appelant affiche alors la réponse
+ * et propose la désactivation (`isActive: false`), qui coupe l'espace client
+ * sans toucher aux dossiers.
+ */
+export async function deleteCustomer(
+  id: string,
+  session: ApiSession = NO_SESSION,
+): Promise<void> {
+  const response = await fetch(
+    `${API_URL}/customers/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
+      headers: authHeaders(session),
+    },
+  );
+  await parse<void>(response);
+}
+
 /** Retrouve un client par son numéro de téléphone (espace client). */
 export async function findCustomerByPhone(
   phone: string,
@@ -982,13 +1005,13 @@ export async function updateAgency(
 }
 
 /**
- * Abandon d'une agence.
+ * Suppression d'une agence.
  *
- * L'API ferme l'agence (aucun nouveau colis ne peut y être enregistré) sans
- * effacer son historique : les expéditions déjà passées par elle restent
- * lisibles et rattachées à son nom.
+ * L'API efface la fiche quand l'agence n'a jamais traité de colis et répond
+ * 409 quand elle en a : dans ce cas, l'appelant affiche le message et propose
+ * la fermeture. L'historique n'est jamais rendu illisible.
  */
-export async function archiveAgency(
+export async function deleteAgency(
   id: string,
   session: ApiSession = NO_SESSION,
 ): Promise<void> {
@@ -1138,8 +1161,13 @@ export async function leaveInternalThread(
   await parse<void>(response);
 }
 
-/** Retrait d'un membre : son compte est suspendu, son historique est gardé. */
-export async function archiveTeamMember(
+/**
+ * Suppression d'un membre de l'équipe.
+ *
+ * Efface la fiche quand la personne n'a traité aucun colis ; sinon l'API répond
+ * 409 et l'interface propose la suspension (accès coupé, historique conservé).
+ */
+export async function deleteTeamMember(
   id: string,
   session: ApiSession = NO_SESSION,
 ): Promise<void> {
