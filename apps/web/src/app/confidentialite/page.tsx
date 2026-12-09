@@ -45,9 +45,9 @@ export default async function PrivacyPage() {
               {section.paragraphs?.map((paragraph, index) => (
                 <p key={index} className={index > 0 ? "mt-2" : undefined}>
                   {paragraph
-                    .replace("{brand}", site.brandName)
-                    .replace("{address}", postalAddress(site))
-                    .replace("{email}", contact)}
+                    .replaceAll("{brand}", site.brandName)
+                    .replaceAll("{address}", postalAddress(site))
+                    .replaceAll("{email}", contact)}
                 </p>
               ))}
               {section.bullets && (
@@ -55,8 +55,8 @@ export default async function PrivacyPage() {
                   {section.bullets.map((item) => (
                     <li key={item}>
                       {item
-                        .replace("{brand}", site.brandName)
-                        .replace("{email}", contact)}
+                        .replaceAll("{brand}", site.brandName)
+                        .replaceAll("{email}", contact)}
                     </li>
                   ))}
                 </ul>

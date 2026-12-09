@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import { getSiteSettings } from "@/lib/api";
+import { getSiteSettings, postalAddress } from "@/lib/api";
 import { currentLocale } from "@/lib/i18n/server";
 import { dictionary } from "@/lib/i18n";
 
@@ -23,6 +23,16 @@ export default async function TermsPage() {
   const site = await getSiteSettings();
   const locale = await currentLocale(site.defaultLocale);
   const terms = dictionary(locale).legal.terms;
+  const contact = site.supportEmail ?? site.email;
+  /**
+   * Les gabarits (`{brand}`, `{email}`) sont remplis depuis les Réglages :
+   * sans cela, la page affichait littéralement « {brand} organise… ».
+   */
+  const fill = (value: string) =>
+    value
+      .replaceAll("{brand}", site.brandName)
+      .replaceAll("{email}", contact)
+      .replaceAll("{address}", postalAddress(site));
 
   return (
     <>
@@ -45,19 +55,19 @@ export default async function TermsPage() {
               <h2>{section.heading}</h2>
               {section.paragraphs?.map((paragraph, index) => (
                 <p key={index} className={index > 0 ? "mt-2" : undefined}>
-                  {paragraph}
+                  {fill(paragraph)}
                 </p>
               ))}
               {section.bullets && (
                 <ul>
                   {section.bullets.map((item) => (
-                    <li key={item}>{item}</li>
+                    <li key={item}>{fill(item)}</li>
                   ))}
                 </ul>
               )}
               {section.after?.map((paragraph, index) => (
                 <p key={`after-${index}`} className="mt-2">
-                  {paragraph}
+                  {fill(paragraph)}
                 </p>
               ))}
             </section>
