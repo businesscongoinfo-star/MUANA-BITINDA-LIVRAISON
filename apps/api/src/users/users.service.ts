@@ -9,6 +9,7 @@ import { Role } from '../common/enums.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS, searchKey, toPlain } from '../firebase/firestore.helpers.js';
 import {
+  deleteOne,
   matchesSearch,
   newId,
   patchOne,
@@ -496,23 +497,55 @@ export class UsersService {
     return this.findOne(id);
   }
 
-  /** Désactivation logique : un membre garde l'historique de ses colis. */
+  /**
+   * Supprime définitivement un membre de l'équipe.
+   *
+   * Un compte qui n'a jamais rien traité est effacé : une fiche créée par
+   * erreur ne doit pas rester dans la liste. Un compte qui a des colis à son nom
+   * (enregistrés, affectés comme livreur) est refusé : ses expéditions le citent
+   * dans leur chronologie, et l'effacer rendrait ces lignes anonymes. Dans ce
+   * cas, l'API renvoie un conflit et l'interface propose la suspension, qui
+   * coupe l'accès sans casser l'historique.
+   */
   async remove(id: string) {
     if (isDemoMode()) {
-      const user = demoUsers().find((u) => u.id === id);
+      const users = demoUsers();
+      const user = users.find((u) => u.id === id);
       if (!user) throw new NotFoundException(`Membre ${id} introuvable`);
-      user.isActive = false;
-      user.updatedAt = new Date();
+
+      const linked = demoDb().shipments.filter(
+        (shipment) =>
+          shipment.createdById === id || shipment.courierId === id,
+      ).length;
+      if (linked > 0) {
+        throw new ConflictException(
+          `${user.fullName} a traité ${linked} colis : son compte ne peut pas être effacé. ` +
+            "Suspendez son accès : la connexion est coupée, l'historique des colis reste lisible.",
+        );
+      }
+
+      users.splice(users.indexOf(user), 1);
       return;
     }
 
     const existing = await readOne<UserDoc>(this.db, COLLECTIONS.users, id);
     if (!existing) throw new NotFoundException(`Membre ${id} introuvable`);
 
-    await patchOne(this.db, COLLECTIONS.users, id, {
-      isActive: false,
-      updatedAt: new Date(),
-    });
+    const shipments = await readAll<
+      { createdById?: string | null; courierId?: string | null }
+    >(this.db, COLLECTIONS.shipments).catch(() => []);
+    const linked = shipments.filter(
+      (shipment) => shipment.createdById === id || shipment.courierId === id,
+    ).length;
+
+    if (linked > 0) {
+      throw new ConflictException(
+        `${existing.fullName} a traité ${linked} colis : son compte ne peut pas être effacé. ` +
+          "Suspendez son accès : la connexion est coupée, l'historique des colis reste lisible.",
+      );
+    }
+
+    await deleteOne(this.db, COLLECTIONS.users, id);
   }
 
   /** Répartition de l'équipe : rôles, pays couverts, comptes inactifs. */

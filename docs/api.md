@@ -100,7 +100,7 @@ jamais la requête métier.
 | `GET` | `/agencies?city=&page=&pageSize=` | Lister (paginé) |
 | `GET` | `/agencies/:id` | Détail + membres + compteurs d'expéditions |
 | `PATCH` | `/agencies/:id` | Mettre à jour |
-| `DELETE` | `/agencies/:id` | Désactiver (suppression logique) |
+| `DELETE` | `/agencies/:id` | **Supprimer** la fiche (409 si des colis la citent ; les membres sont détachés). Pour fermer : `PATCH { isActive: false }` |
 
 ```json
 POST /api/agencies
@@ -119,7 +119,7 @@ POST /api/agencies
 | `GET` | `/customers?search=&type=&page=&pageSize=` | Lister / rechercher |
 | `GET` | `/customers/:id` | Détail + 10 dernières expéditions envoyées/reçues |
 | `PATCH` | `/customers/:id` | Mettre à jour |
-| `DELETE` | `/customers/:id` | Désactiver (`isActive: false`) |
+| `DELETE` | `/customers/:id` | **Supprimer** la fiche (409 si la personne est expéditrice ou destinataire). Pour suspendre : `PATCH { isActive: false }` |
 
 ```json
 POST /api/customers
@@ -299,7 +299,7 @@ réponses.
 | `GET` | `/users/overview` | Effectif par rôle et couverture par pays |
 | `GET` | `/users/:id` | Fiche membre |
 | `PATCH` | `/users/:id` | Modifier rôle, agences, pays, permissions, activation |
-| `DELETE` | `/users/:id` | Suspendre (suppression logique) |
+| `DELETE` | `/users/:id` | **Supprimer** la fiche (409 si des colis citent la personne). Pour suspendre : `PATCH { isActive: false }` |
 
 ```json
 POST /api/users

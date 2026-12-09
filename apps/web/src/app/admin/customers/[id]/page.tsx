@@ -16,6 +16,7 @@ import {
 } from "@/components/admin-api-error";
 
 import { CustomerEditForm } from "./edit-form";
+import { CustomerDanger } from "./customer-danger";
 
 export const instant = false;
 
@@ -125,6 +126,10 @@ export default async function CustomerDetail({
             <p className="mt-1 text-lg font-semibold">{stat.value}</p>
           </div>
         ))}
+      </div>
+
+      <div className="mt-4">
+        <CustomerDanger customer={customer} />
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">

@@ -8,6 +8,7 @@ import {
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS, searchKey, toPlain } from '../firebase/firestore.helpers.js';
 import {
+  deleteOne,
   newId,
   patchOne,
   readAll,
@@ -17,6 +18,7 @@ import { paginated, parsePagination } from '../common/utils.js';
 import { UsersService } from '../users/users.service.js';
 import { isDemoMode } from '../common/demo-data.js';
 import { demoDb, newId as demoNewId, type DemoAgency } from '../common/demo-store.js';
+import { demoUsers } from '../common/demo-users.js';
 import { Role } from '../common/enums.js';
 import { CreateAgencyDto, ListAgenciesQueryDto, UpdateAgencyDto } from './agency.dto.js';
 
@@ -383,21 +385,77 @@ export class AgenciesService {
     return this.findOne(id);
   }
 
+  /**
+   * Supprime définitivement une agence.
+   *
+   * Une agence qui n'a **jamais** traité de colis disparaît de la base : c'est
+   * ce que l'administrateur attend d'une suppression (une erreur de saisie ne
+   * doit pas laisser une coquille dans le réseau).
+   *
+   * Une agence qui a un historique n'est pas effacée : ses colis, ses reçus et
+   * ses e-mails la citent par son code. L'API refuse alors la suppression et
+   * explique quoi faire — la fermer (`PATCH isActive: false`), ce qui la retire
+   * du réseau actif sans rendre l'historique illisible.
+   */
   async remove(id: string) {
     if (isDemoMode()) {
-      const agency = demoDb().agencies.find((a) => a.id === id);
-      if (!agency) throw new NotFoundException(`Agence ${id} introuvable`);
-      agency.isActive = false;
-      agency.updatedAt = new Date();
+      const db = demoDb();
+      const index = db.agencies.findIndex((a) => a.id === id);
+      if (index === -1) throw new NotFoundException(`Agence ${id} introuvable`);
+
+      const linked = db.shipments.filter(
+        (s) => s.originAgencyId === id || s.destinationAgencyId === id,
+      ).length;
+      if (linked > 0) {
+        throw new ConflictException(
+          `Cette agence a traité ${linked} colis : elle ne peut pas être effacée. ` +
+            "Fermez-la pour la retirer du réseau actif ; son historique reste lisible.",
+        );
+      }
+
+      db.agencies.splice(index, 1);
+      const members = demoUsers();
+      for (const member of members) {
+        if (member.agencyId === id) member.agencyId = null;
+      }
       return;
     }
 
     const existing = await readOne<AgencyDoc>(this.db, COLLECTIONS.agencies, id);
     if (!existing) throw new NotFoundException(`Agence ${id} introuvable`);
 
-    await patchOne(this.db, COLLECTIONS.agencies, id, {
-      isActive: false,
-      updatedAt: new Date(),
-    });
+    const shipments = await readAll<ShipmentLite>(
+      this.db,
+      COLLECTIONS.shipments,
+    ).catch(() => []);
+    const linked = shipments.filter(
+      (s) => s.originAgencyId === id || s.destinationAgencyId === id,
+    ).length;
+
+    if (linked > 0) {
+      throw new ConflictException(
+        `Cette agence a traité ${linked} colis : elle ne peut pas être effacée. ` +
+          "Fermez-la pour la retirer du réseau actif ; son historique reste lisible.",
+      );
+    }
+
+    // Les membres rattachés ne doivent pas pointer vers une agence disparue :
+    // ils perdent leur affectation, pas leur compte.
+    const users = await readAll<{ agencyId: string | null }>(
+      this.db,
+      COLLECTIONS.users,
+    ).catch(() => []);
+    await Promise.all(
+      users
+        .filter((user) => user.agencyId === id)
+        .map((user) =>
+          patchOne(this.db, COLLECTIONS.users, user.id, {
+            agencyId: null,
+            updatedAt: new Date(),
+          }),
+        ),
+    );
+
+    await deleteOne(this.db, COLLECTIONS.agencies, id);
   }
 }

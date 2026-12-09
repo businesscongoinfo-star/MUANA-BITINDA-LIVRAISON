@@ -7,6 +7,7 @@ import { CustomerType } from '../common/enums.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS, searchKey, toPlain } from '../firebase/firestore.helpers.js';
 import {
+  deleteOne,
   matchesSearch,
   newId,
   patchOne,
@@ -367,23 +368,56 @@ export class CustomersService {
     }
   }
 
+  /**
+   * Supprime définitivement une fiche client.
+   *
+   * Une fiche créée par erreur (doublon au guichet) disparaît réellement. Une
+   * fiche qui porte des expéditions ne peut pas être effacée : le reçu, l'e-mail
+   * et le suivi citent son nom et son téléphone. L'API refuse alors et renvoie
+   * la marche à suivre (désactivation), qui bloque la fiche sans trouer
+   * l'historique.
+   */
   async remove(id: string) {
     if (isDemoMode()) {
-      const customer = demoDb().customers.find((c) => c.id === id);
-      if (!customer) throw new NotFoundException(`Client ${id} introuvable`);
-      customer.isActive = false;
-      customer.updatedAt = new Date();
+      const db = demoDb();
+      const index = db.customers.findIndex((c) => c.id === id);
+      if (index === -1) throw new NotFoundException(`Client ${id} introuvable`);
+
+      const linked = db.shipments.filter(
+        (s) => s.senderId === id || s.recipientId === id,
+      ).length;
+      if (linked > 0) {
+        throw new ConflictException(
+          `${db.customers[index].fullName} apparaît sur ${linked} colis : sa fiche ` +
+            "ne peut pas être effacée. Suspendez son accès à l'espace client ; " +
+            'son nom reste sur les reçus et le suivi.',
+        );
+      }
+
+      db.customers.splice(index, 1);
       return;
     }
 
     const existing = await readOne<CustomerDoc>(this.db, COLLECTIONS.customers, id);
     if (!existing) throw new NotFoundException(`Client ${id} introuvable`);
 
-    // Suppression logique : un client garde l'historique de ses expéditions.
-    await patchOne(this.db, COLLECTIONS.customers, id, {
-      isActive: false,
-      updatedAt: new Date(),
-    });
+    const shipments = await readAll<ShipmentLite>(
+      this.db,
+      COLLECTIONS.shipments,
+    ).catch(() => []);
+    const linked = shipments.filter(
+      (s) => s.senderId === id || s.recipientId === id,
+    ).length;
+
+    if (linked > 0) {
+      throw new ConflictException(
+        `${existing.fullName} apparaît sur ${linked} colis : sa fiche ne peut pas ` +
+          "être effacée. Suspendez son accès à l'espace client ; son nom reste " +
+          'sur les reçus et le suivi.',
+      );
+    }
+
+    await deleteOne(this.db, COLLECTIONS.customers, id);
   }
 
   private demoFindAll(query: ListCustomersQueryDto, actor?: CustomerActor | null) {
