@@ -1526,6 +1526,8 @@ export type Profile = {
   phone?: string | null;
   role: UserRole;
   countries: string[];
+  /** Agence de rattachement (le « service ») — `null` si aucun. */
+  agencyId?: string | null;
   permissions: string[];
   effectivePermissions: string[];
   isActive: boolean;

@@ -242,12 +242,21 @@ export function ShipmentForm({
   customers,
   agencies,
   couriers,
+  ownAgencyId = null,
 }: {
   customers: Customer[];
   agencies: Agency[];
   couriers: Courier[];
+  /** Agence de l'agent : bureau de départ proposé par défaut. */
+  ownAgencyId?: string | null;
 }) {
   const [state, action, pending] = useActionState(submitShipment, initial);
+
+  // Le colis part du service de l'agent. On le pré-remplit (il reste
+  // modifiable) : sans cela, un colis saisi sans bureau de départ n'était
+  // visible que de son auteur — ses collègues du même guichet ne le voyaient
+  // pas.
+  const ownAgency = agencies.find((agency) => agency.id === ownAgencyId) ?? null;
 
   // Identifiant de brouillon pour la photo : le colis n'a pas encore d'identifiant
   // au moment où l'agent photographie la marchandise. Il est stable pendant la
@@ -278,12 +287,14 @@ export function ShipmentForm({
   const [weight, setWeight] = useState("");
   const [priority, setPriority] = useState("STANDARD");
   const [originCountry, setOriginCountry] = useState(
-    agencies[0]?.country ?? "CD",
+    ownAgency?.country ?? agencies[0]?.country ?? "CD",
   );
   const [destinationCountry, setDestinationCountry] = useState(
     agencies[1]?.country ?? "CD",
   );
-  const [originCity, setOriginCity] = useState(agencies[0]?.city ?? "");
+  const [originCity, setOriginCity] = useState(
+    ownAgency?.city ?? agencies[0]?.city ?? "",
+  );
   const [destinationAgencyId, setDestinationAgencyId] = useState("");
   const [destinationCity, setDestinationCity] = useState(
     agencies[1]?.city ?? "",
@@ -480,10 +491,11 @@ export function ShipmentForm({
             </div>
           </div>
           <div>
-            <Label htmlFor="originAgencyId">Agence de départ (optionnel)</Label>
+            <Label htmlFor="originAgencyId">Agence de départ (votre service)</Label>
             <select
               id="originAgencyId"
               name="originAgencyId"
+              defaultValue={ownAgency?.id ?? ""}
               className={inputClass}
             >
               <option value="">— Hors réseau —</option>
@@ -495,6 +507,10 @@ export function ShipmentForm({
                   </option>
                 ))}
             </select>
+            <p className="mt-1 text-[11px] text-muted">
+              Le colis est automatiquement rattaché à ce bureau : seuls les
+              agents de ce service (et le bureau d&apos;arrivée) le voient.
+            </p>
           </div>
           <div>
             <Label htmlFor="destinationAgencyId">

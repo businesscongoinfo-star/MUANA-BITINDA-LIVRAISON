@@ -43,22 +43,30 @@ type ShipmentLite = {
 /**
  * Périmètre d'accès aux agences/sites.
  *
- * `AGENCY` : les agents voient tout (ils choisissent l'agence de départ) ;
- * `DIRECTION` : idem ; `MANAGER` rattaché : sa seule agence ;
- * `COUNTRY_ADMIN` / responsables : les sites de leur pays.
+ * - direction : tout le réseau ;
+ * - **agent : son service** — son agence et les sites de son pays, de quoi
+ *   choisir le bureau de départ d'un colis qu'il enregistre sans découvrir les
+ *   autres dépôts du réseau ;
+ * - `MANAGER` rattaché : sa seule agence ;
+ * - `COUNTRY_ADMIN` / responsables : les sites de leur pays.
+ *
+ * `agencyType` (lu sur la fiche) élargit un site de tête à tout son pays.
  */
 export type AgencyActor = {
   role: string | null;
   agencyId?: string | null;
   countries?: string[];
   adminCountry?: string | null;
+  /** `SiteType` de l'agence de rattachement (siège, bureau international…). */
+  agencyType?: string | null;
 };
 
 type AgencyScopeFields = { id: string; country: string };
 
-const AGENCY_SCOPE_OPEN = new Set([
-  'ADMIN',
-  'SUPER_ADMIN',
+const AGENCY_SCOPE_OPEN = new Set(['ADMIN', 'SUPER_ADMIN']);
+
+/** Rôles de guichet : ils ont besoin de leur pays pour choisir un bureau. */
+const AGENCY_SCOPE_BY_COUNTRY = new Set([
   'AGENT',
   'TRACKING_AGENT',
   'CUSTOMER_SERVICE',
@@ -68,11 +76,21 @@ const AGENCY_SCOPE_OPEN = new Set([
 ]);
 
 export function inAgencyScope(
-  agency: AgencyScopeFields,
+  agency: AgencyScopeFields & { id: string },
   actor?: AgencyActor | null,
+  options: { country?: string | null } = {},
 ): boolean {
   if (!actor || !actor.role) return true;
   if (AGENCY_SCOPE_OPEN.has(actor.role)) return true;
+
+  if (AGENCY_SCOPE_BY_COUNTRY.has(actor.role)) {
+    // Son agence, et les sites de son pays : le sélecteur d'agence de départ
+    // d'un colis enregistré en Chine ne liste donc pas les dépôts du Congo.
+    if (actor.agencyId && agency.id === actor.agencyId) return true;
+    const country = (options.country ?? actor.adminCountry ?? '').toUpperCase();
+    if (!country) return false;
+    return agency.country?.toUpperCase() === country;
+  }
 
   // Un responsable rattaché à une agence ne voit que la sienne.
   if (actor.agencyId) return agency.id === actor.agencyId;
@@ -89,6 +107,29 @@ export function inAgencyScope(
   // Sans rattachement ni pays, on n'ouvre rien : mieux vaut une liste vide
   // qu'une fuite de coordonnées d'agences.
   return false;
+}
+
+/**
+ * Pays de l'agence de rattachement de l'appelant.
+ *
+ * Sert de borne au sélecteur d'agence : un agent voit son dépôt et les autres
+ * sites du même pays, rien de plus.
+ */
+function ownCountryOf(
+  agencies: { id: string; country: string }[],
+  actor?: AgencyActor | null,
+): string | null {
+  if (!actor) return null;
+  if (actor.agencyId) {
+    const own = agencies.find((agency) => agency.id === actor.agencyId);
+    if (own?.country) return own.country.toUpperCase();
+  }
+  try {
+    const first = actor.countries?.[0];
+    return first ? first.toUpperCase() : null;
+  } catch {
+    return null;
+  }
 }
 
 @Injectable()
@@ -245,8 +286,9 @@ export class AgenciesService {
         query.pageSize?.toString(),
       );
       const db = demoDb();
+      const ownCountry = ownCountryOf(db.agencies, actor);
       const items = db.agencies
-        .filter((a) => inAgencyScope(a, actor))
+        .filter((a) => inAgencyScope(a, actor, { country: ownCountry }))
         .filter((a) => !query.city || a.city.toLowerCase() === query.city.toLowerCase())
         .filter(
           (a) => !query.country || a.country.toUpperCase() === query.country.toUpperCase(),
@@ -273,7 +315,10 @@ export class AgenciesService {
       readAll<ShipmentLite>(db, COLLECTIONS.shipments).catch(() => []),
     ]);
 
-    let items = agencies.filter((agency) => inAgencyScope(agency, actor));
+    const ownCountry = ownCountryOf(agencies, actor);
+    let items = agencies.filter((agency) =>
+      inAgencyScope(agency, actor, { country: ownCountry }),
+    );
 
     if (query.city) {
       const city = query.city.toLowerCase();

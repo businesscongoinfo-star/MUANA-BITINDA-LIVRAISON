@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { ShipmentForm } from "./form";
-import { listAgencies, listCouriers, listCustomers } from "@/lib/api";
+import {
+  getProfile,
+  listAgencies,
+  listCouriers,
+  listCustomers,
+} from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import {
   ApiErrorPanel,
@@ -17,13 +22,21 @@ export default async function NewShipmentPage() {
   let agencies: Awaited<ReturnType<typeof listAgencies>> | null = null;
   let couriers: Awaited<ReturnType<typeof listCouriers>> | null = null;
   let problem: AdminApiProblem | null = null;
+  // Service de l'agent : son agence pré-remplit le bureau de départ, pour que
+  // le colis entre dans le périmètre de ses collègues sans qu'il y pense.
+  let ownAgencyId: string | null = null;
 
   try {
-    [customers, agencies, couriers] = await Promise.all([
+    const [customerPage, agencyPage, courierList, profile] = await Promise.all([
       listCustomers({ pageSize: 100 }, session),
       listAgencies({ pageSize: 100 }, session),
       listCouriers(session),
+      getProfile(session).catch(() => null),
     ]);
+    customers = customerPage;
+    agencies = agencyPage;
+    couriers = courierList;
+    ownAgencyId = profile?.agencyId ?? null;
   } catch (cause) {
     problem = await describeApiProblem(cause);
   }
@@ -73,6 +86,7 @@ export default async function NewShipmentPage() {
           customers={customers.data}
           agencies={agencies.data}
           couriers={couriers}
+          ownAgencyId={ownAgencyId}
         />
       </div>
     </>

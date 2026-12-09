@@ -65,13 +65,89 @@ describe('scopeShipments', () => {
     expect(scopeShipments(ALL, actor({ role: 'COURIER' }))).toHaveLength(0);
   });
 
-  it('limite l’agent à son agence et à ses propres saisies', () => {
+  it('limite l’agent à son service (son agence) et à ses propres saisies', () => {
     expect(
       scopeShipments(
         ALL,
         actor({ role: 'AGENT', agencyId: 'agence-douala', memberId: 'agent-1' }),
       ).map((s) => s.id),
     ).toEqual(['s1', 's3']);
+  });
+
+  it('montre à l’agent de Chine le colis qu’il a enregistré, et au bureau d’arrivée le même colis', () => {
+    // Le scénario du guichet : la Chine saisit un colis vers le Congo.
+    const china = shipment({
+      id: 'cn-1',
+      originCountry: 'CN',
+      destinationCountry: 'CG',
+      originAgencyId: 'agence-shanghai',
+      destinationAgencyId: 'agence-brazza',
+    });
+    const list = [china];
+
+    // Un collègue du service de Chine le voit, sans l'avoir saisi.
+    expect(
+      scopeShipments(
+        list,
+        actor({ role: 'AGENT', agencyId: 'agence-shanghai' }),
+      ).map((s) => s.id),
+    ).toEqual(['cn-1']);
+
+    // Le bureau destinataire le voit aussi : c'est lui qui le réceptionne.
+    expect(
+      scopeShipments(
+        list,
+        actor({ role: 'AGENT', agencyId: 'agence-brazza' }),
+      ).map((s) => s.id),
+    ).toEqual(['cn-1']);
+
+    // Un agent d'un autre service ne le voit pas.
+    expect(
+      scopeShipments(
+        list,
+        actor({ role: 'AGENT', agencyId: 'agence-pointe' }),
+      ),
+    ).toHaveLength(0);
+
+    // Un colis de transit lui échappe aussi : il n'appartient pas à son trajet.
+    expect(
+      scopeShipments(
+        [{ ...china, id: 'cn-2', officeIds: ['agence-dubai'] }],
+        actor({ role: 'AGENT', agencyId: 'agence-pointe' }),
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('élargit un site de tête au pays, sans sortir de ses pays de travail', () => {
+    const headquarters = actor({
+      role: 'AGENT',
+      agencyId: 'siege',
+      agencyType: 'HEADQUARTERS',
+      countries: ['CG', 'CM'],
+    });
+    // s1 arrive au Congo, s3 part vers le Cameroun ; s2 (Turquie → RDC) reste
+    // hors des pays de travail du siège.
+    expect(scopeShipments(ALL, headquarters).map((s) => s.id)).toEqual([
+      's1',
+      's3',
+    ]);
+
+    // Sans pays sur la fiche, le siège ne s'élargit pas : liste vide hors agence.
+    expect(
+      scopeShipments(
+        ALL,
+        actor({ role: 'AGENT', agencyId: 'siege', agencyType: 'HEADQUARTERS' }),
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('ne donne aucun élargissement à un guichet ordinaire', () => {
+    expect(
+      scopeShipments(
+        ALL,
+        actor({ role: 'AGENT', agencyId: 'agence-douala', agencyType: 'AGENCY' }),
+      ).map((s) => s.id),
+    ).toEqual(['s3']);
   });
 
   it('limite le responsable aux pays assignés', () => {

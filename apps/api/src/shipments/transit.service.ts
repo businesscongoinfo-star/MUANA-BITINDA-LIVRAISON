@@ -896,6 +896,16 @@ export class TransitService {
     if (query.type) items = items.filter((item) => item.type === query.type);
     if (query.shipmentId) items = items.filter((item) => item.shipmentId === query.shipmentId);
 
+    // Un incident porte sur un colis : il suit le périmètre de la liste des
+    // expéditions. Sans ce filtre, un agent de Chine lisait les réclamations
+    // de tous les bureaux en passant par l'écran « Incidents ».
+    const visible = new Set(
+      (await this.shipmentsVisibleTo(actor)).map((shipment) => shipment.id),
+    );
+    items = items.filter(
+      (item) => !item.shipmentId || visible.has(item.shipmentId),
+    );
+
     const agencyId = query.agencyId ?? actor?.agencyId ?? null;
     if (agencyId) items = items.filter((item) => item.agencyId === agencyId);
 
@@ -1164,12 +1174,36 @@ export class TransitService {
   private async shipmentsVisibleTo(
     actor?: ShipmentActor | null,
   ): Promise<(ShipmentLite & { id: string })[]> {
+    // Le type de site (siège, bureau international) élargit le service au pays
+    // de l'agent ; il se lit sur sa fiche, pas dans la requête.
+    const context: ShipmentActor = {
+      ...(actor ?? { role: null }),
+      agencyType: await this.agencyTypeOf(actor),
+    };
     if (isDemoMode()) {
       const items = demoDb().shipments as unknown as (ShipmentLite & { id: string })[];
-      return scopeShipments(items, actor);
+      return scopeShipments(items, context);
     }
     const items = await readAll<ShipmentLite>(this.db, COLLECTIONS.shipments);
-    return scopeShipments(items, actor);
+    return scopeShipments(items, context);
+  }
+
+  /** Nature du site de rattachement de l'appelant (`SiteType`). */
+  private async agencyTypeOf(
+    actor?: ShipmentActor | null,
+  ): Promise<string | null> {
+    if (actor?.agencyType) return actor.agencyType;
+    if (!actor?.agencyId) return null;
+    if (isDemoMode()) {
+      const agency = demoDb().agencies.find((item) => item.id === actor.agencyId);
+      return (agency as { type?: string | null } | undefined)?.type ?? null;
+    }
+    const agency = await readOne<{ type?: string | null }>(
+      this.db,
+      COLLECTIONS.agencies,
+      actor.agencyId,
+    ).catch(() => null);
+    return agency?.type ?? null;
   }
 
   private async detailFor(shipmentId: string, actor?: ShipmentActor | null) {

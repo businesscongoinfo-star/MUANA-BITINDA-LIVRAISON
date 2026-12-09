@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { NotificationsController } from './notifications.controller.js';
 import { NotificationsService } from './notifications.service.js';
 import { MailerService } from './mailer.service.js';
@@ -6,6 +6,7 @@ import { SmsService } from './sms.service.js';
 import { NotificationQueueService } from './notification-queue.service.js';
 import { NotificationQueueController } from './notification-queue.controller.js';
 import { SiteModule } from '../site/site.module.js';
+import { ShipmentsModule } from '../shipments/shipments.module.js';
 
 /**
  * Notifications client (e-mail + SMS).
@@ -14,7 +15,9 @@ import { SiteModule } from '../site/site.module.js';
  * `FirebaseModule` : aucun import n'est nécessaire ici.
  */
 @Module({
-  imports: [SiteModule],
+  // `forwardRef` : la file de notifications borne sa vue avec
+  // `ShipmentsService.visibleIds`, et les colis notifient via ce module.
+  imports: [SiteModule, forwardRef(() => ShipmentsModule)],
   controllers: [NotificationsController, NotificationQueueController],
   providers: [NotificationsService, MailerService, SmsService, NotificationQueueService],
   // `MailerService` est aussi consommé par la newsletter : sans l'export, l'API
