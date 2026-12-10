@@ -38,6 +38,7 @@ export const adminFr = {
       team: "Équipe",
       agencies: "Agences",
       network: "Réseau",
+      rates: "Tarifs d’expédition",
       settings: "Réglages",
     },
     newShipment: "+ Nouvelle expédition",

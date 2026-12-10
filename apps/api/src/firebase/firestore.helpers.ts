@@ -55,6 +55,14 @@ export const COLLECTIONS = {
   /** Connexions aux plateformes (Meta, Shopify, Chariow, YouCan…). */
   shopChannels: 'shop_channels',
   /**
+   * Grille tarifaire par corridor (pays de départ → pays d'arrivée).
+   *
+   * Le fret ne se déduit pas d'une formule : les prix se négocient par
+   * liaison et changent avec le carburant et la saison. La grille remplace la
+   * saisie manuelle du prix au guichet, source d'écarts entre agents.
+   */
+  shippingRates: 'shipping_rates',
+  /**
    * Derniers fichiers envoyés par le personnel (photos de colis, pièces
    * jointes).
    *

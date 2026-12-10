@@ -1023,6 +1023,59 @@ export async function updateAgency(
  * `userId` rattache un agent déjà enregistré ; `fullName` + `email` créent une
  * nouvelle fiche ; `revoke` retire la fonction sans supprimer le compte.
  */
+/** Un tarif de la grille par corridor. */
+export type ShippingRate = {
+  id: string;
+  fromCountry: string;
+  toCountry: string;
+  perKgCents: number;
+  perM3Cents: number;
+  minimumCents: number;
+  minimumKg: number;
+  currency: string;
+  leadTime: string;
+  mode: string;
+  active: boolean;
+  note: string;
+};
+
+export async function listShippingRates(
+  session: ApiSession = NO_SESSION,
+): Promise<ShippingRate[]> {
+  const response = await fetch(`${API_URL}/catalog/rates`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<ShippingRate[]>(response);
+}
+
+export async function saveShippingRate(
+  input: Partial<ShippingRate> & {
+    /** Montants exprimés en **centimes**, jamais en unités décimales. */
+    perKgCents?: number;
+    perM3Cents?: number;
+    minimumCents?: number;
+  },
+  session: ApiSession = NO_SESSION,
+): Promise<ShippingRate> {
+  const response = await fetch(`${API_URL}/catalog/rates`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<ShippingRate>(response);
+}
+
+export async function deleteShippingRate(
+  id: string,
+  session: ApiSession = NO_SESSION,
+): Promise<void> {
+  const response = await fetch(
+    `${API_URL}/catalog/rates/${encodeURIComponent(id)}`,
+    { method: "DELETE", headers: authHeaders(session) },
+  );
+  if (!response.ok) await parse(response);
+}
+
 export async function nominateAgencyManager(
   id: string,
   input: {

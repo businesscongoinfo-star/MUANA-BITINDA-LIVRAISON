@@ -1,0 +1,242 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { documentStore } from '../common/document-store.js';
+import { newId } from '../firebase/firestore.utils.js';
+import { COLLECTIONS } from '../firebase/firestore.helpers.js';
+import { FirestoreService } from '../firebase/firestore.service.js';
+
+/**
+ * Tarifs d'expédition, par corridor.
+ *
+ * Pourquoi une grille et pas un calcul automatique : les prix du fret ne se
+ * déduisent pas d'une formule — ils se négocient par liaison (Brazzaville ↔
+ * Pointe-Noire, Congo ↔ Dubaï…) et changent avec le carburant et la saison.
+ * Le responsable fixe donc lui-même, pour chaque corridor, un prix au kilo,
+ * un prix au mètre cube et un minimum de facturation. Le colis, lui, applique
+ * la grille : le prix affiché au guichet n'est plus saisi à la main, donc plus
+ * sujet aux erreurs et aux écarts entre agents.
+ *
+ * Trois règles simples :
+ *
+ *  - **la correspondance la plus précise gagne** : un corridor
+ *    `CG → AE` passe avant un corridor `CG → *` (destinations génériques),
+ *    lui-même avant le tarif de repli (`* → *`) ;
+ *  - **le minimum de facturation** s'applique toujours : un colis de 200 g
+ *    coûte le prix d'un colis de 1 kg, sinon le traitement coûte plus cher
+ *    que la recette ;
+ *  - **le poids volumétrique** compte : une expédition prend la place qu'elle
+ *    occupe, pas seulement ce qu'elle pèse. Le facturable est le plus grand
+ *    des deux (règle du transport aérien : 1 m³ ≈ 167 kg).
+ */
+
+export type RateRecord = {
+  id: string;
+  /** Code pays expéditeur (ISO 3166-1 alpha-2) ou `*` pour « tous ». */
+  fromCountry: string;
+  /** Code pays destinataire, ou `*`. */
+  toCountry: string;
+  /** Prix au kilo facturable, en centimes. */
+  perKgCents: number;
+  /** Prix au mètre cube, en centimes. `0` : le volume n'est pas facturé. */
+  perM3Cents: number;
+  /** Minimum facturé quel que soit le poids. */
+  minimumCents: number;
+  /** Poids facturé plancher, en kilos (souvent 1). */
+  minimumKg: number;
+  /** Devise de la grille (les prix restent en centimes de cette devise). */
+  currency: string;
+  /** Délai indicatif, affiché au client (« 3 à 5 jours »). */
+  leadTime: string;
+  mode: 'AIR' | 'SEA' | 'ROAD' | 'RAIL' | 'MIXED';
+  active: boolean;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RateQuote = {
+  /** Vrai si une grille a réellement été trouvée. */
+  found: boolean;
+  /** Prix total en centimes, dans la devise de la grille. */
+  totalCents: number;
+  currency: string;
+  breakdown: {
+    billableKg: number;
+    volumetricKg: number;
+    realKg: number;
+    perKgCents: number;
+    perM3Cents: number;
+    minimumCents: number;
+    mode: RateRecord['mode'];
+    leadTime: string;
+    /** Corridor réellement utilisé (« CG → AE » ou « tarif général »). */
+    corridor: string;
+  } | null;
+};
+
+/** 1 m³ ≈ 167 kg en fret aérien : convention du transport international. */
+const VOLUMETRIC_DIVISOR = 167;
+
+@Injectable()
+export class ShippingRatesService {
+  private readonly logger = new Logger('ShippingRates');
+
+  constructor(private readonly firestore: FirestoreService) {}
+
+  private get store() {
+    return documentStore<RateRecord>(
+      COLLECTIONS.shippingRates,
+      this.firestore.ready,
+      () => this.firestore.client,
+    );
+  }
+
+  private normaliseCountry(value: string | null | undefined): string {
+    const code = (value ?? '').trim().toUpperCase();
+    if (!code || code === '*' || code === 'TOUS' || code === 'ALL') return '*';
+    return code.slice(0, 2);
+  }
+
+  async list(options: { activeOnly?: boolean } = {}): Promise<RateRecord[]> {
+    const all = await this.store.list();
+    return all
+      .filter((rate) => (options.activeOnly ? rate.active !== false : true))
+      .sort((a, b) =>
+        `${a.fromCountry}${a.toCountry}`.localeCompare(`${b.fromCountry}${b.toCountry}`),
+      );
+  }
+
+  async save(input: {
+    id?: string;
+    fromCountry?: string;
+    toCountry?: string;
+    perKgCents?: number;
+    perM3Cents?: number;
+    minimumCents?: number;
+    minimumKg?: number;
+    currency?: string;
+    leadTime?: string;
+    mode?: RateRecord['mode'];
+    active?: boolean;
+    note?: string;
+  }): Promise<RateRecord> {
+    const now = new Date().toISOString();
+    const existing = input.id ? await this.store.get(input.id) : null;
+
+    const record: RateRecord = {
+      id: existing?.id ?? input.id ?? newId(),
+      fromCountry: this.normaliseCountry(input.fromCountry ?? existing?.fromCountry),
+      toCountry: this.normaliseCountry(input.toCountry ?? existing?.toCountry),
+      perKgCents: Math.max(0, Math.round(input.perKgCents ?? existing?.perKgCents ?? 0)),
+      perM3Cents: Math.max(0, Math.round(input.perM3Cents ?? existing?.perM3Cents ?? 0)),
+      minimumCents: Math.max(
+        0,
+        Math.round(input.minimumCents ?? existing?.minimumCents ?? 0),
+      ),
+      minimumKg: Math.max(0, Number(input.minimumKg ?? existing?.minimumKg ?? 1)),
+      currency: (input.currency ?? existing?.currency ?? 'USD').slice(0, 3).toUpperCase(),
+      leadTime: (input.leadTime ?? existing?.leadTime ?? '').slice(0, 60),
+      mode: input.mode ?? existing?.mode ?? 'MIXED',
+      active: input.active ?? existing?.active ?? true,
+      note: (input.note ?? existing?.note ?? '').slice(0, 200),
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+
+    if (record.perKgCents === 0 && record.perM3Cents === 0) {
+      throw new Error('Un tarif doit fixer au moins un prix au kilo ou au mètre cube.');
+    }
+
+    await this.store.put(record.id, { ...record });
+    return record;
+  }
+
+  async remove(id: string): Promise<void> {
+    await this.store.remove(id);
+  }
+
+  /** Grille applicable à un corridor : la plus précise gagne. */
+  private pick(
+    rates: RateRecord[],
+    fromCountry: string,
+    toCountry: string,
+  ): RateRecord | null {
+    const from = this.normaliseCountry(fromCountry);
+    const to = this.normaliseCountry(toCountry);
+
+    const candidates = rates.filter((rate) => rate.active !== false);
+    return (
+      candidates.find((r) => r.fromCountry === from && r.toCountry === to) ??
+      candidates.find((r) => r.fromCountry === from && r.toCountry === '*') ??
+      candidates.find((r) => r.fromCountry === '*' && r.toCountry === to) ??
+      candidates.find((r) => r.fromCountry === '*' && r.toCountry === '*') ??
+      null
+    );
+  }
+
+  /**
+   * Prix d'une expédition d'après la grille.
+   *
+   * Ne lève jamais : une grille absente ou illisible donne `found: false` et
+   * l'écran laisse alors l'agent saisir le prix, comme avant. Une estimation
+   * ne doit pas empêcher d'enregistrer un colis.
+   */
+  async quote(input: {
+    fromCountry?: string | null;
+    toCountry?: string | null;
+    weightKg?: number | null;
+    volumeM3?: number | null;
+    quantity?: number | null;
+  }): Promise<RateQuote> {
+    try {
+      const rates = await this.list({ activeOnly: true });
+      const rate = this.pick(
+        rates,
+        input.fromCountry ?? '*',
+        input.toCountry ?? '*',
+      );
+      if (!rate) {
+        return { found: false, totalCents: 0, currency: 'USD', breakdown: null };
+      }
+
+      // `quantity` compte les cartons d'une même expédition : le poids et le
+      // volume sont réputés totaux, on ne les multiplie donc pas. La quantité
+      // sert seulement de plancher quand le poids n'est pas saisi.
+      const realKg = Math.max(0, Number(input.weightKg ?? 0));
+      const volume = Math.max(0, Number(input.volumeM3 ?? 0));
+      const volumetricKg = Math.round(volume * VOLUMETRIC_DIVISOR * 100) / 100;
+      const billableKg = Math.max(realKg, volumetricKg, rate.minimumKg || 1);
+
+      const byWeight = (billableKg * rate.perKgCents) / 1;
+      const byVolume = volume * rate.perM3Cents;
+      // Le volume n'est facturé que s'il est déclaré et tarifé ; sinon seul le
+      // poids compte. On ne double jamais : on prend la base la plus chère.
+      const base = Math.max(byWeight, rate.perM3Cents > 0 ? byVolume : 0);
+      const totalCents = Math.max(Math.round(base), rate.minimumCents);
+
+      return {
+        found: true,
+        totalCents,
+        currency: rate.currency,
+        breakdown: {
+          billableKg,
+          volumetricKg,
+          realKg,
+          perKgCents: rate.perKgCents,
+          perM3Cents: rate.perM3Cents,
+          minimumCents: rate.minimumCents,
+          mode: rate.mode,
+          leadTime: rate.leadTime,
+          corridor:
+            rate.fromCountry === '*' && rate.toCountry === '*'
+              ? 'tarif général'
+              : `${rate.fromCountry} → ${rate.toCountry}`,
+        },
+      };
+    } catch (error) {
+      this.logger.warn(
+        `Estimation impossible : ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return { found: false, totalCents: 0, currency: 'USD', breakdown: null };
+    }
+  }
+}

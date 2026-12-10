@@ -3,6 +3,7 @@ import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
 import { DestinationsService } from './destinations.service.js';
 import { FaqService } from './faq.service.js';
 import { CreateFaqDto, UpdateFaqDto } from './catalog.dto.js';
+import { ShippingRatesService } from './shipping-rates.service.js';
 
 /**
  * Catalogue public et administrable de la vitrine.
@@ -18,6 +19,7 @@ export class PublicCatalogController {
   constructor(
     private readonly destinations: DestinationsService,
     private readonly faq: FaqService,
+    private readonly rates: ShippingRatesService,
   ) {}
 
   /** Destinations desservies, projetées depuis le réseau administrable. */
@@ -32,6 +34,39 @@ export class PublicCatalogController {
     return this.destinations.offices();
   }
 
+  /**
+   * Estimation publique d'un envoi.
+   *
+   * Le visiteur indique le corridor, le poids et le volume ; il reçoit un
+   * prix indicatif et le délai de la grille. Aucun tarif brut (prix au kilo,
+   * minimum de facturation) n'est exposé : c'est une estimation commerciale,
+   * pas la grille interne.
+   */
+  @Get('estimate')
+  async estimate(
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('weight') weight?: string,
+    @Query('volume') volume?: string,
+  ) {
+    const quote = await this.rates.quote({
+      fromCountry: from,
+      toCountry: to,
+      weightKg: Number(weight) || 0,
+      volumeM3: Number(volume) || 0,
+    });
+    if (!quote.found || !quote.breakdown) return { available: false };
+
+    return {
+      available: true,
+      totalCents: quote.totalCents,
+      currency: quote.currency,
+      leadTime: quote.breakdown.leadTime,
+      mode: quote.breakdown.mode,
+      capitalised: false,
+    };
+  }
+
   /** Questions fréquentes publiées. */
   @Get('faq')
   faqList(@Query('lang') lang?: string) {
@@ -43,7 +78,58 @@ export class PublicCatalogController {
 @Controller('catalog')
 @UseGuards(FirebaseAuthGuard, ManagerGuard('settings.manage'))
 export class CatalogAdminController {
-  constructor(private readonly faq: FaqService) {}
+  constructor(
+    private readonly faq: FaqService,
+    private readonly rates: ShippingRatesService,
+  ) {}
+
+  /** Grille tarifaire complète (direction et responsables de dépôt). */
+  @Get('rates')
+  rateList() {
+    return this.rates.list();
+  }
+
+  @Post('rates')
+  rateSave(
+    @Body()
+    dto: {
+      id?: string;
+      fromCountry?: string;
+      toCountry?: string;
+      perKgCents?: number;
+      perM3Cents?: number;
+      minimumCents?: number;
+      minimumKg?: number;
+      currency?: string;
+      leadTime?: string;
+      mode?: 'AIR' | 'SEA' | 'ROAD' | 'RAIL' | 'MIXED';
+      active?: boolean;
+      note?: string;
+    },
+  ) {
+    return this.rates.save(dto);
+  }
+
+  @Delete('rates/:id')
+  rateRemove(@Param('id') id: string) {
+    return this.rates.remove(id);
+  }
+
+  /** Estimation d'un corridor, réservée au personnel (grille détaillée). */
+  @Get('rates/quote')
+  rateQuote(
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('weight') weight?: string,
+    @Query('volume') volume?: string,
+  ) {
+    return this.rates.quote({
+      fromCountry: from,
+      toCountry: to,
+      weightKg: Number(weight) || 0,
+      volumeM3: Number(volume) || 0,
+    });
+  }
 
   @Get('faq')
   list() {
