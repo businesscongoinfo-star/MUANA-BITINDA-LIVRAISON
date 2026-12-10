@@ -216,7 +216,14 @@ export class FirebaseAuthService {
     }
   }
 
-  /** Fiche équipe liée à un compte Firebase (champ `uid`), si elle existe. */
+  /**
+   * Fiche équipe liée à un compte Firebase (champ `uid`), si elle existe.
+   *
+   * Firebase Authentication peut être configuré sans Firestore (projet sans
+   * base, ou base injoignable). Dans ce cas la vérification du jeton suffit :
+   * la fiche équipe est simplement absente, et c'est l'appelant qui décide de
+   * la suite. Renvoyer `null` ici évite une erreur 500 sur `client`.
+   */
   async findMember(uid: string): Promise<MemberRecord | null> {
     if (!this.firestore.ready) return null;
 

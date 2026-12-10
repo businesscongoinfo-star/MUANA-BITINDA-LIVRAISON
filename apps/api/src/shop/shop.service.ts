@@ -6,11 +6,13 @@ import { documentStore } from '../common/document-store.js';
 import {
   CreateOrderDto,
   CreateProductDto,
+  ListOrdersFilterDto,
   ListOrdersQueryDto,
   UpdateOrderDto,
   UpdateProductDto,
   type OrderStatus,
 } from './shop.dto.js';
+import { ShopVendorService, commissionOf } from './shop-vendor.service.js';
 
 export type ProductRecord = {
   id: string;
@@ -30,6 +32,12 @@ export type ProductRecord = {
   weightGrams: number | null;
   /** Mots-clés de recherche, séparés par des virgules. */
   tags: string | null;
+  /**
+   * Boutique vendeuse (`shop_vendors`), ou `null` pour un article de la
+   * plateforme elle-même. C'est ce champ qui décide qui prépare la commande et
+   * à qui la commission est due.
+   */
+  vendorId: string | null;
   /** `null` = stock non suivi (service, précommande). */
   stock: number | null;
   published: boolean;
@@ -44,6 +52,15 @@ export type OrderLineRecord = {
   unitPriceCents: number;
   quantity: number;
   lineTotalCents: number;
+  /**
+   * Boutique vendeuse, figée à l'achat. Un article peut changer de boutique
+   * (ou être retiré) : la commande, elle, doit rester lisible telle qu'elle a
+   * été passée.
+   */
+  vendorId: string | null;
+  vendorName: string | null;
+  /** Part de l'opérateur sur cette ligne, en centimes (commission). */
+  commissionCents: number;
 };
 
 export type OrderRecord = {
@@ -61,6 +78,14 @@ export type OrderRecord = {
   lines: OrderLineRecord[];
   currency: string;
   totalCents: number;
+  /** Somme des commissions de toutes les lignes (recette de la plateforme). */
+  commissionCents: number;
+  /**
+   * Avancement de chaque boutique sur cette commande : `vendorId` →
+   * `NEW`/`PREPARING`/`READY`. C'est ce que voit un fournisseur ; le statut
+   * global de la commande reste celui de l'opérateur.
+   */
+  vendorStatus: Record<string, OrderStatus>;
   internalNote: string | null;
   clientKey: string | null;
   createdAt: Date;
@@ -81,6 +106,10 @@ export type PublicProduct = {
   stock: number | null;
   /** `false` quand le stock est épuisé : le bouton commander se désactive. */
   available: boolean;
+  /** Boutique vendeuse (affichée en badge sur la vitrine). */
+  vendorId: string | null;
+  vendorSlug: string | null;
+  vendorName: string | null;
 };
 
 /**
@@ -99,7 +128,26 @@ export type PublicProduct = {
 export class ShopService {
   private readonly logger = new Logger('Shop');
 
-  constructor(private readonly firestore: FirestoreService) {}
+  constructor(
+    private readonly firestore: FirestoreService,
+    /**
+     * Boutiques fournisseurs. Facultatif : sans ce service (tests unitaires du
+     * catalogue, module monté sans place de marché), la boutique se comporte
+     * comme avant — tous les articles publiés sont ceux de la plateforme.
+     */
+    private readonly vendors?: ShopVendorService,
+  ) {}
+
+  /** Boutiques visibles ; vide quand la place de marché n'est pas branchée. */
+  private async visibleVendors(): Promise<Map<string, { slug: string; name: string }>> {
+    if (!this.vendors) return new Map();
+    const list = await this.vendors.list().catch(() => []);
+    return new Map(
+      list
+        .filter((vendor) => vendor.status === 'ACTIVE' && vendor.open !== false)
+        .map((vendor) => [vendor.id, { slug: vendor.slug, name: vendor.name }]),
+    );
+  }
 
   private get products() {
     return documentStore<ProductRecord>(
@@ -129,6 +177,7 @@ export class ShopService {
       compareAtCents: null,
       weightGrams: null,
       tags: null,
+      vendorId: null,
     };
     const seed: Omit<ProductRecord, 'id' | 'createdAt' | 'updatedAt'>[] = [
       {
@@ -197,9 +246,16 @@ export class ShopService {
    */
   async publicProducts(): Promise<PublicProduct[]> {
     await this.seedDemoCatalog();
-    const items = await this.products.list().catch(() => [] as ProductRecord[]);
+    const [items, visible] = await Promise.all([
+      this.products.list().catch(() => [] as ProductRecord[]),
+      this.visibleVendors(),
+    ]);
+
     return items
       .filter((item) => item.published)
+      // Un article rattaché à une boutique non validée (ou fermée) n'est pas
+      // en vente : le laisser passer contournerait la validation.
+      .filter((item) => !item.vendorId || visible.has(item.vendorId))
       .sort(
         (a, b) =>
           (a.sortOrder ?? 0) - (b.sortOrder ?? 0) ||
@@ -217,6 +273,9 @@ export class ShopService {
         compareAtCents: item.compareAtCents ?? null,
         stock: item.stock ?? null,
         available: item.stock === null || item.stock === undefined || item.stock > 0,
+        vendorId: item.vendorId ?? null,
+        vendorSlug: item.vendorId ? (visible.get(item.vendorId)?.slug ?? null) : null,
+        vendorName: item.vendorId ? (visible.get(item.vendorId)?.name ?? null) : null,
       }));
   }
 
@@ -326,11 +385,18 @@ ${entries}
     published: number;
     outOfStock: number;
     categories: string[];
+    vendors: number;
+    pendingVendors: number;
+    commissionCents: number;
+    vendorSalesCents: number;
   }> {
     const items = await this.products.list().catch(() => [] as ProductRecord[]);
     const categories = Array.from(
       new Set(items.map((item) => item.category).filter((value): value is string => Boolean(value))),
     ).sort();
+
+    const vendors = this.vendors ? await this.vendors.list().catch(() => []) : [];
+    const orders = await this.orders.list().catch(() => [] as OrderRecord[]);
 
     return {
       products: items.length,
@@ -339,6 +405,17 @@ ${entries}
         (item) => item.published && typeof item.stock === 'number' && item.stock <= 0,
       ).length,
       categories,
+      vendors: vendors.filter((vendor) => vendor.status === 'ACTIVE').length,
+      pendingVendors: vendors.filter((vendor) => vendor.status === 'PENDING').length,
+      commissionCents: orders.reduce((sum, order) => sum + (order.commissionCents ?? 0), 0),
+      vendorSalesCents: orders.reduce(
+        (sum, order) =>
+          sum +
+          order.lines
+            .filter((line) => line.vendorId)
+            .reduce((inner, line) => inner + line.lineTotalCents, 0),
+        0,
+      ),
     };
   }
 
@@ -356,6 +433,7 @@ ${entries}
       compareAtCents: dto.compareAtCents ?? null,
       weightGrams: dto.weightGrams ?? null,
       tags: dto.tags?.trim() || null,
+      vendorId: dto.vendorId?.trim() || null,
       stock: dto.stock === undefined ? null : dto.stock,
       published: dto.published ?? false,
       sortOrder: dto.sortOrder ?? 0,
@@ -383,12 +461,25 @@ ${entries}
     if (dto.compareAtCents !== undefined) patch.compareAtCents = dto.compareAtCents;
     if (dto.weightGrams !== undefined) patch.weightGrams = dto.weightGrams;
     if (dto.tags !== undefined) patch.tags = dto.tags?.trim() || null;
+    if (dto.vendorId !== undefined) patch.vendorId = dto.vendorId?.trim() || null;
     if (dto.stock !== undefined) patch.stock = dto.stock;
     if (dto.published !== undefined) patch.published = dto.published;
     if (dto.sortOrder !== undefined) patch.sortOrder = dto.sortOrder;
 
     await this.products.put(id, patch, { merge: true });
     return { ...existing, ...(patch as Partial<ProductRecord>), id } as ProductRecord;
+  }
+
+  /**
+   * Un article, s'il appartient bien à cette boutique.
+   *
+   * Sert aux routes fournisseur : un identifiant d'article reçu du navigateur
+   * ne suffit pas, il doit être rattaché à la boutique du compte connecté.
+   */
+  async productForOwner(id: string, vendorId: string): Promise<ProductRecord | null> {
+    const product = await this.products.get(id).catch(() => null);
+    if (!product || product.vendorId !== vendorId) return null;
+    return product;
   }
 
   async deleteProduct(id: string): Promise<{ deleted: true }> {
@@ -453,6 +544,13 @@ ${entries}
     const catalogue = await this.products.list().catch(() => [] as ProductRecord[]);
     const byId = new Map(catalogue.map((item) => [item.id, item]));
 
+    // Boutiques : la part de chaque fournisseur est figée à l'achat. Un article
+    // d'une boutique non validée (ou fermée) est refusé comme un article
+    // dépublié — la validation ne doit pas pouvoir être contournée par le
+    // panier.
+    const vendorList = this.vendors ? await this.vendors.list().catch(() => []) : [];
+    const vendorById = new Map(vendorList.map((vendor) => [vendor.id, vendor]));
+
     const lines: OrderLineRecord[] = [];
     for (const line of dto.lines) {
       const product = byId.get(line.productId);
@@ -461,6 +559,12 @@ ${entries}
       }
       if (!product.published) {
         throw new BadRequestException(`« ${product.name} » n’est plus en vente.`);
+      }
+      const vendor = product.vendorId ? vendorById.get(product.vendorId) : null;
+      if (product.vendorId) {
+        if (!vendor || vendor.status !== 'ACTIVE' || vendor.open === false) {
+          throw new BadRequestException(`« ${product.name} » n’est plus en vente.`);
+        }
       }
       if (product.stock !== null && product.stock !== undefined) {
         if (product.stock < line.quantity) {
@@ -471,12 +575,16 @@ ${entries}
           );
         }
       }
+      const lineTotalCents = product.priceCents * line.quantity;
       lines.push({
         productId: product.id,
         name: product.name,
         unitPriceCents: product.priceCents,
         quantity: line.quantity,
-        lineTotalCents: product.priceCents * line.quantity,
+        lineTotalCents,
+        vendorId: product.vendorId ?? null,
+        vendorName: vendor?.name ?? null,
+        commissionCents: vendor ? commissionOf(lineTotalCents, vendor.commissionBps) : 0,
       });
     }
 
@@ -493,6 +601,7 @@ ${entries}
     }
 
     const totalCents = lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
+    const commissionCents = lines.reduce((sum, line) => sum + line.commissionCents, 0);
     const now = new Date();
     const id = newId();
     const reference = await this.nextReference(now);
@@ -511,6 +620,14 @@ ${entries}
       lines,
       currency,
       totalCents,
+      commissionCents,
+      // Chaque boutique démarre à `NEW` : seule l'équipe fait avancer la
+      // commande côté client, le fournisseur ne fait que préparer.
+      vendorStatus: Object.fromEntries(
+        lines
+          .filter((line) => line.vendorId)
+          .map((line) => [line.vendorId as string, 'NEW' as OrderStatus]),
+      ),
       internalNote: null,
       clientKey: dto.clientKey?.trim() || null,
       createdAt: now,
@@ -567,14 +684,18 @@ ${entries}
   }
 
   /** Liste pour l'écran d'administration. */
-  async listOrders(query: ListOrdersQueryDto = {}): Promise<{
+  async listOrders(query: ListOrdersFilterDto = {}): Promise<{
     data: OrderRecord[];
-    meta: { total: number; newCount: number };
+    meta: { total: number; newCount: number; commissionCents: number };
   }> {
     const items = await this.orders.list().catch(() => [] as OrderRecord[]);
     const term = query.search?.trim().toLowerCase();
     const filtered = items
       .filter((order) => !query.status || order.status === query.status)
+      .filter(
+        (order) =>
+          !query.vendorId || order.lines.some((line) => line.vendorId === query.vendorId),
+      )
       .filter(
         (order) =>
           !term ||
@@ -588,8 +709,121 @@ ${entries}
       data: filtered,
       meta: {
         total: filtered.length,
-        newCount: items.filter((order) => order.status === 'NEW').length,
+        newCount: filtered.filter((order) => order.status === 'NEW').length,
+        // Recette de la plateforme sur les commandes affichées : c'est la
+        // question que pose une place de marché.
+        commissionCents: filtered.reduce(
+          (sum, order) => sum + (order.commissionCents ?? 0),
+          0,
+        ),
       },
+    };
+  }
+
+  /**
+   * Commandes vues par un fournisseur.
+   *
+   * **Projection volontairement réduite** : le numéro de commande, les
+   * articles de *sa* boutique, les quantités, la ville de retrait et
+   * l'avancement. Ni nom, ni téléphone, ni adresse : le fournisseur prépare un
+   * colis, il ne reçoit pas le carnet d'adresses des clients. C'est l'opérateur
+   * qui prend contact et organise la remise.
+   */
+  async vendorOrders(vendorId: string): Promise<VendorOrderView[]> {
+    const items = await this.orders.list().catch(() => [] as OrderRecord[]);
+    return items
+      .filter((order) => order.lines.some((line) => line.vendorId === vendorId))
+      .sort(byDateDesc)
+      .map((order) => {
+        const lines = order.lines.filter((line) => line.vendorId === vendorId);
+        const subtotalCents = lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
+        return {
+          id: order.id,
+          reference: order.reference,
+          createdAt: order.createdAt,
+          status: order.vendorStatus?.[vendorId] ?? 'NEW',
+          /** Statut côté opérateur : le fournisseur voit où en est la remise. */
+          orderStatus: order.status,
+          lines: lines.map((line) => ({
+            name: line.name,
+            quantity: line.quantity,
+            unitPriceCents: line.unitPriceCents,
+            lineTotalCents: line.lineTotalCents,
+          })),
+          subtotalCents,
+          currency: order.currency,
+          city: order.city,
+          pickupAgencyId: order.pickupAgencyId,
+        };
+      });
+  }
+
+  /**
+   * Avancement d'une commande pour une boutique donnée.
+   *
+   * Le fournisseur ne peut pas toucher au statut global : il indique que sa
+   * part est prête, l'opérateur décide de la suite.
+   */
+  async setVendorStatus(
+    vendorId: string,
+    orderId: string,
+    status: OrderStatus,
+  ): Promise<{ updated: true; status: OrderStatus }> {
+    const order = await this.orders.get(orderId);
+    if (!order || !order.lines.some((line) => line.vendorId === vendorId)) {
+      throw new NotFoundException('Commande introuvable.');
+    }
+    const allowed: OrderStatus[] = ['NEW', 'PREPARING', 'READY'];
+    if (!allowed.includes(status)) {
+      throw new BadRequestException('Un fournisseur ne peut indiquer que : à préparer, en préparation, prête.');
+    }
+
+    await this.orders.put(
+      orderId,
+      { vendorStatus: { ...(order.vendorStatus ?? {}), [vendorId]: status }, updatedAt: new Date() },
+      { merge: true },
+    );
+    return { updated: true, status };
+  }
+
+  /** Chiffres d'une boutique : articles, publiés, épuisés, ventes. */
+  async vendorStats(vendorId: string): Promise<{
+    products: number;
+    published: number;
+    outOfStock: number;
+    orders: number;
+    pending: number;
+    salesCents: number;
+    currency: string;
+  }> {
+    const [products, orders] = await Promise.all([
+      this.products.list().catch(() => [] as ProductRecord[]),
+      this.orders.list().catch(() => [] as OrderRecord[]),
+    ]);
+    const mine = products.filter((item) => item.vendorId === vendorId);
+    const related = orders.filter((order) =>
+      order.lines.some((line) => line.vendorId === vendorId),
+    );
+    const salesCents = related.reduce(
+      (sum, order) =>
+        sum +
+        order.lines
+          .filter((line) => line.vendorId === vendorId)
+          .reduce((inner, line) => inner + line.lineTotalCents, 0),
+      0,
+    );
+
+    return {
+      products: mine.length,
+      published: mine.filter((item) => item.published).length,
+      outOfStock: mine.filter(
+        (item) => item.published && typeof item.stock === 'number' && item.stock <= 0,
+      ).length,
+      orders: related.length,
+      pending: related.filter((order) => (order.vendorStatus?.[vendorId] ?? 'NEW') !== 'READY')
+        .length,
+      salesCents,
+      currency: mine[0]?.currency ?? 'USD',
     };
   }
 
@@ -632,6 +866,29 @@ ${entries}
     return { ...existing, ...(patch as Partial<OrderRecord>), id } as OrderRecord;
   }
 }
+
+/**
+ * Une commande telle que la voit un fournisseur.
+ *
+ * Volontairement sans données client : voir `vendorOrders`.
+ */
+export type VendorOrderView = {
+  id: string;
+  reference: string;
+  createdAt: Date;
+  status: OrderStatus;
+  orderStatus: OrderStatus;
+  lines: {
+    name: string;
+    quantity: number;
+    unitPriceCents: number;
+    lineTotalCents: number;
+  }[];
+  subtotalCents: number;
+  currency: string;
+  city: string | null;
+  pickupAgencyId: string | null;
+};
 
 /** Un article du flux produits, au format attendu par Meta / Google. */
 export type ProductFeedItem = {

@@ -55,6 +55,14 @@ export const COLLECTIONS = {
   /** Connexions aux plateformes (Meta, Shopify, Chariow, YouCan…). */
   shopChannels: 'shop_channels',
   /**
+   * Boutiques des fournisseurs (place de marché).
+   *
+   * Une boutique porte son propriétaire (`ownerUid`), son statut de validation
+   * et son taux de commission. Elle est distincte de l'équipe : un fournisseur
+   * n'est pas un membre du personnel.
+   */
+  shopVendors: 'shop_vendors',
+  /**
    * Questions fréquentes publiées sur le site.
    *
    * Administrables : le contenu vit en base, pas dans le code, pour qu'une

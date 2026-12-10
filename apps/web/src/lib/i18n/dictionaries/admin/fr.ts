@@ -30,6 +30,7 @@ export const adminFr = {
       support: "Support",
       quotes: "Devis",
       shop: "Boutique",
+      vendors: "Boutiques fournisseurs",
       faq: "FAQ du site",
       customers: "Clients",
       newsletter: "Newsletter",

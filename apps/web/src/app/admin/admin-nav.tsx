@@ -171,6 +171,15 @@ const LINKS = [
     roles: ["SUPER_ADMIN", "ADMIN", "COUNTRY_ADMIN"],
   },
   {
+    // Boutiques des fournisseurs : c'est ici que se valident les vendeurs et
+    // que se fixe la commission. Même périmètre que la boutique elle-même.
+    href: "/admin/boutiques",
+    section: "site",
+    label: "vendors" as const,
+    icon: IconUsers,
+    roles: ["SUPER_ADMIN", "ADMIN", "COUNTRY_ADMIN"],
+  },
+  {
     href: "/admin/faq",
     section: "site",
     label: "faq" as const,

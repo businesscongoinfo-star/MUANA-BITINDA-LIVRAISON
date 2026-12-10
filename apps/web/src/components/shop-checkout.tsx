@@ -6,6 +6,7 @@ import {
   flushPendingOrders,
   newClientKey,
   pendingOrders,
+  type PublicVendor,
   type ShopProduct,
   type ShopSettings,
 } from "@/lib/api";
@@ -125,6 +126,8 @@ export function ShopCheckout({
   fromCache,
   offices,
   settings,
+  vendors = [],
+  vendorSlug = null,
 }: {
   locale: Locale;
   t: ShopText;
@@ -132,11 +135,18 @@ export function ShopCheckout({
   fromCache: boolean;
   offices: Office[];
   settings?: ShopSettings | null;
+  /** Boutiques de la place de marché, pour le filtre « vendeur ». */
+  vendors?: PublicVendor[];
+  /** Boutique imposée (page d'un fournisseur) : le filtre disparaît. */
+  vendorSlug?: string | null;
 }) {
   const [lines, setLines] = useState<Line[]>([]);
   // Rayon choisi et recherche libre : un catalogue de vingt articles se
   // parcourt à l'œil, un catalogue de cent se filtre.
   const [category, setCategory] = useState<string>("all");
+  // Filtre par boutique : `all` sur la place de marché, l'adresse de la
+  // boutique sur sa propre page.
+  const [vendorFilter, setVendorFilter] = useState<string>(vendorSlug ?? "all");
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState(0);
   // `useSyncExternalStore` plutôt qu'un `setState` dans un effet : l'état du
@@ -159,13 +169,14 @@ export function ShopCheckout({
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return products.filter((product) => {
+      if (vendorFilter !== "all" && product.vendorSlug !== vendorFilter) return false;
       if (category !== "all" && product.category !== category) return false;
       if (!needle) return true;
       return `${product.name} ${product.description ?? ""} ${product.category ?? ""}`
         .toLowerCase()
         .includes(needle);
     });
-  }, [products, category, query]);
+  }, [products, category, query, vendorFilter]);
 
   const total = useMemo(
     () => lines.reduce((sum, line) => sum + line.product.priceCents * line.quantity, 0),
@@ -323,6 +334,24 @@ export function ShopCheckout({
                 aria-label={t.searchPlaceholder}
                 className="min-w-40 flex-1 rounded-xl border border-line bg-surface px-3 py-2 text-xs outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
               />
+              {/* Filtre par boutique : utile dès qu'un fournisseur a rejoint
+                  la place de marché. Masqué sur la page d'une seule boutique,
+                  où la question ne se pose pas. */}
+              {!vendorSlug && vendors.length > 0 && (
+                <select
+                  value={vendorFilter}
+                  onChange={(event) => setVendorFilter(event.target.value)}
+                  aria-label={t.vendorSwitch}
+                  className="rounded-xl border border-line bg-surface px-3 py-2 text-xs outline-none focus:border-brand"
+                >
+                  <option value="all">{t.allVendors}</option>
+                  {vendors.map((vendor) => (
+                    <option key={vendor.id} value={vendor.slug}>
+                      {vendor.name}
+                    </option>
+                  ))}
+                </select>
+              )}
               {categories.length > 1 && (
                 <div className="flex flex-wrap gap-1.5">
                   <button
@@ -388,10 +417,13 @@ export function ShopCheckout({
                 </div>
 
                 <div className="flex flex-1 flex-col p-4">
-                  {product.category && (
+                  {(product.category || product.vendorName) && (
                     <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
-                      {product.category}
+                      {product.category ?? product.vendorName}
                     </p>
+                  )}
+                  {product.category && product.vendorName && (
+                    <p className="text-[10px] text-muted">{product.vendorName}</p>
                   )}
                   <h3 className="mt-1 text-sm font-semibold">{product.name}</h3>
                   {product.description && (

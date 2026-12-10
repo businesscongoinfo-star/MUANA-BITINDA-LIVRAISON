@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { ShopCheckout } from "@/components/shop-checkout";
-import { getPublicOffices, getShopProducts, getShopSettings } from "@/lib/api";
+import Link from "next/link";
+import {
+  getPublicOffices,
+  getShopMarketplace,
+  getShopProducts,
+  getShopSettings,
+} from "@/lib/api";
 import { currentLocale } from "@/lib/i18n/server";
 import { dictionary } from "@/lib/i18n";
 
@@ -28,12 +34,13 @@ export default async function ShopPage() {
   const locale = await currentLocale();
   const t = dictionary(locale).shop;
 
-  const [catalogue, offices, settings] = await Promise.all([
+  const [catalogue, offices, settings, marketplace] = await Promise.all([
     // `getShopProducts` a un cache navigateur ; côté serveur il n'y en a pas,
     // d'où le repli sur une liste vide si l'API ne répond pas au chargement.
     getShopProducts().catch(() => ({ products: [], fromCache: false })),
     getPublicOffices().catch(() => []),
     getShopSettings(),
+    getShopMarketplace(),
   ]);
 
   return (
@@ -76,10 +83,41 @@ export default async function ShopPage() {
           </p>
         )}
 
+        {marketplace.vendors.length > 0 && (
+          <section className="mt-6 rounded-2xl border border-line bg-surface p-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold">{t.vendorsTitle}</h2>
+                <p className="mt-0.5 max-w-xl text-[11px] text-muted">{t.vendorsIntro}</p>
+              </div>
+              <Link
+                href="/fournisseur"
+                className="rounded-lg border border-line px-3 py-1.5 text-[11px] font-medium hover:border-brand/40"
+              >
+                {t.becomeVendor}
+              </Link>
+            </div>
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {marketplace.vendors.map((vendor) => (
+                <li key={vendor.id}>
+                  <Link
+                    href={`/boutique/b/${vendor.slug}`}
+                    className="flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-xs hover:border-brand/40"
+                  >
+                    <span className="font-medium">{vendor.name}</span>
+                    {vendor.city && <span className="text-[10px] text-muted">{vendor.city}</span>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <ShopCheckout
           locale={locale}
           t={t}
           products={catalogue.products}
+          vendors={marketplace.vendors}
           fromCache={catalogue.fromCache}
           settings={settings}
           offices={offices.map((office) => ({

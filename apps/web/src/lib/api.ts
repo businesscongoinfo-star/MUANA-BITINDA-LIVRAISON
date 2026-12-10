@@ -3107,6 +3107,10 @@ export type ShopProduct = {
   /** `null` = stock non suivi. */
   stock: number | null;
   available: boolean;
+  /** Boutique vendeuse (place de marché) ; `null` = plateforme. */
+  vendorId?: string | null;
+  vendorSlug?: string | null;
+  vendorName?: string | null;
 };
 
 export type ShopOrderLine = {
@@ -3557,4 +3561,272 @@ export async function listTeamMembers(
   });
   const payload = await parse<TeamMemberOption[] | { data: TeamMemberOption[] }>(response);
   return Array.isArray(payload) ? payload : (payload?.data ?? []);
+}
+
+// ------------------------------------------------------- place de marché
+
+/** Une boutique de fournisseur, vue de la vitrine. */
+export type PublicVendor = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  logoUrl: string | null;
+  city: string;
+  country: string | null;
+  pickupInfo: string;
+  currency: string;
+};
+
+export type VendorStatus = "PENDING" | "ACTIVE" | "SUSPENDED";
+
+/** Boutique complète, telle que la direction la voit. */
+export type VendorRecord = PublicVendor & {
+  ownerUid: string;
+  ownerEmail: string | null;
+  status: VendorStatus;
+  contactName: string;
+  phone: string;
+  email: string | null;
+  open: boolean;
+  commissionBps: number;
+  reviewNote: string;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type MarketplaceSettings = {
+  autoApprove: boolean;
+  defaultCommissionBps: number;
+};
+
+/** Article vu par un fournisseur (son propre catalogue). */
+export type VendorProduct = AdminShopProduct & { vendorId: string | null };
+
+/** Commande telle que la voit un fournisseur : **sans** les données client. */
+export type VendorOrder = {
+  id: string;
+  reference: string;
+  createdAt: string;
+  status: ShopOrderStatus;
+  orderStatus: ShopOrderStatus;
+  lines: { name: string; quantity: number; unitPriceCents: number; lineTotalCents: number }[];
+  subtotalCents: number;
+  currency: string;
+  city: string | null;
+  pickupAgencyId: string | null;
+};
+
+export type VendorSession = {
+  uid: string;
+  email: string | null;
+  vendor: {
+    id: string;
+    name: string;
+    slug: string;
+    status: VendorStatus;
+    open: boolean;
+    commissionBps: number;
+    reviewNote: string;
+    currency: string;
+  } | null;
+  isStaff: boolean;
+  canSelfApprove: boolean;
+};
+
+/** Annuaire public des boutiques + ouverture des candidatures. */
+export async function getShopMarketplace(): Promise<{
+  vendors: PublicVendor[];
+  openToVendors: boolean;
+  autoApprove: boolean;
+}> {
+  try {
+    const response = await fetch(`${API_URL}/shop/marketplace`, { cache: "no-store" });
+    return await parse(response);
+  } catch {
+    // La vitrine s'affiche sans annuaire : ce n'est pas une raison de la vider.
+    return { vendors: [], openToVendors: true, autoApprove: false };
+  }
+}
+
+export async function getShopVendor(slug: string): Promise<PublicVendor | null> {
+  const response = await fetch(`${API_URL}/shop/marketplace/${encodeURIComponent(slug)}`, {
+    cache: "no-store",
+  });
+  if (response.status === 404) return null;
+  return parse<PublicVendor>(response);
+}
+
+/** Session fournisseur : sait s'il faut créer la boutique ou l'afficher. */
+export async function getVendorSession(
+  session: ApiSession = NO_SESSION,
+): Promise<VendorSession> {
+  const response = await fetch(`${API_URL}/shop/vendor/session`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<VendorSession>(response);
+}
+
+export async function createVendorShop(
+  input: {
+    name: string;
+    slug: string;
+    city?: string;
+    country?: string;
+    phone?: string;
+    contactName?: string;
+    description?: string;
+    currency?: string;
+  },
+  session: ApiSession = NO_SESSION,
+): Promise<VendorRecord> {
+  const response = await fetch(`${API_URL}/shop/vendor`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<VendorRecord>(response);
+}
+
+export async function updateVendorShop(
+  input: Partial<{
+    name: string;
+    description: string;
+    city: string;
+    country: string;
+    phone: string;
+    contactName: string;
+    email: string;
+    pickupInfo: string;
+    currency: string;
+    open: boolean;
+    logoUrl: string;
+  }>,
+  session: ApiSession = NO_SESSION,
+): Promise<VendorRecord> {
+  const response = await fetch(`${API_URL}/shop/vendor`, {
+    method: "PATCH",
+    ...json(input, session),
+  });
+  return parse<VendorRecord>(response);
+}
+
+export async function getVendorStats(
+  session: ApiSession = NO_SESSION,
+): Promise<{
+  products: number;
+  published: number;
+  outOfStock: number;
+  orders: number;
+  pending: number;
+  salesCents: number;
+  currency: string;
+}> {
+  const response = await fetch(`${API_URL}/shop/vendor/stats`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse(response);
+}
+
+export async function listVendorProducts(
+  session: ApiSession = NO_SESSION,
+): Promise<VendorProduct[]> {
+  const response = await fetch(`${API_URL}/shop/vendor/products`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<VendorProduct[]>(response);
+}
+
+export async function listVendorOrders(
+  session: ApiSession = NO_SESSION,
+): Promise<VendorOrder[]> {
+  const response = await fetch(`${API_URL}/shop/vendor/orders`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<VendorOrder[]>(response);
+}
+
+export async function setVendorOrderStatus(
+  id: string,
+  status: ShopOrderStatus,
+  session: ApiSession = NO_SESSION,
+): Promise<{ updated: true; status: ShopOrderStatus }> {
+  const response = await fetch(`${API_URL}/shop/vendor/orders/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    ...json({ status }, session),
+  });
+  return parse(response);
+}
+
+/** Boutiques, pour la direction. */
+export async function listVendors(
+  params: { status?: string; search?: string } = {},
+  session: ApiSession = NO_SESSION,
+): Promise<VendorRecord[]> {
+  const query = new URLSearchParams();
+  if (params.status) query.set("status", params.status);
+  if (params.search) query.set("search", params.search);
+  const response = await fetch(`${API_URL}/shop/vendors?${query}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<VendorRecord[]>(response);
+}
+
+export async function reviewVendor(
+  id: string,
+  input: { status: VendorStatus; commissionBps?: number; note?: string },
+  session: ApiSession = NO_SESSION,
+): Promise<VendorRecord> {
+  const response = await fetch(`${API_URL}/shop/vendors/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    ...json(input, session),
+  });
+  return parse<VendorRecord>(response);
+}
+
+export async function getMarketplaceSettings(
+  session: ApiSession = NO_SESSION,
+): Promise<MarketplaceSettings> {
+  const response = await fetch(`${API_URL}/shop/vendors/settings`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<MarketplaceSettings>(response);
+}
+
+export async function updateMarketplaceSettings(
+  input: Partial<MarketplaceSettings>,
+  session: ApiSession = NO_SESSION,
+): Promise<MarketplaceSettings> {
+  const response = await fetch(`${API_URL}/shop/vendors/settings`, {
+    method: "PATCH",
+    ...json(input, session),
+  });
+  return parse<MarketplaceSettings>(response);
+}
+
+/** Compteurs du tableau de bord boutique, place de marché comprise. */
+export type ShopStats = {
+  products: number;
+  published: number;
+  outOfStock: number;
+  categories: string[];
+  vendors: number;
+  pendingVendors: number;
+  commissionCents: number;
+  vendorSalesCents: number;
+};
+
+export async function getShopStats(session: ApiSession = NO_SESSION): Promise<ShopStats> {
+  const response = await fetch(`${API_URL}/shop/admin/stats`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<ShopStats>(response);
 }

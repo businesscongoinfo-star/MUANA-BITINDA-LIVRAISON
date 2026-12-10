@@ -14,9 +14,11 @@ import {
 import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
 import { ShopService } from './shop.service.js';
 import { ShopSettingsService } from './shop-settings.service.js';
+import { ShopVendorService } from './shop-vendor.service.js';
 import {
   CreateOrderDto,
   CreateProductDto,
+  ListOrdersFilterDto,
   ListOrdersQueryDto,
   ShopChannelDto,
   ShopSettingsDto,
@@ -42,6 +44,7 @@ export class PublicShopController {
   constructor(
     private readonly shop: ShopService,
     private readonly settingsService: ShopSettingsService,
+    private readonly vendors: ShopVendorService,
   ) {}
 
   /** Articles en vente, triés par ordre d'affichage. */
@@ -202,7 +205,7 @@ export class ShopAdminController {
   }
 
   @Get('orders')
-  listOrders(@Query() query: ListOrdersQueryDto) {
+  listOrders(@Query() query: ListOrdersFilterDto) {
     return this.shop.listOrders(query);
   }
 
@@ -214,6 +217,47 @@ export class ShopAdminController {
   @Patch('orders/:id')
   updateOrder(@Param('id') id: string, @Body() dto: UpdateOrderDto) {
     return this.shop.updateOrder(id, dto);
+  }
+}
+
+/**
+ * Place de marché côté vitrine.
+ *
+ * Séparée du reste pour une raison de lisibilité : ces routes parlent des
+ * **boutiques**, pas des articles. La vitrine les charge en même temps que le
+ * catalogue pour afficher les badges vendeur et l'annuaire.
+ */
+@Controller('shop/marketplace')
+export class ShopMarketplaceController {
+  constructor(private readonly vendors: ShopVendorService) {}
+
+  /**
+   * Annuaire public des boutiques validées.
+   *
+   * Chemin distinct de `/shop/vendors` (réservé à la direction) : deux routes
+   * de même forme auraient fait répondre l'annuaire public aux décisions
+   * d'administration, ou l'inverse.
+   */
+  @Get()
+  async overview() {
+    const [vendors, settings] = await Promise.all([
+      this.vendors.publicVendors(),
+      this.vendors.readMarketplaceSettings(),
+    ]);
+    return {
+      vendors,
+      /** Ouverture des candidatures : la vitrine peut afficher « devenir vendeur ». */
+      openToVendors: true,
+      autoApprove: settings.autoApprove,
+    };
+  }
+
+  /** Une boutique publique, par son adresse (`/boutique/b/monsieur-cafe`). */
+  @Get(':slug')
+  async vendor(@Param('slug') slug: string) {
+    const found = await this.vendors.publicVendorBySlug(slug);
+    if (!found) throw new NotFoundException('Boutique introuvable.');
+    return found;
   }
 }
 
