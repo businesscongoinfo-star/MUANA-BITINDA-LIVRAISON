@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getCountry } from "@mb/shared";
-import { listCustomers } from "@/lib/api";
+import { listCustomerDuplicates, listCustomers } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import {
   ApiErrorPanel,
@@ -8,6 +8,7 @@ import {
   type AdminApiProblem,
 } from "@/components/admin-api-error";
 import { CustomerForm } from "./customer-form";
+import { DuplicateGroups } from "./duplicate-groups";
 import { adminText } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
 
@@ -24,10 +25,16 @@ export default async function AdminCustomers({
   const session = await readSession();
 
   let result: Awaited<ReturnType<typeof listCustomers>> | null = null;
+  let duplicates: Awaited<ReturnType<typeof listCustomerDuplicates>> = [];
   let problem: AdminApiProblem | null = null;
 
   try {
-    result = await listCustomers({ search, type, pageSize: 100 }, session);
+    [result, duplicates] = await Promise.all([
+      listCustomers({ search, type, pageSize: 100 }, session),
+      // Un échec ici ne doit pas masquer le carnet : le bandeau est un confort,
+      // pas le contenu de la page.
+      listCustomerDuplicates(session).catch(() => []),
+    ]);
   } catch (cause) {
     problem = await describeApiProblem(cause);
   }
@@ -116,6 +123,10 @@ export default async function AdminCustomers({
           dépendent).
         </p>
       )}
+
+      {/* Deux dossiers pour une même personne : colis éparpillés, historique
+          faux. On le signale et on propose la fusion. */}
+      {search === "" && <DuplicateGroups groups={duplicates} />}
 
       <div className="mt-6 grid gap-5 xl:grid-cols-[1.5fr_0.9fr]">
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">

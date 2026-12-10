@@ -900,6 +900,52 @@ export async function createCustomer(
 }
 
 /** Corrige la fiche d'un client (nom, téléphone, e-mail, ville, adresse…). */
+/** Fiche telle que la liste des doublons la présente. */
+export type DuplicateCustomer = {
+  id: string;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  city: string | null;
+  country: string | null;
+  createdAt: string | null;
+  shipments: number;
+};
+
+export type DuplicateGroup = {
+  phone: string;
+  keep: DuplicateCustomer;
+  merge: DuplicateCustomer[];
+};
+
+/**
+ * Fiches clients en double, regroupées par numéro de téléphone.
+ *
+ * Le guichet crée une fiche à la volée : deux agents le même jour produisent
+ * deux dossiers pour une même personne, avec des colis répartis entre les deux.
+ */
+export async function listCustomerDuplicates(
+  session: ApiSession = NO_SESSION,
+): Promise<DuplicateGroup[]> {
+  const response = await fetch(`${API_URL}/customers/duplicates`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<DuplicateGroup[]>(response);
+}
+
+/** Fusionne des fiches en double dans celle qui porte l'historique. */
+export async function mergeCustomerDuplicates(
+  input: { keepId: string; mergeIds: string[] },
+  session: ApiSession = NO_SESSION,
+): Promise<{ merged: number; shipmentsMoved: number; message: string }> {
+  const response = await fetch(`${API_URL}/customers/merge`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse(response);
+}
+
 export async function updateCustomer(
   id: string,
   input: Record<string, unknown>,

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -19,6 +20,12 @@ import { isDemoMode } from '../common/demo-data.js';
 import { demoDb, newId as demoNewId, type DemoCustomer } from '../common/demo-store.js';
 import { CreateCustomerDto, ListCustomersQueryDto, UpdateCustomerDto } from './customer.dto.js';
 import { phoneDigits } from '../common/phone.js';
+import {
+  findDuplicateGroups,
+  findSamePhone,
+  mergeFields,
+  type Contactable,
+} from './duplicates.js';
 
 /**
  * Langue déduite du pays quand le guichet ne la précise pas.
@@ -194,9 +201,13 @@ export class CustomersService {
   async create(dto: CreateCustomerDto) {
     if (isDemoMode()) {
       const db = demoDb();
-      if (db.customers.some((c) => c.phone === dto.phone && c.isActive)) {
+      // Le numéro est la seule identité fiable d'un client : on refuse le
+      // doublon et on renvoie vers la fiche existante, plutôt que de laisser
+      // deux dossiers pour une même personne.
+      const twin = findSamePhone(db.customers, dto.phone);
+      if (twin) {
         throw new ConflictException(
-          `Un client actif utilise déjà le numéro ${dto.phone}`,
+          `${twin.fullName} (${twin.phone}) a déjà une fiche — ouvrez-la au lieu d'en créer une seconde.`,
         );
       }
       const now = new Date();
@@ -220,6 +231,18 @@ export class CustomersService {
       };
       db.customers.unshift(customer);
       return customer;
+    }
+
+    // Même règle côté Firestore : aucune fiche en double sur un même numéro.
+    const existingCustomers = await readAll<CustomerDoc & { id: string }>(
+      this.db,
+      COLLECTIONS.customers,
+    ).catch(() => [] as (CustomerDoc & { id: string })[]);
+    const twin = findSamePhone(existingCustomers, dto.phone);
+    if (twin) {
+      throw new ConflictException(
+        `${twin.fullName} (${twin.phone}) a déjà une fiche — ouvrez-la au lieu d'en créer une seconde.`,
+      );
     }
 
     const now = new Date();
@@ -384,6 +407,21 @@ export class CustomersService {
     const existing = await readOne<CustomerDoc>(this.db, COLLECTIONS.customers, id);
     if (!existing) throw new NotFoundException(`Client ${id} introuvable`);
 
+    // Corriger un numéro ne doit pas le faire entrer en collision avec la fiche
+    // d'un autre client : la fusion existe pour ça, pas l'écrasement.
+    if (dto.phone && phoneDigits(dto.phone) !== phoneDigits(existing.phone)) {
+      const others = await readAll<CustomerDoc & { id: string }>(
+        this.db,
+        COLLECTIONS.customers,
+      ).catch(() => [] as (CustomerDoc & { id: string })[]);
+      const twin = findSamePhone(others, dto.phone, id);
+      if (twin) {
+        throw new ConflictException(
+          `Le numéro ${dto.phone} appartient déjà à ${twin.fullName}. Si c'est le même client, fusionnez les deux fiches depuis la liste des clients.`,
+        );
+      }
+    }
+
     const patch: Record<string, unknown> = {
       ...dto,
       ...(dto.country ? { country: dto.country.toUpperCase() } : {}),
@@ -414,6 +452,201 @@ export class CustomersService {
     }
 
     return this.findOne(id);
+  }
+
+  /**
+   * Fiches clients en double, regroupées par numéro de téléphone.
+   *
+   * Le guichet crée une fiche à la volée quand sa recherche ne trouve rien :
+   * deux agents le même jour produisent deux « christian mavinga » identiques,
+   * avec des colis répartis entre les deux. La liste ne le signalait pas.
+   */
+  async duplicates() {
+    if (isDemoMode()) {
+      const db = demoDb();
+      const groups = findDuplicateGroups(db.customers as (DemoCustomer & { id: string })[]);
+      return groups.map((group) => ({
+        phone: group.keep.phone,
+        keep: this.duplicateSummary(group.keep),
+        merge: group.merge.map((item) => this.duplicateSummary(item)),
+      }));
+    }
+
+    const customers = await readAll<CustomerDoc & { id: string }>(
+      this.db,
+      COLLECTIONS.customers,
+    );
+    const shipments = await readAll<ShipmentLite>(
+      this.db,
+      COLLECTIONS.shipments,
+    ).catch(() => []);
+
+    const counts = new Map<string, number>();
+    for (const shipment of shipments) {
+      for (const id of [shipment.senderId, shipment.recipientId]) {
+        counts.set(id, (counts.get(id) ?? 0) + 1);
+      }
+    }
+
+    return findDuplicateGroups(customers).map((group) => ({
+      phone: group.keep.phone,
+      keep: this.duplicateSummary(group.keep, counts.get(group.keep.id) ?? 0),
+      merge: group.merge.map((item) =>
+        this.duplicateSummary(item, counts.get(item.id) ?? 0),
+      ),
+    }));
+  }
+
+  private duplicateSummary(customer: Contactable, shipments = 0) {
+    return {
+      id: customer.id,
+      fullName: customer.fullName,
+      phone: customer.phone,
+      email: customer.email ?? null,
+      city: customer.city ?? null,
+      country: customer.country ?? null,
+      createdAt: customer.createdAt ?? null,
+      shipments,
+    };
+  }
+
+  /**
+   * Fusionne des fiches en double dans celle qu'on garde.
+   *
+   * Les colis de chaque fiche absorbée sont **réaffectés** à la fiche gardée,
+   * avec la copie du nom et du téléphone alignée sur elle : le reçu et le suivi
+   * doivent nommer la même personne que la fiche. Les trous de la fiche gardée
+   * sont comblés (e-mail, ville, pays), rien n'est écrasé.
+   *
+   * Une fiche absorbée qui n'a aucun colis est supprimée — c'est le cas
+   * habituel d'une fiche créée en double. Si elle en a, ses colis partent vers
+   * la fiche gardée avant sa suppression : aucun historique n'est perdu.
+   */
+  async mergeDuplicates(keepId: string, mergeIds: string[]) {
+    const unique = [...new Set(mergeIds.filter((id) => id && id !== keepId))];
+    if (unique.length === 0) {
+      throw new BadRequestException(
+        'Choisissez au moins une fiche à fusionner dans celle que vous gardez.',
+      );
+    }
+
+    if (isDemoMode()) {
+      const db = demoDb();
+      const keep = db.customers.find((c) => c.id === keepId);
+      if (!keep) throw new NotFoundException(`Client ${keepId} introuvable`);
+      const absorbed = db.customers.filter((c) => unique.includes(c.id));
+      if (absorbed.length === 0) {
+        throw new NotFoundException("Aucune des fiches à fusionner n'existe.");
+      }
+
+      Object.assign(keep, mergeFields(keep, absorbed), { updatedAt: new Date() });
+
+      let moved = 0;
+      for (const shipment of db.shipments) {
+        const touched =
+          absorbed.some((item) => item.id === shipment.senderId) ||
+          absorbed.some((item) => item.id === shipment.recipientId);
+        if (!touched) continue;
+        if (absorbed.some((item) => item.id === shipment.senderId)) {
+          (shipment as { senderId: string }).senderId = keepId;
+        }
+        if (absorbed.some((item) => item.id === shipment.recipientId)) {
+          (shipment as { recipientId: string }).recipientId = keepId;
+        }
+        moved += 1;
+      }
+
+      for (const item of absorbed) {
+        const index = db.customers.findIndex((c) => c.id === item.id);
+        if (index >= 0) db.customers.splice(index, 1);
+      }
+
+      return {
+        customer: keep,
+        merged: absorbed.length,
+        shipmentsMoved: moved,
+        message: `${absorbed.length} fiche${absorbed.length > 1 ? 's' : ''} fusionnée${absorbed.length > 1 ? 's' : ''} dans ${keep.fullName}${moved > 0 ? ` — ${moved} colis rattaché${moved > 1 ? 's' : ''}` : ''}.`,
+      };
+    }
+
+    const keep = await readOne<CustomerDoc & { id: string }>(
+      this.db,
+      COLLECTIONS.customers,
+      keepId,
+    );
+    if (!keep) throw new NotFoundException(`Client ${keepId} introuvable`);
+
+    const all = await readAll<CustomerDoc & { id: string }>(
+      this.db,
+      COLLECTIONS.customers,
+    );
+    const absorbed = all.filter((item) => unique.includes(item.id));
+    if (absorbed.length === 0) {
+      throw new NotFoundException("Aucune des fiches à fusionner n'existe.");
+    }
+
+    const patch = mergeFields(keep, absorbed);
+    if (Object.keys(patch).length > 0) {
+      const merged = { ...keep, ...patch };
+      await patchOne(this.db, COLLECTIONS.customers, keepId, {
+        ...patch,
+        searchKey: searchKey(
+          `${merged.fullName} ${merged.phone} ${merged.email ?? ''} ${merged.city ?? ''}`,
+        ),
+        updatedAt: new Date(),
+      });
+    }
+
+    // Colis : on réaffecte les identifiants **et** la copie dénormalisée, pour
+    // que le suivi, le reçu et les notifications nomment la fiche gardée.
+    const shipments = await readAll<{
+      senderId: string;
+      recipientId: string;
+      id?: string;
+    }>(this.db, COLLECTIONS.shipments);
+    const contactCopy = {
+      fullName: keep.fullName,
+      phone: keep.phone,
+      email: (patch.email ?? keep.email) ?? null,
+      city: (patch.city ?? keep.city) ?? null,
+    };
+
+    let moved = 0;
+    await Promise.all(
+      shipments.map(async (shipment) => {
+        const asSender = unique.includes(shipment.senderId);
+        const asRecipient = unique.includes(shipment.recipientId);
+        if (!asSender && !asRecipient) return;
+        const data: Record<string, unknown> = {};
+        if (asSender) {
+          data.senderId = keepId;
+          data.sender = contactCopy;
+        }
+        if (asRecipient) {
+          data.recipientId = keepId;
+          data.recipient = contactCopy;
+        }
+        if (!shipment.id) return;
+        await this.db
+          .collection(COLLECTIONS.shipments)
+          .doc(shipment.id)
+          .set(toPlain(data), { merge: true });
+        moved += 1;
+      }),
+    );
+
+    await Promise.all(
+      absorbed.map((item) => deleteOne(this.db, COLLECTIONS.customers, item.id)),
+    );
+
+    void this.appendAudit(keepId, ['mergedDuplicates']);
+
+    return {
+      customer: await this.findOne(keepId),
+      merged: absorbed.length,
+      shipmentsMoved: moved,
+      message: `${absorbed.length} fiche${absorbed.length > 1 ? 's' : ''} fusionnée${absorbed.length > 1 ? 's' : ''} dans ${keep.fullName}${moved > 0 ? ` — ${moved} colis rattaché${moved > 1 ? 's' : ''}` : ''}.`,
+    };
   }
 
   /** Reporte les coordonnées du client sur ses colis (copie dénormalisée). */
