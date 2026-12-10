@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ApiError, uploadPhoto, type UploadedPhoto } from "@/lib/api";
+import { ApiError, getRecentUploads, uploadPhoto, type RecentUpload, type UploadedPhoto } from "@/lib/api";
 import { currentIdToken } from "@/lib/auth-token";
 import { compressImage, formatSize } from "@/lib/image-compress";
 
@@ -64,6 +64,20 @@ export function PhotoField({
 
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
+
+  // Filet de sécurité : les derniers envois de l'agent. Une photo peut avoir
+  // été transmise alors que le formulaire n'est jamais validé (page quittée,
+  // erreur de saisie) : elle reste récupérable ici au lieu d'être perdue.
+  const [recents, setRecents] = useState<RecentUpload[]>([]);
+  const [showRecents, setShowRecents] = useState(false);
+
+  async function loadRecents() {
+    const token = await currentIdToken();
+    if (!token) return;
+    const items = await getRecentUploads({ folder }, { token });
+    setRecents(items);
+    setShowRecents(true);
+  }
 
   async function send(file: File) {
     setError(null);
@@ -214,6 +228,69 @@ export function PhotoField({
 
       {notice && <p className="mt-1 text-[11px] text-emerald-700">{notice}</p>}
       {error && <p className="mt-1 text-[11px] text-red-700">{error}</p>}
+
+      {/* Récupération : une photo transmise reste rattachable même après un
+          formulaire abandonné. Le bouton n'apparaît qu'après un échec ou sur
+          demande — sinon il encombrerait chaque écran de dépôt. */}
+      <div className="mt-2">
+        {!showRecents ? (
+          <button
+            type="button"
+            disabled={disabled || busy}
+            onClick={() => void loadRecents()}
+            className="text-[11px] text-muted underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+          >
+            Retrouver une photo déjà envoyée
+          </button>
+        ) : (
+          <div className="rounded-xl border border-line bg-background p-2">
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-medium">
+                Mes derniers envois ({recents.length})
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowRecents(false)}
+                className="text-[11px] text-muted hover:text-foreground"
+              >
+                Fermer
+              </button>
+            </div>
+            {recents.length === 0 ? (
+              <p className="mt-1 text-[11px] text-muted">
+                Aucun envoi récent pour ce dossier.
+              </p>
+            ) : (
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {recents.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUrl(item.url);
+                        setPreview(item.url);
+                        setNotice("Photo déjà envoyée : rattachée à ce dossier.");
+                        setShowRecents(false);
+                      }}
+                      className={`block overflow-hidden rounded-lg border-2 ${
+                        url === item.url ? "border-brand" : "border-line"
+                      }`}
+                      title={new Date(item.createdAt).toLocaleString("fr-FR")}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.url}
+                        alt="Photo envoyée précédemment"
+                        className="size-16 object-cover"
+                      />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

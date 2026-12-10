@@ -3023,8 +3023,78 @@ export type UploadedPhoto = {
   caption?: string | null;
 };
 
+/** État du stockage de fichiers (voir `POST /api/files/status`). */
+export type StorageStatus = {
+  configured: boolean;
+  bucket: string | null;
+  maxBytes: number;
+};
+
+export async function getStorageStatus(
+  session: ApiSession = NO_SESSION,
+): Promise<StorageStatus> {
+  const response = await fetch(`${API_URL}/files/status`, {
+    method: "POST",
+    ...json({}, session),
+  });
+  return parse<StorageStatus>(response);
+}
+
 /**
- * Envoie une photo choisie dans l'appareil ou la galerie.
+ * Règle le bucket de stockage, avec vérification préalable côté API.
+ *
+ * `bucket: null` revient au réglage du serveur. L'appel s'applique
+ * immédiatement, sans redéploiement.
+ */
+export async function configureStorage(
+  input: { bucket: string | null; verify?: boolean },
+  session: ApiSession = NO_SESSION,
+): Promise<{ configured: boolean; bucket: string | null; message: string }> {
+  const response = await fetch(`${API_URL}/files/storage`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<{ configured: boolean; bucket: string | null; message: string }>(
+    response,
+  );
+}
+
+/** Un envoi de fichier tracé côté API (voir `GET /api/files/recent`). */
+export type RecentUpload = {
+  id: string;
+  url: string;
+  folder: string;
+  entityId: string;
+  caption: string | null;
+  size: number;
+  createdAt: string;
+  uploadedByEmail: string | null;
+};
+
+/**
+ * Derniers fichiers envoyés par l'agent connecté.
+ *
+ * Sert de filet : si la photo a bien été transmise mais que le formulaire a
+ * été quitté avant validation, elle reste accessible et rattachable.
+ */
+export async function getRecentUploads(
+  input: { folder?: string; mine?: boolean } = {},
+  session: ApiSession = NO_SESSION,
+): Promise<RecentUpload[]> {
+  const params = new URLSearchParams();
+  if (input.folder) params.set("folder", input.folder);
+  if (input.mine === false) params.set("mine", "0");
+  const query = params.toString();
+  const response = await fetch(
+    `${API_URL}/files/recent${query ? `?${query}` : ""}`,
+    { cache: "no-store", headers: authHeaders(session) },
+  );
+  if (!response.ok) return [];
+  const body = await parse<{ items: RecentUpload[] }>(response);
+  return body.items ?? [];
+}
+
+/** Envoie une photo choisie dans l'appareil ou la galerie.
  *
  * Multi-part vers `/api/files/photo` : l'API vérifie le type réel et la taille,
  * stocke le fichier puis renvoie une URL signée à enregistrer dans le dossier.

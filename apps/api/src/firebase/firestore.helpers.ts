@@ -55,6 +55,18 @@ export const COLLECTIONS = {
   /** Connexions aux plateformes (Meta, Shopify, Chariow, YouCan…). */
   shopChannels: 'shop_channels',
   /**
+   * Derniers fichiers envoyés par le personnel (photos de colis, pièces
+   * jointes).
+   *
+   * Pourquoi une trace : la photo est envoyée **avant** l'enregistrement du
+   * dossier, sous un identifiant de brouillon, et le colis n'est pas encore
+   * créé si l'agent quitte l'écran. Sans cette trace, une photo transmise
+   * mais non rattachée serait introuvable — c'est exactement le « la photo
+   * n'a pas été enregistrée » constaté au guichet. Chaque envoi garde ici son
+   * adresse, son dossier et son auteur ; l'écran peut la rattacher ensuite.
+   */
+  uploads: 'uploads',
+  /**
    * Boutiques des fournisseurs (place de marché).
    *
    * Une boutique porte son propriétaire (`ownerUid`), son statut de validation
