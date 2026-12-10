@@ -109,3 +109,46 @@ describe('ShippingRatesService', () => {
     ).rejects.toThrow(/au moins un prix/);
   });
 });
+
+/**
+ * Le corridor se choisit dans une liste de pays. Un code saisi à la main était
+ * tronqué à deux lettres puis accepté : le tarif apparaissait dans la grille et
+ * ne s'appliquait à aucun colis.
+ */
+describe('ShippingRatesService — corridors refusés', () => {
+  let service: ShippingRatesService;
+
+  beforeEach(() => {
+    process.env.MB_DATA_BACKEND = 'firestore';
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    service = new ShippingRatesService(asFirestoreService(createFakeFirestore()));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('refuse un code pays qui n’en est pas un', async () => {
+    await expect(
+      service.save({ fromCountry: 'France', toCountry: 'CD', perKgCents: 1000 }),
+    ).rejects.toThrow(/liste/);
+    await expect(
+      service.save({ fromCountry: 'C0', toCountry: 'CD', perKgCents: 1000 }),
+    ).rejects.toThrow(/liste/);
+  });
+
+  it('refuse un corridor qui part et arrive au même pays', async () => {
+    await expect(
+      service.save({ fromCountry: 'CG', toCountry: 'cg', perKgCents: 1000 }),
+    ).rejects.toThrow(/différents/);
+  });
+
+  it('accepte un corridor précis et un corridor général', async () => {
+    await expect(
+      service.save({ fromCountry: 'cg', toCountry: 'cd', perKgCents: 1000 }),
+    ).resolves.toMatchObject({ fromCountry: 'CG', toCountry: 'CD' });
+    await expect(
+      service.save({ fromCountry: '*', toCountry: '*', perKgCents: 500 }),
+    ).resolves.toMatchObject({ fromCountry: '*', toCountry: '*' });
+  });
+});

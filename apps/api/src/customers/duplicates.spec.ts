@@ -1,11 +1,16 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CustomersService } from './customers.service.js';
-import { findDuplicateGroups, findSamePhone, mergeFields } from './duplicates.js';
+import {
+  findDuplicateGroups,
+  findSamePhone,
+  mergeFields,
+  type Contactable,
+} from './duplicates.js';
 import { asFirestoreService, createFakeFirestore } from '../test/fake-firestore.js';
 
 describe('duplicates — détection', () => {
-  const base = {
+  const base: Contactable = {
     id: 'x',
     fullName: 'Christian Mavinga',
     phone: '+242 06 000 00 01',
@@ -45,13 +50,13 @@ describe('duplicates — détection', () => {
   });
 
   it('ne remplit que les trous lors de la fusion', () => {
-    const keep = { ...base, id: 'a', email: null, city: null };
+    const keep: Contactable = { ...base, id: 'a', email: null, city: null };
     const patch = mergeFields(keep, [
       { ...base, id: 'b', email: 'c@example.com', city: 'Pointe-Noire' },
     ]);
     expect(patch).toEqual({ email: 'c@example.com', city: 'Pointe-Noire' });
 
-    const full = { ...keep, email: 'garde@example.com' };
+    const full: Contactable = { ...keep, email: 'garde@example.com' };
     expect(mergeFields(full, [{ ...base, id: 'c', email: 'autre@example.com' }])).toEqual({});
   });
 });
