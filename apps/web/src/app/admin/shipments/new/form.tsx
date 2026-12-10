@@ -260,6 +260,11 @@ export function ShipmentForm({
   // pas.
   const ownAgency = agencies.find((agency) => agency.id === ownAgencyId) ?? null;
 
+  // Un dépôt fermé n'accepte plus de colis (l'API le refuse). Il disparaît donc
+  // des choix — sauf s'il est déjà sélectionné : retirer silencieusement la
+  // valeur d'un champ sous les yeux de l'agent serait pire que la laisser.
+  const openAgencies = agencies.filter((agency) => agency.isActive);
+
   // Identifiant de brouillon pour la photo : le colis n'a pas encore d'identifiant
   // au moment où l'agent photographie la marchandise. Il est stable pendant la
   // saisie (aucun rechargement) et sert de rangement dans le stockage.
@@ -297,6 +302,7 @@ export function ShipmentForm({
   const [originCity, setOriginCity] = useState(
     ownAgency?.city ?? agencies[0]?.city ?? "",
   );
+  const [originAgencyId, setOriginAgencyId] = useState(ownAgency?.id ?? "");
   const [destinationAgencyId, setDestinationAgencyId] = useState("");
   const [destinationCity, setDestinationCity] = useState(
     agencies[1]?.city ?? "",
@@ -420,8 +426,16 @@ export function ShipmentForm({
               label={text("shipments-new/pays-de-depart")}
               onChange={(code) => {
                 setOriginCountry(code);
-                const agency = agencies.find((a) => a.country === code);
+                const agency = agencies.find(
+                  (a) => a.country === code && a.isActive,
+                );
                 if (agency) setOriginCity(agency.city);
+                // Le bureau retenu n'est plus dans ce pays : on le vide plutôt
+                // que de laisser un départ incohérent avec le pays affiché.
+                const kept = agencies.find(
+                  (a) => a.id === originAgencyId && a.country === code,
+                );
+                if (!kept) setOriginAgencyId("");
               }}
               required
             />
@@ -497,12 +511,28 @@ export function ShipmentForm({
             <select
               id="originAgencyId"
               name="originAgencyId"
-              defaultValue={ownAgency?.id ?? ""}
+              value={originAgencyId}
+              onChange={(event) => {
+                // Choisir le bureau de départ fixe aussi le pays et la ville :
+                // un colis qui part de Brazzaville ne peut pas être déclaré
+                // parti de Kinshasa, et l'agent n'a pas à le répéter.
+                const id = event.target.value;
+                setOriginAgencyId(id);
+                const agency = agencies.find((item) => item.id === id);
+                if (agency) {
+                  setOriginCountry(agency.country);
+                  setOriginCity(agency.city);
+                }
+              }}
               className={inputClass}
             >
               <option value="">{text("shipments-new/hors-reseau")}</option>
-              {agencies
-                .filter((agency) => agency.country === originCountry)
+              {openAgencies
+                .filter(
+                  (agency) =>
+                    agency.country === originCountry ||
+                    agency.id === ownAgency?.id,
+                )
                 .map((agency) => (
                   <option key={agency.id} value={agency.id}>
                     {agency.code} — {agency.city}
@@ -534,7 +564,7 @@ export function ShipmentForm({
               className={inputClass}
             >
               <option value="">— Choisir le bureau d&apos;arrivée —</option>
-              {agencies
+              {openAgencies
                 .filter((agency) => agency.country === destinationCountry)
                 .map((agency) => (
                   <option key={agency.id} value={agency.id}>
@@ -555,7 +585,7 @@ export function ShipmentForm({
               size={3}
               className="mt-1 w-full rounded-lg border border-line bg-surface px-2 py-1 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
             >
-              {agencies
+              {openAgencies
                 .filter(
                   (agency) =>
                     agency.id !== destinationAgencyId &&

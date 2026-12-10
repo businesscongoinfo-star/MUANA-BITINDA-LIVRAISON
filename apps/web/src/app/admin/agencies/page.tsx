@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { countryName } from "@mb/shared";
 import { listAgencies, listShipments, listTeam } from "@/lib/api";
+import { groupStaff, loadWholeTeam, type Staffing } from "./staffing";
 import { readSession } from "@/lib/server-api";
 import {
   ApiErrorPanel,
@@ -10,6 +11,7 @@ import {
 import { flag } from "@/lib/flag";
 import { AgencyForm } from "./agency-form";
 import { AgencyManagerNomination } from "./agency-manager-nomination";
+import { AgencyStaffRoster } from "./agency-staff-roster";
 
 /** Premier élément d'un paramètre de recherche pouvant être un tableau. */
 function first(value: string | string[] | undefined): string | null {
@@ -35,13 +37,19 @@ export default async function AdminAgencies({
   let agencies: Awaited<ReturnType<typeof listAgencies>> | null = null;
   let shipments: Awaited<ReturnType<typeof listShipments>> | null = null;
   let team: Awaited<ReturnType<typeof listTeam>> | null = null;
+  let staffing: Staffing | null = null;
   let problem: AdminApiProblem | null = null;
 
   try {
-    [agencies, shipments, team] = await Promise.all([
+    [agencies, shipments, team, staffing] = await Promise.all([
       listAgencies({ pageSize: 100 }, session),
       listShipments({ pageSize: 100 }, session).catch(() => null),
       listTeam({}, session).catch(() => null),
+      // L'effectif de chaque dépôt, toutes pages confondues : une agence
+      // récente n'apparaît qu'au-delà de la première page d'équipe.
+      loadWholeTeam(session)
+        .then((members) => groupStaff(members))
+        .catch(() => null),
     ]);
   } catch (cause) {
     problem = await describeApiProblem(cause);
@@ -247,6 +255,15 @@ export default async function AdminAgencies({
                     {text("agencies/voir-les-expeditions")}
                   </Link>
                 </div>
+
+                {/* Qui y travaille : un dépôt sans agent n'enregistre aucun
+                    colis, et rien ne le signalait. */}
+                <AgencyStaffRoster
+                  agencyId={agency.id}
+                  agencyName={agency.name}
+                  staff={staffing?.[agency.id] ?? []}
+                  candidates={candidates}
+                />
 
                 {/* Nommer le responsable : une agence sans responsable ne peut
                     enregistrer aucun colis, et il fallait jusqu'ici la recréer. */}

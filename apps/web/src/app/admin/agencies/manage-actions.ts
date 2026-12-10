@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 import {
   ApiError,
   deleteAgency,
+  listTeam,
   nominateAgencyManager,
   updateAgency,
+  updateTeamMember,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 
@@ -210,6 +212,59 @@ export async function nominateAgencyManagerAction(
         cause instanceof ApiError
           ? cause.message
           : "Nomination impossible : vérifiez la connexion.",
+      ok: null,
+    };
+  }
+}
+
+/**
+ * Rattache un agent existant à ce dépôt, ou l'en retire.
+ *
+ * `userId` seul : on **affecte** ; avec `detach=1` : on **retire** du dépôt
+ * sans toucher à la fiche (elle reste dans l'équipe, sans affectation).
+ *
+ * Le rôle et les permissions ne sont pas modifiés : nommer un responsable
+ * relève de la nomination dédiée. Déplacer un agent vers un dépôt qui a déjà
+ * son responsable ne doit pas le promouvoir ni lui retirer ses accès.
+ */
+export async function assignAgencyStaffAction(
+  _previous: ManageState,
+  formData: FormData,
+): Promise<ManageState> {
+  const agencyId = text(formData.get("agencyId"));
+  const userId = text(formData.get("userId"));
+  if (!agencyId || !userId) {
+    return { error: "Choisissez un membre de l'équipe.", ok: null };
+  }
+
+  const session = await readSession();
+  const detach = formData.get("detach") === "1";
+
+  try {
+    // Le nom sert le message : on le lit sur la fiche, pas dans le formulaire.
+    const member = await listTeam({}, session)
+      .then((page) => page.data.find((item) => item.id === userId))
+      .catch(() => null);
+
+    await updateTeamMember(userId, { agencyId: detach ? null : agencyId }, session);
+
+    revalidatePath("/admin/agencies");
+    revalidatePath("/admin/team");
+    revalidatePath("/admin");
+
+    const name = member?.fullName ?? "L'agent";
+    return {
+      error: null,
+      ok: detach
+        ? `${name} n'est plus rattaché à ce dépôt (sa fiche reste dans l'équipe).`
+        : `${name} travaille désormais dans ce dépôt.`,
+    };
+  } catch (cause) {
+    return {
+      error:
+        cause instanceof ApiError
+          ? cause.message
+          : "Affectation impossible : vérifiez la connexion.",
       ok: null,
     };
   }
