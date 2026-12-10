@@ -124,9 +124,8 @@ export class FirebaseAuthGuard implements CanActivate {
     // n'appartient pas à l'entreprise. Deux cas parfaitement légitimes — un
     // client de la boutique et un fournisseur qui vient d'ouvrir sa boutique —
     // doivent pouvoir appeler **leurs** routes. On les laisse donc entrer avec
-    // une identité sans effectif ni permission : les contrôleurs réservés au
-    // personnel exigent une permission explicite et les refusent d'eux-mêmes.
-    // Aucun accès d'administration n'est accordé par défaut.
+    // une identité sans effectif ni permission : les routes d'entreprise sont
+    // fermées par `StaffOnlyGuard`, et aucune permission n'est accordée.
     if (!member) {
       if (!this.firestore.ready) {
         throw new ForbiddenException(
@@ -134,25 +133,40 @@ export class FirebaseAuthGuard implements CanActivate {
         );
       }
 
-      // Un compte inconnu ne devient **jamais** membre du personnel : la fiche
-      // équipe est créée par un administrateur, pas par une connexion.
-      request.user = {
-        uid: decoded.uid,
-        email: decoded.email,
-        name: decoded.name,
-        role: 'CUSTOMER',
-        permissions: [],
-        memberId: null,
-        agencyId: null,
-        countries: [],
-        adminCountry: null,
-        fullName: decoded.name ?? null,
-        external: true,
-      };
+      // Amorçage d'un déploiement neuf : sur une base où **aucun** membre réel
+      // n'existe encore, le premier compte à se présenter devient
+      // administrateur. Sans cela, plus personne ne pourrait ouvrir l'espace
+      // d'administration. Dès qu'un membre est inscrit, la porte se referme :
+      // les connexions suivantes ne créent plus jamais de fiche.
+      if (await this.isFirstAccount()) {
+        member = await this.provisionFirstAdmin(
+          decoded.uid,
+          decoded.email,
+          decoded.name,
+        );
+      }
 
-      void this.auth.touchLastConnection(decoded.uid);
+      if (!member) {
+        // Un compte inconnu ne devient **jamais** membre du personnel : la
+        // fiche équipe est créée par un administrateur, pas par une connexion.
+        request.user = {
+          uid: decoded.uid,
+          email: decoded.email,
+          name: decoded.name,
+          role: 'CUSTOMER',
+          permissions: [],
+          memberId: null,
+          agencyId: null,
+          countries: [],
+          adminCountry: null,
+          fullName: decoded.name ?? null,
+          external: true,
+        };
 
-      return true;
+        void this.auth.touchLastConnection(decoded.uid);
+
+        return true;
+      }
     }
 
     if (member.isActive === false) {
@@ -178,6 +192,67 @@ export class FirebaseAuthGuard implements CanActivate {
     return true;
   }
 
+  /**
+   * Vrai si la base ne contient encore aucun membre réel.
+   *
+   * Les fiches du jeu de démonstration (adresses `@muanabitinda.cd`, sans
+   * `uid`) ne comptent pas : elles ne doivent pas empêcher l'amorçage.
+   */
+  private async isFirstAccount(): Promise<boolean> {
+    const snapshot = await this.firestore.client
+      .collection(COLLECTIONS.users)
+      .limit(50)
+      .get();
+    // Aucun membre **réel** : toutes les fiches présentes sont soit le jeu de
+    // démonstration, soit sans `uid`. (La condition s'écrit avec `some` : une
+    // seule fiche réelle suffit à fermer l'amorçage.)
+    return !snapshot.docs.some(
+      (doc) => Boolean(doc.get('uid')) && !isDemoIdentity(doc.get('email')),
+    );
+  }
+
+  /** Crée la fiche administrateur du tout premier compte connecté. */
+  private async provisionFirstAdmin(
+    uid: string,
+    email?: string,
+    name?: string,
+  ): Promise<MemberRecord> {
+    const users = this.firestore.client.collection(COLLECTIONS.users);
+
+    // Un administrateur a pu préparer la fiche à la main avec le même e-mail,
+    // sans `uid` : on la rattache au compte plutôt que d'en créer une seconde.
+    if (email) {
+      const byEmail = await users.where('email', '==', email).limit(1).get();
+      if (!byEmail.empty) {
+        const doc = byEmail.docs[0];
+        await users
+          .doc(doc.id)
+          .set({ uid, lastConnectionAt: new Date() }, { merge: true });
+        const data = doc.data() as Omit<MemberRecord, 'id'>;
+        return { ...data, id: doc.id };
+      }
+    }
+
+    const id = this.firestore.newId();
+    const record = {
+      email: email ?? null,
+      fullName: name ?? email?.split('@')[0] ?? 'Administrateur',
+      phone: null,
+      role: 'ADMIN',
+      agencyId: null,
+      countries: [],
+      permissions: [],
+      isActive: true,
+      uid,
+      lastConnectionAt: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      searchKey: `${name ?? ''} ${email ?? ''}`.toLowerCase(),
+    };
+
+    await users.doc(id).set({ ...record, id });
+    return { id, ...record };
+  }
 }
 
 /** Vrai pour les fiches issues du jeu de démonstration (jamais connectées). */

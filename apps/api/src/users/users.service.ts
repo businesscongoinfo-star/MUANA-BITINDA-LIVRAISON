@@ -329,8 +329,11 @@ export class UsersService {
 
     const id = this.firestore.newId();
     const now = new Date();
-    const isFirstAccount = all.every(
-      (user) => user.uid || (user.email ?? '').endsWith('@muanabitinda.cd'),
+    // Comme dans le garde d'authentification : l'amorçage ne vaut que tant
+    // qu'aucun membre **réel** n'existe. Les fiches de démonstration (sans
+    // `uid`) ne comptent pas.
+    const isFirstAccount = !all.some(
+      (user) => Boolean(user.uid) && !(user.email ?? '').endsWith('@muanabitinda.cd'),
     );
 
     await this.db

@@ -32,7 +32,27 @@ const authWith = (decoded: { uid?: string; email?: string; name?: string }) =>
     touchLastConnection: async () => undefined,
   }) as never;
 
-const firestoreReady = { ready: true, client: {} } as never;
+/** Base simulée : `docs` décrit les fiches existantes (aucune par défaut). */
+const firestoreWith = (docs: unknown[] = []) =>
+  ({
+    ready: true,
+    newId: () => 'id-nouveau',
+    client: {
+      collection: () => ({
+        limit: () => ({
+          get: async () => ({
+            docs: docs.map((data) => ({ get: (k: string) => (data as never)[k] })),
+          }),
+        }),
+        doc: () => ({ set: async () => undefined }),
+        where: () => ({
+          limit: () => ({ get: async () => ({ empty: true, docs: [] }) }),
+        }),
+      }),
+    },
+  }) as never;
+
+const firestoreReady = firestoreWith();
 
 describe('FirebaseAuthGuard — comptes extérieurs', () => {
   it('refuse une requête sans jeton', async () => {
@@ -46,7 +66,8 @@ describe('FirebaseAuthGuard — comptes extérieurs', () => {
     const req = request('jeton');
     const guard = new FirebaseAuthGuard(
       authWith({ uid: 'u-vendeur', email: 'v@exemple.cd', name: 'Vendeur' }),
-      firestoreReady,
+      // Un administrateur existe déjà : l'amorçage est fermé.
+      firestoreWith([{ uid: 'u-admin', email: 'patron@exemple.cd' }]),
     );
 
     await expect(guard.canActivate(context(req))).resolves.toBe(true);
@@ -57,6 +78,28 @@ describe('FirebaseAuthGuard — comptes extérieurs', () => {
       memberId: null,
       external: true,
     });
+  });
+
+  it('le tout premier compte devient administrateur (amorçage)', async () => {
+    const req = request('jeton');
+    const guard = new FirebaseAuthGuard(
+      authWith({ uid: 'u-premier', email: 'patron@exemple.cd' }),
+      firestoreWith(),
+    );
+
+    await expect(guard.canActivate(context(req))).resolves.toBe(true);
+    expect(req.user).toMatchObject({ uid: 'u-premier', role: 'ADMIN' });
+  });
+
+  it('un ancien compte ne devient jamais personnel, même s’il arrive après', async () => {
+    const req = request('jeton');
+    const guard = new FirebaseAuthGuard(
+      authWith({ uid: 'u-tardif', email: 'tardif@exemple.cd' }),
+      firestoreWith([{ uid: 'u-admin', email: 'patron@exemple.cd' }]),
+    );
+
+    await expect(guard.canActivate(context(req))).resolves.toBe(true);
+    expect(req.user).toMatchObject({ role: 'CUSTOMER', external: true, permissions: [] });
   });
 
   it('refuse une base absente : impossible de vérifier les accès', async () => {
