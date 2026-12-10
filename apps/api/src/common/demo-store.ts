@@ -30,6 +30,10 @@ export type DemoCustomer = {
   email: string | null;
   address: string | null;
   city: string | null;
+  /** Pays du client (ISO 3166-1 alpha-2) ; absent sur les fiches anciennes. */
+  country?: string | null;
+  /** Langue de correspondance (`fr`, `en`, `pt`). */
+  preferredLocale?: string | null;
   taxId: string | null;
   notes: string | null;
   isActive: boolean;

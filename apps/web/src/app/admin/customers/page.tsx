@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getCountry } from "@mb/shared";
 import { listCustomers } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import {
@@ -46,6 +47,8 @@ export default async function AdminCustomers({
       </>
     );
   }
+
+  const missingCountry = result.data.filter((customer) => !customer.country).length;
 
   return (
     <>
@@ -101,6 +104,19 @@ export default async function AdminCustomers({
         })}
       </div>
 
+      {/*
+        Les fiches créées avant l'ajout du pays n'en ont pas. On le signale
+        plutôt que de laisser des trous silencieux : c'est cette information
+        qui déterminera la langue des avis et l'indicatif téléphonique.
+      */}
+      {missingCountry > 0 && (
+        <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+          {missingCountry} fiche{missingCountry > 1 ? "s" : ""} sans pays : ouvrez-la
+          pour le renseigner (langue des avis et indicatif téléphonique en
+          dépendent).
+        </p>
+      )}
+
       <div className="mt-6 grid gap-5 xl:grid-cols-[1.5fr_0.9fr]">
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="w-full text-left text-sm">
@@ -109,6 +125,9 @@ export default async function AdminCustomers({
                 <th className="px-4 py-2.5 font-medium">Client</th>
                 <th className="hidden px-3 py-2.5 font-medium sm:table-cell">
                   Ville
+                </th>
+                <th className="hidden px-3 py-2.5 font-medium lg:table-cell">
+                  Pays
                 </th>
                 <th className="hidden px-3 py-2.5 font-medium md:table-cell">
                   {text("customers/expedies")}
@@ -133,6 +152,11 @@ export default async function AdminCustomers({
                   </td>
                   <td className="hidden px-3 py-3 text-xs sm:table-cell">
                     {customer.city ?? "—"}
+                  </td>
+                  <td className="hidden px-3 py-3 text-xs lg:table-cell">
+                    {customer.country
+                      ? (getCountry(customer.country)?.name ?? customer.country)
+                      : "—"}
                   </td>
                   <td className="hidden px-3 py-3 text-xs tabular-nums md:table-cell">
                     {customer.counts?.sent ?? 0}

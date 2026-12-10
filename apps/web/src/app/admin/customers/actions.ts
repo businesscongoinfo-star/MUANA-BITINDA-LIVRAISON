@@ -45,6 +45,8 @@ export async function submitCustomer(
         phone,
         email: text(formData.get("email")),
         city: text(formData.get("city")),
+        country: text(formData.get("country"))?.toUpperCase(),
+        preferredLocale: text(formData.get("preferredLocale")),
         address: text(formData.get("address")),
         taxId: text(formData.get("taxId")),
         notes: text(formData.get("notes")),
