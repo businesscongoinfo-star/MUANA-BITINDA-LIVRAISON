@@ -19,7 +19,17 @@ export type ProductRecord = {
   priceCents: number;
   currency: string;
   imageUrl: string | null;
+  /** Galerie : photos suivantes (la première reste `imageUrl`). */
+  images: string[];
   sku: string | null;
+  /** Rayon du catalogue, libre (« Café », « Emballage »…). */
+  category: string | null;
+  /** Prix barré (promotion), en centimes. */
+  compareAtCents: number | null;
+  /** Poids en grammes, pour le fret. */
+  weightGrams: number | null;
+  /** Mots-clés de recherche, séparés par des virgules. */
+  tags: string | null;
   /** `null` = stock non suivi (service, précommande). */
   stock: number | null;
   published: boolean;
@@ -65,6 +75,9 @@ export type PublicProduct = {
   priceCents: number;
   currency: string;
   imageUrl: string | null;
+  images: string[];
+  category: string | null;
+  compareAtCents: number | null;
   stock: number | null;
   /** `false` quand le stock est épuisé : le bouton commander se désactive. */
   available: boolean;
@@ -110,8 +123,16 @@ export class ShopService {
     if (existing.length > 0) return;
 
     const now = new Date();
+    const base = {
+      images: [] as string[],
+      category: null,
+      compareAtCents: null,
+      weightGrams: null,
+      tags: null,
+    };
     const seed: Omit<ProductRecord, 'id' | 'createdAt' | 'updatedAt'>[] = [
       {
+        ...base,
         name: 'Carton de café — 2 kg',
         description:
           'Échantillons de café conditionnés pour l’export, retrait au dépôt de Brazzaville.',
@@ -124,6 +145,7 @@ export class ShopService {
         sortOrder: 1,
       },
       {
+        ...base,
         name: 'Fût de groupage — 1 m³',
         description: 'Une place dans le prochain groupage aérien, pesée incluse.',
         priceCents: 18000,
@@ -135,6 +157,7 @@ export class ShopService {
         sortOrder: 2,
       },
       {
+        ...base,
         name: 'Prise en charge à domicile',
         description: 'Enlèvement du colis à votre adresse, sur rendez-vous.',
         priceCents: 4500,
@@ -189,6 +212,9 @@ export class ShopService {
         priceCents: item.priceCents ?? 0,
         currency: item.currency ?? 'USD',
         imageUrl: item.imageUrl ?? null,
+        images: Array.isArray(item.images) ? item.images : [],
+        category: item.category ?? null,
+        compareAtCents: item.compareAtCents ?? null,
         stock: item.stock ?? null,
         available: item.stock === null || item.stock === undefined || item.stock > 0,
       }));
@@ -205,6 +231,117 @@ export class ShopService {
     );
   }
 
+  /**
+   * Flux produits lisible par les plateformes (Meta, Shopify, Chariow, YouCan).
+   *
+   * C'est le point d'intégration qui ne demande aucun identifiant : on publie
+   * un flux au format Google Merchant, que toutes ces plateformes savent
+   * importer pour créer un catalogue publicitaire. Une synchronisation
+   * propriétaire exigerait des jetons et un accord par plateforme ; le flux,
+   * lui, est immédiatement utilisable.
+   *
+   * Seuls les articles **publiés et en stock** y figurent : faire la publicité
+   * d'un article épuisé coûte de l'argent sans vendre.
+   */
+  async productFeed(publicUrl: string): Promise<ProductFeedItem[]> {
+    const products = await this.publicProducts();
+    const base = publicUrl.replace(/\/$/, '');
+
+    return products
+      .filter((item) => item.available)
+      .map((item) => ({
+        id: item.id,
+        title: item.name,
+        description: item.description ?? item.name,
+        link: `${base}/boutique?article=${encodeURIComponent(item.id)}`,
+        imageLink: absoluteImage(item.imageUrl, base),
+        additionalImageLinks: item.images
+          .map((url) => absoluteImage(url, base))
+          .filter((url): url is string => Boolean(url)),
+        price: `${(item.priceCents / 100).toFixed(2)} ${item.currency}`,
+        salePrice:
+          item.compareAtCents && item.compareAtCents > item.priceCents
+            ? `${(item.priceCents / 100).toFixed(2)} ${item.currency}`
+            : undefined,
+        availability: item.stock === 0 ? 'out_of_stock' : 'in_stock',
+        brand: 'NATAPHIL',
+        condition: 'new',
+        productType: item.category ?? undefined,
+      }));
+  }
+
+  /**
+   * Le même flux, en XML (RSS 2.0 + espace de noms `g:`).
+   *
+   * C'est le format que Meta Commerce, Shopify (import), Chariow et YouCan
+   * acceptent sans développement : ils collent l'adresse et lisent le
+   * catalogue. Un JSON propriétaire aurait obligé chaque plateforme à un
+   * connecteur dédié.
+   */
+  async feedXml(publicUrl: string): Promise<string> {
+    const items = await this.productFeed(publicUrl);
+    const escape = (value: string) =>
+      value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const entries = items
+      .map((item) => {
+        const lines = [
+          `      <g:id>${escape(item.id)}</g:id>`,
+          `      <title>${escape(item.title)}</title>`,
+          `      <description>${escape(item.description)}</description>`,
+          `      <link>${escape(item.link)}</link>`,
+          item.imageLink ? `      <g:image_link>${escape(item.imageLink)}</g:image_link>` : '',
+          ...item.additionalImageLinks.map(
+            (url) => `      <g:additional_image_link>${escape(url)}</g:additional_image_link>`,
+          ),
+          `      <g:price>${escape(item.price)}</g:price>`,
+          item.salePrice ? `      <g:sale_price>${escape(item.salePrice)}</g:sale_price>` : '',
+          `      <g:availability>${item.availability}</g:availability>`,
+          `      <g:condition>${item.condition}</g:condition>`,
+          `      <g:brand>${escape(item.brand)}</g:brand>`,
+          item.productType ? `      <g:product_type>${escape(item.productType)}</g:product_type>` : '',
+        ];
+        return `    <item>\n${lines.filter(Boolean).join('\n')}\n    </item>`;
+      })
+      .join('\n');
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
+  <channel>
+    <title>NATAPHIL — Boutique</title>
+    <link>${escape(publicUrl.replace(/\/$/, ''))}/boutique</link>
+    <description>Catalogue publié de la boutique NATAPHIL.</description>
+${entries}
+  </channel>
+</rss>`;
+  }
+
+  /** Nombre de produits publiés : affiché en tête du tableau de bord. */
+  async stats(): Promise<{
+    products: number;
+    published: number;
+    outOfStock: number;
+    categories: string[];
+  }> {
+    const items = await this.products.list().catch(() => [] as ProductRecord[]);
+    const categories = Array.from(
+      new Set(items.map((item) => item.category).filter((value): value is string => Boolean(value))),
+    ).sort();
+
+    return {
+      products: items.length,
+      published: items.filter((item) => item.published).length,
+      outOfStock: items.filter(
+        (item) => item.published && typeof item.stock === 'number' && item.stock <= 0,
+      ).length,
+      categories,
+    };
+  }
+
   async createProduct(dto: CreateProductDto): Promise<ProductRecord> {
     const now = new Date();
     const record: Omit<ProductRecord, 'id'> = {
@@ -213,7 +350,12 @@ export class ShopService {
       priceCents: Math.round(dto.priceCents),
       currency: dto.currency ?? 'USD',
       imageUrl: dto.imageUrl?.trim() || null,
+      images: cleanImages(dto.images),
       sku: dto.sku?.trim() || null,
+      category: dto.category?.trim() || null,
+      compareAtCents: dto.compareAtCents ?? null,
+      weightGrams: dto.weightGrams ?? null,
+      tags: dto.tags?.trim() || null,
       stock: dto.stock === undefined ? null : dto.stock,
       published: dto.published ?? false,
       sortOrder: dto.sortOrder ?? 0,
@@ -235,7 +377,12 @@ export class ShopService {
     if (dto.priceCents !== undefined) patch.priceCents = Math.round(dto.priceCents);
     if (dto.currency !== undefined) patch.currency = dto.currency;
     if (dto.imageUrl !== undefined) patch.imageUrl = dto.imageUrl?.trim() || null;
+    if (dto.images !== undefined) patch.images = cleanImages(dto.images);
     if (dto.sku !== undefined) patch.sku = dto.sku?.trim() || null;
+    if (dto.category !== undefined) patch.category = dto.category?.trim() || null;
+    if (dto.compareAtCents !== undefined) patch.compareAtCents = dto.compareAtCents;
+    if (dto.weightGrams !== undefined) patch.weightGrams = dto.weightGrams;
+    if (dto.tags !== undefined) patch.tags = dto.tags?.trim() || null;
     if (dto.stock !== undefined) patch.stock = dto.stock;
     if (dto.published !== undefined) patch.published = dto.published;
     if (dto.sortOrder !== undefined) patch.sortOrder = dto.sortOrder;
@@ -484,4 +631,39 @@ export class ShopService {
     await this.orders.put(id, patch, { merge: true });
     return { ...existing, ...(patch as Partial<OrderRecord>), id } as OrderRecord;
   }
+}
+
+/** Un article du flux produits, au format attendu par Meta / Google. */
+export type ProductFeedItem = {
+  id: string;
+  title: string;
+  description: string;
+  link: string;
+  imageLink: string | null;
+  additionalImageLinks: string[];
+  price: string;
+  salePrice?: string;
+  availability: 'in_stock' | 'out_of_stock';
+  brand: string;
+  condition: string;
+  productType?: string;
+};
+
+/**
+ * Photos de galerie : nettoyées, dédoublonnées, plafonnées.
+ *
+ * Une valeur vide dans un tableau se traduit par une `<img src="">` qui
+ * recharge la page entière sur certains navigateurs ; on la retire ici plutôt
+ * que dans chaque écran.
+ */
+function cleanImages(images: string[] | undefined): string[] {
+  if (!images?.length) return [];
+  return Array.from(new Set(images.map((url) => url.trim()).filter(Boolean))).slice(0, 8);
+}
+
+/** Une URL d'image relative devient absolue pour le flux. */
+function absoluteImage(url: string | null, base: string): string | null {
+  if (!url) return null;
+  if (/^https?:\/\//i.test(url)) return url;
+  return `${base}${url.startsWith('/') ? '' : '/'}${url}`;
 }

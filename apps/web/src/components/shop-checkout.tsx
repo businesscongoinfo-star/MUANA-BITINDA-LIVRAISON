@@ -7,6 +7,7 @@ import {
   newClientKey,
   pendingOrders,
   type ShopProduct,
+  type ShopSettings,
 } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@mb/shared";
@@ -52,20 +53,91 @@ const money = (cents: number, currency: string, locale: Locale) =>
  *    locale (`createShopOrder` → `queued`) et est rejouée avec la même clé
  *    d'idempotence, donc sans doublon, dès que la connexion revient.
  */
+/**
+ * Photo d'un article sur la vitrine.
+ *
+ * Plusieurs photos sont possibles : la carte propose alors de feuilleter
+ * (points + flèches au survol). Le fond reste dessiné pour qu'une photo qui
+ * ne charge pas laisse un cartouche lisible.
+ */
+function ProductPhoto({ product, label }: { product: ShopProduct; label: string }) {
+  const photos = useMemo(() => {
+    const list = [product.imageUrl, ...(product.images ?? [])]
+      .filter((url): url is string => typeof url === "string" && url.trim().length > 0)
+      .map((url) => url.trim());
+    return [...new Set(list)];
+  }, [product.imageUrl, product.images]);
+  const [index, setIndex] = useState(0);
+  const current = photos[Math.min(index, photos.length - 1)];
+
+  return (
+    <>
+      <div className="absolute inset-0 flex items-center justify-center text-[11px] text-muted">
+        {product.category ?? label}
+      </div>
+      {current ? (
+        // Fond CSS plutôt qu'une balise `img` : une adresse morte échoue en
+        // silence, alors qu'une `img` affiche l'icône « image cassée » du
+        // navigateur (et elle apparaît avant même l'hydratation React, donc
+        // aucun `onError` ne la retirerait).
+        <div
+          aria-hidden
+          className="absolute inset-0 bg-cover bg-center transition duration-300 group-hover:scale-[1.03]"
+          style={{ backgroundImage: `url("${current.replace(/"/g, "%22")}")` }}
+        />
+      ) : null}
+      {photos.length > 1 && (
+        <>
+          <div className="absolute inset-x-0 bottom-1 flex items-center justify-center gap-1">
+            {photos.map((photo, i) => (
+              <span
+                key={photo}
+                className={`size-1.5 rounded-full ${i === index ? "bg-white" : "bg-white/50"}`}
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            aria-label={label}
+            onClick={() => setIndex((i) => (i - 1 + photos.length) % photos.length)}
+            className="absolute left-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-xs font-semibold text-slate-700 shadow-sm hover:bg-white"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            aria-label={label}
+            onClick={() => setIndex((i) => (i + 1) % photos.length)}
+            className="absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-xs font-semibold text-slate-700 shadow-sm hover:bg-white"
+          >
+            ›
+          </button>
+        </>
+      )}
+    </>
+  );
+}
+
 export function ShopCheckout({
   locale,
   t,
   products,
   fromCache,
   offices,
+  settings,
 }: {
   locale: Locale;
   t: ShopText;
   products: ShopProduct[];
   fromCache: boolean;
   offices: Office[];
+  settings?: ShopSettings | null;
 }) {
   const [lines, setLines] = useState<Line[]>([]);
+  // Rayon choisi et recherche libre : un catalogue de vingt articles se
+  // parcourt à l'œil, un catalogue de cent se filtre.
+  const [category, setCategory] = useState<string>("all");
+  const [query, setQuery] = useState("");
   const [pending, setPending] = useState(0);
   // `useSyncExternalStore` plutôt qu'un `setState` dans un effet : l'état du
   // réseau est une donnée extérieure, lue au bon moment par React.
@@ -75,6 +147,25 @@ export function ShopCheckout({
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [mode, setMode] = useState<"pickup" | "delivery">("pickup");
   const [error, setError] = useState<string | null>(null);
+
+  const categories = useMemo(() => {
+    const all = new Set<string>();
+    for (const product of products) {
+      if (product.category) all.add(product.category);
+    }
+    return Array.from(all).sort((a, b) => a.localeCompare(b));
+  }, [products]);
+
+  const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return products.filter((product) => {
+      if (category !== "all" && product.category !== category) return false;
+      if (!needle) return true;
+      return `${product.name} ${product.description ?? ""} ${product.category ?? ""}`
+        .toLowerCase()
+        .includes(needle);
+    });
+  }, [products, category, query]);
 
   const total = useMemo(
     () => lines.reduce((sum, line) => sum + line.product.priceCents * line.quantity, 0),
@@ -222,28 +313,101 @@ export function ShopCheckout({
             {t.emptyCatalog}
           </p>
         ) : (
+          <>
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t.searchPlaceholder}
+                aria-label={t.searchPlaceholder}
+                className="min-w-40 flex-1 rounded-xl border border-line bg-surface px-3 py-2 text-xs outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+              />
+              {categories.length > 1 && (
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCategory("all")}
+                    className={`rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
+                      category === "all"
+                        ? "bg-brand text-white"
+                        : "border border-line bg-surface text-muted hover:border-brand"
+                    }`}
+                  >
+                    {t.allCategories}
+                  </button>
+                  {categories.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => setCategory(name)}
+                      className={`rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
+                        category === name
+                          ? "bg-brand text-white"
+                          : "border border-line bg-surface text-muted hover:border-brand"
+                      }`}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {visible.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-line bg-surface p-8 text-center text-sm text-muted">
+                {t.noMatch}
+              </p>
+            ) : (
           <ul className="grid gap-4 sm:grid-cols-2">
-            {products.map((product) => (
+            {visible.map((product) => {
+              const promo =
+                product.compareAtCents && product.compareAtCents > product.priceCents
+                  ? Math.round(
+                      ((product.compareAtCents - product.priceCents) / product.compareAtCents) * 100,
+                    )
+                  : null;
+
+              return (
               <li
                 key={product.id}
-                className="flex flex-col rounded-2xl border border-line bg-surface p-4"
+                className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition hover:border-brand/40 hover:shadow-md"
               >
-                {product.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- images saisies par l'équipe, domaines inconnus
-                  <img
-                    src={product.imageUrl}
-                    alt={product.name}
-                    className="mb-3 h-36 w-full rounded-xl object-cover"
-                  />
-                ) : null}
-                <h3 className="text-sm font-semibold">{product.name}</h3>
-                {product.description && (
-                  <p className="mt-1 line-clamp-3 text-xs text-muted">{product.description}</p>
-                )}
-                <div className="mt-auto pt-3">
-                  <p className="text-base font-semibold text-brand-dark">
-                    {money(product.priceCents, product.currency, locale)}
-                  </p>
+                <div className="relative h-40 w-full overflow-hidden bg-slate-100">
+                  <ProductPhoto product={product} label={t.title} />
+                  {promo && (
+                    <span className="absolute left-2 top-2 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-semibold text-white">
+                      −{promo}%
+                    </span>
+                  )}
+                  {product.stock === 0 && (
+                    <span className="absolute inset-x-0 bottom-0 bg-slate-900/75 py-1 text-center text-[10px] font-semibold uppercase tracking-wide text-white">
+                      {t.outOfStock}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-1 flex-col p-4">
+                  {product.category && (
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+                      {product.category}
+                    </p>
+                  )}
+                  <h3 className="mt-1 text-sm font-semibold">{product.name}</h3>
+                  {product.description && (
+                    <p className="mt-1 line-clamp-3 text-xs text-muted">{product.description}</p>
+                  )}
+                  <div className="mt-auto pt-3">
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <p className="text-base font-semibold text-brand-dark">
+                        {money(product.priceCents, product.currency, locale)}
+                      </p>
+                      {product.compareAtCents && product.compareAtCents > product.priceCents && (
+                        <p className="text-xs text-muted line-through">
+                          {money(product.compareAtCents, product.currency, locale)}
+                        </p>
+                      )}
+                    </div>
                   <p className="mt-0.5 text-[11px] text-muted">
                     {product.stock === null
                       ? t.notTouched
@@ -259,10 +423,14 @@ export function ShopCheckout({
                   >
                     {justAdded === product.id ? t.added : t.add}
                   </button>
+                  </div>
                 </div>
               </li>
-            ))}
+            );
+            })}
           </ul>
+            )}
+          </>
         )}
       </section>
 
@@ -316,7 +484,12 @@ export function ShopCheckout({
             {money(total, currency, locale)}
           </span>
         </div>
-        <p className="mt-2 text-[11px] text-muted">{t.paymentLater}</p>
+        <p className="mt-2 text-[11px] text-muted">
+          {settings?.paymentNote || t.paymentLater}
+        </p>
+        {settings?.terms && (
+          <p className="mt-1 text-[11px] leading-relaxed text-muted">{settings.terms}</p>
+        )}
         <p className="mt-1 text-[11px] text-muted">{t.deviceNotice}</p>
 
         <form action={submit} className="mt-4 space-y-3">

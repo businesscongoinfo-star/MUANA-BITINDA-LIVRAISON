@@ -48,6 +48,12 @@ export const COLLECTIONS = {
    * renvoie en liste, seule la commande qu'on vient de déposer est relue.
    */
   shopOrders: 'shop_orders',
+  /** Réglages de la boutique (un seul document, `shop`). */
+  shopSettings: 'shop_settings',
+  /** Équipe de la boutique : un document par membre rattaché. */
+  shopStaff: 'shop_staff',
+  /** Connexions aux plateformes (Meta, Shopify, Chariow, YouCan…). */
+  shopChannels: 'shop_channels',
   /**
    * Questions fréquentes publiées sur le site.
    *

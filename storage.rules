@@ -18,5 +18,19 @@ service firebase.storage {
       allow read: if isStaff();
       allow write: if false;
     }
+
+    // Photos d'articles de la boutique envoyées depuis l'administration.
+    //
+    // Repli prévu quand l'API n'a pas le stockage (compte de service sans
+    // droit Storage) : le navigateur envoie la photo avec la session du membre
+    // du personnel. Chacun n'écrit que sous son propre identifiant, l'écriture
+    // reste limitée aux images et à 6 Mo, et rien ne peut être modifié ensuite.
+    match /shop/{uid}/{fileName} {
+      allow write: if isStaff()
+        && request.auth.uid == uid
+        && request.resource.size < 6 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow update, delete: if false;
+    }
   }
 }

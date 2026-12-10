@@ -90,6 +90,30 @@ export async function saveProduct(
     stock: stockRaw === "" ? null : Math.max(0, Number.parseInt(stockRaw, 10) || 0),
     published: formData.get("published") === "on",
     sortOrder: Number.parseInt(text(formData.get("sortOrder")) || "0", 10) || 0,
+    category: text(formData.get("category")),
+    tags: text(formData.get("tags")),
+    // Prix barré : vide = aucun. Un prix barré inférieur au prix de vente est
+    // refusé par l'API, qui le juge incohérent.
+    compareAtCents: (() => {
+      const raw = text(formData.get("compareAt"));
+      return raw === "" ? null : parsePriceToCents(raw);
+    })(),
+    weightGrams: (() => {
+      const raw = text(formData.get("weightGrams"));
+      return raw === "" ? null : Math.max(0, Number.parseInt(raw, 10) || 0);
+    })(),
+    // Galerie : liste JSON de la première photo suivante. Le champ
+    // `imageUrl` porte la photo principale, choisie dans le sélecteur.
+    images: (() => {
+      const raw = text(formData.get("images"));
+      if (!raw) return [];
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed.filter((url) => typeof url === "string") : [];
+      } catch {
+        return [];
+      }
+    })(),
   };
 
   return send(
@@ -129,4 +153,120 @@ export async function saveOrderStatus(
     status: text(formData.get("status")) || undefined,
     internalNote: text(formData.get("internalNote")),
   });
+}
+
+/**
+ * Réglages de la boutique : horaires, frais, paiement, accroche.
+ *
+ * Un champ vidé efface la valeur ; un champ absent garde l'ancienne. C'est
+ * l'API qui applique cette règle, l'action se contente de transmettre ce qui
+ * a changé.
+ */
+export async function saveShopSettings(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const body: Record<string, unknown> = {
+    enabled: formData.get("enabled") === "on",
+    tagline: text(formData.get("tagline")),
+    intro: text(formData.get("intro")),
+    defaultCurrency: text(formData.get("defaultCurrency")) || "USD",
+    deliveryFeeCents: parsePriceToCents(text(formData.get("deliveryFee"))) ?? 0,
+    freeDeliveryFromCents: parsePriceToCents(text(formData.get("freeDeliveryFrom"))) ?? 0,
+    pickupInfo: text(formData.get("pickupInfo")),
+    preparationDelay: text(formData.get("preparationDelay")),
+    pickupHours: text(formData.get("pickupHours")),
+    confirmationMessage: text(formData.get("confirmationMessage")),
+    whatsapp: text(formData.get("whatsapp")),
+    email: text(formData.get("email")),
+    terms: text(formData.get("terms")),
+    // Le paiement en ligne n'est pas branché : la case peut être cochée, elle
+    // ne déclenche encore aucun encaissement.
+    onlinePaymentEnabled: formData.get("onlinePaymentEnabled") === "on",
+    paymentNote: text(formData.get("paymentNote")),
+  };
+
+  const cleaned = Object.fromEntries(
+    Object.entries(body).filter(([, value]) => value !== "" && value !== undefined),
+  );
+
+  const state = await send("/shop/admin/settings", "PATCH", cleaned);
+  if (!state.error) revalidatePath("/boutique");
+  return state;
+}
+
+/** Rattache un membre du personnel à la boutique, avec ses droits. */
+export async function addShopStaff(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const memberId = text(formData.get("memberId"));
+  if (!memberId) return { error: "Choisissez un membre de l’équipe.", ok: null };
+
+  return send("/shop/admin/staff", "POST", {
+    memberId,
+    role: text(formData.get("role")) || "PREPARER",
+    canManageProducts: formData.get("canManageProducts") === "on",
+    canManageOrders: formData.get("canManageOrders") === "on",
+    canManageSettings: formData.get("canManageSettings") === "on",
+    note: text(formData.get("note")),
+  });
+}
+
+export async function updateShopStaff(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const id = text(formData.get("id"));
+  if (!id) return { error: null, ok: null };
+
+  return send(`/shop/admin/staff/${id}`, "PATCH", {
+    role: text(formData.get("role")) || undefined,
+    canManageProducts: formData.get("canManageProducts") === "on",
+    canManageOrders: formData.get("canManageOrders") === "on",
+    canManageSettings: formData.get("canManageSettings") === "on",
+    active: text(formData.get("active")) === "true",
+  });
+}
+
+export async function removeShopStaff(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const id = text(formData.get("id"));
+  if (!id) return { error: null, ok: null };
+  return send(`/shop/admin/staff/${id}`, "DELETE");
+}
+
+/** Enregistre les identifiants d'une plateforme (réseaux, Shopify…). */
+export async function saveShopChannel(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const channel = text(formData.get("channel"));
+  if (!channel) return { error: null, ok: null };
+
+  const token = text(formData.get("token"));
+  return send("/shop/admin/channels", "POST", {
+    channel,
+    shopId: text(formData.get("shopId")),
+    feedUrl: text(formData.get("feedUrl")),
+    // Un jeton vide n'est pas envoyé : l'ancien est conservé, pour ne pas
+    // l'effacer par mégarde en rouvrant le formulaire. Une case dédiée permet
+    // de le supprimer volontairement.
+    ...(formData.get("clearToken") === "on" ? { token: "" } : token ? { token } : {}),
+    accountName: text(formData.get("accountName")),
+    note: text(formData.get("note")),
+    enabled: formData.get("enabled") === "on",
+  });
+}
+
+/** Vérifie la configuration d'une plateforme (sans appel sortant). */
+export async function testShopChannel(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const channel = text(formData.get("channel"));
+  if (!channel) return { error: null, ok: null };
+  return send(`/shop/admin/channels/${channel}/test`, "POST");
 }

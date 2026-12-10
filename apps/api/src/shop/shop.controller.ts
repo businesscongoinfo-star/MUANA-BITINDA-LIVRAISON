@@ -8,16 +8,23 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
 import { ShopService } from './shop.service.js';
+import { ShopSettingsService } from './shop-settings.service.js';
 import {
   CreateOrderDto,
   CreateProductDto,
   ListOrdersQueryDto,
+  ShopChannelDto,
+  ShopSettingsDto,
+  ShopStaffDto,
   UpdateOrderDto,
   UpdateProductDto,
+  UpdateShopStaffDto,
+  type ShopChannel,
 } from './shop.dto.js';
 
 /**
@@ -32,12 +39,38 @@ import {
  */
 @Controller('shop')
 export class PublicShopController {
-  constructor(private readonly shop: ShopService) {}
+  constructor(
+    private readonly shop: ShopService,
+    private readonly settingsService: ShopSettingsService,
+  ) {}
 
   /** Articles en vente, triés par ordre d'affichage. */
   @Get('products')
   products() {
     return this.shop.publicProducts();
+  }
+
+  /**
+   * Réglages publics de la vitrine (horaires, frais, mention de paiement).
+   *
+   * Aucune donnée interne n'en sort : ce document ne contient que ce qui est
+   * affiché au client. Les connecteurs et l'équipe ne sont jamais publics.
+   */
+  @Get('settings')
+  settings() {
+    return this.settingsService.read();
+  }
+
+  /**
+   * Flux produits pour les plateformes publicitaires.
+   *
+   * Route ouverte, comme tout flux marchand : Meta, Shopify, Chariow et YouCan
+   * viennent le lire sans authentification. Elle ne contient que le catalogue
+   * publié — jamais une commande ni un client.
+   */
+  @Get('feed')
+  async feed(@Req() request: { headers: Record<string, string | undefined> }) {
+    return this.shop.feedXml(publicOrigin(request.headers));
   }
 
   /** Dépôt d'une commande (rejouable avec `clientKey`). */
@@ -78,7 +111,75 @@ export class PublicShopController {
 @Controller('shop/admin')
 @UseGuards(FirebaseAuthGuard, ManagerGuard('settings.manage'))
 export class ShopAdminController {
-  constructor(private readonly shop: ShopService) {}
+  constructor(
+    private readonly shop: ShopService,
+    private readonly settingsService: ShopSettingsService,
+  ) {}
+
+  /** Compteurs du tableau de bord : articles, publiés, épuisés, rayons. */
+  @Get('stats')
+  stats() {
+    return this.shop.stats();
+  }
+
+  // ------------------------------------------------------------- réglages
+
+  @Get('settings')
+  readSettings() {
+    return this.settingsService.read();
+  }
+
+  @Patch('settings')
+  updateSettings(@Body() dto: ShopSettingsDto) {
+    return this.settingsService.update(dto);
+  }
+
+  // ---------------------------------------------------------------- équipe
+
+  @Get('staff')
+  listStaff() {
+    return this.settingsService.listStaff();
+  }
+
+  @Post('staff')
+  addStaff(@Body() dto: ShopStaffDto) {
+    return this.settingsService.addStaff(dto);
+  }
+
+  @Patch('staff/:id')
+  updateStaff(@Param('id') id: string, @Body() dto: UpdateShopStaffDto) {
+    return this.settingsService.updateStaff(id, dto);
+  }
+
+  @Delete('staff/:id')
+  removeStaff(@Param('id') id: string) {
+    return this.settingsService.removeStaff(id);
+  }
+
+  // ---------------------------------------------------------- plateformes
+
+  @Get('channels')
+  listChannels() {
+    return this.settingsService.listChannels();
+  }
+
+  @Post('channels')
+  saveChannel(@Body() dto: ShopChannelDto) {
+    return this.settingsService.saveChannel(dto);
+  }
+
+  /**
+   * Vérifie la configuration d'une plateforme.
+   *
+   * Aucun appel sortant : voir `ShopSettingsService.testChannel`. Le résultat
+   * dit ce qui est vérifiable ici et date le contrôle.
+   */
+  @Post('channels/:channel/test')
+  testChannel(@Param('channel') channel: ShopChannel) {
+    const origin =
+      process.env.PUBLIC_SITE_URL?.trim() ?? 'https://muana-bitinda-livraison-web.vercel.app';
+    return this.settingsService.testChannel(channel, origin);
+  }
 
   @Get('products')
   listProducts() {
@@ -114,4 +215,20 @@ export class ShopAdminController {
   updateOrder(@Param('id') id: string, @Body() dto: UpdateOrderDto) {
     return this.shop.updateOrder(id, dto);
   }
+}
+
+/**
+ * Origine publique du site, pour construire les liens absolus du flux.
+ *
+ * Derrière Vercel, `host` est le domaine qui sert l'API ; `x-forwarded-host`
+ * porte celui du site quand la requête vient d'un proxy. On préfère l'origine
+ * configurée (`PUBLIC_SITE_URL`) : un flux pointe vers le site, pas vers l'API.
+ */
+function publicOrigin(headers: Record<string, string | undefined>): string {
+  const configured = process.env.PUBLIC_SITE_URL?.trim();
+  if (configured) return configured.replace(/\/$/, '');
+
+  const host = headers['x-forwarded-host'] ?? headers.host ?? 'localhost:3000';
+  const proto = headers['x-forwarded-proto'] ?? 'https';
+  return `${proto}://${host}`;
 }

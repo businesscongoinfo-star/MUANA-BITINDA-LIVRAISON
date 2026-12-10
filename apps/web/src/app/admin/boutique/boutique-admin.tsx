@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import type { AdminShopProduct, ShopOrderRecord } from "@/lib/api";
+import { ProductImages } from "@/components/product-images";
 import { removeProduct, saveOrderStatus, saveProduct, toggleProduct } from "./actions";
 
 const input =
@@ -117,7 +118,15 @@ function ProductRow({ product, onEdit }: { product: AdminShopProduct; onEdit: ()
 
   return (
     <li className="flex flex-wrap items-start justify-between gap-3 p-4">
-      <div className="min-w-0">
+      {product.imageUrl && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={product.imageUrl}
+          alt=""
+          className="size-14 shrink-0 rounded-lg border border-line object-cover"
+        />
+      )}
+      <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">{product.name}</p>
         <p className="mt-0.5 text-[11px] text-muted">
           {money(product.priceCents, product.currency)}
@@ -240,18 +249,43 @@ function ProductForm({
           className={input}
         />
       </label>
+      <ProductImages
+        initialMain={product?.imageUrl ?? null}
+        initialGallery={product?.images ?? []}
+      />
+
       <label className="block">
-        <span className="text-[11px] font-medium text-muted">{text("boutique/image")}</span>
-        <input
-          name="imageUrl"
-          defaultValue={product?.imageUrl ?? ""}
-          placeholder="https://…"
-          className={input}
-        />
+        <span className="text-[11px] font-medium text-muted">{text("boutique/rayon")}</span>
+        <input name="category" defaultValue={product?.category ?? ""} className={input} />
       </label>
       <label className="block">
         <span className="text-[11px] font-medium text-muted">{text("boutique/reference")}</span>
         <input name="sku" defaultValue={product?.sku ?? ""} className={input} />
+      </label>
+      <label className="block">
+        <span className="text-[11px] font-medium text-muted">{text("boutique/prix-barre")}</span>
+        <input
+          name="compareAt"
+          inputMode="decimal"
+          defaultValue={
+            product?.compareAtCents != null ? (product.compareAtCents / 100).toFixed(2) : ""
+          }
+          className={input}
+        />
+      </label>
+      <label className="block">
+        <span className="text-[11px] font-medium text-muted">{text("boutique/poids")}</span>
+        <input
+          name="weightGrams"
+          type="number"
+          min={0}
+          defaultValue={product?.weightGrams ?? ""}
+          className={input}
+        />
+      </label>
+      <label className="block sm:col-span-2">
+        <span className="text-[11px] font-medium text-muted">{text("boutique/mots-cles")}</span>
+        <input name="tags" defaultValue={product?.tags ?? ""} className={input} />
       </label>
       <label className="flex items-center gap-2 text-[11px] font-medium">
         <input type="checkbox" name="published" defaultChecked={product?.published ?? true} />

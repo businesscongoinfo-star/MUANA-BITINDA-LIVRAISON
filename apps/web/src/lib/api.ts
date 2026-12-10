@@ -3032,7 +3032,7 @@ export type UploadedPhoto = {
 export async function uploadPhoto(
   file: File,
   input: {
-    folder: "shipments" | "incidents" | "deliveries" | "containers" | "customers";
+    folder: "shipments" | "incidents" | "deliveries" | "containers" | "customers" | "shop";
     /** Absent à la création : la photo est rangée sous le brouillon. */
     entityId?: string;
     caption?: string;
@@ -3098,6 +3098,12 @@ export type ShopProduct = {
   priceCents: number;
   currency: string;
   imageUrl: string | null;
+  /** Photos suivantes (la principale reste `imageUrl`). */
+  images?: string[];
+  /** Rayon du catalogue. */
+  category?: string | null;
+  /** Prix barré, pour afficher une promotion. */
+  compareAtCents?: number | null;
   /** `null` = stock non suivi. */
   stock: number | null;
   available: boolean;
@@ -3341,6 +3347,11 @@ export async function getShopOrder(
 /** Article complet, **vu de l'équipe** : brouillon, SKU, ordre d'affichage. */
 export type AdminShopProduct = ShopProduct & {
   sku: string | null;
+  images: string[];
+  category: string | null;
+  compareAtCents: number | null;
+  weightGrams: number | null;
+  tags: string | null;
   published: boolean;
   sortOrder: number;
   createdAt: string;
@@ -3415,4 +3426,135 @@ export async function updateShopOrder(
     ...json(input, session),
   });
   return parse<ShopOrderRecord>(response);
+}
+
+/** Réglages de la boutique, tels que l'écran d'administration les édite. */
+export type ShopSettings = {
+  enabled: boolean;
+  tagline: string;
+  intro: string;
+  defaultCurrency: string;
+  deliveryFeeCents: number;
+  freeDeliveryFromCents: number;
+  pickupInfo: string;
+  preparationDelay: string;
+  pickupHours: string;
+  confirmationMessage: string;
+  whatsapp: string;
+  email: string;
+  terms: string;
+  onlinePaymentEnabled: boolean;
+  paymentNote: string;
+};
+
+export type ShopStaffRole = "MANAGER" | "PREPARER" | "SUPPORT";
+
+export type ShopStaff = {
+  id: string;
+  memberId: string;
+  role: ShopStaffRole;
+  canManageProducts: boolean;
+  canManageOrders: boolean;
+  canManageSettings: boolean;
+  note: string;
+  active: boolean;
+};
+
+export type ShopChannelName =
+  | "facebook"
+  | "instagram"
+  | "whatsapp"
+  | "shopify"
+  | "chariow"
+  | "youcan"
+  | "google";
+
+export type ShopChannel = {
+  id: string;
+  channel: ShopChannelName;
+  status: "DISCONNECTED" | "READY" | "ERROR";
+  shopId: string;
+  feedUrl: string;
+  accountName: string;
+  note: string;
+  enabled: boolean;
+  hasToken: boolean;
+  lastCheckAt: string | null;
+  lastCheckMessage: string | null;
+};
+
+export async function getShopSettings(): Promise<ShopSettings | null> {
+  // Une vitrine doit s'afficher même si l'API est muette : les réglages
+  // agrémentent la page, ils ne la conditionnent pas.
+  try {
+    const response = await fetch(`${API_URL}/shop/settings`, { cache: "no-store" });
+    return await parse<ShopSettings>(response);
+  } catch {
+    return null;
+  }
+}
+
+export async function listShopSettings(
+  session: ApiSession = NO_SESSION,
+): Promise<ShopSettings> {
+  const response = await fetch(`${API_URL}/shop/admin/settings`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<ShopSettings>(response);
+}
+
+export async function updateShopSettings(
+  body: Partial<ShopSettings>,
+  session: ApiSession = NO_SESSION,
+): Promise<ShopSettings> {
+  const response = await fetch(`${API_URL}/shop/admin/settings`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json", ...authHeaders(session) },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  return parse<ShopSettings>(response);
+}
+
+export async function listShopStaff(
+  session: ApiSession = NO_SESSION,
+): Promise<ShopStaff[]> {
+  const response = await fetch(`${API_URL}/shop/admin/staff`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<ShopStaff[]>(response);
+}
+
+export async function listShopChannels(
+  session: ApiSession = NO_SESSION,
+): Promise<ShopChannel[]> {
+  const response = await fetch(`${API_URL}/shop/admin/channels`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<ShopChannel[]>(response);
+}
+
+/** Membres du personnel disponibles pour la boutique (comptes existants). */
+export type TeamMemberOption = {
+  id: string;
+  fullName: string;
+  email: string | null;
+  role: string;
+  isActive?: boolean;
+};
+
+export async function listTeamMembers(
+  session: ApiSession = NO_SESSION,
+): Promise<TeamMemberOption[]> {
+  // `pageSize=100` : l'écran d'équipe boutique liste des personnes, pas une
+  // page de journal ; au-delà, la recherche nommée reste disponible.
+  const response = await fetch(`${API_URL}/users?pageSize=100`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  const payload = await parse<TeamMemberOption[] | { data: TeamMemberOption[] }>(response);
+  return Array.isArray(payload) ? payload : (payload?.data ?? []);
 }

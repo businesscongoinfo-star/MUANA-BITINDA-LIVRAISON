@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PublicShopController, ShopAdminController } from './shop.controller.js';
 import { ShopService } from './shop.service.js';
+import { ShopSettingsService } from './shop-settings.service.js';
 
 /**
  * Boutique : articles et commandes.
@@ -10,7 +11,7 @@ import { ShopService } from './shop.service.js';
  */
 @Module({
   controllers: [PublicShopController, ShopAdminController],
-  providers: [ShopService],
+  providers: [ShopService, ShopSettingsService],
   exports: [ShopService],
 })
 export class ShopModule {}

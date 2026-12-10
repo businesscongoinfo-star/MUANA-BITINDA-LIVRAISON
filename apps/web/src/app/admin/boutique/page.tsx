@@ -1,9 +1,19 @@
-import { listShopOrders, listShopProducts } from "@/lib/api";
+import {
+  listShopChannels,
+  listShopOrders,
+  listShopProducts,
+  listShopSettings,
+  listShopStaff,
+  listTeamMembers,
+} from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { ApiErrorPanel, describeApiProblem, type AdminApiProblem } from "@/components/admin-api-error";
 import { adminText } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
 import { BoutiqueAdmin } from "./boutique-admin";
+import { ShopChannelsPanel } from "./shop-channels-panel";
+import { ShopSettingsForm } from "./shop-settings-form";
+import { ShopStaffPanel } from "./shop-staff-panel";
 
 export const instant = false;
 export const metadata = { title: "Boutique" };
@@ -25,6 +35,10 @@ export default async function AdminBoutique() {
 
   let products: Awaited<ReturnType<typeof listShopProducts>> = [];
   let orders: Awaited<ReturnType<typeof listShopOrders>> | null = null;
+  let settings: Awaited<ReturnType<typeof listShopSettings>> | null = null;
+  let staff: Awaited<ReturnType<typeof listShopStaff>> = [];
+  let members: Awaited<ReturnType<typeof listTeamMembers>> = [];
+  let channels: Awaited<ReturnType<typeof listShopChannels>> = [];
   let problem: AdminApiProblem | null = null;
 
   try {
@@ -35,6 +49,25 @@ export default async function AdminBoutique() {
   } catch (cause) {
     problem = await describeApiProblem(cause);
   }
+
+  // Réglages, équipe et plateformes : une défaillance de l'un de ces appels
+  // ne doit pas vider la liste des articles. Chacun retombe donc sur sa
+  // valeur neutre, et la page reste utilisable.
+  if (!problem) {
+    [settings, staff, members, channels] = await Promise.all([
+      listShopSettings(session).catch(() => null),
+      listShopStaff(session).catch(() => []),
+      listTeamMembers(session).catch(() => []),
+      listShopChannels(session).catch(() => []),
+    ]);
+  }
+
+  // Origine publique : le flux doit être copiable tel quel dans une
+  // plateforme publicitaire, donc avec le domaine du site.
+  const siteUrl =
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    "https://muana-bitinda-livraison-web.vercel.app";
+  const feedUrl = `${siteUrl.replace(/\/$/, "")}/boutique/flux.xml`;
 
   return (
     <div className="space-y-6">
@@ -48,11 +81,44 @@ export default async function AdminBoutique() {
       {problem ? (
         <ApiErrorPanel problem={problem} />
       ) : (
-        <BoutiqueAdmin
-          products={products}
-          orders={orders?.data ?? []}
-          newCount={orders?.meta.newCount ?? 0}
-        />
+        <div className="space-y-6">
+          <BoutiqueAdmin
+            products={products}
+            orders={orders?.data ?? []}
+            newCount={orders?.meta.newCount ?? 0}
+          />
+
+          <details className="rounded-xl border border-line bg-surface" open={false}>
+            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
+              {text("boutique/reglages-titre")}
+            </summary>
+            <div className="border-t border-line p-4">
+              {settings ? (
+                <ShopSettingsForm settings={settings} />
+              ) : (
+                <p className="text-[11px] text-muted">{text("boutique/aucun-article")}</p>
+              )}
+            </div>
+          </details>
+
+          <details className="rounded-xl border border-line bg-surface">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
+              {text("boutique/onglet-equipe")}
+            </summary>
+            <div className="border-t border-line p-4">
+              <ShopStaffPanel staff={staff} members={members} />
+            </div>
+          </details>
+
+          <details className="rounded-xl border border-line bg-surface">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
+              {text("boutique/plateformes-titre")}
+            </summary>
+            <div className="border-t border-line p-4">
+              <ShopChannelsPanel channels={channels} feedUrl={feedUrl} />
+            </div>
+          </details>
+        </div>
       )}
     </div>
   );

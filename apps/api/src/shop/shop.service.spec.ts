@@ -168,3 +168,66 @@ describe('boutique — commandes', () => {
     expect((await service.listOrders()).meta.total).toBe(0);
   });
 });
+
+describe('boutique — galerie, rayons et flux publicitaire', () => {
+  it('conserve la galerie sans doublon et refuse une image vide', async () => {
+    const { service } = build();
+    const product = await service.createProduct({
+      name: 'Sac 60 L',
+      priceCents: 2450,
+      currency: 'USD',
+      published: true,
+      images: ['https://cdn/a.jpg', ' ', 'https://cdn/a.jpg', 'https://cdn/b.jpg'],
+      category: 'Emballage',
+      compareAtCents: 3000,
+    });
+
+    expect(product.images).toEqual(['https://cdn/a.jpg', 'https://cdn/b.jpg']);
+    expect(product.category).toBe('Emballage');
+    expect(product.compareAtCents).toBe(3000);
+  });
+
+  it('publie un flux qui ne contient que les articles disponibles', async () => {
+    const { service } = build();
+    await publish(service, 1500, 3);
+    const soldOut = await publish(service, 900, 0);
+    const draft = await service.createProduct({
+      name: 'Brouillon',
+      priceCents: 500,
+      published: false,
+    });
+
+    const feed = await service.productFeed('https://exemple.cg');
+
+    expect(feed).toHaveLength(1);
+    expect(feed[0].title).toBe('Café 2 kg');
+    expect(feed[0].link).toContain('https://exemple.cg/boutique?article=');
+    expect(feed[0].availability).toBe('in_stock');
+    // Ni l'épuisé, ni le brouillon ne doivent être poussés en publicité.
+    const ids = feed.map((item) => item.id);
+    expect(ids).not.toContain(soldOut.id);
+    expect(ids).not.toContain(draft.id);
+  });
+
+  it('rend le flux en XML lisible par les plateformes', async () => {
+    const { service } = build();
+    await publish(service, 1500, 3);
+
+    const xml = await service.feedXml('https://exemple.cg/');
+
+    expect(xml).toContain('<rss version="2.0"');
+    expect(xml).toContain('<g:price>15.00 USD</g:price>');
+    expect(xml).toContain('<g:availability>in_stock</g:availability>');
+    expect(xml).toContain('https://exemple.cg/boutique');
+  });
+
+  it('compte les articles publiés et les épuisés', async () => {
+    const { service } = build();
+    await publish(service, 1500, 3);
+    await publish(service, 900, 0);
+    await service.createProduct({ name: 'Brouillon', priceCents: 500, published: false });
+
+    const stats = await service.stats();
+    expect(stats).toMatchObject({ products: 3, published: 2, outOfStock: 1 });
+  });
+});
