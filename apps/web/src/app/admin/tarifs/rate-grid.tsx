@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
+import { getCountry } from "@mb/shared";
+import { CountrySelect } from "@/components/country-select";
 import { saveRate, removeRate, type RateState } from "./actions";
 
 export type RateRow = {
@@ -22,6 +24,13 @@ const input =
   "mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
 const label = "block text-[11px] font-medium text-muted";
 
+/** Nom lisible d'un pays de corridor ; `*` reste « tous les pays ». */
+function countryLabel(code: string): string {
+  if (!code || code === "*") return "Tous les pays";
+  const country = getCountry(code);
+  return country ? `${country.name} (${code})` : code;
+}
+
 /** Montant en centimes → saisie lisible (« 15,00 »). */
 function toMajor(cents: number): string {
   return (cents / 100).toFixed(2).replace(".", ",");
@@ -42,6 +51,16 @@ export function RateGrid({ rates }: { rates: RateRow[] }) {
     ok: null,
   });
 
+  // Le corridor se choisit dans la **liste des pays**, pas en tapant un code à
+  // deux lettres : « CG », « Congo » et « Congo-Brazzaville » sont la même
+  // chose, mais un code saisi de travers créait un corridor fantôme qui ne
+  // s'appliquait à aucun colis. Le `*` reste accessible par une entrée dédiée.
+  // « Tous les pays » par défaut et explicitement affiché : un tarif général
+  // (`* → *`) est le cas le plus fréquent, et une valeur vide laissée dans un
+  // champ caché devenait un `*` silencieux.
+  const [fromCountry, setFromCountry] = useState("*");
+  const [toCountry, setToCountry] = useState("*");
+
   return (
     <div className="space-y-4">
       <form
@@ -52,14 +71,34 @@ export function RateGrid({ rates }: { rates: RateRow[] }) {
           Ajouter ou modifier un corridor
         </p>
 
-        <label className={label}>
-          Pays de départ
-          <input name="fromCountry" placeholder="CG (ou * pour tous)" maxLength={2} className={input} />
-        </label>
-        <label className={label}>
-          Pays d’arrivée
-          <input name="toCountry" placeholder="CD (ou * pour tous)" maxLength={2} className={input} />
-        </label>
+        <div className="min-w-0">
+          <span className={label}>Pays de départ</span>
+          <CountrySelect
+            name="fromCountry"
+            value={fromCountry}
+            onChange={setFromCountry}
+            label="Pays de départ"
+            placeholder="Tous les pays"
+            allowAny
+            anyLabel="Tous les pays"
+            compact
+            required
+          />
+        </div>
+        <div className="min-w-0">
+          <span className={label}>Pays d’arrivée</span>
+          <CountrySelect
+            name="toCountry"
+            value={toCountry}
+            onChange={setToCountry}
+            label="Pays d’arrivée"
+            placeholder="Tous les pays"
+            allowAny
+            anyLabel="Tous les pays"
+            compact
+            required
+          />
+        </div>
         <label className={label}>
           Prix au kilo
           <input name="perKgCents" inputMode="decimal" placeholder="15,00" className={input} />
@@ -146,7 +185,7 @@ export function RateGrid({ rates }: { rates: RateRow[] }) {
             {rates.map((rate) => (
               <tr key={rate.id} className="border-t border-line">
                 <td className="px-3 py-2 font-medium">
-                  {rate.fromCountry} → {rate.toCountry}
+                  {countryLabel(rate.fromCountry)} → {countryLabel(rate.toCountry)}
                   {!rate.active && (
                     <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
                       inactif

@@ -32,6 +32,9 @@ export function CountrySelect({
   label,
   placeholder = "Choisir un pays",
   required,
+  allowAny = false,
+  anyLabel = "Tous les pays",
+  compact = false,
 }: {
   name: string;
   value: string;
@@ -39,6 +42,17 @@ export function CountrySelect({
   label?: string;
   placeholder?: string;
   required?: boolean;
+  /**
+   * Ajoute une entrée « tous les pays », qui vaut `*`.
+   *
+   * Une grille tarifaire se décrit par corridor (`CG → CD`), mais aussi par
+   * défaut (`CG → *` puis `* → *`). Sans cette entrée, il fallait taper `*`
+   * à la main dans un champ de deux caractères — et personne ne le devine.
+   */
+  allowAny?: boolean;
+  anyLabel?: string;
+  /** Hauteur réduite (formulaires denses) : 36 px au lieu de 40. */
+  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -73,9 +87,19 @@ export function CountrySelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={label}
-        className="mt-1 flex h-10 w-full items-center gap-2 rounded-lg border border-line bg-surface px-3 text-left text-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
+        className={`mt-1 flex w-full items-center gap-2 rounded-lg border border-line bg-surface px-3 text-left outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15 ${
+          compact ? "h-9 text-xs" : "h-10 text-sm"
+        }`}
       >
-        {selected ? (
+        {allowAny && value === "*" ? (
+          <>
+            <span aria-hidden className="text-base leading-none">
+              🌍
+            </span>
+            <span className="truncate">{anyLabel}</span>
+            <span className="ml-auto shrink-0 font-mono text-[10px] text-muted">*</span>
+          </>
+        ) : selected ? (
           <>
             <span aria-hidden className="text-base leading-none">
               {flag(selected.code)}
@@ -105,6 +129,30 @@ export function CountrySelect({
           </div>
 
           <ul role="listbox" className="max-h-64 overflow-y-auto py-1">
+            {allowAny && !query.trim() && (
+              <li>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={value === "*"}
+                  onClick={() => {
+                    onChange("*");
+                    setOpen(false);
+                    setQuery("");
+                  }}
+                  className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors ${
+                    value === "*" ? "bg-brand/10 text-brand-dark" : "hover:bg-black/[0.04]"
+                  }`}
+                >
+                  <span aria-hidden className="text-base leading-none">
+                    🌍
+                  </span>
+                  <span className="truncate">{anyLabel}</span>
+                  <span className="ml-auto shrink-0 font-mono text-[10px] text-muted">*</span>
+                  {value === "*" && <IconCheck className="size-4 shrink-0 text-brand" />}
+                </button>
+              </li>
+            )}
             {showPriority && (
               <li className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted">
                 Réseau prioritaire

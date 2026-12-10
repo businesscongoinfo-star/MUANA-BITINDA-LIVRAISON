@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { documentStore } from '../common/document-store.js';
 import { newId } from '../firebase/firestore.utils.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
@@ -93,7 +93,32 @@ export class ShippingRatesService {
   private normaliseCountry(value: string | null | undefined): string {
     const code = (value ?? '').trim().toUpperCase();
     if (!code || code === '*' || code === 'TOUS' || code === 'ALL') return '*';
-    return code.slice(0, 2);
+    // Pas de troncature : « France » devenait « FR » et passait pour un code
+    // valide. Une saisie qui n'est pas un code est refusée plus bas.
+    return code;
+  }
+
+  /**
+   * Refuse un corridor dont un pays n'existe pas.
+   *
+   * Un code saisi à la main (`CGX`, `C0`, `FRA`) était tronqué à deux lettres
+   * puis enregistré tel quel : le tarif existait, apparaissait dans la grille,
+   * et **ne s'appliquait à aucun colis** — la pire des situations, puisque
+   * l'administration croyait le prix fixé. Le formulaire propose désormais une
+   * liste de pays ; l'API refuse le reste plutôt que de l'accepter en silence.
+   */
+  private assertCorridor(from: string, to: string) {
+    const known = (code: string) => code === '*' || /^[A-Z]{2}$/.test(code);
+    if (!known(from) || !known(to)) {
+      throw new BadRequestException(
+        'Choisissez les pays du corridor dans la liste (codes ISO à deux lettres, ou « tous les pays »).',
+      );
+    }
+    if (from !== '*' && to !== '*' && from === to) {
+      throw new BadRequestException(
+        'Un corridor relie deux pays différents : départ et arrivée ne peuvent pas être identiques.',
+      );
+    }
   }
 
   async list(options: { activeOnly?: boolean } = {}): Promise<RateRecord[]> {
@@ -122,10 +147,14 @@ export class ShippingRatesService {
     const now = new Date().toISOString();
     const existing = input.id ? await this.store.get(input.id) : null;
 
+    const from = this.normaliseCountry(input.fromCountry ?? existing?.fromCountry);
+    const to = this.normaliseCountry(input.toCountry ?? existing?.toCountry);
+    this.assertCorridor(from, to);
+
     const record: RateRecord = {
       id: existing?.id ?? input.id ?? newId(),
-      fromCountry: this.normaliseCountry(input.fromCountry ?? existing?.fromCountry),
-      toCountry: this.normaliseCountry(input.toCountry ?? existing?.toCountry),
+      fromCountry: from,
+      toCountry: to,
       perKgCents: Math.max(0, Math.round(input.perKgCents ?? existing?.perKgCents ?? 0)),
       perM3Cents: Math.max(0, Math.round(input.perM3Cents ?? existing?.perM3Cents ?? 0)),
       minimumCents: Math.max(
