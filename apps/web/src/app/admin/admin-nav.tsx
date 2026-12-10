@@ -229,6 +229,13 @@ const LINKS = [
     roles: [...GOVERNANCE_ROLES, "MANAGER"],
   },
   {
+    href: "/admin/tarifs",
+    section: "network" as Section,
+    label: "rates" as const,
+    icon: IconReceipt,
+    roles: GOVERNANCE_ROLES,
+  },
+  {
     href: "/admin/settings",
     section: "administration",
     label: "settings" as const,

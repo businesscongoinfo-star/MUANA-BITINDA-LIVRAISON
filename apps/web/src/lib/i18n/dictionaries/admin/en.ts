@@ -33,6 +33,7 @@ export const adminEn: AdminDictionary = {
       team: "Staff",
       agencies: "Agencies",
       network: "Network",
+      rates: "Shipping rates",
       settings: "Settings",
     },
     newShipment: "+ New shipment",

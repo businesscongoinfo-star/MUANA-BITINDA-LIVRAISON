@@ -5,6 +5,7 @@ import {
 } from './catalog.controller.js';
 import { DestinationsService } from './destinations.service.js';
 import { FaqService } from './faq.service.js';
+import { ShippingRatesService } from './shipping-rates.service.js';
 
 /**
  * Catalogue de la vitrine : destinations projetées du réseau et FAQ
@@ -12,7 +13,7 @@ import { FaqService } from './faq.service.js';
  */
 @Module({
   controllers: [PublicCatalogController, CatalogAdminController],
-  providers: [DestinationsService, FaqService],
-  exports: [DestinationsService, FaqService],
+  providers: [DestinationsService, FaqService, ShippingRatesService],
+  exports: [DestinationsService, FaqService, ShippingRatesService],
 })
 export class CatalogModule {}

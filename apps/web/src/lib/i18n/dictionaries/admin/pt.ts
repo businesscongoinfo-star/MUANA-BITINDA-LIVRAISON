@@ -33,6 +33,7 @@ export const adminPt: AdminDictionary = {
       team: "Equipa",
       agencies: "Agências",
       network: "Rede",
+      rates: "Tarifas de envio",
       settings: "Configurações",
     },
     newShipment: "+ Nova expedição",
