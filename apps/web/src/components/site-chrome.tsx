@@ -28,6 +28,7 @@ export type Section =
   | "apropos"
   | "contact"
   | "devis"
+  | "boutique"
   | "aide";
 
 /**
@@ -104,7 +105,9 @@ const NAV_UNTIL_XL = new Set(["livraison", "apropos"]);
  * « Contact » est dans le pied de page et le menu ; les deux y restent, mais
  * hors de la barre. Aucun lien n'est perdu : le menu reprend la liste entière.
  */
-const NAV_NEVER = new Set(["import-export", "contact"]);
+// « boutique » n'est pas dans la barre faute de place : son accès passe par le
+// pied de page (colonne « Informations ») et la page d'accueil.
+const NAV_NEVER = new Set(["import-export", "contact", "boutique"]);
 
 /**
  * Classe de visibilité d'une entrée : c'est la largeur de l'écran qui décide,
@@ -591,6 +594,11 @@ export async function SiteFooter({
             <li>
               <Link href="/suivi" className="text-muted hover:text-brand-dark">
                 {t.common.trackLink}
+              </Link>
+            </li>
+            <li>
+              <Link href="/boutique" className="text-muted hover:text-brand-dark">
+                {t.nav.shop}
               </Link>
             </li>
           </ul>

@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest';
+import { ShopService } from './shop.service.js';
+import { asFirestoreService, createFakeFirestore } from '../test/fake-firestore.js';
+
+/**
+ * Boutique : ce que le client et l'équipe peuvent attendre du serveur.
+ *
+ * Les points tenus ici sont ceux qui coûtent cher s'ils cassent :
+ *  - le prix d'une commande est **relu en base**, jamais celui du navigateur ;
+ *  - un article dépublié ou épuisé est refusé, avec un message qui dit quoi ;
+ *  - une commande rejouée (hors-ligne) ne crée pas de doublon ;
+ *  - le stock suivi diminue, sans jamais passer sous zéro.
+ */
+
+function build() {
+  const fake = createFakeFirestore();
+  const service = new ShopService(asFirestoreService(fake) as never);
+  return { service, fake };
+}
+
+async function publish(service: ShopService, priceCents = 1500, stock: number | null = 5) {
+  return service.createProduct({
+    name: 'Café 2 kg',
+    priceCents,
+    currency: 'USD',
+    stock,
+    published: true,
+  });
+}
+
+const client = {
+  fullName: 'Sarah Ilunga',
+  phone: '+243 810 000 021',
+  city: 'Brazzaville',
+  country: 'CG',
+};
+
+describe('boutique — articles', () => {
+  it('ne montre que les articles publiés et signale les épuisés', async () => {
+    const { service } = build();
+    await service.createProduct({ name: 'Brouillon', priceCents: 100, published: false });
+    await publish(service, 1200, 0);
+    await publish(service, 1500, null);
+
+    const products = await service.publicProducts();
+    expect(products).toHaveLength(2);
+    expect(products.map((p) => p.name)).not.toContain('Brouillon');
+    expect(products.find((p) => p.stock === 0)?.available).toBe(false);
+    // `stock: null` = stock non suivi : l'article reste commandable.
+    expect(products.find((p) => p.stock === null)?.available).toBe(true);
+  });
+
+  it('dépublier retire l’article de la vitrine mais le garde côté équipe', async () => {
+    const { service } = build();
+    const product = await publish(service);
+    await service.updateProduct(product.id, { published: false });
+
+    expect(await service.publicProducts()).toHaveLength(0);
+    expect(await service.listProducts()).toHaveLength(1);
+  });
+});
+
+describe('boutique — commandes', () => {
+  it('calcule le total depuis la base, pas depuis la requête', async () => {
+    const { service } = build();
+    const product = await publish(service, 1500, 10);
+
+    const order = await service.createOrder({
+      ...client,
+      lines: [{ productId: product.id, quantity: 3 }],
+    });
+
+    expect(order.accepted).toBe(true);
+    expect(order.totalCents).toBe(4500);
+    expect(order.reference).toMatch(/^CMD-\d{4}-000001$/);
+    expect(order.lines[0]).toMatchObject({
+      name: 'Café 2 kg',
+      unitPriceCents: 1500,
+      quantity: 3,
+      lineTotalCents: 4500,
+    });
+  });
+
+  it('diminue le stock suivi', async () => {
+    const { service } = build();
+    const product = await publish(service, 1000, 4);
+    await service.createOrder({ ...client, lines: [{ productId: product.id, quantity: 3 }] });
+
+    const [stored] = await service.listProducts();
+    expect(stored.stock).toBe(1);
+  });
+
+  it('refuse un article épuisé ou dépublié', async () => {
+    const { service } = build();
+    const empty = await publish(service, 1000, 0);
+    const draft = await service.createProduct({ name: 'Brouillon', priceCents: 100 });
+
+    await expect(
+      service.createOrder({ ...client, lines: [{ productId: empty.id, quantity: 1 }] }),
+    ).rejects.toThrow(/épuisé/i);
+    await expect(
+      service.createOrder({ ...client, lines: [{ productId: draft.id, quantity: 1 }] }),
+    ).rejects.toThrow(/plus en vente/i);
+  });
+
+  it('rejoue une commande hors-ligne sans créer de doublon', async () => {
+    const { service } = build();
+    const product = await publish(service, 1500, 10);
+    const payload = {
+      ...client,
+      lines: [{ productId: product.id, quantity: 1 }],
+      clientKey: 'offline-123',
+    };
+
+    const first = await service.createOrder(payload);
+    const second = await service.createOrder(payload);
+
+    expect(second.replayed).toBe(true);
+    expect(second.reference).toBe(first.reference);
+    const list = await service.listOrders();
+    expect(list.meta.total).toBe(1);
+  });
+
+  it('refuse un panier mêlant deux devises', async () => {
+    const { service } = build();
+    const usd = await publish(service, 1500, 5);
+    const eur = await service.createProduct({
+      name: 'Sac',
+      priceCents: 900,
+      currency: 'EUR',
+      published: true,
+    });
+
+    await expect(
+      service.createOrder({
+        ...client,
+        lines: [
+          { productId: usd.id, quantity: 1 },
+          { productId: eur.id, quantity: 1 },
+        ],
+      }),
+    ).rejects.toThrow(/devises/i);
+  });
+
+  it('ne relit une commande qu’avec les 4 derniers chiffres du téléphone', async () => {
+    const { service } = build();
+    const product = await publish(service);
+    const order = await service.createOrder({
+      ...client,
+      lines: [{ productId: product.id, quantity: 1 }],
+    });
+
+    expect(await service.findOrder(order.reference, '0021')).not.toBeNull();
+    expect(await service.findOrder(order.reference, '9999')).toBeNull();
+    expect(await service.findOrder('CMD-2026-999999', '0021')).toBeNull();
+  });
+
+  it('ignore une commande dont le champ piège est rempli', async () => {
+    const { service } = build();
+    const product = await publish(service);
+    const order = await service.createOrder({
+      ...client,
+      company: 'Robot SARL',
+      lines: [{ productId: product.id, quantity: 1 }],
+    });
+
+    expect(order.accepted).toBe(false);
+    expect((await service.listOrders()).meta.total).toBe(0);
+  });
+});

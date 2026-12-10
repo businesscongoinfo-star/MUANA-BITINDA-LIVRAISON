@@ -35,6 +35,20 @@ export const COLLECTIONS = {
   /** Demandes de devis déposées depuis la vitrine (prospection commerciale). */
   quotes: 'quotes',
   /**
+   * Boutique : articles publiés depuis l'administration.
+   *
+   * Séparée de `faq` et des expéditions : un article se publie, se dépublie
+   * et porte un stock, alors qu'une expédition suit un colis.
+   */
+  shopProducts: 'shop_products',
+  /**
+   * Commandes passées dans la boutique.
+   *
+   * Elles contiennent des coordonnées client : aucune route publique ne les
+   * renvoie en liste, seule la commande qu'on vient de déposer est relue.
+   */
+  shopOrders: 'shop_orders',
+  /**
    * Questions fréquentes publiées sur le site.
    *
    * Administrables : le contenu vit en base, pas dans le code, pour qu'une

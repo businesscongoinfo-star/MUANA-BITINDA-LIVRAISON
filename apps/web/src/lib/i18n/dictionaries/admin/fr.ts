@@ -29,6 +29,7 @@ export const adminFr = {
       deliveryRequests: "Demandes",
       support: "Support",
       quotes: "Devis",
+      shop: "Boutique",
       faq: "FAQ du site",
       customers: "Clients",
       newsletter: "Newsletter",

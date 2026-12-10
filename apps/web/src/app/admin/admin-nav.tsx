@@ -164,6 +164,13 @@ const LINKS = [
     roles: [...GOVERNANCE_ROLES, "CUSTOMER_SERVICE"],
   },
   {
+    href: "/admin/boutique",
+    section: "site",
+    label: "shop" as const,
+    icon: IconReceipt,
+    roles: ["SUPER_ADMIN", "ADMIN", "COUNTRY_ADMIN"],
+  },
+  {
     href: "/admin/faq",
     section: "site",
     label: "faq" as const,

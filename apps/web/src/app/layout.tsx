@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { LOCALE_TAGS } from "@mb/shared";
 import { LocaleProvider } from "@/lib/i18n/client";
 import { ClickSignal } from "@/components/click-signal";
+import { ServiceWorkerRegistrar } from "@/components/service-worker";
 import { LaunchScreen } from "@/components/launch-screen";
 import { currentDictionary } from "@/lib/i18n/server";
 import { siteUrl } from "@/lib/site-url";
@@ -94,6 +95,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <LaunchScreen />
           {/* Retour visuel à chaque clic — voir `components/click-signal.tsx`. */}
           <ClickSignal />
+          {/* Mode hors connexion : pages déjà visitées + boutique en cache. */}
+          <ServiceWorkerRegistrar />
           {children}
         </LocaleProvider>
       </body>
