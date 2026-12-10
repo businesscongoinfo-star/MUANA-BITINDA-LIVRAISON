@@ -19,14 +19,18 @@ service firebase.storage {
       allow write: if false;
     }
 
-    // Photos d'articles de la boutique envoyées depuis l'administration.
+    // Repli navigateur, quand l'API n'a pas le stockage (compte de service
+    // sans droit Storage) : le personnel connecté envoie la photo directement,
+    // avec sa session. Chacun n'écrit que sous son propre identifiant,
+    // l'écriture reste limitée aux images de moins de 6 Mo, et rien ne peut
+    // être modifié ensuite.
     //
-    // Repli prévu quand l'API n'a pas le stockage (compte de service sans
-    // droit Storage) : le navigateur envoie la photo avec la session du membre
-    // du personnel. Chacun n'écrit que sous son propre identifiant, l'écriture
-    // reste limitée aux images et à 6 Mo, et rien ne peut être modifié ensuite.
-    match /shop/{uid}/{fileName} {
+    // Couvre les photos d'articles (`shop`) et, depuis que le guichet peut être
+    // bloqué par le même 503, les photos de colis, incidents, livraisons,
+    // conteneurs et clients.
+    match /{folder}/{uid}/{fileName} {
       allow write: if isStaff()
+        && folder in ['shop', 'shipments', 'incidents', 'deliveries', 'containers', 'customers']
         && request.auth.uid == uid
         && request.resource.size < 6 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');
