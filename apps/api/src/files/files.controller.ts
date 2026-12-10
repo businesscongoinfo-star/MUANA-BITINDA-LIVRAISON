@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { IsIn, IsOptional, Matches, ValidateIf } from 'class-validator';
-import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
+import { FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard } from '../firebase/auth.guard.js';
 import { FileStorageService } from './file-storage.service.js';
 
 /** Dossiers ouverts à l'envoi de photos. */
@@ -100,7 +100,7 @@ export class FilesController {
   constructor(private readonly storage: FileStorageService) {}
 
   /** Le stockage est-il branché ? (l'écran affiche alors le vrai bouton) */
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   @Post('status')
   status() {
     return {

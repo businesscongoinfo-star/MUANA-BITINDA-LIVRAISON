@@ -83,20 +83,25 @@ export default async function ShopPage() {
           </p>
         )}
 
-        {marketplace.vendors.length > 0 && (
-          <section className="mt-6 rounded-2xl border border-line bg-surface p-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-semibold">{t.vendorsTitle}</h2>
-                <p className="mt-0.5 max-w-xl text-[11px] text-muted">{t.vendorsIntro}</p>
-              </div>
-              <Link
-                href="/fournisseur"
-                className="rounded-lg border border-line px-3 py-1.5 text-[11px] font-medium hover:border-brand/40"
-              >
-                {t.becomeVendor}
-              </Link>
+        {/*
+          L'appel reste visible même sans vendeur : c'est le seul chemin vers
+          `/fournisseur`, et une place de marché vide a précisément besoin de
+          ses premiers fournisseurs.
+        */}
+        <section className="mt-6 rounded-2xl border border-line bg-surface p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold">{t.vendorsTitle}</h2>
+              <p className="mt-0.5 max-w-xl text-[11px] text-muted">{t.vendorsIntro}</p>
             </div>
+            <Link
+              href="/fournisseur"
+              className="rounded-lg border border-line px-3 py-1.5 text-[11px] font-medium hover:border-brand/40"
+            >
+              {t.becomeVendor}
+            </Link>
+          </div>
+          {marketplace.vendors.length > 0 ? (
             <ul className="mt-3 flex flex-wrap gap-2">
               {marketplace.vendors.map((vendor) => (
                 <li key={vendor.id}>
@@ -110,8 +115,10 @@ export default async function ShopPage() {
                 </li>
               ))}
             </ul>
-          </section>
-        )}
+          ) : (
+            <p className="mt-3 text-[11px] text-muted">{t.becomeVendorText}</p>
+          )}
+        </section>
 
         <ShopCheckout
           locale={locale}

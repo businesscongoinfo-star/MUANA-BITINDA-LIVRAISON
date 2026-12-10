@@ -26,10 +26,38 @@ export type RequestUser = {
   /** Pays administré par la fiche (`country`), borne du périmètre. */
   adminCountry?: string | null;
   fullName?: string | null;
+  /**
+   * Vrai quand la session n'appartient pas au personnel : client de la
+   * boutique, fournisseur qui vient d'ouvrir sa boutique. Son identité est
+   * réelle (jeton Firebase signé) mais il n'a aucun droit sur l'entreprise.
+   */
+  external?: boolean;
 };
 
 /** Requête enrichie de l'utilisateur authentifié. */
 export type AuthenticatedRequest = Request & { user?: RequestUser };
+
+/**
+ * Refuse les comptes extérieurs même sur une route qui n'exige qu'une session.
+ *
+ * Plusieurs routes (liste des colis, carnet clients, tableau de bord) se
+ * contentent du jeton : c'est suffisant entre collègues, puisque le service
+ * borne ensuite les résultats au périmètre de l'appelant. Une session
+ * extérieure n'a, elle, aucun périmètre — elle ne doit donc jamais les ouvrir.
+ */
+export function assertStaff(request: AuthenticatedRequest): void {
+  const user = request.user;
+  if (!user) {
+    throw new UnauthorizedException(
+      'Authentification requise : connectez-vous avec votre compte NATAPHIL.',
+    );
+  }
+  if (user.external) {
+    throw new ForbiddenException(
+      'Cet espace est réservé au personnel. Utilisez votre espace fournisseur ou client.',
+    );
+  }
+}
 
 /** Extrait le jeton d'identification de l'en-tête `Authorization`. */
 export function bearerToken(request: Request): string | null {
@@ -37,6 +65,25 @@ export function bearerToken(request: Request): string | null {
   if (!header?.startsWith('Bearer ')) return null;
   const token = header.slice('Bearer '.length).trim();
   return token.length > 0 ? token : null;
+}
+
+/**
+ * Refuse les comptes extérieurs (client, fournisseur) sur une route
+ * d'entreprise. À combiner **après** `FirebaseAuthGuard` :
+ *
+ * ```ts
+ * @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
+ * ```
+ *
+ * Sans lui, une session extérieure passerait une route qui se contente d'un
+ * jeton — la liste des colis ou le carnet clients, par exemple.
+ */
+@Injectable()
+export class StaffOnlyGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    assertStaff(context.switchToHttp().getRequest<AuthenticatedRequest>());
+    return true;
+  }
 }
 
 /**
@@ -72,35 +119,40 @@ export class FirebaseAuthGuard implements CanActivate {
     }
 
     member = await this.auth.findMember(decoded.uid);
-    if (!member && this.firestore.ready) {
-      // Un client qui s'inscrit en ligne obtient un compte Firebase : il ne
-      // doit **jamais** être provisionné comme membre du personnel. Sans ce
-      // contrôle, la première connexion d'un client créait une fiche équipe —
-      // ADMIN qui plus est, si c'était le premier compte réel.
-      if (await this.isCustomerAccount(decoded.uid)) {
+
+    // Aucune fiche équipe : le compte Firebase est authentique, mais il
+    // n'appartient pas à l'entreprise. Deux cas parfaitement légitimes — un
+    // client de la boutique et un fournisseur qui vient d'ouvrir sa boutique —
+    // doivent pouvoir appeler **leurs** routes. On les laisse donc entrer avec
+    // une identité sans effectif ni permission : les contrôleurs réservés au
+    // personnel exigent une permission explicite et les refusent d'eux-mêmes.
+    // Aucun accès d'administration n'est accordé par défaut.
+    if (!member) {
+      if (!this.firestore.ready) {
         throw new ForbiddenException(
-          'Cet espace est réservé au personnel. Utilisez votre espace client.',
+          'Base de données non configurée sur le serveur : impossible de vérifier les accès.',
         );
       }
 
-      // Premier accès du personnel : la fiche équipe est créée à partir du
-      // compte Firebase.
-      member = await this.provisionMember(
-        decoded.uid,
-        decoded.email,
-        decoded.name,
-      );
-    }
+      // Un compte inconnu ne devient **jamais** membre du personnel : la fiche
+      // équipe est créée par un administrateur, pas par une connexion.
+      request.user = {
+        uid: decoded.uid,
+        email: decoded.email,
+        name: decoded.name,
+        role: 'CUSTOMER',
+        permissions: [],
+        memberId: null,
+        agencyId: null,
+        countries: [],
+        adminCountry: null,
+        fullName: decoded.name ?? null,
+        external: true,
+      };
 
-    // Aucune fiche équipe : le compte Firebase existe, mais il n'est pas membre
-    // de l'entreprise. On refuse explicitement (403) au lieu de l'admettre
-    // silencieusement comme administrateur.
-    if (!member) {
-      throw new ForbiddenException(
-        this.firestore.ready
-          ? 'Ce compte n’a pas accès à l’espace d’administration.'
-          : 'Base de données non configurée sur le serveur : impossible de vérifier les accès.',
-      );
+      void this.auth.touchLastConnection(decoded.uid);
+
+      return true;
     }
 
     if (member.isActive === false) {
@@ -126,79 +178,6 @@ export class FirebaseAuthGuard implements CanActivate {
     return true;
   }
 
-  /**
-   * Vrai quand le compte Firebase possède une fiche client.
-   *
-   * La fiche client est écrite à l'inscription en ligne (`POST /public/register`)
-   * avec l'`uid` Firebase : sa présence suffit à distinguer un client d'un
-   * membre du personnel qui se connecte pour la première fois.
-   */
-  private async isCustomerAccount(uid: string): Promise<boolean> {
-    const snapshot = await this.firestore.client
-      .collection(COLLECTIONS.customers)
-      .where('uid', '==', uid)
-      .limit(1)
-      .get();
-    return !snapshot.empty;
-  }
-
-  /**
-   * Crée (ou rattache) la fiche équipe du premier utilisateur connecté.
-   *
-   * Le premier compte à se connecter devient **ADMIN** : c'est l'amorçage de
-   * l'espace d'administration, sans script manuel.
-   */
-  private async provisionMember(
-    uid: string,
-    email?: string,
-    name?: string,
-  ): Promise<MemberRecord | null> {
-    const db = this.firestore.client;
-    const users = db.collection(COLLECTIONS.users);
-
-    // Un membre créé par un administrateur avec le même e-mail est rattaché.
-    let existing: MemberRecord | null = null;
-    if (email) {
-      const byEmail = await users.where('email', '==', email).limit(1).get();
-      if (!byEmail.empty) {
-        const doc = byEmail.docs[0];
-        existing = { id: doc.id, ...(doc.data() as Omit<MemberRecord, 'id'>) };
-        await users
-          .doc(doc.id)
-          .set({ uid, lastConnectionAt: new Date() }, { merge: true });
-        return { ...existing, lastConnectionAt: new Date() };
-      }
-    }
-
-    // Le premier compte *réel* devient administrateur. Les fiches du jeu de
-    // démonstration (adresses `@muanabitinda.cd`, sans `uid`) ne comptent pas :
-    // sinon le premier vrai utilisateur serait créé simple agent, sans aucun
-    // administrateur pour gérer l'équipe.
-    const accounts = await users.get();
-    const isFirstAccount = accounts.docs.every(
-      (doc) => doc.get('uid') || isDemoIdentity(doc.get('email')),
-    );
-
-    const id = this.firestore.newId();
-    const record = {
-      email: email ?? null,
-      fullName: name ?? email?.split('@')[0] ?? 'Nouveau membre',
-      phone: null,
-      role: isFirstAccount ? 'ADMIN' : 'AGENT',
-      agencyId: null,
-      countries: [],
-      permissions: [],
-      isActive: true,
-      uid,
-      lastConnectionAt: new Date(),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      searchKey: `${name ?? ''} ${email ?? ''}`.toLowerCase(),
-    };
-
-    await users.doc(id).set({ ...record, id });
-    return { id, ...record };
-  }
 }
 
 /** Vrai pour les fiches issues du jeu de démonstration (jamais connectées). */

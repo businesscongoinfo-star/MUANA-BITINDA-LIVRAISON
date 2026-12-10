@@ -9,11 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { IsString, MaxLength, MinLength } from 'class-validator';
-import {
-  FirebaseAuthGuard,
-  ManagerGuard,
-  type AuthenticatedRequest,
-} from '../firebase/auth.guard.js';
+import { FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard, type AuthenticatedRequest } from '../firebase/auth.guard.js';
 import { NotificationQueueService } from './notification-queue.service.js';
 import { EVENT_LABELS } from './event-templates.js';
 import { ListQueueQueryDto, RunQueueDto } from '../shipments/interoffice.dto.js';
@@ -49,7 +45,7 @@ export class NotificationQueueController {
 
   /** Vue de la file : statuts, tentatives, dernier message d'erreur. */
   @Get()
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   async list(
     @Query() query: ListQueueQueryDto,
     @Req() request: AuthenticatedRequest,
@@ -65,13 +61,13 @@ export class NotificationQueueController {
 
   /** Gabarits disponibles (l'interface propose une liste fermée). */
   @Get('events')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   events() {
     return Object.entries(EVENT_LABELS).map(([value, label]) => ({ value, label }));
   }
 
   @Get(':id')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   findOne(@Param('id') id: string) {
     return this.queue.findOne(id);
   }

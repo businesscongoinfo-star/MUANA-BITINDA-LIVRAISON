@@ -9,11 +9,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import {
-  FirebaseAuthGuard,
-  ManagerGuard,
-  type AuthenticatedRequest,
-} from '../firebase/auth.guard.js';
+import { FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard, type AuthenticatedRequest } from '../firebase/auth.guard.js';
 import { NetworkService } from './network.service.js';
 import {
   CreateCityDto,
@@ -38,7 +34,7 @@ import {
  * **ajoutant** des champs : les agences déjà présentes restent lisibles.
  */
 @Controller('network')
-@UseGuards(FirebaseAuthGuard)
+@UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
 export class NetworkController {
   constructor(private readonly network: NetworkService) {}
 

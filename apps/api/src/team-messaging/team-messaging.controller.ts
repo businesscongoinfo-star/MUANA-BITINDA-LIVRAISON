@@ -10,10 +10,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import {
-  FirebaseAuthGuard,
-  type AuthenticatedRequest,
-} from '../firebase/auth.guard.js';
+import { FirebaseAuthGuard, StaffOnlyGuard, type AuthenticatedRequest } from '../firebase/auth.guard.js';
 import { TeamMessagingService } from './team-messaging.service.js';
 import {
   CreateInternalThreadDto,
@@ -33,7 +30,7 @@ import {
  * déjà refusé en amont par `FirebaseAuthGuard`.
  */
 @Controller('team/messages')
-@UseGuards(FirebaseAuthGuard)
+@UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
 export class TeamMessagingController {
   constructor(private readonly messaging: TeamMessagingService) {}
 
