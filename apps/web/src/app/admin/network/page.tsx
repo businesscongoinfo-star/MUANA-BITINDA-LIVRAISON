@@ -17,6 +17,8 @@ import {
   type AdminApiProblem,
 } from "@/components/admin-api-error";
 import { CityForm, CountryForm, SiteForm, ZoneForm } from "./network-forms";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
@@ -28,6 +30,7 @@ export const instant = false;
  * qu'on étend la plateforme à un nouveau pays sans redéploiement.
  */
 export default async function AdminNetwork() {
+  const text = adminText(await currentLocale());
   const session = await readSession();
 
   let countries: Awaited<ReturnType<typeof listNetworkCountries>> | null = null;
@@ -53,9 +56,9 @@ export default async function AdminNetwork() {
     return (
       <>
         <div>
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Réseau</h1>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{text("network/reseau")}</h1>
           <p className="mt-1 text-sm text-muted">
-            Pays, villes, bureaux, agences, entrepôts et zones de livraison.
+            {text("network/pays-villes-bureaux-agences-entrepots-et-zones")}
           </p>
         </div>
         {problem && <ApiErrorPanel problem={problem} />}
@@ -71,9 +74,9 @@ export default async function AdminNetwork() {
     <>
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Réseau</h1>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{text("network/reseau")}</h1>
           <p className="mt-1 text-sm text-muted">
-            Pays, villes, bureaux, agences, entrepôts et zones de livraison.
+            {text("network/pays-villes-bureaux-agences-entrepots-et-zones")}
           </p>
         </div>
       </div>
@@ -147,7 +150,7 @@ export default async function AdminNetwork() {
                           : "bg-slate-100 text-slate-500"
                       }`}
                     >
-                      {country.isActive ? "Ouvert" : "Fermé"}
+                      {country.isActive ? "Ouvert" : text("network/ferme")}
                     </span>
                   </li>
                 ))}
@@ -157,11 +160,11 @@ export default async function AdminNetwork() {
 
           <section className="rounded-xl border border-line bg-surface">
             <header className="flex items-center justify-between border-b border-line px-4 py-3">
-              <h2 className="text-sm font-semibold">Sites du réseau</h2>
+              <h2 className="text-sm font-semibold">{text("network/sites-du-reseau")}</h2>
               <span className="text-xs text-muted">{sites.length}</span>
             </header>
             {sites.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-muted">Aucun site enregistré.</p>
+              <p className="px-4 py-6 text-sm text-muted">{text("network/aucun-site-enregistre")}</p>
             ) : (
               <ul className="divide-y divide-line">
                 {sites.map((site) => (
@@ -181,7 +184,7 @@ export default async function AdminNetwork() {
                             : "bg-slate-100 text-slate-500"
                         }`}
                       >
-                        {site.isActive ? "Ouvert" : "Fermé"}
+                        {site.isActive ? "Ouvert" : text("network/ferme")}
                       </span>
                     </div>
                     <p className="mt-1 text-[11px] text-muted">
@@ -212,7 +215,7 @@ export default async function AdminNetwork() {
                 </p>
                 <ul className="mt-2 space-y-1 text-sm">
                   {cities.length === 0 && (
-                    <li className="text-xs text-muted">Aucune ville référencée.</li>
+                    <li className="text-xs text-muted">{text("network/aucune-ville-referencee")}</li>
                   )}
                   {cities.slice(0, 24).map((city) => (
                     <li key={city.id} className="flex items-center gap-1.5">
@@ -237,7 +240,7 @@ export default async function AdminNetwork() {
                 <ul className="mt-2 space-y-1 text-sm">
                   {zones.length === 0 && (
                     <li className="text-xs text-muted">
-                      Aucune zone : les livreurs sont affectés à la main.
+                      {text("network/aucune-zone-les-livreurs-sont-affectes-a-la-ma")}
                     </li>
                   )}
                   {zones.map((zone) => (

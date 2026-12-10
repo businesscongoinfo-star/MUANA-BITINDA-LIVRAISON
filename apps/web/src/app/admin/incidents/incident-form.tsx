@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState, useState } from "react";
 import { createIncidentAction, type ActionState } from "./actions";
 import { PhotoField } from "@/components/photo-field";
@@ -17,6 +18,7 @@ const inputClass =
  * l'incident dans la chronologie.
  */
 export function IncidentForm() {
+  const text = useAdminText();
   // L'incident n'a pas encore d'identifiant : la photo est rangée sous ce
   // brouillon, puis référencée par son URL dans le formulaire.
   const [incidentDraftId] = useState(() =>
@@ -29,7 +31,7 @@ export function IncidentForm() {
   return (
     <details className="rounded-xl border border-line bg-surface p-4">
       <summary className="cursor-pointer text-sm font-semibold">
-        Déclarer un incident
+        {text("incidents/declarer-un-incident")}
       </summary>
       <form action={action} className="mt-3 grid gap-2 sm:grid-cols-2">
         <div>
@@ -43,10 +45,10 @@ export function IncidentForm() {
             Nature
           </label>
           <select id="type" name="type" className={inputClass}>
-            <option value="DAMAGED">Colis endommagé</option>
-            <option value="LOST">Colis perdu</option>
+            <option value="DAMAGED">{text("incidents/colis-endommage")}</option>
+            <option value="LOST">{text("incidents/colis-perdu")}</option>
             <option value="DELAYED">Retard</option>
-            <option value="WRONG_ADDRESS">Adresse erronée</option>
+            <option value="WRONG_ADDRESS">{text("incidents/adresse-erronee")}</option>
             <option value="CUSTOMS">Blocage douanier</option>
             <option value="PAYMENT">Litige de paiement</option>
             <option value="OTHER">Autre</option>
@@ -54,12 +56,12 @@ export function IncidentForm() {
         </div>
         <div>
           <label htmlFor="severity" className="text-[11px] text-muted">
-            Gravité
+            {text("incidents/gravite")}
           </label>
           <select id="severity" name="severity" className={inputClass}>
             <option value="LOW">Faible</option>
             <option value="MEDIUM">Moyenne</option>
-            <option value="HIGH">Élevée</option>
+            <option value="HIGH">{text("incidents/elevee")}</option>
           </select>
         </div>
         <div>
@@ -90,7 +92,7 @@ export function IncidentForm() {
             disabled={pending}
             className="rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"
           >
-            {pending ? "Enregistrement…" : "Déclarer l'incident"}
+            {pending ? "Enregistrement…" : text("incidents/declarer-l-incident")}
           </button>
           {state.error && (
             <p className="mt-2 rounded-lg bg-red-50 px-2 py-1 text-[11px] text-red-700">

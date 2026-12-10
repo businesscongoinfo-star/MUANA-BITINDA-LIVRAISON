@@ -18,12 +18,13 @@ import {
   getPublicDestinations,
   getPublicOffices,
   getSiteSettings,
+  type PublicOffice,
 } from "@/lib/api";
+import { WorldNetworkMap } from "@/components/world-network-map";
+import { buildNetworkMap } from "@/lib/network-map-data";
 import { currentLocale } from "@/lib/i18n/server";
-import { dictionary, type Dictionary } from "@/lib/i18n";
+import { dictionary, fill, type Dictionary } from "@/lib/i18n";
 
-const fill = (template: string, values: Record<string, string>) =>
-  template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 
 export const metadata: Metadata = {
   title: "Destinations internationales",
@@ -154,12 +155,15 @@ export default async function DestinationsPage() {
     agency: boolean;
   }[] = [];
   let fromNetwork = false;
+  /** Agences publiées, réutilisées pour la carte du réseau. */
+  let officeList: PublicOffice[] = [];
 
   try {
     const [countries, offices] = await Promise.all([
       getPublicDestinations(),
       getPublicOffices(),
     ]);
+    officeList = offices;
     const active = countries.countries.filter((country) => country.served);
     if (active.length > 0) {
       fromNetwork = true;
@@ -186,6 +190,13 @@ export default async function DestinationsPage() {
       agency: destination.group === "CONGO",
     }));
   }
+
+  /*
+   * Une seule construction de la carte : elle sert à la fois au dessin et au
+   * calcul de la légende (« 3 pays · 5 villes »), et deux appels donneraient
+   * deux dispositions de libellés différentes.
+   */
+  const networkMap = buildNetworkMap(officeList);
 
   return (
     <>
@@ -350,6 +361,26 @@ export default async function DestinationsPage() {
                   </li>
                 ))}
               </ol>
+            </div>
+          </div>
+        </section>
+
+        {/* Carte du réseau : les agences, sur une vraie géographie. */}
+        <section className="border-y border-line bg-[#08211a] text-white">
+          <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-[1.35fr_0.65fr] lg:items-center lg:py-16">
+            <div className="mx-auto w-full max-w-[560px]">
+              <WorldNetworkMap data={networkMap} t={t} />
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-300">
+                {t.destinations.eyebrow}
+              </p>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+                {t.destinations.mapTitle}
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-white/70">
+                {t.destinations.mapIntro}
+              </p>
             </div>
           </div>
         </section>

@@ -7,12 +7,15 @@ import {
   type AdminApiProblem,
 } from "@/components/admin-api-error";
 import { CustomerForm } from "./customer-form";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
 export default async function AdminCustomers({
   searchParams,
 }: PageProps<"/admin/customers">) {
+  const text = adminText(await currentLocale());
   const params = await searchParams;
   const search = first(params.search) ?? "";
   const type = first(params.type) ?? "";
@@ -36,7 +39,7 @@ export default async function AdminCustomers({
             Clients
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Fichier clients : expéditeurs et destinataires.
+            {text("customers/fichier-clients-expediteurs-et-destinataires")}
           </p>
         </div>
         {problem && <ApiErrorPanel problem={problem} />}
@@ -60,7 +63,7 @@ export default async function AdminCustomers({
           <input
             name="search"
             defaultValue={search}
-            placeholder="Nom, téléphone, email…"
+            placeholder={text("customers/nom-telephone-email")}
             className="h-10 w-full min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15 sm:w-56 sm:flex-none"
           />
           {type && <input type="hidden" name="type" value={type} />}
@@ -108,10 +111,10 @@ export default async function AdminCustomers({
                   Ville
                 </th>
                 <th className="hidden px-3 py-2.5 font-medium md:table-cell">
-                  Expédiés
+                  {text("customers/expedies")}
                 </th>
                 <th className="hidden px-3 py-2.5 font-medium md:table-cell">
-                  Reçus
+                  {text("customers/recus")}
                 </th>
                 <th className="px-3 py-2.5 font-medium">Statut</th>
               </tr>
@@ -154,7 +157,7 @@ export default async function AdminCustomers({
           </table>
           {result.data.length === 0 && (
             <p className="p-8 text-center text-sm text-muted">
-              Aucun client ne correspond.
+              {text("customers/aucun-client-ne-correspond")} ne correspond.
             </p>
           )}
         </div>

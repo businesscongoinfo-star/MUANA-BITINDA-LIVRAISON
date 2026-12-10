@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState, useState } from "react";
 import {
   CURRENCY_OPTIONS,
@@ -43,6 +44,7 @@ function Feedback({ state }: { state: EditState }) {
  * et se corrige ensuite, sans recréer un colis ni perdre son numéro de suivi.
  */
 export function ShipmentEditForm({ shipment }: { shipment: Shipment }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(saveShipmentEdits, EMPTY_ACTION_STATE);
   const [open, setOpen] = useState(false);
 
@@ -50,10 +52,9 @@ export function ShipmentEditForm({ shipment }: { shipment: Shipment }) {
     <section className="rounded-xl border border-line bg-surface p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold">Corriger l’expédition</h2>
+          <h2 className="text-sm font-semibold">{text("shipments-[id]/corriger-lexpedition")}</h2>
           <p className="mt-0.5 text-xs text-muted">
-            Une erreur de saisie se corrige ici : le numéro de suivi et
-            l’historique sont conservés.
+            {text("shipments-[id]/une-erreur-de-saisie-se-corrige-ici-le-numero")}
           </p>
         </div>
         <button
@@ -84,7 +85,7 @@ export function ShipmentEditForm({ shipment }: { shipment: Shipment }) {
 
             <div className="sm:col-span-2">
               <label htmlFor="description" className="text-xs font-medium text-muted">
-                Description du colis
+                {text("shipments/[id]/description-du-colis")}cription du colis
               </label>
               <input
                 id="description"
@@ -112,7 +113,7 @@ export function ShipmentEditForm({ shipment }: { shipment: Shipment }) {
 
             <div>
               <label htmlFor="quantity" className="text-xs font-medium text-muted">
-                Quantité
+                {text("shipments-[id]/quantite")}
               </label>
               <input
                 id="quantity"
@@ -126,7 +127,7 @@ export function ShipmentEditForm({ shipment }: { shipment: Shipment }) {
 
             <div>
               <label htmlFor="price" className="text-xs font-medium text-muted">
-                Prix facturé
+                {text("shipments-[id]/prix-facture")}
               </label>
               <input
                 id="price"
@@ -159,7 +160,7 @@ export function ShipmentEditForm({ shipment }: { shipment: Shipment }) {
 
             <div>
               <label htmlFor="originCity" className="text-xs font-medium text-muted">
-                Ville de départ
+                {text("shipments-[id]/ville-de-depart")}
               </label>
               <input
                 id="originCity"
@@ -171,7 +172,7 @@ export function ShipmentEditForm({ shipment }: { shipment: Shipment }) {
 
             <div>
               <label htmlFor="destinationCity" className="text-xs font-medium text-muted">
-                Ville d’arrivée
+                {text("shipments-[id]/ville-darrivee")}
               </label>
               <input
                 id="destinationCity"
@@ -183,7 +184,7 @@ export function ShipmentEditForm({ shipment }: { shipment: Shipment }) {
 
             <div>
               <label htmlFor="priority" className="text-xs font-medium text-muted">
-                Priorité
+                {text("shipments-[id]/priorite")}
               </label>
               <select
                 id="priority"
@@ -219,7 +220,7 @@ export function ShipmentEditForm({ shipment }: { shipment: Shipment }) {
 
             <div>
               <label htmlFor="expectedAt" className="text-xs font-medium text-muted">
-                Arrivée prévue
+                {text("shipments-[id]/arrivee-prevue")}
               </label>
               <input
                 id="expectedAt"

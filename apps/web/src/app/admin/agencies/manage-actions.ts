@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { ApiError, deleteAgency, updateAgency } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 
@@ -92,11 +93,12 @@ export async function reopenAgency(
 }
 
 /**
- * Supprime définitivement une agence.
+ * Supprime une agence.
  *
- * L'API efface la fiche quand l'agence n'a jamais traité de colis ; sinon elle
- * répond 409 et le message explique qu'il faut la fermer. On ne masque pas
- * l'erreur : l'administrateur doit savoir pourquoi la ligne reste.
+ * La fiche quitte réellement le réseau. L'API grave d'abord son nom sur chaque
+ * colis qui la cite (suivi et reçus restent lisibles) puis écrit une trace dans
+ * l'historique ; la réponse le rappelle pour que l'administrateur sache ce qui
+ * subsiste après le clic.
  */
 export async function deleteAgencyAction(
   _previous: ManageState,
@@ -104,6 +106,7 @@ export async function deleteAgencyAction(
 ): Promise<ManageState> {
   const id = text(formData.get("id"));
   if (!id) return { error: "Agence introuvable.", ok: null };
+  const name = text(formData.get("name")) ?? "Agence";
 
   const session = await readSession();
 
@@ -118,7 +121,14 @@ export async function deleteAgencyAction(
 
   revalidatePath("/admin/agencies");
   revalidatePath("/admin/network");
-  return { error: null, ok: "Agence supprimée : elle a disparu du réseau." };
+
+  /*
+   * Le message ne peut pas vivre dans la carte : la carte vient d'être
+   * supprimée, et le retour d'action s'afficherait dans un bloc qui n'existe
+   * plus — l'administrateur ne verrait rien. On redirige donc vers la liste
+   * avec le nom en paramètre, affiché en bannière.
+   */
+  redirect(`/admin/agencies?supprimee=${encodeURIComponent(name)}`);
 }
 
 /** Ferme une agence : elle n'accueille plus de colis, son historique reste. */

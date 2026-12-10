@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { LOCALE_TAGS } from "@mb/shared";
+import { LocaleProvider } from "@/lib/i18n/client";
+import { ClickSignal } from "@/components/click-signal";
+import { ServiceWorkerRegistrar } from "@/components/service-worker";
+import { LaunchScreen } from "@/components/launch-screen";
 import { currentDictionary } from "@/lib/i18n/server";
 import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
@@ -74,7 +78,11 @@ export const viewport: Viewport = {
   themeColor: "#016239",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Langue du visiteur, lue une fois pour toute l'arborescence : les composants
+  // clients (formulaires d'administration, entre autres) la reçoivent par
+  // contexte au lieu de la redemander chacun.
+  const { locale } = await currentDictionary();
   return (
     // L'attribut `lang` est ici, statique : les pages ne peuvent pas le changer
     // elles-mêmes, donc la langue effective est posée par le sélecteur au
@@ -82,7 +90,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // défaut du document, comme du réglage d'usine.
     <html lang={LOCALE_TAGS.fr} className="h-full antialiased">
       <body className="min-h-full flex flex-col bg-background text-foreground">
-        {children}
+        <LocaleProvider locale={locale}>
+          {/* Ouverture « comme un programme » — voir `components/launch-screen.tsx`. */}
+          <LaunchScreen />
+          {/* Retour visuel à chaque clic — voir `components/click-signal.tsx`. */}
+          <ClickSignal />
+          {/* Mode hors connexion : pages déjà visitées + boutique en cache. */}
+          <ServiceWorkerRegistrar />
+          {children}
+        </LocaleProvider>
       </body>
     </html>
   );

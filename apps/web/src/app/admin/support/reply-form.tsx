@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useState, useTransition } from "react";
 import {
   CLAIM_SEVERITY_LABELS,
@@ -17,6 +18,7 @@ import { replyStaffThread } from "@/lib/api";
  * enregistrée dans le fil mais **filtrée** avant d'atteindre le client.
  */
 export function StaffReplyForm({ thread }: { thread: SupportThread }) {
+  const text = useAdminText();
   const [message, setMessage] = useState("");
   const [note, setNote] = useState("");
   const [status, setStatus] = useState(thread.status);
@@ -32,11 +34,11 @@ export function StaffReplyForm({ thread }: { thread: SupportThread }) {
     startTransition(async () => {
       const token = await currentIdToken();
       if (!token) {
-        setError("Session expirée : reconnectez-vous.");
+        setError(text("support/session-expiree-reconnectez-vous"));
         return;
       }
       if (message.trim().length === 0 && note.trim().length === 0) {
-        setError("Écrivez une réponse ou une note interne.");
+        setError(text("support/ecrivez-une-reponse-ou-une-note-interne"));
         return;
       }
 
@@ -52,12 +54,12 @@ export function StaffReplyForm({ thread }: { thread: SupportThread }) {
         );
         setMessage("");
         setNote("");
-        setFeedback("Enregistré. Le client a été prévenu si vous avez répondu.");
+        setFeedback(text("support/enregistre-le-client-a-ete-prevenu-si-vous-ave"));
       } catch (cause) {
         setError(
           cause instanceof Error
             ? cause.message
-            : "Réponse non enregistrée pour le moment.",
+            : text("support/reponse-non-enregistree-pour-le-moment"),
         );
       }
     });
@@ -77,13 +79,13 @@ export function StaffReplyForm({ thread }: { thread: SupportThread }) {
       )}
 
       <label className="text-[11px] font-medium text-muted">
-        Réponse au client
+        {text("support/reponse-au-client")}
         <textarea
           value={message}
           onChange={(event) => setMessage(event.target.value)}
           rows={2}
           maxLength={4000}
-          placeholder="Bonjour, nous avons vérifié avec le bureau de…"
+          placeholder={text("support/bonjour-nous-avons-verifie-avec-le-bureau-de")}
           className="mt-1 w-full rounded-lg border border-line px-2 py-1.5 text-sm outline-none focus:border-brand"
         />
       </label>
@@ -95,12 +97,12 @@ export function StaffReplyForm({ thread }: { thread: SupportThread }) {
             value={note}
             onChange={(event) => setNote(event.target.value)}
             maxLength={2000}
-            placeholder="Constat, pièce manquante…"
+            placeholder={text("support/constat-piece-manquante")}
             className="mt-1 h-9 w-full rounded-lg border border-line px-2 text-sm outline-none focus:border-brand"
           />
         </label>
         <label className="text-[11px] font-medium text-muted">
-          Statut du dossier
+          {text("support/statut-du-dossier")} du dossier
           <select
             value={status}
             onChange={(event) =>
@@ -122,7 +124,7 @@ export function StaffReplyForm({ thread }: { thread: SupportThread }) {
         disabled={pending}
         className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
       >
-        {pending ? "Envoi…" : "Enregistrer la réponse"}
+        {pending ? "Envoi…" : text("support/enregistrer-la-reponse")}
       </button>
 
       {thread.claim && (

@@ -20,8 +20,37 @@ notions, dans cet ordre de priorité :
 | `SUPER_ADMIN`, `ADMIN` | tout |
 | `COUNTRY_ADMIN` | son pays, en envoi **ou** en réception |
 | `MANAGER`, `LOGISTICS_MANAGER`, `IMPORT_EXPORT_MANAGER`, `WAREHOUSE_MANAGER`, `DELIVERY_MANAGER`, `FINANCE_MANAGER`, `SALES_MANAGER` | son agence si rattaché, sinon ses pays |
-| `AGENT`, `TRACKING_AGENT`, `CUSTOMER_SERVICE`, `STOCK_KEEPER` | les colis de son agence + ceux qu'il a saisis |
+| `AGENT`, `TRACKING_AGENT`, `CUSTOMER_SERVICE`, `STOCK_KEEPER` | **son service** : les colis dont son agence est le départ, l'arrivée ou une étape de transit + ceux qu'il a saisis |
 | `COURIER`, `DRIVER` | uniquement les colis qui lui sont affectés |
+
+### Le service de l'agent
+
+Un agent appartient à un seul service : **son agence de rattachement**
+(`users.agencyId`, écran « Équipe »). Un colis enregistré par l'agence de Chine
+est donc visible :
+
+- par les agents rattachés à l'agence de Chine — y compris ceux qui ne l'ont
+  pas saisi ;
+- par le bureau de destination, qui doit le réceptionner et le remettre au
+  client ;
+- par les bureaux de transit de son itinéraire.
+
+Il reste invisible à tous les autres services. Deux garde-fous en découlent :
+
+1. **Rattachement automatique.** Un colis saisi par un agent rattaché prend son
+   agence comme bureau de départ, même si le champ n'est pas rempli. Avant, un
+   colis enregistré sans bureau de départ n'était visible que de son auteur.
+2. **Site de tête.** Un agent rattaché au siège ou à un bureau international
+   (`SiteType` = `HEADQUARTERS` ou `OFFICE`, ex. « Bureau Shanghai ») voit tout
+   ce qui touche ses **pays de travail** (`users.countries`), sans sortir
+   d'eux. Un guichet ordinaire (`AGENCY`) reste borné à son agence.
+
+Le type de site est lu en base, par l'agence de la fiche : il ne peut pas être
+élargi depuis le navigateur.
+
+Les écrans transverses suivent la même règle : liste des incidents, file des
+notifications, sélecteur d'agence de départ et liste des livreurs sont bornés
+au service de l'appelant.
 
 ## Clients (`scopeCustomers`)
 

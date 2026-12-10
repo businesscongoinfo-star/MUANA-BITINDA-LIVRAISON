@@ -20,22 +20,8 @@ import {
   FirebaseAuthGuard,
   ManagerGuard,
   type AuthenticatedRequest,
-  type RequestUser,
 } from '../firebase/auth.guard.js';
-import type { ShipmentActor } from './shipments.service.js';
-
-/** L'acteur vient du jeton vérifié, jamais d'un paramètre de requête. */
-const actorOf = (request: AuthenticatedRequest): ShipmentActor => {
-  const user: RequestUser | undefined = request.user;
-  return {
-    role: user?.role ?? null,
-    memberId: user?.memberId ?? null,
-    agencyId: user?.agencyId ?? null,
-    countries: user?.countries ?? [],
-    adminCountry: user?.adminCountry ?? null,
-    fullName: user?.fullName ?? user?.name ?? null,
-  };
-};
+import { shipmentActorOf as actorOf } from './actor.js';
 
 @Controller('shipments')
 export class ShipmentsController {
@@ -68,11 +54,11 @@ export class ShipmentsController {
     return this.shipments.stats(actorOf(request));
   }
 
-  /** Livreurs disponibles — session requise. */
+  /** Livreurs disponibles dans le service de l'appelant — session requise. */
   @Get('couriers')
   @UseGuards(FirebaseAuthGuard)
-  couriers() {
-    return this.shipments.couriers();
+  couriers(@Req() request: AuthenticatedRequest) {
+    return this.shipments.couriers(actorOf(request));
   }
 
   /** Suivi public par numéro de suivi — volontairement ouvert. */

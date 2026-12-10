@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   createQuote,
@@ -12,10 +12,9 @@ import {
 } from "@/lib/api";
 import { IconArrowRight, IconCheck } from "@/components/icons";
 import { whatsappHref } from "@/lib/contact";
-import type { Dictionary } from "@/lib/i18n";
+import { fill, type Dictionary } from "@/lib/i18n";
+import { QUOTE_PRESET_EVENT } from "@/components/service-quote-link";
 
-const fill = (template: string, values: Record<string, string>) =>
-  template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 
 /**
  * Formulaire de demande de devis.
@@ -64,10 +63,24 @@ const label = "text-xs font-medium text-foreground";
 export function QuoteForm({
   whatsapp,
   t,
+  preset,
 }: {
   whatsapp?: string;
   /** Textes du devis, dans la langue de la vitrine. */
   t: Dictionary["quote"];
+  /**
+   * Pré-remplissage depuis un service de la page d'accueil.
+   *
+   * Un visiteur qui clique « Demander un devis » sur la carte « Transport
+   * maritime » ne doit pas re-saisir le mode : la demande part déjà qualifiée,
+   * ce qui évite l'aller-retour « quel mode de transport ? ».
+   */
+  preset?: {
+    mode?: QuoteMode;
+    description?: string;
+    originCountry?: string;
+    destinationCountry?: string;
+  };
 }) {
   const f = t.form;
   const modes = modesFor(f);
@@ -76,17 +89,17 @@ export function QuoteForm({
     fullName: "",
     phone: "",
     email: "",
-    originCountry: "",
+    originCountry: preset?.originCountry ?? "",
     originCity: "",
-    destinationCountry: "",
+    destinationCountry: preset?.destinationCountry ?? "",
     destinationCity: "",
     goodsType: "",
     packages: "",
     weightKg: "",
     volumeM3: "",
-    mode: "AIR" as QuoteMode,
+    mode: (preset?.mode ?? "AIR") as QuoteMode,
     desiredDate: "",
-    description: "",
+    description: preset?.description ?? "",
     company: "",
   });
 
@@ -103,6 +116,28 @@ export function QuoteForm({
   >([]);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+
+  /**
+   * Qualification depuis une carte de service (« Démarrer »).
+   *
+   * Le formulaire écoute l'événement émis par la carte : le mode et l'objet de
+   * la demande arrivent déjà remplis, et le champ concerné reçoit le focus.
+   * `preset` reste un simple réglage initial, l'événement gère le clic.
+   */
+  useEffect(() => {
+    const onPreset = (event: Event) => {
+      const detail = (event as CustomEvent<{ mode?: QuoteMode; description?: string }>)
+        .detail;
+      if (!detail) return;
+      setForm((current) => ({
+        ...current,
+        mode: detail.mode ?? current.mode,
+        description: detail.description ?? current.description,
+      }));
+    };
+    window.addEventListener(QUOTE_PRESET_EVENT, onPreset);
+    return () => window.removeEventListener(QUOTE_PRESET_EVENT, onPreset);
+  }, []);
 
   const set = (key: keyof typeof form) => (
     event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,

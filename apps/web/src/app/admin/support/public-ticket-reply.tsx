@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { currentIdToken } from "@/lib/auth-token";
@@ -17,6 +18,7 @@ import {
  * laissée — c'est ce que fait l'API (`notifyReply`), pas ce composant.
  */
 export function PublicTicketReply({ ticket }: { ticket: PublicTicket }) {
+  const text = useAdminText();
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [note, setNote] = useState("");
@@ -33,11 +35,11 @@ export function PublicTicketReply({ ticket }: { ticket: PublicTicket }) {
     startTransition(async () => {
       const token = await currentIdToken();
       if (!token) {
-        setError("Session expirée : reconnectez-vous.");
+        setError(text("support/session-expiree-reconnectez-vous"));
         return;
       }
       if (message.trim().length === 0 && status === ticket.status) {
-        setError("Écrivez une réponse, ou changez le statut.");
+        setError(text("support/ecrivez-une-reponse-ou-changez-le-statut"));
         return;
       }
 
@@ -55,15 +57,15 @@ export function PublicTicketReply({ ticket }: { ticket: PublicTicket }) {
         setNote("");
         setFeedback(
           message.trim()
-            ? "Réponse envoyée au visiteur par e-mail."
-            : "Statut mis à jour.",
+            ? text("support/reponse-envoyee-au-visiteur-par-e-mail")
+            : text("support/statut-mis-a-jour"),
         );
         router.refresh();
       } catch (cause) {
         setError(
           cause instanceof Error
             ? cause.message
-            : "Réponse non enregistrée pour le moment.",
+            : text("support/reponse-non-enregistree-pour-le-moment"),
         );
       }
     });
@@ -92,7 +94,7 @@ export function PublicTicketReply({ ticket }: { ticket: PublicTicket }) {
           onChange={(event) => setMessage(event.target.value)}
           rows={2}
           maxLength={4000}
-          placeholder="Bonjour, votre colis est bloqué en douane à…"
+          placeholder={text("support/bonjour-votre-colis-est-bloque-en-douane-a")}
           className="mt-1 w-full rounded-lg border border-line px-2 py-1.5 text-sm outline-none focus:border-brand"
         />
       </label>
@@ -104,12 +106,12 @@ export function PublicTicketReply({ ticket }: { ticket: PublicTicket }) {
             value={note}
             onChange={(event) => setNote(event.target.value)}
             maxLength={2000}
-            placeholder="Constat, pièce à réclamer…"
+            placeholder={text("support/constat-piece-a-reclamer")}
             className="mt-1 h-9 w-full rounded-lg border border-line px-2 text-sm outline-none focus:border-brand"
           />
         </label>
         <label className="text-[11px] font-medium text-muted">
-          Statut du ticket
+          {text("support/statut-du-ticket")}t du ticket
           <select
             value={status}
             onChange={(event) =>
@@ -131,7 +133,7 @@ export function PublicTicketReply({ ticket }: { ticket: PublicTicket }) {
         disabled={pending}
         className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
       >
-        {pending ? "Envoi…" : "Enregistrer la réponse"}
+        {pending ? "Envoi…" : text("support/enregistrer-la-reponse")}
       </button>
     </form>
   );

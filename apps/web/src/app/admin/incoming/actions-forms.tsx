@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState } from "react";
 import { PhotoField } from "@/components/photo-field";
 import {
@@ -51,6 +52,7 @@ export function ReceiveForm({
   expectedWeight: number | null;
   couriers: { id: string; fullName: string }[];
 }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(receiveAction, initial);
 
   return (
@@ -72,21 +74,21 @@ export function ReceiveForm({
       </div>
       <div>
         <label htmlFor={`cond-${id}`} className="text-[11px] text-muted">
-          État constaté
+          {text("incoming/etat-constate")}
         </label>
         <select id={`cond-${id}`} name="condition" className={inputClass}>
-          <option value="GOOD">Bon état</option>
-          <option value="DAMAGED">Endommagé</option>
+          <option value="GOOD">{text("incoming/bon-etat")}</option>
+          <option value="DAMAGED">{text("incoming/endommage")}</option>
           <option value="PARTIAL">Partiel</option>
           <option value="MISSING">Manquant</option>
         </select>
       </div>
       <div>
         <label htmlFor={`courier-${id}`} className="text-[11px] text-muted">
-          Affecter à la livraison locale
+          {text("incoming/affecter-a-la-livraison-locale")}
         </label>
         <select id={`courier-${id}`} name="courierId" className={inputClass}>
-          <option value="">— Retrait au guichet —</option>
+          <option value="">{text("incoming/retrait-au-guichet")}</option>
           {couriers.map((courier) => (
             <option key={courier.id} value={courier.id}>
               {courier.fullName}
@@ -99,8 +101,8 @@ export function ReceiveForm({
         <PhotoField
           folder="shipments"
           entityId={id}
-          label="Photo de la réception"
-          hint="Photographiez le colis reçu (JPEG, PNG ou WEBP, 6 Mo max)."
+          label={text("incoming/photo-de-la-reception")}
+          hint={text("incoming/photographiez-le-colis-recu-jpeg-png-ou-webp-6")}
         />
       </div>
       <div className="sm:col-span-2">
@@ -112,7 +114,7 @@ export function ReceiveForm({
 
       <label className="flex items-center gap-2 text-[11px] text-muted sm:col-span-2">
         <input type="checkbox" name="available" value="1" defaultChecked />
-        Colis disponible au retrait dès maintenant
+        {text("incoming/colis-disponible-au-retrait-des-maintenant")}
       </label>
 
       <div className="sm:col-span-2">
@@ -121,7 +123,7 @@ export function ReceiveForm({
           disabled={pending}
           className="rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"
         >
-          {pending ? "Enregistrement…" : "Confirmer la réception physique"}
+          {pending ? "Enregistrement…" : text("incoming/confirmer-la-reception-physique")}
         </button>
       </div>
       <div className="sm:col-span-2">

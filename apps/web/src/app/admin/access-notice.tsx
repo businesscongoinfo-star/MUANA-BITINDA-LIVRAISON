@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useDictionary } from "@/lib/i18n/client";
 import { deniedScreen } from "./admin-nav";
 
 /**
@@ -19,6 +20,7 @@ export function AccessGate({
   children: React.ReactNode;
 }) {
   const pathname = usePathname() ?? "";
+  const { t } = useDictionary();
 
   // Rôle inconnu (API indisponible, jeton expiré) : on n'affiche pas un écran
   // dont on ne peut pas vérifier l'accès. L'API refuserait de toute façon, mais
@@ -26,17 +28,16 @@ export function AccessGate({
   if (!role) {
     return (
       <div className="rounded-xl border border-line bg-surface p-6">
-        <h1 className="text-lg font-semibold">Vérification de vos droits…</h1>
+        <h1 className="text-lg font-semibold">{t.admin.nav.access.checkingTitle}</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
-          Le serveur n’a pas pu confirmer votre rôle. Rechargez la page ; si le
-          message persiste, reconnectez-vous.
+          {t.admin.nav.access.checkingText}
         </p>
         <div className="mt-4 flex flex-wrap gap-3 text-sm font-medium">
           <Link href="/login?next=/admin" className="rounded-lg bg-brand px-3 py-2 text-white">
-            Se reconnecter
+            {t.admin.nav.access.reconnect}
           </Link>
           <Link href="/" className="rounded-lg border border-line px-3 py-2">
-            Retour au site
+            {t.admin.nav.access.backToSite}
           </Link>
         </div>
       </div>
@@ -48,20 +49,22 @@ export function AccessGate({
 
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-amber-900">
-      <h1 className="text-lg font-semibold">Écran réservé</h1>
+      <h1 className="text-lg font-semibold">{t.admin.nav.access.deniedTitle}</h1>
       <p className="mt-2 text-sm leading-relaxed">
-        Votre compte n’a pas accès à « {denied} ». Demandez à un administrateur
-        de vous accorder la permission correspondante si votre poste l’exige.
+        {t.admin.nav.access.deniedText.replace(
+          "{screen}",
+          t.admin.nav.deniedScreens[denied],
+        )}
       </p>
       <div className="mt-4 flex flex-wrap gap-3 text-sm font-medium">
         <Link href="/admin" className="rounded-lg bg-brand px-3 py-2 text-white">
-          Retour au tableau de bord
+          {t.admin.nav.access.backToDashboard}
         </Link>
         <Link
           href="/admin/shipments"
           className="rounded-lg border border-amber-300 px-3 py-2"
         >
-          Mes expéditions
+          {t.admin.nav.access.myShipments}
         </Link>
       </div>
     </div>

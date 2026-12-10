@@ -3,6 +3,8 @@ import { listCustomers } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { ApiErrorPanel, describeApiProblem, type AdminApiProblem } from "@/components/admin-api-error";
 import { NewsletterForm } from "./newsletter-form";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
@@ -14,6 +16,7 @@ export const instant = false;
  * pouvoir être inscrit de force à une campagne.
  */
 export default async function AdminNewsletter() {
+  const text = adminText(await currentLocale());
   const session = await readSession();
 
   let customers: Awaited<ReturnType<typeof listCustomers>>["data"] = [];
@@ -30,7 +33,7 @@ export default async function AdminNewsletter() {
       problem = {
         status: 0,
         message:
-          "L’API a répondu sans la liste des clients : actualisez la page. Si cela persiste, l’API déployée est plus ancienne que le site.",
+          text("newsletter/lapi-a-repondu-sans-la-liste-des-clients-actua"),
         notes: [],
       };
     }
@@ -46,8 +49,7 @@ export default async function AdminNewsletter() {
             Newsletter
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Informez vos clients d’un nouveau départ, d’un changement de tarif
-            ou d’une fermeture exceptionnelle.
+            {text("newsletter/informez-vos-clients-dun-nouveau-depart-dun-ch")}
           </p>
         </div>
         <Link
@@ -62,9 +64,7 @@ export default async function AdminNewsletter() {
 
       {!problem && customers.length === 0 && (
         <div className="mt-5 rounded-xl border border-dashed border-line bg-surface p-8 text-center text-sm text-muted">
-          Aucun client n’a encore d’adresse e-mail. Renseignez-la dans les
-          fiches clients : seuls les clients avec un e-mail valide reçoivent la
-          newsletter.
+          {text("newsletter/aucun-client-na-encore-dadresse-e-mail-renseig")}
         </div>
       )}
 

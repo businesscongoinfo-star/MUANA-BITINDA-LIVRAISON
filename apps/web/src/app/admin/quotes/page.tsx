@@ -15,6 +15,8 @@ import {
   type AdminApiProblem,
 } from "@/components/admin-api-error";
 import { QuoteDecisionForm } from "./decision-form";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 export const metadata = { title: "Demandes de devis" };
@@ -45,6 +47,7 @@ function first(value: string | string[] | undefined): string | undefined {
 export default async function AdminQuotes({
   searchParams,
 }: PageProps<"/admin/quotes">) {
+  const text = adminText(await currentLocale());
   const params = await searchParams;
   const status = first(params.status) ?? "";
 
@@ -169,13 +172,13 @@ export default async function AdminQuotes({
                   <dd className="font-medium">{quote.goodsType}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted">Mode demandé</dt>
+                  <dt className="text-muted">{text("quotes/mode-demande")}</dt>
                   <dd className="font-medium">
                     {QUOTE_MODE_LABELS[quote.mode] ?? quote.mode}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-muted">Quantités</dt>
+                  <dt className="text-muted">{text("quotes/quantites")}</dt>
                   <dd className="font-medium">
                     {[
                       quote.packages != null ? `${quote.packages} colis` : null,
@@ -183,23 +186,23 @@ export default async function AdminQuotes({
                       quote.volumeM3 != null ? `${quote.volumeM3} m³` : null,
                     ]
                       .filter(Boolean)
-                      .join(" · ") || "non précisées"}
+                      .join(" · ") || text("quotes/non-precisees")}
                   </dd>
                 </div>
                 {quote.description && (
                   <div className="sm:col-span-2 lg:col-span-4">
-                    <dt className="text-muted">Description du client</dt>
+                    <dt className="text-muted">{text("quotes/description-du-client")}</dt>
                     <dd className="whitespace-pre-line">{quote.description}</dd>
                   </div>
                 )}
                 <div>
                   <dt className="text-muted">Responsable</dt>
                   <dd className="font-medium">
-                    {quote.assignedTo || "non assignée"}
+                    {quote.assignedTo || text("quotes/non-assignee")}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-muted">Contact client</dt>
+                  <dt className="text-muted">{text("quotes/contact-client")}</dt>
                   <dd>
                     <a
                       href={`tel:${quote.phone.replace(/[^\d+]/g, "")}`}
@@ -214,7 +217,7 @@ export default async function AdminQuotes({
                       )}`}
                       className="font-medium text-brand hover:underline"
                     >
-                      Écrire
+                      {text("quotes/ecrire")}
                     </a>
                   </dd>
                 </div>

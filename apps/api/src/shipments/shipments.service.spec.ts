@@ -182,6 +182,144 @@ describe('ShipmentsService — updateStatus', () => {
   });
 });
 
+describe('ShipmentsService — rattachement au service de l’agent', () => {
+  /**
+   * Le scénario du guichet : un agent du service de Chine enregistre un colis
+   * vers le Congo.
+   *
+   *  - le colis doit porter l'agence de Chine même si l'agent ne l'a pas
+   *    choisie (sinon ses collègues ne le voient pas) ;
+   *  - l'entrepôt fournisseur (hors réseau) est ignoré : on ne plaque pas un
+   *    colis « hors réseau » sur une agence choisie à la main.
+   */
+  function serviceWith() {
+    const created: Record<string, any>[] = [];
+    const client = {
+      runTransaction: async (handler: (tx: any) => Promise<unknown>) =>
+        handler({
+          get: async () => ({ exists: false, data: () => undefined }),
+          set: async () => undefined,
+        }),
+      collection: (name: string) => ({
+        doc: (id: string) => ({
+          set: async (value: Record<string, any>) => {
+            if (name === 'shipments') created.push({ ...value, id });
+          },
+          get: async () => ({ exists: false, id, data: () => undefined }),
+        }),
+        get: async () =>
+          name === 'agencies'
+            ? {
+                docs: [
+                  {
+                    id: 'agence-shanghai',
+                    data: () => ({
+                      id: 'agence-shanghai',
+                      code: 'SHA',
+                      name: 'Bureau Shanghai',
+                      city: 'Shanghai',
+                      country: 'CN',
+                      type: 'OFFICE',
+                    }),
+                  },
+                  {
+                    id: 'agence-brazza',
+                    data: () => ({
+                      id: 'agence-brazza',
+                      code: 'BZV',
+                      name: 'Agence Brazzaville',
+                      city: 'Brazzaville',
+                      country: 'CG',
+                      type: 'AGENCY',
+                    }),
+                  },
+                ],
+              }
+            : { docs: [] },
+      }),
+    };
+    // Un identifiant distinct à chaque appel : expéditeur et destinataire sont
+    // deux fiches différentes, comme au guichet.
+    let counter = 0;
+    const fake = {
+      client,
+      ready: true,
+      enabled: true,
+      newId: () => `fiche-${(counter += 1)}`,
+    } as unknown as FirestoreService;
+
+    const service = new ShipmentsService(
+      fake,
+      notificationsFor(fake),
+    );
+    return { service, created };
+  }
+
+  beforeEach(() => {
+    process.env.MB_DATA_BACKEND = 'firestore';
+  });
+
+  it('rattache le colis à l’agence de l’agent quand il n’en choisit pas', async () => {
+    const { service, created } = serviceWith();
+
+    await service.create(
+      {
+        sender: { fullName: 'Fournisseur Shenzhen', phone: '+86 111 222' },
+        recipient: { fullName: 'Sarah Ilunga', phone: '+242 06 000 00 22' },
+        destinationAgencyId: 'agence-brazza',
+        originCountry: 'CN',
+        destinationCountry: 'CG',
+      } as never,
+      { role: 'AGENT', memberId: 'agent-cn', agencyId: 'agence-shanghai' },
+    );
+
+    expect(created[0].originAgencyId).toBe('agence-shanghai');
+    // Le bureau d'arrivée reste dans le trajet : c'est lui qui réceptionne.
+    expect(created[0].destinationAgencyId).toBe('agence-brazza');
+    expect(created[0].officeIds).toEqual([
+      'agence-shanghai',
+      'agence-brazza',
+    ]);
+  });
+
+  it('respecte l’agence choisie explicitement par l’agent', async () => {
+    const { service, created } = serviceWith();
+
+    await service.create(
+      {
+        sender: { fullName: 'Fournisseur Shenzhen', phone: '+86 111 222' },
+        recipient: { fullName: 'Sarah Ilunga', phone: '+242 06 000 00 22' },
+        destinationAgencyId: 'agence-brazza',
+        originAgencyId: 'agence-brazza',
+        originCountry: 'CN',
+        destinationCountry: 'CG',
+      } as never,
+      { role: 'AGENT', memberId: 'agent-cn', agencyId: 'agence-shanghai' },
+    ).catch(() => undefined);
+
+    // Agence de départ = agence d'arrivée : l'API refuse, comme avant.
+    expect(created).toHaveLength(0);
+  });
+
+  it('n’invente pas de bureau pour un agent sans rattachement', async () => {
+    const { service, created } = serviceWith();
+
+    await service.create(
+      {
+        sender: { fullName: 'Fournisseur Shenzhen', phone: '+86 111 222' },
+        recipient: { fullName: 'Sarah Ilunga', phone: '+242 06 000 00 22' },
+        destinationAgencyId: 'agence-brazza',
+        originCountry: 'CN',
+        destinationCountry: 'CG',
+      } as never,
+      { role: 'ADMIN', memberId: 'admin-1', agencyId: null },
+    );
+
+    expect(created[0].originAgencyId).toBeNull();
+    expect(created[0].officeIds).toEqual(['agence-brazza']);
+  });
+});
+
 describe('ShipmentsService — enregistrement des parties', () => {
   const notifications = {
     shipmentCreated: async () => ({ email: { channel: 'email', status: 'skipped', provider: 'test' } }),

@@ -91,6 +91,25 @@ export function IconWarehouse(props: IconProps) {
   );
 }
 
+/** Avion : transport aérien. */
+export function IconPlane(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M10.2 13.8 3 11.4v-1.6l7.8 1.1 3-4.9h1.9l-1.5 5.6 4.6 2.3v1.7l-5.2-1.1L12 21h-1.7l-.1-7.2Z" />
+    </svg>
+  );
+}
+
+/** Navire : transport maritime et groupage. */
+export function IconShip(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 14.5 12 11l8 3.5-1.6 5.1a2 2 0 0 1-1.9 1.4H7.5a2 2 0 0 1-1.9-1.4L4 14.5Z" />
+      <path d="M6.5 14V9.5h11V14M12 6.5V3.5" />
+    </svg>
+  );
+}
+
 /** Enveloppe : newsletter et messages. */
 export function IconMail(props: IconProps) {
   return (

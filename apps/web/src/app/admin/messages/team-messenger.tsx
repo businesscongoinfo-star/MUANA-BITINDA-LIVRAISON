@@ -1,10 +1,11 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ROLE_LABELS, type Role } from "@mb/shared";
+import type { Role } from "@mb/shared";
+import { useDictionary } from "@/lib/i18n/client";
 import {
   ApiError,
-  listColleagues,
   listInternalThreads,
   markInternalThreadRead,
   openInternalThread,
@@ -43,6 +44,7 @@ export function TeamMessenger({
   /** Collègue pré-sélectionné, quand on arrive depuis sa fiche. */
   initialRecipients?: string[];
 }) {
+  const text = useAdminText();
   const [threads, setThreads] = useState<InternalThread[]>(initialThreads);
   const [activeId, setActiveId] = useState<string | null>(
     initialThreads[0]?.id ?? null,
@@ -120,7 +122,7 @@ export function TeamMessenger({
               onClick={() => setComposing(true)}
               className="rounded-lg bg-brand px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-brand-dark"
             >
-              Écrire
+              {text("messages/ecrire")}
             </button>
           </div>
         </div>
@@ -128,7 +130,7 @@ export function TeamMessenger({
         <ul className="max-h-[520px] divide-y divide-line overflow-y-auto">
           {threads.length === 0 && (
             <li className="px-3 py-6 text-center text-xs text-muted">
-              Aucune conversation. Écrivez à un collègue pour démarrer.
+              {text("messages/aucune-conversation-ecrivez-a-un-collegue-pour")}
             </li>
           )}
           {threads.map((thread) => (
@@ -202,7 +204,7 @@ export function TeamMessenger({
           />
         ) : (
           <p className="p-8 text-center text-sm text-muted">
-            Choisissez une conversation, ou écrivez à un collègue.
+            {text("messages/choisissez-une-conversation-ou-ecrivez-a-un-co")}
           </p>
         )}
       </section>
@@ -227,6 +229,8 @@ function Composer({
   onCreated: (thread: InternalThread) => void;
   onCancel: () => void;
 }) {
+  const text = useAdminText();
+  const { t } = useDictionary();
   const [selected, setSelected] = useState<string[]>(initialRecipients);
   const [subject, setSubject] = useState("");
   const [kind, setKind] = useState<InternalThread["kind"]>("MESSAGE");
@@ -244,11 +248,11 @@ function Composer({
     onError(null);
 
     if (selected.length === 0) {
-      onError("Choisissez au moins un collègue.");
+      onError(text("messages/choisissez-au-moins-un-collegue"));
       return;
     }
     if (message.trim().length === 0) {
-      onError("Écrivez votre message.");
+      onError(text("messages/ecrivez-votre-message"));
       return;
     }
 
@@ -256,7 +260,7 @@ function Composer({
     try {
       const token = await currentIdToken();
       if (!token) {
-        onError("Session expirée : reconnectez-vous.");
+        onError(text("messages/session-expiree-reconnectez-vous"));
         return;
       }
       const thread = await openInternalThread(
@@ -278,7 +282,7 @@ function Composer({
       onError(
         cause instanceof ApiError
           ? cause.message
-          : "Message non envoyé pour le moment.",
+          : text("messages/message-non-envoye-pour-le-moment"),
       );
     } finally {
       setPending(false);
@@ -301,13 +305,13 @@ function Composer({
       <input
         value={search}
         onChange={(event) => setSearch(event.target.value)}
-        placeholder="Chercher un collègue (nom, agence)"
+        placeholder={text("messages/chercher-un-collegue-nom-agence")}
         className="mt-3 h-9 w-full rounded-lg border border-line px-2.5 text-sm outline-none focus:border-brand"
       />
 
       <ul className="mt-2 max-h-44 overflow-y-auto rounded-lg border border-line">
         {visible.length === 0 && (
-          <li className="px-2.5 py-3 text-xs text-muted">Aucun collègue trouvé.</li>
+          <li className="px-2.5 py-3 text-xs text-muted">{text("messages/aucun-collegue-trouve")}</li>
         )}
         {visible.map((colleague) => {
           const checked = selected.includes(colleague.id);
@@ -328,7 +332,7 @@ function Composer({
                 />
                 <span className="font-medium">{colleague.fullName}</span>
                 <span className="text-muted">
-                  {ROLE_LABELS[colleague.role as Role] ?? colleague.role}
+                  {t.admin.roles[colleague.role as Role] ?? colleague.role}
                   {colleague.agencyName ? ` · ${colleague.agencyName}` : ""}
                 </span>
               </label>
@@ -395,6 +399,7 @@ function ThreadView({
   onError: (message: string | null) => void;
   onUpdated: (thread: InternalThread) => void;
 }) {
+  const text = useAdminText();
   const [draft, setDraft] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
 
@@ -410,7 +415,7 @@ function ThreadView({
     try {
       const token = await currentIdToken();
       if (!token) {
-        onError("Session expirée : reconnectez-vous.");
+        onError(text("messages/session-expiree-reconnectez-vous"));
         return;
       }
       const updated = await replyInternalThread(thread.id, draft.trim(), {
@@ -422,7 +427,7 @@ function ThreadView({
       onError(
         cause instanceof ApiError
           ? cause.message
-          : "Message non envoyé pour le moment.",
+          : text("messages/message-non-envoye-pour-le-moment"),
       );
     } finally {
       setPending(false);
@@ -480,12 +485,12 @@ function ThreadView({
           onChange={(event) => setDraft(event.target.value)}
           rows={2}
           maxLength={4000}
-          placeholder="Répondre à l'équipe…"
+          placeholder={text("messages/repondre-a-l-equipe")}
           className="w-full rounded-lg border border-line px-2.5 py-2 text-sm outline-none focus:border-brand"
         />
         <div className="mt-1.5 flex items-center justify-between">
           <span className="text-[10px] text-muted">
-            Reste dans la plateforme : le dossier et la réponse sont conservés.
+            {text("messages/reste-dans-la-plateforme-le-dossier-et-la-repo")}
           </span>
           <button
             type="submit"

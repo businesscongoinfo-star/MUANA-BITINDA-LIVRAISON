@@ -14,16 +14,22 @@ import type { Role } from "@mb/shared";
  * côté navigateur et côté serveur, seule l'origine change.
  */
 function resolveApiUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api";
+  const configured =
+    process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api";
+
+  // Chemin relatif (`/api-proxy`) : il ne vaut que dans le navigateur. Sur le
+  // serveur, `fetch` exige une URL absolue — on visait autrefois le relais
+  // interne, ce qui figeait l'adresse à la compilation et cassait les appels
+  // côté navigateur. On préfère une adresse absolue partout (API de
+  // production en `NEXT_PUBLIC_API_URL`), ou le relais relatif si l'appel part
+  // du navigateur.
   if (!configured.startsWith("/")) return configured;
+  if (typeof window !== "undefined") return configured;
 
   const origin =
     process.env.API_PROXY_TARGET ??
     process.env.NEXT_PUBLIC_SITE_URL ??
     "http://127.0.0.1:3001";
-
-  // `configured` vaut `/api-proxy` (préfixe du relais) : côté serveur on parle
-  // directement à l'API NestJS, dont les routes sont préfixées par `/api`.
   return `${origin.replace(/\/$/, "")}/api`;
 }
 
@@ -1378,6 +1384,8 @@ export type AuditEntry = {
   action: string;
   target: string | null;
   fields: string[];
+  /** Précision libre (ex. « 4 colis conservent le nom … »). */
+  detail?: string | null;
   actorId?: string | null;
   actorName?: string | null;
   actorRole?: string | null;
@@ -1392,6 +1400,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   "user.create": "Création de membre",
   "user.update": "Modification de membre",
   "site.update": "Mise à jour des informations du site",
+  "agency.delete": "Suppression d’une agence",
 };
 
 /** Historique des modifications (admin et responsables). */
@@ -1526,6 +1535,8 @@ export type Profile = {
   phone?: string | null;
   role: UserRole;
   countries: string[];
+  /** Agence de rattachement (le « service ») — `null` si aucun. */
+  agencyId?: string | null;
   permissions: string[];
   effectivePermissions: string[];
   isActive: boolean;
@@ -3076,4 +3087,332 @@ export async function getPhotoStorageStatus(
     maxBytes: number;
     accepted: string[];
   }>(response);
+}
+
+// ------------------------------------------------------------------ boutique
+
+export type ShopProduct = {
+  id: string;
+  name: string;
+  description: string | null;
+  priceCents: number;
+  currency: string;
+  imageUrl: string | null;
+  /** `null` = stock non suivi. */
+  stock: number | null;
+  available: boolean;
+};
+
+export type ShopOrderLine = {
+  productId: string;
+  name: string;
+  unitPriceCents: number;
+  quantity: number;
+  lineTotalCents: number;
+};
+
+export type ShopOrderInput = {
+  fullName: string;
+  phone: string;
+  email?: string;
+  pickupAgencyId?: string;
+  address?: string;
+  city?: string;
+  country?: string;
+  note?: string;
+  lines: { productId: string; quantity: number }[];
+  /** Clé d'idempotence : la même commande rejouée ne crée pas de doublon. */
+  clientKey?: string;
+  company?: string;
+};
+
+export type ShopOrderResult = {
+  id: string | null;
+  reference: string;
+  accepted: boolean;
+  replayed: boolean;
+  totalCents: number;
+  currency: string;
+  lines: ShopOrderLine[];
+};
+
+/** Statuts d'une commande, du dépôt à la remise. */
+export type ShopOrderStatus =
+  | "NEW"
+  | "CONFIRMED"
+  | "PREPARING"
+  | "READY"
+  | "DELIVERED"
+  | "CANCELLED";
+
+export type ShopOrderRecord = {
+  id: string;
+  reference: string;
+  status: ShopOrderStatus;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  pickupAgencyId: string | null;
+  address: string | null;
+  city: string | null;
+  country: string | null;
+  note: string | null;
+  lines: ShopOrderLine[];
+  currency: string;
+  totalCents: number;
+  internalNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/**
+ * Articles en vente.
+ *
+ * Le dernier catalogue reçu est mémorisé dans le navigateur : sans réseau, la
+ * boutique s'affiche encore au lieu de rester blanche. Un échec de lecture
+ * renvoie donc le catalogue mémorisé (`fromCache: true`) et l'écran le dit.
+ */
+export async function getShopProducts(): Promise<{
+  products: ShopProduct[];
+  fromCache: boolean;
+}> {
+  try {
+    const response = await fetch(`${API_URL}/shop/products`, { cache: "no-store" });
+    const products = await parse<ShopProduct[]>(response);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(SHOP_CACHE_KEY, JSON.stringify(products));
+      } catch {
+        // Stockage plein ou refusé (navigation privée) : on continue sans cache.
+      }
+    }
+    return { products, fromCache: false };
+  } catch (cause) {
+    const cached = readShopCache();
+    if (cached) return { products: cached, fromCache: true };
+    throw cause;
+  }
+}
+
+const SHOP_CACHE_KEY = "mb_shop_products_v1";
+/** Commandes déposées hors ligne, en attente d'envoi. */
+const SHOP_QUEUE_KEY = "mb_shop_queue_v1";
+
+function readShopCache(): ShopProduct[] | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(SHOP_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ShopProduct[];
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Dépose une commande.
+ *
+ * Quand le réseau manque, la commande n'est **pas** perdue : elle est mise en
+ * file dans le navigateur et `queued: true` est renvoyé, pour que l'écran dise
+ * « commande enregistrée sur cet appareil, elle partira au retour du réseau »
+ * au lieu d'un faux « envoyée ».
+ */
+export async function createShopOrder(input: ShopOrderInput): Promise<
+  ShopOrderResult & { queued?: boolean }
+> {
+  const clientKey = input.clientKey ?? newClientKey();
+  const payload: ShopOrderInput = { ...input, clientKey };
+
+  try {
+    const response = await fetch(`${API_URL}/shop/orders`, {
+      method: "POST",
+      ...json(payload, NO_SESSION),
+    });
+    return await parse<ShopOrderResult>(response);
+  } catch (cause) {
+    // Un refus métier (400 : article épuisé…) n'est pas une panne réseau :
+    // il doit remonter tel quel, pas finir dans la file d'attente.
+    if (cause instanceof ApiError && cause.status >= 400 && cause.status < 500) {
+      throw cause;
+    }
+    enqueueOrder(payload);
+    return {
+      id: null,
+      reference: "",
+      accepted: true,
+      replayed: false,
+      totalCents: input.lines.reduce((sum, line) => sum + line.quantity, 0),
+      currency: "USD",
+      lines: [],
+      queued: true,
+    };
+  }
+}
+
+export function newClientKey(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `k-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** Commandes en attente d'envoi sur cet appareil. */
+export function pendingOrders(): ShopOrderInput[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(SHOP_QUEUE_KEY);
+    return raw ? (JSON.parse(raw) as ShopOrderInput[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeQueue(queue: ShopOrderInput[]): void {
+  try {
+    window.localStorage.setItem(SHOP_QUEUE_KEY, JSON.stringify(queue));
+    window.dispatchEvent(new CustomEvent("mb:shop-queue"));
+  } catch {
+    // Sans stockage, la file ne peut pas exister : on ne prétend pas le contraire.
+  }
+}
+
+function enqueueOrder(order: ShopOrderInput): void {
+  if (typeof window === "undefined") return;
+  const queue = pendingOrders().filter((item) => item.clientKey !== order.clientKey);
+  writeQueue([...queue, order]);
+}
+
+/**
+ * Vide la file d'attente dès que le réseau revient.
+ *
+ * Appelée au montage et à chaque retour de connexion. Chaque commande garde sa
+ * `clientKey` : un envoi interrompu puis rejoué ne crée pas de doublon, c'est
+ * le serveur qui le garantit.
+ */
+export async function flushPendingOrders(): Promise<{ sent: number; failed: number }> {
+  const queue = pendingOrders();
+  if (queue.length === 0) return { sent: 0, failed: 0 };
+
+  let sent = 0;
+  let failed = 0;
+  const remaining: ShopOrderInput[] = [];
+
+  for (const order of queue) {
+    try {
+      const response = await fetch(`${API_URL}/shop/orders`, {
+        method: "POST",
+        ...json(order, NO_SESSION),
+      });
+      await parse<ShopOrderResult>(response);
+      sent += 1;
+    } catch {
+      remaining.push(order);
+      failed += 1;
+    }
+  }
+
+  writeQueue(remaining);
+  return { sent, failed };
+}
+
+/** Relit une commande avec sa référence et les 4 derniers chiffres du téléphone. */
+export async function getShopOrder(
+  reference: string,
+  phone: string,
+): Promise<{
+  reference: string;
+  status: ShopOrderStatus;
+  lines: ShopOrderLine[];
+  totalCents: number;
+  currency: string;
+  pickupAgencyId: string | null;
+  createdAt: string;
+} | null> {
+  const response = await fetch(
+    `${API_URL}/shop/orders/${encodeURIComponent(reference)}?phone=${encodeURIComponent(phone)}`,
+    { cache: "no-store" },
+  );
+  if (response.status === 404) return null;
+  return parse(response);
+}
+
+/** Articles et commandes, pour l'écran d'administration. */
+/** Article complet, **vu de l'équipe** : brouillon, SKU, ordre d'affichage. */
+export type AdminShopProduct = ShopProduct & {
+  sku: string | null;
+  published: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export async function listShopProducts(
+  session: ApiSession = NO_SESSION,
+): Promise<AdminShopProduct[]> {
+  const response = await fetch(`${API_URL}/shop/admin/products`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<AdminShopProduct[]>(response);
+}
+
+export async function saveShopProduct(
+  input: {
+    id?: string;
+    name: string;
+    description?: string;
+    priceCents: number;
+    currency: string;
+    imageUrl?: string;
+    sku?: string;
+    stock?: number | null;
+    published: boolean;
+    sortOrder?: number;
+  },
+  session: ApiSession = NO_SESSION,
+): Promise<ShopProduct> {
+  const { id, ...body } = input;
+  const response = await fetch(
+    id ? `${API_URL}/shop/admin/products/${id}` : `${API_URL}/shop/admin/products`,
+    { method: id ? "PATCH" : "POST", ...json(body, session) },
+  );
+  return parse<ShopProduct>(response);
+}
+
+export async function deleteShopProduct(
+  id: string,
+  session: ApiSession = NO_SESSION,
+): Promise<void> {
+  const response = await fetch(`${API_URL}/shop/admin/products/${id}`, {
+    method: "DELETE",
+    headers: authHeaders(session),
+  });
+  if (!response.ok) await parse(response);
+}
+
+export async function listShopOrders(
+  params: { status?: string; search?: string } = {},
+  session: ApiSession = NO_SESSION,
+): Promise<{ data: ShopOrderRecord[]; meta: { total: number; newCount: number } }> {
+  const query = new URLSearchParams();
+  if (params.status) query.set("status", params.status);
+  if (params.search) query.set("search", params.search);
+  const response = await fetch(`${API_URL}/shop/admin/orders?${query}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse(response);
+}
+
+export async function updateShopOrder(
+  id: string,
+  input: { status?: ShopOrderStatus; internalNote?: string },
+  session: ApiSession = NO_SESSION,
+): Promise<ShopOrderRecord> {
+  const response = await fetch(`${API_URL}/shop/admin/orders/${id}`, {
+    method: "PATCH",
+    ...json(input, session),
+  });
+  return parse<ShopOrderRecord>(response);
 }

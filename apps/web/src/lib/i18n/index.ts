@@ -23,3 +23,20 @@ export function dictionary(locale: Locale | string | undefined): Dictionary {
 export function dateLocale(locale: Locale): string {
   return locale === "en" ? "en-GB" : locale === "pt" ? "pt-BR" : "fr-FR";
 }
+
+/**
+ * Remplace les `{jetons}` d'une phrase par leurs valeurs.
+ *
+ * Les phrases à trous (« L’API a répondu {status} : {message} ») restent
+ * lisibles en traduction, et chaque langue place ses jetons où elle veut.
+ * Un jeton sans valeur devient vide plutôt que de laisser « {message} » à
+ * l'écran.
+ */
+export function fill(
+  template: string,
+  values: Record<string, string | number>,
+): string {
+  return template.replace(/\{(\w+)\}/g, (_, key: string) =>
+    values[key] === undefined ? "" : String(values[key]),
+  );
+}

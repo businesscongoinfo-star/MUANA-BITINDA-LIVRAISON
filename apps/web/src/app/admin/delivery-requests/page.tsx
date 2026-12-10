@@ -12,6 +12,8 @@ import {
   type AdminApiProblem,
 } from "@/components/admin-api-error";
 import { DecisionForm } from "./decision-form";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 export const metadata = { title: "Demandes de livraison" };
@@ -42,6 +44,7 @@ function first(value: string | string[] | undefined): string | undefined {
 export default async function AdminDeliveryRequests({
   searchParams,
 }: PageProps<"/admin/delivery-requests">) {
+  const text = adminText(await currentLocale());
   const params = await searchParams;
   const status = first(params.status) ?? "";
   const search = first(params.search) ?? "";
@@ -65,7 +68,7 @@ export default async function AdminDeliveryRequests({
             Demandes de livraison
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Demandes déposées par les clients depuis leur espace.
+            {text("delivery-requests/demandes-deposees-par-les-clients-depuis-leur")}
           </p>
         </div>
         {problem && <ApiErrorPanel problem={problem} />}
@@ -99,7 +102,7 @@ export default async function AdminDeliveryRequests({
             defaultValue={status}
             className="h-10 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-brand"
           >
-            <option value="">Tous les statuts</option>
+            <option value="">{text("delivery-requests/tous-les-statuts")}</option>
             {Object.entries(REQUEST_STATUS_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -137,7 +140,7 @@ export default async function AdminDeliveryRequests({
 
       {requests.length === 0 ? (
         <p className="mt-6 rounded-xl border border-dashed border-line bg-surface p-8 text-center text-sm text-muted">
-          Aucune demande ne correspond à ce filtre.
+          {text("delivery-requests/aucune-demande-ne-correspond-a-ce-filtre")}
         </p>
       ) : (
         <ul className="mt-5 space-y-3">
@@ -182,7 +185,7 @@ export default async function AdminDeliveryRequests({
                       Collecte :{" "}
                       {[request.pickupAddress, request.pickupCity]
                         .filter(Boolean)
-                        .join(", ") || "adresse non précisée"}
+                        .join(", ") || text("delivery-requests/adresse-non-precisee")}
                       {request.preferredDate ? ` · ${request.preferredDate}` : ""}
                     </p>
                   )}

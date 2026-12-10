@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState, useState } from "react";
 import { getCountry } from "@mb/shared";
 import { CountrySelect } from "@/components/country-select";
@@ -10,6 +11,7 @@ const inputClass =
   "mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
 
 export function AgencyForm() {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(submitAgency, initial);
   const [country, setCountry] = useState("CG");
 
@@ -18,7 +20,7 @@ export function AgencyForm() {
       action={action}
       className="rounded-xl border border-line bg-surface p-5"
     >
-      <h2 className="text-sm font-semibold">Ajouter une agence</h2>
+      <h2 className="text-sm font-semibold">{text("agencies/ajouter-une-agence")}</h2>
       <p className="mt-1 text-xs text-muted">
         Le pays situe le dépôt ; le responsable, lui, gère l&apos;agence, son
         équipe et les colis qui y passent.
@@ -69,7 +71,7 @@ export function AgencyForm() {
             {country
               ? `Agence au ${getCountry(country)?.name ?? country}. Le responsable ` +
                 `sera rattaché à ce pays.`
-              : "Sans pays, l'agence ne peut pas être située sur le réseau."}
+              : text("agencies/sans-pays-l-agence-ne-peut-pas-etre-situee-sur")}
           </p>
         </div>
         <label className="text-xs font-medium text-muted sm:col-span-2">
@@ -91,35 +93,42 @@ export function AgencyForm() {
         </label>
       </div>
 
+      {/*
+        Le responsable est **facultatif**. L'API accepte une agence sans
+        responsable (et l'écran sait déjà l'afficher : « Aucun responsable »).
+        Les champs étaient pourtant marqués `required` : le navigateur bloquait
+        la création sans rien expliquer, alors que le métier l'autorise — un
+        dépôt peut ouvrir avant que son responsable ne soit nommé.
+      */}
       <div className="mt-5 rounded-lg border border-line/80 bg-black/[0.015] p-3">
-        <h3 className="text-xs font-semibold">Responsable de l&apos;agence</h3>
+        <h3 className="text-xs font-semibold">
+          Responsable de l&apos;agence{" "}
+          <span className="font-normal text-muted">(facultatif)</span>
+        </h3>
         <p className="mt-1 text-[11px] text-muted">
-          Il reçoit un accès de connexion avec le rôle Responsable, rattaché à
-          cette agence : il en gère les colis, les clients et son équipe.
+          {text("agencies/il-recoit-un-acces-de-connexion-avec-le-role-r")}
         </p>
 
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
           <label className="text-xs font-medium text-muted">
-            Nom complet *
+            Nom complet
             <input
               name="adminName"
-              required
               placeholder="Nom du responsable"
               className={inputClass}
             />
           </label>
           <label className="text-xs font-medium text-muted">
-            E-mail *
+            E-mail
             <input
               name="adminEmail"
               type="email"
-              required
               placeholder="responsable@exemple.com"
               className={inputClass}
             />
           </label>
           <label className="text-xs font-medium text-muted">
-            Téléphone
+            {text("agencies/telephone")}
             <input name="adminPhone" className={inputClass} />
           </label>
           <label className="text-xs font-medium text-muted">
@@ -129,7 +138,7 @@ export function AgencyForm() {
               type="text"
               minLength={8}
               maxLength={72}
-              placeholder="Laisser vide : généré"
+              placeholder={text("agencies/laisser-vide-genere")}
               className={inputClass}
             />
           </label>
@@ -141,7 +150,7 @@ export function AgencyForm() {
         disabled={pending}
         className="mt-4 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
       >
-        {pending ? "Création…" : "Créer l'agence"}
+        {pending ? text("agencies/creation") : text("agencies/creer-l-agence")}
       </button>
     </form>
   );

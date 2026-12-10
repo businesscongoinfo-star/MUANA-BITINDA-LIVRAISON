@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useState } from "react";
 import type { SiteContact } from "@/lib/api";
 
@@ -29,6 +30,7 @@ function toRows(contacts: SiteContact[]): Row[] {
  * Chine, Turquie…), et chaque agence garde son propre numéro.
  */
 export function ContactsFields({ contacts }: { contacts: SiteContact[] }) {
+  const text = useAdminText();
   const [rows, setRows] = useState<Row[]>(() => toRows(contacts));
 
   const add = () =>
@@ -53,12 +55,10 @@ export function ContactsFields({ contacts }: { contacts: SiteContact[] }) {
   return (
     <fieldset className="rounded-xl border border-line bg-background p-4">
       <legend className="px-1 text-xs font-semibold text-muted">
-        Bureaux et numéros de contact
+        {text("settings/bureaux-et-numeros-de-contact")}
       </legend>
       <p className="text-xs text-muted">
-        Un numéro par bureau. La première ligne est le numéro principal affiché
-        dans l’en-tête et le bouton WhatsApp du site. Ajoutez autant de lignes
-        que de bureaux : le nombre n’est pas limité.
+        {text("settings/un-numero-par-bureau-la-premiere-ligne-est-le")}
       </p>
 
       <div className="mt-3 space-y-3">
@@ -87,6 +87,7 @@ export function ContactsFields({ contacts }: { contacts: SiteContact[] }) {
                   htmlFor={`contact-${row.key}-label`}
                   className="text-xs font-medium text-muted"
                 >
+            {text("settings/nom-du-bureau")}
                   Nom du bureau
                 </label>
                 <input
@@ -119,7 +120,7 @@ export function ContactsFields({ contacts }: { contacts: SiteContact[] }) {
                   htmlFor={`contact-${row.key}-phone`}
                   className="text-xs font-medium text-muted"
                 >
-                  Téléphone
+                  {text("settings/telephone")}
                 </label>
                 <input
                   id={`contact-${row.key}-phone`}
@@ -177,7 +178,7 @@ export function ContactsFields({ contacts }: { contacts: SiteContact[] }) {
         onClick={add}
         className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-dashed border-brand/40 bg-brand/5 px-3 py-2 text-xs font-semibold text-brand-dark transition hover:bg-brand/10"
       >
-        + Ajouter un bureau
+        {text("settings/ajouter-un-bureau")} un bureau
       </button>
     </fieldset>
   );

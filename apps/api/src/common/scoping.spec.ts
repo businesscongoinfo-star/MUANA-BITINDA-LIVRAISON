@@ -171,8 +171,18 @@ describe('inAgencyScope — périmètre des agences', () => {
   const bzv = { id: 'a-bzv', country: 'CG' };
   const fih = { id: 'a-fih', country: 'CD' };
 
-  it('les agents voient toutes les agences (choix du point de départ)', () => {
-    expect(inAgencyScope(bzv, { role: 'AGENT', agencyId: 'a-fih' })).toBe(true);
+  it('un agent voit son agence et les sites de son pays, pas ceux du reste du réseau', () => {
+    const actor = { role: 'AGENT', agencyId: 'a-fih', countries: ['CD'] };
+    // FIH est son dépôt : toujours visible.
+    expect(inAgencyScope(fih, actor)).toBe(true);
+    // Brazzaville est dans un autre pays : hors de son service.
+    expect(inAgencyScope(bzv, actor, { country: 'CD' })).toBe(false);
+  });
+
+  it('un agent sans pays connu ne voit que son agence', () => {
+    const actor = { role: 'AGENT', agencyId: 'a-fih' };
+    expect(inAgencyScope(fih, actor)).toBe(true);
+    expect(inAgencyScope(bzv, actor)).toBe(false);
   });
 
   it('un responsable rattaché ne voit que son agence', () => {

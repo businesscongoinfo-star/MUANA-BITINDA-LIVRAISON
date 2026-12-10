@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState } from "react";
 import {
   SITE_TYPE_LABELS,
@@ -55,14 +56,15 @@ function CountryOptions({ countries }: { countries: NetworkCountry[] }) {
 
 /** Ouvre un pays d'opération (Turquie, Sénégal, Côte d'Ivoire…). */
 export function CountryForm({ countries }: { countries: NetworkCountry[] }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(addCountry, initial);
   const known = new Set(countries.map((country) => country.code));
 
   return (
     <form action={action} className="rounded-xl border border-line bg-surface p-4">
-      <h2 className="text-sm font-semibold">Ouvrir un pays</h2>
+      <h2 className="text-sm font-semibold">{text("network/ouvrir-un-pays")}</h2>
       <p className="mt-1 text-[11px] text-muted">
-        Un pays ouvert peut recevoir des sites, des zones et des colis.
+        {text("network/un-pays-ouvert-peut-recevoir-des-sites-des-zon")}es colis.
       </p>
       <Message state={state} />
 
@@ -115,11 +117,12 @@ export function CountryForm({ countries }: { countries: NetworkCountry[] }) {
 
 /** Ajoute une ville desservie dans un pays ouvert. */
 export function CityForm({ countries }: { countries: NetworkCountry[] }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(addCity, initial);
 
   return (
     <form action={action} className="rounded-xl border border-line bg-surface p-4">
-      <h2 className="text-sm font-semibold">Ajouter une ville</h2>
+      <h2 className="text-sm font-semibold">{text("network/ajouter-une-ville")}</h2>
       <Message state={state} />
 
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
@@ -131,10 +134,10 @@ export function CityForm({ countries }: { countries: NetworkCountry[] }) {
         </label>
         <label className="text-xs font-medium text-muted">
           Ville *
-          <input name="name" required placeholder="Lomé" className={inputClass} />
+          <input name="name" required placeholder={text("network/lome")} className={inputClass} />
         </label>
         <label className="text-xs font-medium text-muted">
-          Région
+          {text("network/region")}
           <input name="region" placeholder="Maritime" className={inputClass} />
         </label>
       </div>
@@ -158,11 +161,12 @@ export function SiteForm({
   countries: NetworkCountry[];
   cities: NetworkCity[];
 }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(addSite, initial);
 
   return (
     <form action={action} className="rounded-xl border border-line bg-surface p-4">
-      <h2 className="text-sm font-semibold">Ajouter un site</h2>
+      <h2 className="text-sm font-semibold">{text("network/ajouter-un-site")}</h2>
       <p className="mt-1 text-[11px] text-muted">
         Bureau international, agence, entrepôt, point de collecte ou centre de
         transit : le même formulaire, le type décide de l&apos;usage.
@@ -195,7 +199,7 @@ export function SiteForm({
           <input
             name="name"
             required
-            placeholder="Bureau international de Lomé"
+            placeholder={text("network/bureau-international-de-lome")}
             className={inputClass}
           />
         </label>
@@ -211,7 +215,7 @@ export function SiteForm({
             name="city"
             required
             list="network-cities"
-            placeholder="Lomé"
+            placeholder={text("network/lome")}
             className={inputClass}
           />
           <datalist id="network-cities">
@@ -225,7 +229,7 @@ export function SiteForm({
           <input name="address" className={inputClass} />
         </label>
         <label className="text-xs font-medium text-muted">
-          Téléphone
+          {text("network/telephone")}
           <input name="phone" className={inputClass} />
         </label>
         <label className="text-xs font-medium text-muted">
@@ -239,7 +243,7 @@ export function SiteForm({
         disabled={pending}
         className="mt-3 w-full rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
       >
-        {pending ? "Création…" : "Créer le site"}
+        {pending ? text("network/creation") : text("network/creer-le-site")}
       </button>
     </form>
   );
@@ -255,20 +259,21 @@ export function ZoneForm({
   cities: NetworkCity[];
   sites: NetworkSite[];
 }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(addZone, initial);
 
   return (
     <form action={action} className="rounded-xl border border-line bg-surface p-4">
-      <h2 className="text-sm font-semibold">Ajouter une zone de livraison</h2>
+      <h2 className="text-sm font-semibold">{text("network/ajouter-une-zone-de-livraison")}</h2>
       <Message state={state} />
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <label className="text-xs font-medium text-muted sm:col-span-2">
-          Nom de la zone *
+          {text("network/nom-de-la-zone")}e la zone *
           <input
             name="name"
             required
-            placeholder="Centre-ville, Marché Total…"
+            placeholder={text("network/centre-ville-marche-total")}
             className={inputClass}
           />
         </label>
@@ -316,7 +321,7 @@ export function ZoneForm({
         disabled={pending}
         className="mt-3 rounded-lg border border-brand px-3 py-2 text-sm font-semibold text-brand-dark hover:bg-brand/5 disabled:opacity-50"
       >
-        {pending ? "Création…" : "Créer la zone"}
+        {pending ? text("network/creation") : text("network/creer-la-zone")}
       </button>
       <p className="mt-2 text-[11px] text-muted">
         Villes déjà référencées : {cities.length}. Le supplément sera appliqué

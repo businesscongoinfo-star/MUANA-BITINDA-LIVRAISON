@@ -75,6 +75,9 @@ export class AuthController {
       phone: (member as { phone?: string | null })?.phone ?? null,
       role,
       countries: member?.countries ?? [],
+      // Service de l'appelant : le guichet l'utilise pour pré-remplir l'agence
+      // de départ d'un colis. La valeur reste vérifiée côté serveur.
+      agencyId: member?.agencyId ?? null,
       permissions: extras,
       effectivePermissions: effectivePermissions(role, extras),
       isActive: member?.isActive ?? true,

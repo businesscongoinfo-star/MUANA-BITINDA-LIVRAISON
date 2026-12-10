@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState } from "react";
 import { submitCustomer, type FormState } from "./actions";
 
@@ -8,6 +9,7 @@ const inputClass =
   "mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
 
 export function CustomerForm() {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(submitCustomer, initial);
 
   return (
@@ -15,7 +17,7 @@ export function CustomerForm() {
       action={action}
       className="rounded-xl border border-line bg-surface p-5"
     >
-      <h2 className="text-sm font-semibold">Ajouter un client</h2>
+      <h2 className="text-sm font-semibold">{text("customers/ajouter-un-client")}</h2>
 
       {state.error && (
         <p className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">
@@ -34,7 +36,7 @@ export function CustomerForm() {
           <input name="fullName" required className={inputClass} />
         </label>
         <label className="text-xs font-medium text-muted">
-          Téléphone *
+          {text("customers/telephone")}
           <input
             name="phone"
             required
@@ -58,7 +60,7 @@ export function CustomerForm() {
           <input
             name="email"
             type="email"
-            placeholder="pour recevoir les avis de dépôt"
+            placeholder={text("customers/pour-recevoir-les-avis-de-depot")}
             className={inputClass}
           />
         </label>

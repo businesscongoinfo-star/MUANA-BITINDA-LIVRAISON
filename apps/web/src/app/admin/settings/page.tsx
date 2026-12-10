@@ -15,10 +15,13 @@ import {
 import { readSession } from "@/lib/server-api";
 import { SettingsForms, TestEmailPanel } from "./forms";
 import { SiteForm } from "./site-form";
+import { adminText, type AdminTranslator } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
 export default async function SettingsPage() {
+  const text = adminText(await currentLocale());
   const session = await readSession();
 
   let profile: Profile | null = null;
@@ -54,7 +57,7 @@ export default async function SettingsPage() {
     <>
       <div>
         <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-          Réglages
+          {text("settings/reglages")}
         </h1>
         <p className="mt-1 text-sm text-muted">
           Votre profil, votre mot de passe et l&apos;état des notifications.
@@ -72,19 +75,19 @@ export default async function SettingsPage() {
           {profile.role === "ADMIN" ? (
             <SiteForm site={site} />
           ) : (
-            <SiteSettingsReadOnly site={site} />
+            <SiteSettingsReadOnly text={text} site={site} />
           )}
           {settings ? (
             <>
-              <IntegrationsCard settings={settings} />
-              <AccountCard profile={profile} settings={settings} />
+              <IntegrationsCard text={text} settings={settings} />
+              <AccountCard text={text} profile={profile} settings={settings} />
             </>
           ) : null}
         </div>
       ) : (
         !problem && (
           <p className="mt-6 text-sm text-muted">
-            Réglages indisponibles pour le moment.
+            {text("settings/reglages-indisponibles-pour-le-moment")}
           </p>
         )
       )}
@@ -96,7 +99,7 @@ export default async function SettingsPage() {
           href="/admin/team"
           className="font-medium text-brand hover:underline"
         >
-          Équipe
+          {text("settings/equipe")}
         </Link>{" "}
         ·{" "}
         <Link
@@ -119,12 +122,14 @@ export default async function SettingsPage() {
  * valeurs telles qu'elles apparaissent sur le site et les reçus.
  */
 function SiteSettingsReadOnly({
+  text,
   site,
 }: {
+  text: AdminTranslator;
   site: Awaited<ReturnType<typeof getSiteSettings>>;
 }) {
   const rows: [string, string | null | undefined][] = [
-    ["Nom affiché", site?.brandName],
+    [text("settings/nom-affiche"), site?.brandName],
     ["Accroche", site?.tagline],
     ["E-mail", site?.email],
     ["Adresse", site?.address],
@@ -143,10 +148,9 @@ function SiteSettingsReadOnly({
 
   return (
     <section className="rounded-xl border border-line bg-surface p-5">
-      <h2 className="text-sm font-semibold">Coordonnées publiques du site</h2>
+      <h2 className="text-sm font-semibold">{text("settings/coordonnees-publiques-du-site")}</h2>
       <p className="mt-1 text-xs text-muted">
-        Ces informations apparaissent sur le site et sur les reçus. Seul un
-        administrateur peut les modifier.
+        {text("settings/ces-informations-apparaissent-sur-le-site-et-s")}
       </p>
       <dl className="mt-4 grid gap-2 text-xs sm:grid-cols-2">
         {rows.map(([label, value]) => (
@@ -160,7 +164,7 @@ function SiteSettingsReadOnly({
       </dl>
 
       <h3 className="mt-4 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
-        Bureaux et numéros
+        {text("settings/bureaux-et-numeros")}
       </h3>
       <ul className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
         {(site?.contacts ?? []).map((contact, index) => (
@@ -182,11 +186,17 @@ function SiteSettingsReadOnly({
 }
 
 /** État des intégrations : ce qui part vraiment, sans révéler de secret. */
-function IntegrationsCard({ settings }: { settings: IntegrationSettings }) {
+function IntegrationsCard({
+  text,
+  settings,
+}: {
+  text: AdminTranslator;
+  settings: IntegrationSettings;
+}) {
   return (
     <section className="rounded-xl border border-line bg-surface p-5">
       <h2 className="text-sm font-semibold">
-        Notifications et base de données
+        {text("settings/notifications-et-base-de-donnees")}
       </h2>
       <p className="mt-1 text-xs text-muted">
         Ces réglages se pilotent depuis les variables d&apos;environnement du
@@ -200,20 +210,20 @@ function IntegrationsCard({ settings }: { settings: IntegrationSettings }) {
           detail={
             settings.email.configured
               ? `${settings.email.provider === "resend" ? "Resend" : "SMTP"} · ${settings.email.from}`
-              : "Non configurés : les messages sont seulement journalisés (dry-run)."
+              : text("settings/non-configures-les-messages-sont-seulement-jou")
           }
           note={
             settings.email.sandbox
-              ? "Bac à sable Resend : tant que le domaine d'envoi n'est pas vérifié, vos clients ne reçoivent rien."
+              ? text("settings/bac-a-sable-resend-tant-que-le-domaine-d-envoi")
               : settings.email.defaultEnabled
-                ? "Envoi actif par défaut à l'enregistrement d'un colis."
-                : "Envoi coupé par défaut (NOTIFY_EMAIL=0)."
+                ? text("settings/envoi-actif-par-defaut-a-l-enregistrement-d-un")
+                : text("settings/envoi-coupe-par-defaut-notify-email-0")
           }
         />
         {settings.email.sandbox && (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900 sm:col-span-2">
             <p className="font-semibold">
-              Les messages ne partent pas encore chez les clients
+              {text("settings/les-messages-ne-partent-pas-encore-chez-les-cl")}hez les clients
             </p>
             <p className="mt-1">
               L’expéditeur actuel ({settings.email.from}) est l’adresse de test
@@ -242,15 +252,12 @@ function IntegrationsCard({ settings }: { settings: IntegrationSettings }) {
               <li>
                 Dans Vercel → API → Settings → Environment Variables, passez{" "}
                 <code>MAIL_FROM</code> à{" "}
-                <code>NATAPHIL &lt;contact@muana-bitinda.com&gt;</code>,
-                puis redéployez.
+                <code>NATAPHIL &lt;contact@muana-bitinda.com&gt;</code>{" "}
+                {text("settings/puis-redeployez")}
               </li>
             </ol>
             <p className="mt-2">
-              Jusque-là, « Tester l’envoi » et les notifications de colis
-              arrivent dans votre boîte avec un bandeau indiquant le
-              destinataire réel — de quoi vérifier la mise en page sans rien
-              envoyer à un client.
+              {text("settings/jusque-la-tester-lenvoi-et-les-notifications-d")}
             </p>
           </div>
         )}
@@ -260,24 +267,24 @@ function IntegrationsCard({ settings }: { settings: IntegrationSettings }) {
           detail={
             settings.sms.enabled
               ? `Activés${settings.sms.provider ? ` · ${settings.sms.provider}` : ""}`
-              : "Désactivés (aucun coût d'envoi)."
+              : text("settings/desactives-aucun-cout-d-envoi")
           }
-          note="Chaque SMS est facturé : l'activation reste volontaire."
+          note={text("settings/chaque-sms-est-facture-l-activation-reste-volo")}
         />
         <StatusRow
-          title="Base de données"
+          title={text("settings/base-de-donnees")}
           active={settings.database === "firestore"}
           detail={
             settings.database === "firestore"
-              ? "Firestore connecté : les données sont persistées."
-              : "Mode démonstration : les données ne sont pas conservées."
+              ? text("settings/firestore-connecte-les-donnees-sont-persistees")
+              : text("settings/mode-demonstration-les-donnees-ne-sont-pas-con")
           }
         />
         <StatusRow
           title="Site public"
           active={Boolean(settings.site)}
-          detail={settings.site ?? "URL publique non définie."}
-          note="Utilisée dans les e-mails (suivi et reçu)."
+          detail={settings.site ?? text("settings/url-publique-non-definie")}
+          note={text("settings/utilisee-dans-les-e-mails-suivi-et-recu")}
         />
       </div>
 
@@ -321,9 +328,11 @@ function StatusRow({
 }
 
 function AccountCard({
+  text,
   profile,
   settings,
 }: {
+  text: AdminTranslator;
   profile: Profile;
   settings: IntegrationSettings;
 }) {
@@ -339,7 +348,7 @@ function AccountCard({
         </div>
         <div>
           <dt className="text-[11px] uppercase tracking-wide text-muted">
-            Rôle
+            {text("settings/role")}
           </dt>
           <dd className="mt-0.5">{profile.role}</dd>
         </div>

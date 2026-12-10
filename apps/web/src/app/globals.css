@@ -190,3 +190,256 @@ p {
     background: #fff;
   }
 }
+
+/* ------------------------------------------------------------------ *
+ * Signal de clic (voir `components/click-signal.tsx`)                  *
+ * ------------------------------------------------------------------ *
+ * Une onde au point du clic et une barre de chargement en haut. Les deux
+ * sont purement décoratifs : `pointer-events: none` partout, sinon ils
+ * voleraient le clic qu'ils sont censés confirmer.
+ */
+
+.click-signal-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.click-signal-ripple {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(1, 98, 57, 0.35) 0%,
+    rgba(1, 98, 57, 0.18) 45%,
+    rgba(1, 98, 57, 0) 70%
+  );
+  border: 2px solid rgba(1, 98, 57, 0.45);
+  animation: click-signal-wave 600ms cubic-bezier(0.2, 0.6, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes click-signal-wave {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  60% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(4.2);
+    opacity: 0;
+  }
+}
+
+.click-signal-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 91;
+  height: 3px;
+  width: 0;
+  opacity: 0;
+  border-radius: 0 9999px 9999px 0;
+  background: linear-gradient(90deg, var(--brand) 0%, var(--brand-light) 60%, var(--accent) 100%);
+  box-shadow: 0 0 10px rgba(1, 98, 57, 0.45);
+  pointer-events: none;
+  transition: width 6s cubic-bezier(0.1, 0.7, 0.3, 1), opacity 220ms linear;
+}
+
+/* Le champ qui reçoit le focus se signale par un halo : sans cela, on ne
+   sait pas toujours où l'on écrit, surtout dans un long formulaire de devis.
+   `:focus-visible` seul garderait le clavier ; ici on veut aussi la souris,
+   puisque le but est de montrer où va la frappe. */
+:where(input, select, textarea):focus {
+  outline: 2px solid rgba(1, 98, 57, 0.55);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+  transition: outline-color 140ms ease;
+}
+
+/* Un clic sur une carte, une ligne de tableau ou un onglet : léger
+   enfoncement, pour que la sélection se voie autrement que par la page qui
+   change. Volontairement très court — c'est un accusé, pas une animation. */
+@media (hover: hover) {
+  :where(a, button, summary, [role="button"], [role="tab"]):active:not([aria-disabled="true"]) {
+    transition: transform 90ms ease;
+    transform: scale(0.985);
+  }
+}
+
+/* Mouvement réduit : l'onde n'apporte rien, la barre reste (c'est
+   l'information « ça charge », pas un effet). */
+@media (prefers-reduced-motion: reduce) {
+  .click-signal-ripple {
+    display: none;
+  }
+
+  :where(a, button, summary, [role="button"], [role="tab"]):active:not([aria-disabled="true"]) {
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Écran de lancement — voir `components/launch-screen.tsx`            *
+ * ------------------------------------------------------------------ *
+ * Il est dans le HTML initial, sans attendre JavaScript : l'ouverture
+ * ressemble à celle d'un programme, pas à une page blanche. Il ne doit
+ * jamais retenir un clic, même pendant ses 1,1 seconde de vie.
+ */
+
+.launch-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(1, 98, 57, 0.35), transparent 60%),
+    #06170f;
+  pointer-events: none;
+  /* Retrait par CSS pur : même sans JavaScript, le panneau s'efface. */
+  animation: launch-dismiss 260ms ease 2s forwards;
+}
+
+.launch-screen__window {
+  width: min(88vw, 380px);
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0d2419;
+  box-shadow:
+    0 30px 60px -20px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(0, 0, 0, 0.4);
+  animation: launch-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.launch-screen__bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.launch-screen__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.launch-screen__dot--green {
+  background: var(--brand-light);
+}
+
+.launch-screen__dot--amber {
+  background: var(--accent);
+}
+
+.launch-screen__title {
+  margin-left: 6px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.launch-screen__body {
+  padding: 26px 22px 22px;
+  text-align: center;
+  color: #fff;
+}
+
+.launch-screen__logo {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto;
+  animation: launch-pulse 1.4s ease-in-out infinite;
+}
+
+.launch-screen__welcome {
+  margin-top: 14px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.launch-screen__sub {
+  margin-top: 2px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.launch-screen__track {
+  margin-top: 18px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.launch-screen__fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--brand-light), var(--accent));
+  animation: launch-fill 1s cubic-bezier(0.3, 0.8, 0.4, 1) 0.15s forwards;
+}
+
+@keyframes launch-fill {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+@keyframes launch-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes launch-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 0.9;
+  }
+}
+
+@keyframes launch-dismiss {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* Mouvement réduit : la fenêtre s'affiche, sans pulsation ni glissement. */
+@media (prefers-reduced-motion: reduce) {
+  .launch-screen,
+  .launch-screen__window,
+  .launch-screen__logo,
+  .launch-screen__fill {
+    animation-duration: 1ms;
+    animation-delay: 0s;
+  }
+}

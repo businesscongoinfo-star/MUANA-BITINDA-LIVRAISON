@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -25,6 +26,7 @@ const initial: FormState = { error: null, ok: null };
  * renvoie vers la liste, qui est déjà à jour.
  */
 export function CustomerDanger({ customer }: { customer: Customer }) {
+  const text = useAdminText();
   const router = useRouter();
   const [statusState, statusAction, statusPending] = useActionState(
     setCustomerActive,
@@ -41,17 +43,17 @@ export function CustomerDanger({ customer }: { customer: Customer }) {
 
   return (
     <section className="rounded-xl border border-line bg-surface p-5">
-      <h2 className="text-sm font-semibold">Accès et suppression</h2>
+      <h2 className="text-sm font-semibold">{text("customers-[id]/acces-et-suppression")}</h2>
 
       <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-md">
           <p className="text-xs leading-relaxed text-muted">
             <span className="font-semibold text-foreground">
-              {customer.isActive ? "Accès ouvert." : "Accès suspendu."}
+              {customer.isActive ? text("customers-[id]/acces-ouvert") : text("customers-[id]/acces-suspendu")}
             </span>{" "}
             {customer.isActive
-              ? "Le client peut suivre ses colis depuis son espace. Suspendre coupe cet accès sans rien effacer."
-              : "Le client ne peut plus consulter ses colis. Rétablir rend l'accès immédiatement."}
+              ? text("customers-[id]/le-client-peut-suivre-ses-colis-depuis-son-esp")
+              : text("customers-[id]/le-client-ne-peut-plus-consulter-ses-colis-ret")}
           </p>
           {statusState.error && (
             <p className="mt-2 text-xs text-rose-800">{statusState.error}</p>
@@ -78,15 +80,15 @@ export function CustomerDanger({ customer }: { customer: Customer }) {
               {statusPending
                 ? "En cours…"
                 : customer.isActive
-                  ? "Suspendre l'accès client"
-                  : "Rétablir l'accès client"}
+                  ? text("customers-[id]/suspendre-l-acces-client")
+                  : text("customers-[id]/retablir-l-acces-client")}
             </button>
           </form>
         </div>
 
         <div className="w-full max-w-md rounded-lg border border-rose-200 bg-rose-50/60 p-3">
           <p className="text-xs leading-relaxed text-rose-900">
-            <span className="font-semibold">Supprimer ce client.</span> La fiche
+            <span className="font-semibold">{text("customers-[id]/supprimer-ce-client")}</span> La fiche
             disparaît du fichier clients. Refusé si la personne est expéditrice
             ou destinataire d&apos;un colis : le reçu et le suivi deviendraient
             anonymes. Dans ce cas, suspendez l&apos;accès.
@@ -100,7 +102,7 @@ export function CustomerDanger({ customer }: { customer: Customer }) {
             <p className="mt-2 text-xs text-emerald-800">
               {deleteState.ok}{" "}
               <Link href="/admin/customers" className="font-semibold underline">
-                Retour à la liste
+                {text("customers-[id]/retour-a-la-liste")}
               </Link>
             </p>
           )}

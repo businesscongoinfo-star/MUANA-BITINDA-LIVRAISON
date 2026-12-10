@@ -1,6 +1,9 @@
+"use client";
+
 import { type ShipmentStatus } from "@/lib/api";
 import { dictionary } from "@/lib/i18n";
 import type { Locale } from "@mb/shared";
+import { useLocale } from "@/lib/i18n/client";
 
 const STYLES: Record<ShipmentStatus, string> = {
   PENDING: "bg-slate-100 text-slate-700 ring-slate-200",
@@ -27,23 +30,30 @@ const DOTS: Record<ShipmentStatus, string> = {
 /**
  * Pastille de statut d'un colis.
  *
- * Le libellé vient du dictionnaire (`status.*`) : la vitrine, le suivi public
- * et l'espace client parlent donc la langue du visiteur, alors que
- * l'administration, qui reste en français, garde les mêmes mots.
+ * Le libellé vient du dictionnaire (`status.*`) dans la langue du visiteur :
+ * la vitrine, le suivi public, l'espace client et l'administration disent donc
+ * la même chose, chacun dans sa langue.
+ *
+ * Sans `locale` explicite, la langue vient du contexte posé par le layout
+ * racine — jamais d'un français codé en dur.
  */
 export function StatusBadge({
   status,
-  locale = "fr",
+  locale,
 }: {
   status: ShipmentStatus;
   locale?: Locale;
 }) {
+  // Le contexte est toujours fourni (layout racine) : le hook s'appelle donc
+  // sans condition, et `locale` ne sert qu'aux rares appels hors contexte.
+  const contextLocale = useLocale();
+  const active = locale ?? contextLocale;
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${STYLES[status]}`}
     >
       <span className={`size-1.5 rounded-full ${DOTS[status]}`} aria-hidden />
-      {dictionary(locale).status[status]}
+      {dictionary(active).status[status]}
     </span>
   );
 }
@@ -57,28 +67,31 @@ const PAYMENT_STYLES = {
 
 export function PaymentBadge({
   status,
-  locale = "fr",
+  locale,
 }: {
   status: keyof typeof PAYMENT_STYLES;
   locale?: Locale;
 }) {
+  const contextLocale = useLocale();
+  const active = locale ?? contextLocale;
   return (
     <span
       className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${PAYMENT_STYLES[status]}`}
     >
-      {dictionary(locale).payment[status]}
+      {dictionary(active).payment[status]}
     </span>
   );
 }
 
 export function PriorityBadge({
   priority,
-  locale = "fr",
+  locale,
 }: {
   priority: string;
   locale?: Locale;
 }) {
-  const labels = dictionary(locale).priority;
+  const contextLocale = useLocale();
+  const labels = dictionary(locale ?? contextLocale).priority;
   const map: Record<string, { label: string; className: string }> = {
     STANDARD: { label: labels.STANDARD, className: "bg-slate-100 text-slate-600" },
     EXPRESS: { label: labels.EXPRESS, className: "bg-sky-100 text-sky-700" },

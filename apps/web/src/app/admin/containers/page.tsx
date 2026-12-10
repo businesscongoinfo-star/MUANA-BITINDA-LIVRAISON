@@ -6,6 +6,8 @@ import {
   type Container,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
@@ -24,6 +26,7 @@ const MODE_LABELS: Record<string, string> = {
  * appliqué par l'API, pas par l'écran).
  */
 export default async function ContainersPage() {
+  const text = adminText(await currentLocale());
   let containers: Container[] = [];
   let error: string | null = null;
 
@@ -85,7 +88,7 @@ export default async function ContainersPage() {
                 <dd className="font-semibold">{container.shipments ?? 0}</dd>
               </div>
               <div>
-                <dt className="text-muted">Pièces</dt>
+                <dt className="text-muted">{text("containers/pieces")}</dt>
                 <dd className="font-semibold">{container.parcels ?? 0}</dd>
               </div>
               <div>
@@ -107,7 +110,7 @@ export default async function ContainersPage() {
         Astuce : depuis la fiche d&apos;un colis, rattachez-le à un conteneur
         pour qu&apos;il apparaisse dans le manifeste.{" "}
         <Link href="/admin/shipments" className="text-brand-dark underline">
-          Voir les expéditions
+          {text("containers/voir-les-expeditions")}
         </Link>
       </p>
     </div>

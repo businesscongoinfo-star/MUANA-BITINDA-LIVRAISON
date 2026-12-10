@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -58,6 +59,7 @@ export function WhatsappSettingsForm({
   stats: WhatsappStats | null;
   agencies: { id: string; name: string; country: string }[];
 }) {
+  const text = useAdminText();
   const router = useRouter();
   const [, startTransition] = useTransition();
 
@@ -100,7 +102,7 @@ export function WhatsappSettingsForm({
     try {
       const token = await currentIdToken();
       if (!token) {
-        setError("Session expirée : reconnectez-vous.");
+        setError(text("whatsapp/session-expiree-reconnectez-vous"));
         return;
       }
       const updated = await updateWhatsappSettings(
@@ -120,8 +122,8 @@ export function WhatsappSettingsForm({
       );
       setNotice(
         updated.enabled
-          ? "Réglages enregistrés. Le canal WhatsApp est ouvert."
-          : "Réglages enregistrés. Le canal WhatsApp est fermé.",
+          ? text("whatsapp/reglages-enregistres-le-canal-whatsapp-est-ouv")
+          : text("whatsapp/reglages-enregistres-le-canal-whatsapp-est-fer"),
       );
       startTransition(() => router.refresh());
     } catch (cause) {
@@ -143,9 +145,9 @@ export function WhatsappSettingsForm({
       if (!token) return;
       const message = await retryWhatsapp(id, { token });
       if (message.status !== "ACCEPTED") {
-        setError(message.lastError ?? "Nouvel échec du fournisseur.");
+        setError(message.lastError ?? text("whatsapp/nouvel-echec-du-fournisseur"));
       } else {
-        setNotice("Message renvoyé et accepté par WhatsApp.");
+        setNotice(text("whatsapp/message-renvoye-et-accepte-par-whatsapp"));
       }
       startTransition(() => router.refresh());
     } catch (cause) {
@@ -173,33 +175,33 @@ export function WhatsappSettingsForm({
               }
             >
               {settings.transport.configured
-                ? "configuré (Meta Cloud API)"
-                : "non configuré"}
+                ? text("whatsapp/configure-meta-cloud-api")
+                : text("whatsapp/non-configure")}
             </span>
           </p>
           <p>
-            <span className="text-muted">Jeton d’accès : </span>
+            <span className="text-muted">{text("whatsapp/jeton-dacces")} </span>
             <span className="font-medium">
               {settings.secrets?.tokenConfigured
-                ? "présent côté serveur"
+                ? text("whatsapp/present-cote-serveur")
                 : "absent"}
             </span>
           </p>
           <p>
             <span className="text-muted">Secret d’application : </span>
             <span className="font-medium">
-              {settings.secrets?.appSecretConfigured ? "présent" : "absent"}
+              {settings.secrets?.appSecretConfigured ? text("whatsapp/present") : "absent"}
             </span>
           </p>
           <p>
-            <span className="text-muted">Jeton de vérification webhook : </span>
+            <span className="text-muted">{text("whatsapp/jeton-de-verification-webhook")} </span>
             <span className="font-medium">
-              {settings.secrets?.verifyTokenConfigured ? "présent" : "absent"}
+              {settings.secrets?.verifyTokenConfigured ? text("whatsapp/present") : "absent"}
             </span>
           </p>
         </div>
         <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-700">
-          Le jeton et le secret ne sont <strong>jamais</strong> affichés ni
+          {text("whatsapp/le-jeton-et-le-secret-ne-sont")}ret ne sont <strong>jamais</strong> affichés ni
           modifiables depuis cet écran : ils vivent dans les variables
           d’environnement du serveur. Configurés ici : identifiant du numéro
           expéditeur, compte Business, modèle approuvé.
@@ -216,14 +218,14 @@ export function WhatsappSettingsForm({
               value: enabled,
               set: setEnabled,
               label: "Activer le canal WhatsApp",
-              hint: "Fermé : aucun message ne part, ni automatique ni manuel.",
+              hint: text("whatsapp/ferme-aucun-message-ne-part-ni-automatique-ni"),
             },
             {
               key: "automatic" as const,
               value: automaticEnabled,
               set: setAutomaticEnabled,
-              label: "Messages automatiques à chaque étape",
-              hint: "Un message par événement et par colis, sans doublon.",
+              label: text("whatsapp/messages-automatiques-a-chaque-etape"),
+              hint: text("whatsapp/un-message-par-evenement-et-par-colis-sans-dou"),
             },
             {
               key: "manual" as const,
@@ -252,26 +254,26 @@ export function WhatsappSettingsForm({
 
       {/* Modèle et compte. */}
       <section className="rounded-xl border border-line bg-surface p-5">
-        <h2 className="text-sm font-semibold">Modèle approuvé et compte</h2>
+        <h2 className="text-sm font-semibold">{text("whatsapp/modele-approuve-et-compte")}</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {[
             {
               id: "whatsapp-template",
-              label: "Nom du modèle approuvé",
+              label: text("whatsapp/nom-du-modele-approuve"),
               value: templateName,
               set: setTemplateName,
               placeholder: "mb_notification",
             },
             {
               id: "whatsapp-language",
-              label: "Langue du modèle",
+              label: text("whatsapp/langue-du-modele"),
               value: language,
               set: setLanguage,
               placeholder: "fr",
             },
             {
               id: "whatsapp-phone-id",
-              label: "Identifiant du numéro expéditeur",
+              label: text("whatsapp/identifiant-du-numero-expediteur"),
               value: phoneNumberId,
               set: setPhoneNumberId,
               placeholder: "123456789012345",
@@ -285,7 +287,7 @@ export function WhatsappSettingsForm({
             },
             {
               id: "whatsapp-display-name",
-              label: "Nom affiché dans les messages",
+              label: text("whatsapp/nom-affiche-dans-les-messages"),
               value: displayName,
               set: setDisplayName,
               placeholder: "NATAPHIL GLOBAL LOGISTICS",
@@ -310,7 +312,7 @@ export function WhatsappSettingsForm({
 
       {/* Événements déclencheurs. */}
       <section className="rounded-xl border border-line bg-surface p-5">
-        <h2 className="text-sm font-semibold">Événements déclencheurs</h2>
+        <h2 className="text-sm font-semibold">{text("whatsapp/evenements-declencheurs")}</h2>
         <p className="mt-1 text-xs text-muted">
           Aucun coché = tous les événements adressables au client. Cochez pour
           restreindre.
@@ -338,7 +340,7 @@ export function WhatsappSettingsForm({
 
       {/* Agences autorisées. */}
       <section className="rounded-xl border border-line bg-surface p-5">
-        <h2 className="text-sm font-semibold">Agences autorisées</h2>
+        <h2 className="text-sm font-semibold">{text("whatsapp/agences-autorisees")}</h2>
         <p className="mt-1 text-xs text-muted">
           Aucune cochée = tout le réseau. Utile pour démarrer pays par pays.
         </p>
@@ -379,7 +381,7 @@ export function WhatsappSettingsForm({
           disabled={saving}
           className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
         >
-          {saving ? "Enregistrement…" : "Enregistrer les réglages"}
+          {saving ? "Enregistrement…" : text("whatsapp/enregistrer-les-reglages")}
         </button>
       )}
 
@@ -392,10 +394,10 @@ export function WhatsappSettingsForm({
               ["Total", stats.total],
               ["Automatiques", stats.automatic],
               ["Manuels", stats.manual],
-              ["Acceptés", stats.accepted],
-              ["Distribués", stats.delivered],
+              [text("whatsapp/acceptes"), stats.accepted],
+              [text("whatsapp/distribues"), stats.delivered],
               ["Lus", stats.read],
-              ["Échecs", stats.failed],
+              [text("whatsapp/echecs"), stats.failed],
               ["En attente", stats.pending + stats.retrying],
             ].map(([label, value]) => (
               <div
@@ -411,15 +413,14 @@ export function WhatsappSettingsForm({
           </dl>
           <p className="mt-2 text-xs text-muted">
             Taux de distribution (distribués + lus) :{" "}
-            <strong>{Math.round(stats.deliveryRate * 100)} %</strong> — calculé
-            sur les accusés réels de Meta, pas sur les acceptations.
+            <strong>{Math.round(stats.deliveryRate * 100)} %</strong> {text("whatsapp/calcule-sur-les-accuses-reels-de-meta-pas-sur")}
           </p>
 
           <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">
             Échecs récents ({stats.recentFailures.length})
           </h3>
           {stats.recentFailures.length === 0 ? (
-            <p className="mt-2 text-xs text-muted">Aucun échec récent.</p>
+            <p className="mt-2 text-xs text-muted">{text("whatsapp/aucun-echec-recent")}</p>
           ) : (
             <ul className="mt-2 space-y-2">
               {stats.recentFailures.map((message) => (
@@ -441,7 +442,7 @@ export function WhatsappSettingsForm({
                     disabled={retrying === message.id}
                     className="ml-auto rounded-lg border border-line px-2 py-1 text-[11px] font-medium hover:border-brand disabled:opacity-50"
                   >
-                    {retrying === message.id ? "Relance…" : "Réessayer"}
+                    {retrying === message.id ? "Relance…" : text("whatsapp/reessayer")}
                   </button>
                   {message.lastError && (
                     <p className="w-full text-[11px] text-red-600">

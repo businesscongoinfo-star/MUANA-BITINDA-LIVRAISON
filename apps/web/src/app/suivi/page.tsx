@@ -9,14 +9,11 @@ import {
   getSiteSettings,
   getTracking,
   STATUS_FLOW,
-  STATUS_LABELS,
   type PublicTracking,
 } from "@/lib/api";
 import { currentLocale } from "@/lib/i18n/server";
-import { dictionary, type Dictionary } from "@/lib/i18n";
+import { dictionary, fill, type Dictionary } from "@/lib/i18n";
 
-const fill = (template: string, values: Record<string, string>) =>
-  template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 
 // Page de données : rendu à la requête (pas de pré-rendu statique).
 export const instant = false;
@@ -223,7 +220,7 @@ function TrackingResult({
                       done ? "font-medium text-foreground" : "text-muted"
                     }`}
                   >
-                    {STATUS_LABELS[step]}
+                    {t.statuses.shipment[step]}
                   </span>
                 </li>
               );
@@ -252,7 +249,7 @@ function TrackingResult({
               </div>
               <div className="pb-1">
                 <p className="text-sm font-medium">
-                  {STATUS_LABELS[event.status]}
+                  {t.statuses.shipment[event.status]}
                 </p>
                 {event.note && (
                   <p className="text-sm text-muted">{event.note}</p>

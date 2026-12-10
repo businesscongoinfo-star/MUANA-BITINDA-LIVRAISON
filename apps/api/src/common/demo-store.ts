@@ -108,6 +108,14 @@ export type DemoRecord = {
   senderId: string;
   recipientId: string;
   originAgencyId: string | null;
+  /**
+   * Nom du bureau gravé au moment où sa fiche est supprimée.
+   *
+   * Le magasin de démonstration applique la même règle que Firestore : le colis
+   * garde le nom de l'agence, même quand elle a quitté le réseau.
+   */
+  originAgencyName?: string | null;
+  destinationAgencyName?: string | null;
   destinationAgencyId: string | null;
   courierId: string | null;
   /** Membre qui a enregistré le colis (périmètre des agents). */
@@ -291,10 +299,15 @@ function seedStore(): Store {
   const now = new Date();
   const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000);
 
-  const agencies = DEMO_AGENCIES.map((agency) => ({
-    ...agency,
-    country: 'CD',
-  }));
+  /*
+   * Le pays vient de `DEMO_AGENCIES`, il n'est plus forcé à « CD » ici.
+   *
+   * Ce forçage masquait un défaut de fond : ajouter une agence hors RDC au jeu
+   * de démonstration la faisait apparaître dans le mauvais pays, et la carte du
+   * réseau l'aurait placée au mauvais endroit. Le pays est une donnée de la
+   * fiche agence, pas une constante du magasin.
+   */
+  const agencies = DEMO_AGENCIES.map((agency) => ({ ...agency }));
 
   const countries: DemoCountry[] = [
     {
@@ -398,17 +411,25 @@ const customerRef = (id: string) => {
     : { id, fullName: 'Client inconnu', phone: '—', city: null };
 };
 
-const agencyRef = (id: string | null) => {
-  if (!id) return null;
-  const agency = store.agencies.find((a) => a.id === id);
-  return agency
-    ? {
-        id: agency.id,
-        code: agency.code,
-        name: agency.name,
-        city: agency.city,
-      }
-    : null;
+const agencyRef = (id: string | null, savedName?: string | null, city?: string | null) => {
+  const agency = id ? store.agencies.find((a) => a.id === id) : undefined;
+  if (agency) {
+    return {
+      id: agency.id,
+      code: agency.code,
+      name: agency.name,
+      city: agency.city,
+    };
+  }
+  // Fiche supprimée : le nom gravé sur le colis prend le relais.
+  const name = (savedName ?? '').trim();
+  if (!name) return null;
+  return {
+    id: null as string | null,
+    code: null as string | null,
+    name,
+    city: (city ?? '').trim() || null,
+  };
 };
 
 export function presentShipment(shipment: DemoRecord) {
@@ -445,8 +466,16 @@ export function presentShipment(shipment: DemoRecord) {
     updatedAt: shipment.updatedAt,
     sender: customerRef(shipment.senderId),
     recipient: customerRef(shipment.recipientId),
-    originAgency: agencyRef(shipment.originAgencyId),
-    destinationAgency: agencyRef(shipment.destinationAgencyId),
+    originAgency: agencyRef(
+      shipment.originAgencyId,
+      shipment.originAgencyName,
+      shipment.originCity,
+    ),
+    destinationAgency: agencyRef(
+      shipment.destinationAgencyId,
+      shipment.destinationAgencyName,
+      shipment.destinationCity,
+    ),
     officeIds: shipment.officeIds ?? [],
     itinerary: shipment.itinerary ?? [],
     transportMode: shipment.transportMode ?? null,

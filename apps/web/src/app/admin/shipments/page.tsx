@@ -12,15 +12,17 @@ import {
   formatMoney,
   getProfile,
   listShipments,
-  STATUS_LABELS,
   type ShipmentStatus,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import { adminText } from "@/lib/i18n/screens";
+import { dictionary, fill } from "@/lib/i18n";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
 const FILTERS: { value: string; label: string }[] = [
-  { value: "", label: "Toutes" },
+  { value: "", label: "{all}" },
   ...(
     [
       "PENDING",
@@ -32,12 +34,22 @@ const FILTERS: { value: string; label: string }[] = [
       "RETURNED",
       "CANCELLED",
     ] as ShipmentStatus[]
-  ).map((status) => ({ value: status, label: STATUS_LABELS[status] })),
+  ).map((status) => ({ value: status, label: `{status:${status}}` })),
 ];
 
 export default async function AdminShipments({
   searchParams,
 }: PageProps<"/admin/shipments">) {
+  const locale = await currentLocale();
+  const text = adminText(locale);
+  // Les filtres sont décrits une fois, hors du rendu : "{all}" désigne le
+  // filtre « toutes les expéditions", "{status:X}" un statut du dictionnaire.
+  const filterLabel = (value: string): string =>
+    value === "{all}"
+      ? text("shipments/toutes")
+      : value.startsWith("{status:")
+        ? dictionary(locale).status[value.slice(8, -1) as ShipmentStatus]
+        : value;
   const params = await searchParams;
   const status = first(params.status) ?? "";
   const search = first(params.search) ?? "";
@@ -67,8 +79,8 @@ export default async function AdminShipments({
   } catch (cause) {
     error =
       cause instanceof ApiError
-        ? `L'API a répondu ${cause.status} : ${cause.message}`
-        : "Impossible de joindre l'API.";
+        ? fill(text("shipments/cles-api"), { status: cause.status, message: cause.message })
+        : text("shipments/api-injoignable");
   }
 
   return (
@@ -76,10 +88,10 @@ export default async function AdminShipments({
       <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-            Expéditions
+            {text("shipments/expeditions")}
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Créez, recherchez et faites avancer les colis de votre périmètre.
+            {text("shipments/creez-recherchez-et-faites-avancer-les-colis-d")}
           </p>
         </div>
         {canCreate && (
@@ -87,7 +99,7 @@ export default async function AdminShipments({
             href="/admin/shipments/new"
             className="rounded-xl bg-brand px-4 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
           >
-            + Nouvelle expédition
+            {text("shipments/nouvelle-expedition")}
           </Link>
         )}
       </div>
@@ -99,7 +111,7 @@ export default async function AdminShipments({
         <input
           name="search"
           defaultValue={search}
-          placeholder="Numéro, contenu, client…"
+          placeholder={text("shipments/numero-contenu-client")}
           className="h-11 flex-1 rounded-xl border border-line bg-surface px-4 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
         />
         {status && <input type="hidden" name="status" value={status} />}
@@ -110,14 +122,14 @@ export default async function AdminShipments({
             type="submit"
             className="h-11 flex-1 rounded-xl bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark sm:flex-none"
           >
-            Rechercher
+            {text("shipments/rechercher")}
           </button>
           {(search || status || agency || country) && (
             <Link
               href="/admin/shipments"
               className="grid h-11 place-items-center rounded-xl border border-line bg-surface px-4 text-sm"
             >
-              Réinitialiser
+              {text("shipments/reinitialiser")}
             </Link>
           )}
         </div>
@@ -139,7 +151,7 @@ export default async function AdminShipments({
                   : "border border-line bg-surface text-muted hover:border-brand hover:text-brand-dark"
               }`}
             >
-              {filter.label}
+              {filterLabel(filter.label)}
             </Link>
           );
         })}
@@ -154,10 +166,13 @@ export default async function AdminShipments({
       {result && (
         <>
           <p className="mt-5 flex flex-wrap items-center gap-2 text-xs text-muted">
-            {result.meta.total} expédition{result.meta.total > 1 ? "s" : ""}
+            {result.meta.total}{" "}
+            {result.meta.total > 1
+              ? text("shipments/expeditions-singulier")
+              : text("shipments/expedition-singulier")}
             {agency && (
               <span className="rounded-full bg-brand/10 px-2 py-0.5 font-medium text-brand-dark">
-                Filtre agence actif
+                {text("shipments/filtre-agence-actif")}
               </span>
             )}
             {country && (
@@ -170,28 +185,28 @@ export default async function AdminShipments({
 
           {result.data.length === 0 ? (
             <div className="mt-3 rounded-xl border border-dashed border-line bg-surface p-10 text-center text-sm text-muted">
-              Aucune expédition ne correspond à ces critères.
+              {text("shipments/aucune-expedition-ne-correspond-a-ces-criteres")}
             </div>
           ) : (
             <>
               {/* Ordinateur / tablette : tableau */}
-              <div className="mt-3 hidden overflow-hidden rounded-xl border border-line bg-surface md:block">
+              <div className="mt-3 hidden overflow-x-auto rounded-xl border border-line bg-surface md:block">
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-line text-xs uppercase tracking-wider text-muted">
                     <tr>
-                      <th className="px-4 py-2.5 font-medium">Numéro</th>
-                      <th className="px-3 py-2.5 font-medium">Trajet</th>
+                      <th className="px-4 py-2.5 font-medium">{text("shipments/numero")}</th>
+                      <th className="px-3 py-2.5 font-medium">{text("shipments/trajet")}</th>
                       <th className="hidden px-3 py-2.5 font-medium lg:table-cell">
-                        Expéditeur
+                        {text("shipments/expediteur")}
                       </th>
-                      <th className="px-3 py-2.5 font-medium">Destinataire</th>
-                      <th className="px-3 py-2.5 font-medium">Statut</th>
+                      <th className="px-3 py-2.5 font-medium">{text("shipments/destinataire")}</th>
+                      <th className="px-3 py-2.5 font-medium">{text("shipments/statut")}</th>
                       <th className="hidden px-3 py-2.5 font-medium xl:table-cell">
-                        Paiement
+                        {text("shipments/paiement")}
                       </th>
-                      <th className="px-3 py-2.5 font-medium">Prix</th>
+                      <th className="px-3 py-2.5 font-medium">{text("shipments/prix")}</th>
                       <th className="hidden px-3 py-2.5 font-medium xl:table-cell">
-                        Créée
+                        {text("shipments/creee")}
                       </th>
                     </tr>
                   </thead>

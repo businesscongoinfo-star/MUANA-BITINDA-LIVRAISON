@@ -12,6 +12,8 @@ import {
   type AdminApiProblem,
 } from "@/components/admin-api-error";
 import { TeamMessenger } from "./team-messenger";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 export const metadata = { title: "Messages de l'équipe" };
@@ -29,6 +31,7 @@ export default async function AdminMessages({
 }: {
   searchParams: Promise<{ to?: string | string[] }>;
 }) {
+  const text = adminText(await currentLocale());
   const session = await readSession();
   const params = await searchParams;
   const to = Array.isArray(params.to) ? params.to[0] : params.to;
@@ -61,7 +64,7 @@ export default async function AdminMessages({
           Messages de l&apos;équipe
         </h1>
         <p className="mt-1 text-sm text-muted">
-          Conversations internes entre collègues.
+          {text("messages/conversations-internes-entre-collegues")}
         </p>
         {problem && <ApiErrorPanel problem={problem} />}
       </>

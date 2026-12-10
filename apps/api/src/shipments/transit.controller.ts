@@ -15,7 +15,8 @@ import {
   type AuthenticatedRequest,
 } from '../firebase/auth.guard.js';
 import { TransitService } from './transit.service.js';
-import { ShipmentsService, type ShipmentActor } from './shipments.service.js';
+import { ShipmentsService } from './shipments.service.js';
+import { shipmentActorOf as actorOf } from './actor.js';
 import {
   AttachShipmentsDto,
   ConfirmPickupDto,
@@ -30,19 +31,6 @@ import {
   UpdateContainerDto,
   UpdateIncidentDto,
 } from './interoffice.dto.js';
-
-/** L'acteur vient du jeton vérifié, jamais d'un paramètre de requête. */
-const actorOf = (request: AuthenticatedRequest): ShipmentActor => {
-  const user = request.user;
-  return {
-    role: user?.role ?? null,
-    memberId: user?.memberId ?? null,
-    agencyId: user?.agencyId ?? null,
-    countries: user?.countries ?? [],
-    adminCountry: user?.adminCountry ?? null,
-    fullName: user?.fullName ?? user?.name ?? null,
-  };
-};
 
 /**
  * Module inter-bureaux : transmission, réception, transferts, incidents et

@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState, useState } from "react";
 import { dialCode, getCountry, isSameParty } from "@mb/shared";
 import { CountrySelect } from "@/components/country-select";
@@ -242,12 +243,22 @@ export function ShipmentForm({
   customers,
   agencies,
   couriers,
+  ownAgencyId = null,
 }: {
   customers: Customer[];
   agencies: Agency[];
   couriers: Courier[];
+  /** Agence de l'agent : bureau de départ proposé par défaut. */
+  ownAgencyId?: string | null;
 }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(submitShipment, initial);
+
+  // Le colis part du service de l'agent. On le pré-remplit (il reste
+  // modifiable) : sans cela, un colis saisi sans bureau de départ n'était
+  // visible que de son auteur — ses collègues du même guichet ne le voyaient
+  // pas.
+  const ownAgency = agencies.find((agency) => agency.id === ownAgencyId) ?? null;
 
   // Identifiant de brouillon pour la photo : le colis n'a pas encore d'identifiant
   // au moment où l'agent photographie la marchandise. Il est stable pendant la
@@ -278,12 +289,14 @@ export function ShipmentForm({
   const [weight, setWeight] = useState("");
   const [priority, setPriority] = useState("STANDARD");
   const [originCountry, setOriginCountry] = useState(
-    agencies[0]?.country ?? "CD",
+    ownAgency?.country ?? agencies[0]?.country ?? "CD",
   );
   const [destinationCountry, setDestinationCountry] = useState(
     agencies[1]?.country ?? "CD",
   );
-  const [originCity, setOriginCity] = useState(agencies[0]?.city ?? "");
+  const [originCity, setOriginCity] = useState(
+    ownAgency?.city ?? agencies[0]?.city ?? "",
+  );
   const [destinationAgencyId, setDestinationAgencyId] = useState("");
   const [destinationCity, setDestinationCity] = useState(
     agencies[1]?.city ?? "",
@@ -316,7 +329,7 @@ export function ShipmentForm({
 
         <PartyFields
           kind="sender"
-          title="Expéditeur"
+          title={text("shipments-new/expediteur")}
           mode={senderMode}
           onMode={setSenderMode}
           customers={customers}
@@ -400,11 +413,11 @@ export function ShipmentForm({
 
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <div>
-            <Label htmlFor="originCountry">Pays de départ</Label>
+            <Label htmlFor="originCountry">{text("shipments-new/pays-de-depart")}</Label>
             <CountrySelect
               name="originCountry"
               value={originCountry}
-              label="Pays de départ"
+              label={text("shipments-new/pays-de-depart")}
               onChange={(code) => {
                 setOriginCountry(code);
                 const agency = agencies.find((a) => a.country === code);
@@ -418,7 +431,7 @@ export function ShipmentForm({
             <CountrySelect
               name="destinationCountry"
               value={destinationCountry}
-              label="Pays d'arrivée"
+              label={text("shipments-new/pays-d-arrivee")}
               onChange={(code) => {
                 setDestinationCountry(code);
                 const agency = agencies.find((a) => a.country === code);
@@ -428,7 +441,7 @@ export function ShipmentForm({
             />
           </div>
           <div>
-            <Label htmlFor="originCity">Ville / dépôt de départ</Label>
+            <Label htmlFor="originCity">{text("shipments-new/ville-depot-de-depart")}</Label>
             <input
               id="originCity"
               name="originCity"
@@ -480,13 +493,14 @@ export function ShipmentForm({
             </div>
           </div>
           <div>
-            <Label htmlFor="originAgencyId">Agence de départ (optionnel)</Label>
+            <Label htmlFor="originAgencyId">Agence de départ (votre service)</Label>
             <select
               id="originAgencyId"
               name="originAgencyId"
+              defaultValue={ownAgency?.id ?? ""}
               className={inputClass}
             >
-              <option value="">— Hors réseau —</option>
+              <option value="">{text("shipments-new/hors-reseau")}</option>
               {agencies
                 .filter((agency) => agency.country === originCountry)
                 .map((agency) => (
@@ -495,6 +509,10 @@ export function ShipmentForm({
                   </option>
                 ))}
             </select>
+            <p className="mt-1 text-[11px] text-muted">
+              Le colis est automatiquement rattaché à ce bureau : seuls les
+              agents de ce service (et le bureau d&apos;arrivée) le voient.
+            </p>
           </div>
           <div>
             <Label htmlFor="destinationAgencyId">
@@ -525,8 +543,7 @@ export function ShipmentForm({
                 ))}
             </select>
             <p className="mt-1 text-[11px] text-muted">
-              Le dossier devient immédiatement visible dans son tableau de bord :
-              aucune double saisie.
+              {text("shipments-new/le-dossier-devient-immediatement-visible-dans")}
             </p>
           </div>
           <div>
@@ -564,7 +581,7 @@ export function ShipmentForm({
               defaultValue="SEA"
             >
               <option value="SEA">Maritime</option>
-              <option value="AIR">Aérien</option>
+              <option value="AIR">{text("shipments-new/aerien")}</option>
               <option value="ROAD">Routier</option>
               <option value="RAIL">Ferroviaire</option>
             </select>
@@ -591,7 +608,7 @@ export function ShipmentForm({
             />
           </div>
           <div>
-            <Label htmlFor="clientRef">Référence client</Label>
+            <Label htmlFor="clientRef">{text("shipments-new/reference-client")}</Label>
             <input
               id="clientRef"
               name="clientRef"
@@ -634,7 +651,7 @@ export function ShipmentForm({
 
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           <div>
-            <Label htmlFor="priority">Priorité</Label>
+            <Label htmlFor="priority">{text("shipments-new/priorite")}</Label>
             <select
               id="priority"
               name="priority"
@@ -644,13 +661,13 @@ export function ShipmentForm({
             >
               <option value="STANDARD">Standard</option>
               <option value="EXPRESS">Express</option>
-              <option value="SAME_DAY">Jour même</option>
+              <option value="SAME_DAY">{text("shipments-new/jour-meme")}</option>
             </select>
           </div>
           <div>
             <Label htmlFor="courierId">Livreur (optionnel)</Label>
             <select id="courierId" name="courierId" className={inputClass}>
-              <option value="">Non affecté</option>
+              <option value="">{text("shipments-new/non-affecte")}</option>
               {couriers.map((courier) => (
                 <option key={courier.id} value={courier.id}>
                   {courier.fullName}
@@ -659,7 +676,7 @@ export function ShipmentForm({
             </select>
           </div>
           <div>
-            <Label htmlFor="expectedAt">Livraison prévue</Label>
+            <Label htmlFor="expectedAt">{text("shipments-new/livraison-prevue")}</Label>
             <input
               id="expectedAt"
               name="expectedAt"
@@ -678,13 +695,13 @@ export function ShipmentForm({
             <input
               id="description"
               name="description"
-              placeholder="Ex. 2 cartons de pièces détachées"
+              placeholder={text("shipments-new/ex-2-cartons-de-pieces-detachees")}
               className={inputClass}
               required
             />
           </div>
           <div>
-            <Label htmlFor="quantity">Quantité</Label>
+            <Label htmlFor="quantity">{text("shipments-new/quantite")}</Label>
             <input
               id="quantity"
               name="quantity"
@@ -709,7 +726,7 @@ export function ShipmentForm({
             />
           </div>
           <div>
-            <Label htmlFor="declaredValue">Valeur déclarée</Label>
+            <Label htmlFor="declaredValue">{text("shipments-new/valeur-declaree")}</Label>
             <input
               id="declaredValue"
               name="declaredValue"
@@ -764,9 +781,9 @@ export function ShipmentForm({
               className={inputClass}
               defaultValue="UNPAID"
             >
-              <option value="UNPAID">Non payé</option>
-              <option value="PARTIALLY_PAID">Partiellement payé</option>
-              <option value="PAID">Payé</option>
+              <option value="UNPAID">{text("shipments-new/non-paye")}</option>
+              <option value="PARTIALLY_PAID">{text("shipments-new/partiellement-paye")}</option>
+              <option value="PAID">{text("shipments-new/paye")}</option>
             </select>
           </div>
           <div>
@@ -777,7 +794,7 @@ export function ShipmentForm({
               className={inputClass}
             >
               <option value="">—</option>
-              <option value="CASH">Espèces</option>
+              <option value="CASH">{text("shipments-new/especes")}</option>
               <option value="MOBILE_MONEY">Mobile money</option>
               <option value="BANK_TRANSFER">Virement</option>
               <option value="CARD">Carte</option>
@@ -824,11 +841,11 @@ export function ShipmentForm({
           }
           className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {pending ? "Enregistrement…" : "Enregistrer l'expédition"}
+          {pending ? "Enregistrement…" : text("shipments-new/enregistrer-l-expedition")}
         </button>
         <span className="text-xs text-muted">
-          Un numéro de suivi <code className="font-mono">MB-…</code> est généré
-          automatiquement.
+          {text("shipments-new/un-numero-de-suivi")} <code className="font-mono">MB-…</code>{" "}
+          {text("shipments-new/est-genere-automatiquement")}
         </span>
       </div>
     </form>

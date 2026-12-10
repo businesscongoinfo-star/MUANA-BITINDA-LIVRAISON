@@ -374,10 +374,18 @@ export class NotificationQueueService {
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
-  /** Vue paginée de la file (supervision). */
+  /**
+   * Vue paginée de la file (supervision).
+   *
+   * `scope` limite la vue aux colis d'une liste d'identifiants : la file
+   * contient les messages de **tous** les bureaux, et l'écran d'administration
+   * la montrait entière à un agent. Un `null` explicite garde la vue complète
+   * (appels internes, cron).
+   */
   async list(options: {
     status?: string;
     shipmentId?: string;
+    scope?: string[] | null;
     page?: number;
     pageSize?: number;
   }) {
@@ -385,6 +393,10 @@ export class NotificationQueueService {
     const pageSize = options.pageSize ?? 25;
 
     let items = await this.all();
+    if (options.scope) {
+      const allowed = new Set(options.scope);
+      items = items.filter((entry) => allowed.has(entry.shipmentId));
+    }
     if (options.status) items = items.filter((entry) => entry.status === options.status);
     if (options.shipmentId) {
       items = items.filter((entry) => entry.shipmentId === options.shipmentId);

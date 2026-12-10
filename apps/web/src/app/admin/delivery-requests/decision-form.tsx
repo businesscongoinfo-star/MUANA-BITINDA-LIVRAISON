@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState, useState } from "react";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 import {
@@ -22,6 +23,7 @@ const STATUSES = Object.keys(REQUEST_STATUS_LABELS) as (keyof typeof REQUEST_STA
  * et brouillerait la réponse du client.
  */
 export function DecisionForm({ request }: { request: DeliveryRequest }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(
     saveRequestDecision,
     EMPTY_ACTION_STATE,
@@ -95,11 +97,11 @@ export function DecisionForm({ request }: { request: DeliveryRequest }) {
         )}
 
         <label className="text-[11px] font-medium text-muted sm:col-span-2">
-          Réponse au client
+          {text("delivery-requests/reponse-au-client")}
           <input
             name="reply"
             defaultValue={request.reply ?? ""}
-            placeholder="Enlèvement lundi 9 h, tarif valable 7 jours."
+            placeholder={text("delivery-requests/enlevement-lundi-9-h-tarif-valable-7-jours")}
             className={inputClass}
           />
         </label>
@@ -110,7 +112,7 @@ export function DecisionForm({ request }: { request: DeliveryRequest }) {
         disabled={pending}
         className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-50"
       >
-        {pending ? "Enregistrement…" : "Enregistrer la décision"}
+        {pending ? "Enregistrement…" : text("delivery-requests/enregistrer-la-decision")}
       </button>
     </form>
   );

@@ -1,7 +1,9 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ROLE_DESCRIPTIONS, ROLE_LABELS, type Role } from "@mb/shared";
+import type { Role } from "@mb/shared";
+import { useDictionary } from "@/lib/i18n/client";
 
 /**
  * Choix du rôle, en liste repliable.
@@ -27,6 +29,7 @@ export function RoleSelect({
   label?: string;
   required?: boolean;
 }) {
+  const text = useAdminText();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const boxRef = useRef<HTMLDivElement>(null);
@@ -47,15 +50,21 @@ export function RoleSelect({
     };
   }, [open]);
 
+  const { t } = useDictionary();
+  const roleLabels = t.admin.roles;
+  const roleDescriptions = t.admin.roleDescriptions;
+
+  // Le filtre porte sur ce qui est **affiché** : chercher « chauffeur » en
+  // français ne doit pas échouer quand l'interface est en anglais.
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return roles;
     return roles.filter(
       (role) =>
-        ROLE_LABELS[role].toLowerCase().includes(needle) ||
-        ROLE_DESCRIPTIONS[role].toLowerCase().includes(needle),
+        roleLabels[role].toLowerCase().includes(needle) ||
+        roleDescriptions[role].toLowerCase().includes(needle),
     );
-  }, [query, roles]);
+  }, [query, roles, roleLabels, roleDescriptions]);
 
   return (
     <div className="relative" ref={boxRef}>
@@ -71,10 +80,10 @@ export function RoleSelect({
       >
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold">
-            {ROLE_LABELS[value]}
+            {roleLabels[value]}
           </span>
           <span className="block truncate text-[11px] text-muted">
-            {ROLE_DESCRIPTIONS[value]}
+            {roleDescriptions[value]}
           </span>
         </span>
         <svg
@@ -100,7 +109,7 @@ export function RoleSelect({
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Rechercher un rôle…"
+              placeholder={text("team/rechercher-un-role")}
               className="h-9 w-full rounded-md border border-line bg-surface px-2.5 text-xs outline-none focus:border-brand"
             />
           </div>
@@ -125,10 +134,10 @@ export function RoleSelect({
                     }`}
                   >
                     <span className="block text-xs font-semibold">
-                      {ROLE_LABELS[role]}
+                      {roleLabels[role]}
                     </span>
                     <span className="block text-[11px] text-muted">
-                      {ROLE_DESCRIPTIONS[role]}
+                      {roleDescriptions[role]}
                     </span>
                   </button>
                 </li>
@@ -136,7 +145,7 @@ export function RoleSelect({
             })}
             {results.length === 0 && (
               <li className="px-2.5 py-3 text-center text-xs text-muted">
-                Aucun rôle ne correspond.
+                {text("team/aucun-role-ne-correspond")}
               </li>
             )}
           </ul>

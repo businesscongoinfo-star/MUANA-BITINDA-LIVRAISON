@@ -7,18 +7,19 @@ import { AppModule } from './../src/app.module.js';
 import { FirebaseAuthService } from './../src/firebase/auth.service.js';
 import { demoUsers } from './../src/common/demo-users.js';
 import { demoDb } from './../src/common/demo-store.js';
+import { demoAudit } from './../src/agencies/agencies.service.js';
 
 /**
  * « Supprimer » veut dire supprimer.
  *
- * Une agence, un membre, un client peuvent être effacés pour de bon — mais
- * seulement quand aucune expédition ne les cite. Sinon l'API répond 409 et
- * l'écran propose la fermeture (agence) ou la suspension (compte), qui coupent
- * l'usage sans rendre anonymes les reçus et la chronologie des colis.
+ * Un membre ou un client ne s'efface que si aucun colis ne le cite : sinon
+ * l'API répond 409 et l'écran propose la suspension.
  *
- * Ce fichier verrouille les deux moitiés de la règle : la fiche quitte
- * réellement la liste et la base quand rien ne la cite ; la suppression est
- * refusée quand un colis la référence.
+ * Une agence, elle, s'efface **toujours** — mais son historique reste : chaque
+ * colis qui la citait reçoit une copie du nom du bureau avant que la fiche ne
+ * disparaisse, et la suppression est tracée. Ce fichier verrouille les trois
+ * moitiés de la règle : la fiche quitte la liste et la base ; les colis
+ * gardent un nom lisible ; la trace est écrite.
  */
 const TOKENS = { ADMIN: 'token-admin', MANAGER: 'token-manager' } as const;
 
@@ -196,15 +197,15 @@ describe('agences', () => {
     ).toBe(false);
   });
 
-  it('refuse de supprimer une agence citée par un colis', async () => {
+  it('supprime une agence avec historique, en gardant le nom sur les colis', async () => {
     const created = await http()
       .post('/api/agencies')
       .set(auth('ADMIN'))
       .send({
         code: 'TST2',
-        name: 'Agence citée par un colis',
+        name: 'Agence de Goma',
         country: 'CD',
-        city: 'Lubumbashi',
+        city: 'Goma',
         address: 'Avenue de test',
       })
       .expect(201);
@@ -217,6 +218,10 @@ describe('agences', () => {
       trackingNumber: 'NTP-TEST-AGENCE',
       originAgencyId: id,
       destinationAgencyId: null,
+      originCity: 'Goma',
+      destinationCity: 'Kinshasa',
+      status: 'REGISTERED',
+      events: [{ status: 'REGISTERED', location: 'Goma', note: null, createdAt: new Date(), agencyId: id }],
     } as unknown as (typeof db.shipments)[number];
     db.shipments.push(fake);
     undo.push(() => {
@@ -226,12 +231,34 @@ describe('agences', () => {
       if (agencyIndex !== -1) demoDb().agencies.splice(agencyIndex, 1);
     });
 
-    const res = await http()
-      .delete(`/api/agencies/${id}`)
-      .set(auth('ADMIN'));
+    // La suppression aboutit désormais : elle ne bute plus sur le 409.
+    await http().delete(`/api/agencies/${id}`).set(auth('ADMIN')).expect(204);
 
-    expect(res.status).toBe(409);
-    expect(res.body.message).toMatch(/colis/i);
-    expect(demoDb().agencies.some((agency) => agency.id === id)).toBe(true);
+    // 1. La fiche a réellement quitté la base et la liste.
+    expect(demoDb().agencies.some((agency) => agency.id === id)).toBe(false);
+    const list = await http()
+      .get('/api/agencies?pageSize=100')
+      .set(auth('ADMIN'))
+      .expect(200);
+    expect(
+      (list.body.data ?? []).some((row: { id: string }) => row.id === id),
+    ).toBe(false);
+
+    // 2. Le colis garde le nom du bureau : l'historique reste lisible.
+    expect(fake.originAgencyName).toBe('Agence de Goma');
+
+    // 3. Le suivi public continue d'afficher ce nom, sans la fiche.
+    const tracked = await http()
+      .get('/api/shipments/track/NTP-TEST-AGENCE')
+      .expect(200);
+    expect(tracked.body.originAgency?.name).toBe('Agence de Goma');
+    expect(tracked.body.originAgency?.city).toBe('Goma');
+
+    // 4. La suppression est tracée, avec son auteur et le nombre de colis.
+    const trace = demoAudit().find((entry) => entry.action === 'agency.delete');
+    expect(trace).toBeTruthy();
+    expect(String(trace?.target)).toContain('TST2');
+    expect(String(trace?.detail)).toMatch(/1 colis/);
+    expect(trace?.actorRole).toBe('ADMIN');
   });
 });

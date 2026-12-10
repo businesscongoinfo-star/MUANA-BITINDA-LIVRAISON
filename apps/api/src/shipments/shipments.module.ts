@@ -9,7 +9,10 @@ import { WhatsappModule } from '../whatsapp/whatsapp.module.js';
 @Module({
   // WhatsApp est importé ici parce que les étapes de transit préviennent le
   // client par ce canal ; l'injection reste facultative dans les services.
-  imports: [NotificationsModule, forwardRef(() => WhatsappModule)],
+  imports: [
+    forwardRef(() => NotificationsModule),
+    forwardRef(() => WhatsappModule),
+  ],
   controllers: [ShipmentsController, TransitController],
   providers: [ShipmentsService, TransitService],
   exports: [ShipmentsService, TransitService],

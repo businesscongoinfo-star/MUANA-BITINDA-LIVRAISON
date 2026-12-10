@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ApiError, formatDate, listIncidents, type Incident } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { IncidentForm } from "./incident-form";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
@@ -60,6 +62,7 @@ export default async function IncidentsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const text = adminText(await currentLocale());
   const params = await searchParams;
   const status = first(params.status) ?? "";
   const page = Number.parseInt(first(params.page) ?? "1", 10) || 1;
@@ -90,11 +93,10 @@ export default async function IncidentsPage({
             Incidents
           </p>
           <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
-            Incidents et réclamations
+            {text("incidents/incidents-et-reclamations")}
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-muted">
-            Chaque déclaration entre dans la chronologie du colis et le client
-            concerné est prévenu par e-mail.
+            {text("incidents/chaque-declaration-entre-dans-la-chronologie-d")}
           </p>
         </div>
         <nav className="flex flex-wrap gap-1.5 text-xs">
@@ -102,7 +104,7 @@ export default async function IncidentsPage({
             { value: "", label: "Tous" },
             { value: "OPEN", label: "Ouverts" },
             { value: "IN_PROGRESS", label: "En cours" },
-            { value: "RESOLVED", label: "Résolus" },
+            { value: "RESOLVED", label: text("incidents/resolus") },
           ].map((item) => (
             <Link
               key={item.value || "all"}
@@ -128,7 +130,7 @@ export default async function IncidentsPage({
       <div className="grid grid-cols-3 gap-3">
         {[
           { label: "Ouverts", value: open, tone: "text-amber-700" },
-          { label: "Gravité élevée", value: urgent, tone: "text-rose-700" },
+          { label: text("incidents/gravite-elevee"), value: urgent, tone: "text-rose-700" },
           { label: "Total", value: total, tone: "text-foreground" },
         ].map((stat) => (
           <div key={stat.label} className="rounded-xl border border-line bg-surface p-3">
@@ -148,10 +150,9 @@ export default async function IncidentsPage({
 
       {incidents.length === 0 && !error && (
         <div className="rounded-xl border border-dashed border-line bg-surface p-8 text-center">
-          <p className="text-sm font-medium">Aucun incident pour ces filtres.</p>
+          <p className="text-sm font-medium">{text("incidents/aucun-incident-pour-ces-filtres")}</p>
           <p className="mt-1 text-xs text-muted">
-            Un colis abîmé, un retard bloqué, une adresse introuvable : déclarez-le
-            ci-dessus, la chronologie du colis le reprendra.
+            {text("incidents/un-colis-abime-un-retard-bloque-une-adresse-in")}
           </p>
         </div>
       )}
@@ -202,7 +203,7 @@ export default async function IncidentsPage({
                             {incident.trackingNumber}
                           </Link>
                         ) : (
-                          <span>sans colis rattaché</span>
+                          <span>{text("incidents/sans-colis-rattache")}</span>
                         )}
                         <span aria-hidden>·</span>
                         <span>{incident.openedByName ?? "—"}</span>
@@ -232,7 +233,7 @@ export default async function IncidentsPage({
 
                   {incident.resolution && (
                     <p className="mt-2 rounded-lg bg-emerald-50/70 px-2.5 py-1.5 text-xs text-emerald-900">
-                      <span className="font-semibold">Résolution : </span>
+                      <span className="font-semibold">{text("incidents/resolution")} </span>
                       {incident.resolution}
                     </p>
                   )}

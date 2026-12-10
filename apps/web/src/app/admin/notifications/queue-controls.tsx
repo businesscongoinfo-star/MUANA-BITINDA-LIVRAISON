@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
+
 import { useActionState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -17,15 +19,15 @@ const initial: ActionState = { error: null };
  * qui vient de configurer un transport et veut vérifier tout de suite.
  */
 export function QueueControls() {
+  const t = useAdminText();
   const router = useRouter();
   const [, startTransition] = useTransition();
 
   return (
     <div className="rounded-xl border border-line bg-surface p-4">
-      <p className="text-sm font-semibold">Traitement de la file</p>
+      <p className="text-sm font-semibold">{t("notifications/traitement-de-la-file")}</p>
       <p className="mt-1 text-xs text-muted">
-        Traite les messages échus et reprogramme les échecs (nouvelle tentative :
-        5 min, 15 min, 1 h, 4 h).
+        {t("notifications/traite-les-messages-echus")}
       </p>
       <form
         action={async () => {
@@ -39,7 +41,7 @@ export function QueueControls() {
           type="submit"
           className="mt-3 rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white"
         >
-          Traiter la file maintenant
+          {t("notifications/traiter-la-file-maintenant")}
         </button>
       </form>
     </div>

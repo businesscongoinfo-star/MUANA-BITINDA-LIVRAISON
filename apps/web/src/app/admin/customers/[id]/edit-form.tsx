@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState, useState } from "react";
 import type { Customer } from "@/lib/api";
 import { saveCustomerEdits, type EditState } from "@/app/admin/edit-actions";
@@ -34,6 +35,7 @@ function Feedback({ state }: { state: EditState }) {
  * coordonnées sur les colis concernés.
  */
 export function CustomerEditForm({ customer }: { customer: Customer }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(saveCustomerEdits, EMPTY_ACTION_STATE);
   const [open, setOpen] = useState(false);
 
@@ -41,10 +43,9 @@ export function CustomerEditForm({ customer }: { customer: Customer }) {
     <section className="rounded-xl border border-line bg-surface p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold">Modifier les informations</h2>
+          <h2 className="text-sm font-semibold">{text("customers-[id]/modifier-les-informations")}</h2>
           <p className="mt-0.5 text-xs text-muted">
-            Le nom, le téléphone et l’e-mail servent aux notifications et à
-            l’accès de l’espace client.
+            {text("customers-[id]/le-nom-le-telephone-et-le-mail-servent-aux-not")}
           </p>
         </div>
         <button
@@ -76,7 +77,7 @@ export function CustomerEditForm({ customer }: { customer: Customer }) {
             </div>
             <div>
               <label htmlFor="phone" className="text-xs font-medium text-muted">
-                Téléphone
+                {text("customers-[id]/telephone")}
               </label>
               <input
                 id="phone"

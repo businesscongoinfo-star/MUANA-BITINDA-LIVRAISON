@@ -5,13 +5,20 @@ import {
   Param,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { IsString, MaxLength, MinLength } from 'class-validator';
-import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
+import {
+  FirebaseAuthGuard,
+  ManagerGuard,
+  type AuthenticatedRequest,
+} from '../firebase/auth.guard.js';
 import { NotificationQueueService } from './notification-queue.service.js';
 import { EVENT_LABELS } from './event-templates.js';
 import { ListQueueQueryDto, RunQueueDto } from '../shipments/interoffice.dto.js';
+import { ShipmentsService } from '../shipments/shipments.service.js';
+import { shipmentActorOf } from '../shipments/actor.js';
 
 class TestQueueDto {
   /** Numéro de suivi servant au message de vérification. */
@@ -35,13 +42,25 @@ class TestQueueDto {
  */
 @Controller('notifications/queue')
 export class NotificationQueueController {
-  constructor(private readonly queue: NotificationQueueService) {}
+  constructor(
+    private readonly queue: NotificationQueueService,
+    private readonly shipments: ShipmentsService,
+  ) {}
 
   /** Vue de la file : statuts, tentatives, dernier message d'erreur. */
   @Get()
   @UseGuards(FirebaseAuthGuard)
-  list(@Query() query: ListQueueQueryDto) {
-    return this.queue.list(query);
+  async list(
+    @Query() query: ListQueueQueryDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    // La file mélange les messages de tous les bureaux : on la borne aux colis
+    // que l'appelant a le droit de voir (même règle que la liste des
+    // expéditions, donc le service de son agence).
+    return this.queue.list({
+      ...query,
+      scope: await this.shipments.visibleIds(shipmentActorOf(request)),
+    });
   }
 
   /** Gabarits disponibles (l'interface propose une liste fermée). */

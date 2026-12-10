@@ -94,6 +94,16 @@ export type ShipmentActor = {
   role: string | null;
   memberId?: string | null;
   agencyId?: string | null;
+  /**
+   * Nature de l'agence de rattachement (`SiteType`) : `HEADQUARTERS`, `AGENCY`,
+   * `TRANSIT_HUB`…
+   *
+   * Elle décide du **plafond** de visibilité : un agent affecté au siège ou à
+   * un bureau international (Chine, Turquie…) ne voit pas les colis des autres
+   * dépôts. Remise à `null` par défaut, elle est renseignée par le contrôleur
+   * à partir de la fiche vérifiée — jamais d'un paramètre de requête.
+   */
+  agencyType?: string | null;
   /** Pays assignés sur la fiche : borne haute du périmètre. */
   countries?: string[];
   /**
@@ -152,6 +162,16 @@ type ShipmentDoc = {
   recipientId: string;
   originAgencyId: string | null;
   destinationAgencyId: string | null;
+  /**
+   * Copies du nom des agences, gravées quand une agence est supprimée.
+   *
+   * Sans elles, un colis dont le bureau d'origine a été effacé n'afficherait
+   * plus aucun lieu : le suivi, le reçu et la liste perdraient le nom que le
+   * client a vu à l'envoi. L'API de suppression les écrit, `present()` et
+   * `track()` les lisent.
+   */
+  originAgencyName?: string | null;
+  destinationAgencyName?: string | null;
   courierId: string | null;
   /** Fiche du membre qui a enregistré le colis (périmètre de l'agent). */
   createdById?: string | null;
@@ -218,12 +238,94 @@ export type ScopeFields = {
 };
 
 /**
+ * Rôles de pilotage : ils voient l'activité de leur périmètre, pas seulement
+ * les colis qu'ils ont saisis.
+ */
+const MANAGEMENT_ROLES = new Set([
+  'MANAGER',
+  'COUNTRY_ADMIN',
+  'LOGISTICS_MANAGER',
+  'IMPORT_EXPORT_MANAGER',
+  'DELIVERY_MANAGER',
+  'FINANCE_MANAGER',
+  'SALES_MANAGER',
+  'WAREHOUSE_MANAGER',
+]);
+
+/**
+ * Sites qui « chapeautent » le réseau : siège et bureau international.
+ *
+ * Un agent du siège ou du bureau de Chine n'est pas un guichet de quartier :
+ * il enregistre des colis qui partent de partout. Le borner à sa seule agence
+ * l'empêcherait de retrouver un dossier dès qu'aucun bureau de départ n'est
+ * renseigné (cas courant d'un colis confié à un fournisseur). Ces rôles voient
+ * donc tout ce que leur **pays** d'origine concerne — mais pas le réseau
+ * entier : c'est le point qui manquait (un agent de Chine voyait les colis de
+ * tous les pays).
+ */
+const UMBRELLA_SITE_TYPES = new Set(['HEADQUARTERS', 'OFFICE']);
+
+/**
+ * Ce colis entre-t-il dans le service de l'agent ?
+ *
+ * Un agent appartient à **un service : son agence de rattachement**. Il voit :
+ *  - les colis dont cette agence est le bureau de départ ou d'arrivée ;
+ *  - les colis qui transitent par elle (`officeIds`, étapes du trajet) ;
+ *  - les colis qu'il a lui-même enregistrés (traçabilité, sinon il perd la
+ *    fiche qu'il vient de créer).
+ *
+ * C'est le cloisonnement demandé : l'agence de Chine enregistre, seuls les
+ * agents rattachés au service de Chine voient le dossier, et le bureau
+ * destinataire le voit aussi puisqu'il doit le réceptionner.
+ */
+function inService(
+  shipment: ScopeFields,
+  actor: ShipmentActor,
+): boolean {
+  const agencyId = actor.agencyId;
+  if (
+    agencyId &&
+    (shipment.originAgencyId === agencyId ||
+      shipment.destinationAgencyId === agencyId ||
+      (shipment.officeIds ?? []).includes(agencyId))
+  ) {
+    return true;
+  }
+  return Boolean(actor.memberId) && shipment.createdById === actor.memberId;
+}
+
+/**
+ * Un site de tête (siège, bureau international) élargit le service à son pays.
+ *
+ * `serviceCountries` (pays de la fiche) reste une borne supérieure : on ne
+ * sort jamais de ses pays de travail, même depuis le siège.
+ */
+function inUmbrellaService(
+  shipment: ScopeFields,
+  actor: ShipmentActor,
+): boolean {
+  const allowed = new Set(
+    (actor.countries ?? []).map((code) => code.toUpperCase()),
+  );
+  const countries = [shipment.originCountry, shipment.destinationCountry]
+    .filter((code): code is string => Boolean(code))
+    .map((code) => code.toUpperCase());
+  if (countries.length === 0) return false;
+  // Sans pays renseigné sur la fiche, le siège ne s'élargit pas : mieux vaut
+  // une liste courte qu'une fuite silencieuse.
+  return countries.some((code) => allowed.has(code));
+}
+
+/**
  * Restreint les expéditions au périmètre du rôle.
  *
- * - ADMIN / MANAGER : tout (le responsable reste limité aux pays assignés
- *   quand il en a) ;
- * - AGENT : les colis de son agence, plus ceux qu'il a enregistrés ;
- * - COURIER : les colis qui lui sont affectés.
+ * - ADMIN / SUPER_ADMIN : tout ;
+ * - COUNTRY_ADMIN : son pays, en envoi ou en réception ;
+ * - rôles de pilotage : leur agence si rattachés, sinon leurs pays ;
+ * - COURIER / DRIVER : les colis qui leur sont affectés ;
+ * - **tous les autres (agents) : leur service**, c'est-à-dire leur agence de
+ *   rattachement et les colis qu'ils ont saisis. Un site de tête (siège,
+ *   bureau international) élargit ce service à son pays.
  *
  * Le filtrage est fait côté serveur, jamais dans l'interface : masquer une
  * ligne ne protège rien si l'API la renvoie.
@@ -248,27 +350,12 @@ export function scopeShipments<T extends ScopeFields>(
     );
   }
 
-  if (
-    actor.role === 'MANAGER' ||
-    actor.role === 'COUNTRY_ADMIN' ||
-    actor.role === 'LOGISTICS_MANAGER' ||
-    actor.role === 'IMPORT_EXPORT_MANAGER' ||
-    actor.role === 'DELIVERY_MANAGER' ||
-    actor.role === 'FINANCE_MANAGER' ||
-    actor.role === 'SALES_MANAGER' ||
-    actor.role === 'WAREHOUSE_MANAGER'
-  ) {
+  if (MANAGEMENT_ROLES.has(actor.role)) {
     // Un responsable rattaché à une agence (créé avec elle depuis « Agences »)
     // pilote son dépôt, pas ceux des autres : sans cette borne, il verrait
     // l'activité de tout le pays.
     if (actor.agencyId) {
-      return shipments.filter(
-        (shipment) =>
-          shipment.originAgencyId === actor.agencyId ||
-          shipment.destinationAgencyId === actor.agencyId ||
-          (shipment.officeIds ?? []).includes(actor.agencyId!) ||
-          (actor.memberId ? shipment.createdById === actor.memberId : false),
-      );
+      return shipments.filter((shipment) => inService(shipment, actor));
     }
 
     const countries = actor.countries ?? [];
@@ -286,17 +373,15 @@ export function scopeShipments<T extends ScopeFields>(
     return shipments.filter((shipment) => shipment.courierId === actor.memberId);
   }
 
-  // AGENT (et tout rôle opérationnel non listé) : son agence et ses saisies.
-  // `officeIds` couvre l'étape de transit : un agent de Dubaï voit le colis
-  // Chine → Congo qui doit passer par son hub, et rien d'autre.
+  // AGENT et tout rôle opérationnel non listé : son service.
+  const umbrella =
+    Boolean(actor.agencyType) &&
+    UMBRELLA_SITE_TYPES.has((actor.agencyType ?? '').toUpperCase());
+
   return shipments.filter(
     (shipment) =>
-      (actor.agencyId
-        ? shipment.originAgencyId === actor.agencyId ||
-          shipment.destinationAgencyId === actor.agencyId ||
-          (shipment.officeIds ?? []).includes(actor.agencyId)
-        : false) ||
-      (actor.memberId ? shipment.createdById === actor.memberId : false),
+      inService(shipment, actor) ||
+      (umbrella && inUmbrellaService(shipment, actor)),
   );
 }
 
@@ -318,6 +403,8 @@ type AgencyLite = {
   name: string;
   city: string;
   country: string;
+  /** `SiteType` : décide du caractère « tête de réseau » d'un site. */
+  type?: string | null;
 };
 
 type CustomerLite = {
@@ -374,9 +461,43 @@ export class ShipmentsService {
     return this.firestore.client;
   }
 
+  /**
+   * Nature du site auquel l'appelant est rattaché (`SiteType`).
+   *
+   * Lue en base à partir de l'agence **de sa fiche**, jamais d'un paramètre :
+   * c'est elle qui décide si son service voit tout un pays (siège, bureau
+   * international) ou s'en tient à son dépôt.
+   */
+  private async agencyTypeFor(actor?: ShipmentActor | null): Promise<string | null> {
+    if (actor?.agencyType) return actor.agencyType;
+    if (!actor?.agencyId) return null;
+    if (isDemoMode()) {
+      const agency = demoDb().agencies.find((item) => item.id === actor.agencyId);
+      return (agency as { type?: string | null } | undefined)?.type ?? null;
+    }
+    const agency = await readOne<{ type?: string | null }>(
+      this.db,
+      COLLECTIONS.agencies,
+      actor.agencyId,
+    ).catch(() => null);
+    return agency?.type ?? null;
+  }
+
+  /** Même lecture du type de site, en mode démonstration. */
+  private demoAgencyType(actor?: ShipmentActor | null): string | null {
+    if (actor?.agencyType) return actor.agencyType;
+    if (!actor?.agencyId) return null;
+    const agency = demoDb().agencies.find((item) => item.id === actor.agencyId);
+    return (agency as { type?: string | null } | undefined)?.type ?? null;
+  }
+
   async create(dto: CreateShipmentDto, actor?: ShipmentActor | null) {
     if (isDemoMode()) {
-      const created = this.demoCreate(dto, actor?.memberId ?? null);
+      const created = this.demoCreate(
+        dto,
+        actor?.memberId ?? null,
+        actor?.agencyId ?? null,
+      );
       // En mode démonstration, l'e-mail/SMS part réellement s'il est configuré :
       // c'est le seul moyen de tester le parcours avant la mise en production.
       if (dto.notifyClient !== false) void this.notifyDemo(created);
@@ -434,20 +555,31 @@ export class ShipmentsService {
           `destinataire. Choisissez une autre personne pour le destinataire.`,
       );
     }
+    // Le colis part du **service** de l'agent qui l'enregistre.
+    //
+    // Sans cette règle, un colis saisi au guichet de Chine sans bureau de
+    // départ renseigné n'entrait dans le périmètre d'aucun service : seul son
+    // auteur le voyait. Il est désormais rattaché d'office à l'agence de
+    // l'agent, qui devient le bureau de départ.
+    const originAgencyId =
+      dto.originAgencyId ?? ownAgencyOf(actor, agencies);
     this.assertAgencies(
       agencies,
-      dto.originAgencyId,
+      originAgencyId,
       dto.destinationAgencyId,
       ...(dto.itinerary ?? []),
     );
-    this.assertRouting(agencies, dto);
+    this.assertRouting(agencies, {
+      ...dto,
+      originAgencyId: originAgencyId ?? undefined,
+    });
     if (dto.courierId && !users.some((u) => u.id === dto.courierId)) {
       throw new NotFoundException(`Livreur ${dto.courierId} introuvable`);
     }
 
     const trackingNumber = await this.nextTrackingNumber();
     const now = new Date();
-    const origin = agencies.find((a) => a.id === dto.originAgencyId);
+    const origin = agencies.find((a) => a.id === originAgencyId);
     const destination = agencies.find((a) => a.id === dto.destinationAgencyId);
     const record: ShipmentDoc = {
       trackingNumber,
@@ -469,7 +601,7 @@ export class ShipmentsService {
       // dans `computeOfficeIds` pour que la liste, la fiche et la réception
       // répondent toutes la même chose.
       officeIds: computeOfficeIds({
-        originAgencyId: dto.originAgencyId ?? null,
+        originAgencyId: originAgencyId ?? null,
         itinerary: dto.itinerary ?? [],
         destinationAgencyId: dto.destinationAgencyId,
       }),
@@ -497,7 +629,7 @@ export class ShipmentsService {
       notes: dto.notes ?? null,
       senderId: sender.id,
       recipientId: recipient.id,
-      originAgencyId: dto.originAgencyId ?? null,
+      originAgencyId: originAgencyId ?? null,
       destinationAgencyId: dto.destinationAgencyId ?? null,
       // Copie figée des contacts au moment de l'enregistrement : le colis
       // conserve l'e-mail et le téléphone utilisés pour les notifications et
@@ -542,7 +674,7 @@ export class ShipmentsService {
         await this.transit.announceShipment(
           { ...record, id },
           {
-            originAgencyId: dto.originAgencyId ?? null,
+            originAgencyId: originAgencyId ?? null,
             itinerary: dto.itinerary ?? [],
             destinationAgencyId: dto.destinationAgencyId,
           },
@@ -719,8 +851,12 @@ export class ShipmentsService {
     );
 
     // Périmètre du rôle : appliqué avant la pagination, sinon le total et le
-    // nombre de pages seraient faux.
-    items = scopeShipments(items, actor);
+    // nombre de pages seraient faux. Le type de site vient de la base : c'est
+    // lui qui distingue un guichet d'un bureau international.
+    items = scopeShipments(items, {
+      ...(actor ?? { role: null }),
+      agencyType: await this.agencyTypeFor(actor),
+    });
 
     const total = items.length;
     const start = (page - 1) * pageSize;
@@ -738,6 +874,25 @@ export class ShipmentsService {
       page,
       pageSize,
     );
+  }
+
+  /**
+   * Identifiants des expéditions du périmètre de l'appelant.
+   *
+   * Sans pagination : sert à borner les écrans transverses (file de
+   * notifications, incidents) au **service** de l'agent, et pas seulement la
+   * liste des colis.
+   */
+  async visibleIds(actor?: ShipmentActor | null): Promise<string[]> {
+    const context: ShipmentActor = {
+      ...(actor ?? { role: null }),
+      agencyType: await this.agencyTypeFor(actor),
+    };
+    if (isDemoMode()) {
+      return scopeShipments(demoDb().shipments, context).map((s) => s.id);
+    }
+    const items = await readAll<ShipmentDoc>(this.db, COLLECTIONS.shipments);
+    return scopeShipments(items, context).map((s) => s.id);
   }
 
   async findOne(id: string, actor?: ShipmentActor | null) {
@@ -792,6 +947,14 @@ export class ShipmentsService {
     const destination = agencies.find(
       (a) => a.id === shipment.destinationAgencyId,
     );
+    // Nom conservé quand la fiche du bureau a été supprimée : le client qui
+    // suit son colis doit toujours lire le nom de l'agence de départ.
+    const originName =
+      origin?.name?.trim() || (shipment.originAgencyName ?? '').trim() || null;
+    const destinationName =
+      destination?.name?.trim() ||
+      (shipment.destinationAgencyName ?? '').trim() ||
+      null;
 
     return {
       trackingNumber: shipment.trackingNumber,
@@ -805,9 +968,14 @@ export class ShipmentsService {
       destinationCountry: shipment.destinationCountry,
       originCity: shipment.originCity,
       destinationCity: shipment.destinationCity,
-      originAgency: origin ? { name: origin.name, city: origin.city } : null,
-      destinationAgency: destination
-        ? { name: destination.name, city: destination.city }
+      originAgency: originName
+        ? { name: originName, city: origin?.city ?? shipment.originCity ?? null }
+        : null,
+      destinationAgency: destinationName
+        ? {
+            name: destinationName,
+            city: destination?.city ?? shipment.destinationCity ?? null,
+          }
         : null,
       // Suivi public : le nom complet du destinataire n'a pas à circuler sur
       // une page indexable. Seule la ville aide le client à reconnaître son
@@ -1028,7 +1196,10 @@ export class ShipmentsService {
 
     // Les indicateurs suivent le même périmètre que la liste : un livreur ne
     // doit pas lire le chiffre d'affaires de toute l'entreprise.
-    const scoped = scopeShipments(shipments, actor);
+    const scoped = scopeShipments(shipments, {
+      ...(actor ?? { role: null }),
+      agencyType: await this.agencyTypeFor(actor),
+    });
 
     const byStatus = Object.fromEntries(
       Object.values(ShipmentStatus).map((status) => [
@@ -1058,8 +1229,15 @@ export class ShipmentsService {
   }
 
   /** Livreurs disponibles pour l'affectation d'une expédition. */
-  async couriers() {
-    if (isDemoMode()) return this.demoCouriers();
+  /**
+   * Livreurs disponibles pour l'affectation.
+   *
+   * Avec un acteur, la liste est bornée à son service : un agent de Chine
+   * n'affecte pas un livreur de Pointe-Noire, et ne découvre pas l'annuaire
+   * des autres dépôts. Sans acteur (appels internes), la liste reste complète.
+   */
+  async couriers(actor?: ShipmentActor | null) {
+    if (isDemoMode()) return this.demoCouriers(actor);
 
     const users = await readAll<{
       role: string;
@@ -1069,7 +1247,12 @@ export class ShipmentsService {
       agencyId: string | null;
     }>(this.db, COLLECTIONS.users);
 
-    return users
+    const scoped =
+      actor?.agencyId && actor.role !== 'ADMIN' && actor.role !== 'SUPER_ADMIN'
+        ? users.filter((user) => user.agencyId === actor.agencyId)
+        : users;
+
+    return scoped
       .filter((user) => user.role === 'COURIER' && user.isActive)
       .sort((a, b) => a.fullName.localeCompare(b.fullName))
       .map((user) => ({
@@ -1105,16 +1288,25 @@ export class ShipmentsService {
           }
         : null;
     };
-    const agency = (id: string | null) => {
+    /**
+     * Agence d'un colis : la fiche quand elle existe, sinon le nom conservé.
+     *
+     * Un bureau supprimé renvoie `{ id: null, name, city }` : l'écran affiche
+     * le nom d'origine, le lien vers la fiche disparaît (elle n'existe plus).
+     */
+    const agency = (id: string | null, savedName?: string | null, city?: string | null) => {
       const found = id ? lookups?.agencyMap.get(id) : undefined;
-      return found
-        ? {
-            id: found.id,
-            code: found.code,
-            name: found.name,
-            city: found.city,
-          }
-        : null;
+      if (found) {
+        return {
+          id: found.id,
+          code: found.code,
+          name: found.name,
+          city: found.city,
+        };
+      }
+      const name = (savedName ?? '').trim();
+      if (!name) return null;
+      return { id: null, code: null, name, city: (city ?? '').trim() || null };
     };
     const courier = (id: string | null) => {
       const found = id ? lookups?.userMap.get(id) : undefined;
@@ -1127,8 +1319,16 @@ export class ShipmentsService {
       ...shipment,
       sender: customer(shipment.senderId),
       recipient: customer(shipment.recipientId),
-      originAgency: agency(shipment.originAgencyId),
-      destinationAgency: agency(shipment.destinationAgencyId),
+      originAgency: agency(
+        shipment.originAgencyId,
+        shipment.originAgencyName,
+        shipment.originCity,
+      ),
+      destinationAgency: agency(
+        shipment.destinationAgencyId,
+        shipment.destinationAgencyName,
+        shipment.destinationCity,
+      ),
       courier: courier(shipment.courierId),
     };
   }
@@ -1759,7 +1959,10 @@ export class ShipmentsService {
       });
     }
 
-    items = scopeShipments(items, actor);
+    items = scopeShipments(items, {
+      ...(actor ?? { role: null }),
+      agencyType: this.demoAgencyType(actor),
+    });
 
     const total = items.length;
     const start = (page - 1) * pageSize;
@@ -1817,8 +2020,15 @@ export class ShipmentsService {
     };
   }
 
-  private demoCreate(dto: CreateShipmentDto, memberId: string | null = null) {
+  private demoCreate(
+    dto: CreateShipmentDto,
+    memberId: string | null = null,
+    ownAgencyId: string | null = null,
+  ) {
     const db = demoDb();
+    // Même règle qu'en production : le colis part du service de l'agent.
+    const originAgencyId =
+      dto.originAgencyId ?? ownAgencyOf({ role: null, agencyId: ownAgencyId }, db.agencies) ?? null;
     const sender = db.customers.find((c) => c.id === dto.senderId);
     const recipient = db.customers.find((c) => c.id === dto.recipientId);
     if (!sender) {
@@ -1852,13 +2062,13 @@ export class ShipmentsService {
     // n'arriverait chez personne. Le mode démonstration ne tolère pas ce que
     // l'API refuse.
     this.assertRouting(db.agencies as unknown as AgencyLite[], {
-      originAgencyId: dto.originAgencyId,
+      originAgencyId: originAgencyId ?? undefined,
       destinationAgencyId: dto.destinationAgencyId,
       itinerary: dto.itinerary ?? [],
     });
 
     const now = new Date();
-    const origin = db.agencies.find((a) => a.id === dto.originAgencyId);
+    const origin = db.agencies.find((a) => a.id === originAgencyId);
 
     const record: DemoRecord = {
       id: demoNewId(),
@@ -1885,10 +2095,10 @@ export class ShipmentsService {
       paymentStatus: dto.paymentStatus ?? 'UNPAID',
       paymentMethod: dto.paymentMethod ?? null,
       notes: dto.notes ?? null,
-      originAgencyId: dto.originAgencyId ?? null,
+      originAgencyId: originAgencyId ?? null,
       destinationAgencyId: dto.destinationAgencyId ?? null,
       officeIds: computeOfficeIds({
-        originAgencyId: dto.originAgencyId ?? null,
+        originAgencyId: originAgencyId ?? null,
         itinerary: dto.itinerary ?? [],
         destinationAgencyId: dto.destinationAgencyId ?? null,
       }),
@@ -2031,7 +2241,10 @@ export class ShipmentsService {
   /** Statistiques du tableau de bord (mode démo uniquement). */
   demoStats(actor?: ShipmentActor | null) {
     const db = demoDb();
-    const scoped = scopeShipments(db.shipments, actor);
+    const scoped = scopeShipments(db.shipments, {
+      ...(actor ?? { role: null }),
+      agencyType: this.demoAgencyType(actor),
+    });
     const byStatus = Object.fromEntries(
       Object.values(ShipmentStatus).map((status) => [
         status,
@@ -2078,8 +2291,12 @@ export class ShipmentsService {
   }
 
   /** Liste des livreurs disponibles (mode démo). */
-  demoCouriers() {
-    return demoDb().users.filter((user) => user.role === 'COURIER');
+  demoCouriers(actor?: ShipmentActor | null) {
+    const couriers = demoDb().users.filter((user) => user.role === 'COURIER');
+    if (!actor?.agencyId || actor.role === 'ADMIN' || actor.role === 'SUPER_ADMIN') {
+      return couriers;
+    }
+    return couriers.filter((user) => user.agencyId === actor.agencyId);
   }
 
   // -------------------------------------------------------------------------
@@ -2181,6 +2398,22 @@ export class ShipmentsService {
         throw new NotFoundException(`Agence ${id} introuvable`);
     }
   }
+}
+
+/**
+ * Agence de l'agent, telle qu'elle doit être portée par le colis qu'il saisit.
+ *
+ * Rend `undefined` quand l'agent n'est rattaché à rien (direction, compte de
+ * support) : dans ce cas le colis reste « hors réseau » comme avant, on
+ * n'invente pas un bureau de départ.
+ */
+export function ownAgencyOf(
+  actor: ShipmentActor | null | undefined,
+  agencies: { id: string }[],
+): string | undefined {
+  const id = actor?.agencyId ?? null;
+  if (!id) return undefined;
+  return agencies.some((agency) => agency.id === id) ? id : undefined;
 }
 
 /**

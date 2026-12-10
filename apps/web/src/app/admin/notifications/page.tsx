@@ -7,6 +7,8 @@ import {
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { QueueControls, RetryButton } from "./queue-controls";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
@@ -45,6 +47,7 @@ export default async function NotificationsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const text = adminText(await currentLocale());
   const params = await searchParams;
   const status = first(params.status) ?? "";
   const page = Number.parseInt(first(params.page) ?? "1", 10) || 1;
@@ -74,7 +77,7 @@ export default async function NotificationsPage({
     <div className="space-y-4">
       <header>
         <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-          Envois aux clients
+          {text("notifications/envois-aux-clients-chemin")}
         </h1>
         <p className="mt-1 text-sm text-muted">
           File d&apos;envoi des notifications : un message par événement et par
@@ -117,7 +120,7 @@ export default async function NotificationsPage({
 
       {entries.length === 0 && !error && (
         <p className="rounded-xl border border-dashed border-line bg-surface p-6 text-center text-sm text-muted">
-          Aucun message pour ce filtre.
+          {text("notifications/aucun-message-pour-ce-filtre-chemin")}
         </p>
       )}
 
@@ -126,12 +129,12 @@ export default async function NotificationsPage({
           <thead className="bg-black/[0.02] text-[10px] uppercase tracking-wide text-muted">
             <tr>
               <th className="px-3 py-2">Colis</th>
-              <th className="px-3 py-2">Événement</th>
+              <th className="px-3 py-2">{text("notifications/evenement")}</th>
               <th className="px-3 py-2">Canal</th>
               <th className="px-3 py-2">Destinataire</th>
               <th className="px-3 py-2">Statut</th>
               <th className="px-3 py-2">Tentatives</th>
-              <th className="px-3 py-2">Créé</th>
+              <th className="px-3 py-2">{text("notifications/cree")}</th>
               <th className="px-3 py-2"></th>
             </tr>
           </thead>

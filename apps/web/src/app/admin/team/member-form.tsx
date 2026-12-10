@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState, useState } from "react";
 import {
   ALL_PERMISSIONS,
@@ -20,6 +21,7 @@ const inputClass =
 const ROLES: Role[] = STAFF_ROLE_OPTIONS;
 
 export function MemberForm({ agencies }: { agencies: Agency[] }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(submitMember, initial);
   const [role, setRole] = useState<Role>("AGENT");
   const [countries, setCountries] = useState<string[]>([]);
@@ -30,9 +32,9 @@ export function MemberForm({ agencies }: { agencies: Agency[] }) {
       action={action}
       className="rounded-xl border border-line bg-surface p-5"
     >
-      <h2 className="text-sm font-semibold">Ajouter un membre</h2>
+      <h2 className="text-sm font-semibold">{text("team/ajouter-un-membre")}</h2>
       <p className="mt-1 text-xs text-muted">
-        Un email, un rôle, et les pays sur lesquels la personne travaille.
+        {text("team/un-email-un-role-et-les-pays-sur-lesquels-la-p")}
       </p>
 
       {state.error && (
@@ -56,7 +58,7 @@ export function MemberForm({ agencies }: { agencies: Agency[] }) {
           <input name="email" type="email" required className={inputClass} />
         </label>
         <label className="block text-xs font-medium text-muted">
-          Téléphone
+          {text("team/telephone")}
           <input
             name="phone"
             placeholder="+243 8xx xxx xxx"
@@ -69,20 +71,25 @@ export function MemberForm({ agencies }: { agencies: Agency[] }) {
           value={role}
           onChange={setRole}
           roles={ROLES}
-          label="Rôle *"
+          label={text("team/role")}
           required
         />
 
         <label className="block text-xs font-medium text-muted">
-          Agence de rattachement
+          Service (agence de rattachement)
           <select name="agencyId" className={inputClass}>
-            <option value="">Aucune</option>
+            <option value="">{text("team/aucun-ne-verra-que-ses-propres-saisies")}</option>
             {agencies.map((agency) => (
               <option key={agency.id} value={agency.id}>
-                {agency.code} — {agency.city}
+                {agency.country} · {agency.code} — {agency.city} ({agency.name})
               </option>
             ))}
           </select>
+          <span className="mt-1 block text-[11px] font-normal text-muted">
+            Le colis enregistré par ce membre est visible par les agents de ce
+            service et par le bureau de destination. Sans rattachement, il ne
+            voit que les colis qu&apos;il a saisis lui-même.
+          </span>
         </label>
 
         <div>
@@ -96,7 +103,7 @@ export function MemberForm({ agencies }: { agencies: Agency[] }) {
 
         <fieldset>
           <legend className="text-xs font-medium text-muted">
-            Permissions supplémentaires
+            {text("team/permissions-supplementaires")}
           </legend>
           <div className="mt-1 space-y-1">
             {ALL_PERMISSIONS.map((permission: Permission) => (
