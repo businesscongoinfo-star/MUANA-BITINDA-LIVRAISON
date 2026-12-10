@@ -16,7 +16,7 @@ import type { Request } from 'express';
 import { NotificationsService } from './notifications.service.js';
 import { MailerService } from './mailer.service.js';
 import { SmsService } from './sms.service.js';
-import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
+import { FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard } from '../firebase/auth.guard.js';
 
 class TestEmailDto {
   /** Adresse qui doit recevoir le message de vérification. */
@@ -46,7 +46,7 @@ export class NotificationsController {
   ) {}
 
   @Get('status')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   status() {
     return {
       email: {
@@ -85,7 +85,7 @@ export class NotificationsController {
 
   /** Journal des notifications d'une expédition. */
   @Get('shipments/:id')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   history(@Param('id') id: string) {
     return this.notifications.history(id);
   }

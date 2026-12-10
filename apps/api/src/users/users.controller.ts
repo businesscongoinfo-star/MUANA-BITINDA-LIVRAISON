@@ -12,7 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { UsersService } from './users.service.js';
-import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
+import { FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard } from '../firebase/auth.guard.js';
 import { CreateUserDto, ListUsersQueryDto, UpdateUserDto } from './user.dto.js';
 
 @Controller('users')
@@ -26,20 +26,20 @@ export class UsersController {
   }
 
   @Get()
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   findAll(@Query() query: ListUsersQueryDto) {
     return this.users.findAll(query);
   }
 
   /** Répartition de l'équipe (rôles, pays, comptes inactifs). */
   @Get('overview')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   overview() {
     return this.users.overview();
   }
 
   @Get(':id')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   findOne(@Param('id') id: string) {
     return this.users.findOne(id);
   }

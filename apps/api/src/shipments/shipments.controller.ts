@@ -16,11 +16,7 @@ import {
   UpdateShipmentDto,
   UpdateShipmentStatusDto,
 } from './shipment.dto.js';
-import {
-  FirebaseAuthGuard,
-  ManagerGuard,
-  type AuthenticatedRequest,
-} from '../firebase/auth.guard.js';
+import { FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard, type AuthenticatedRequest } from '../firebase/auth.guard.js';
 import { shipmentActorOf as actorOf } from './actor.js';
 
 @Controller('shipments')
@@ -39,7 +35,7 @@ export class ShipmentsController {
 
   /** Liste des expéditions — session requise. */
   @Get()
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   findAll(
     @Query() query: ListShipmentsQueryDto,
     @Req() request: AuthenticatedRequest,
@@ -49,14 +45,14 @@ export class ShipmentsController {
 
   /** Indicateurs du tableau de bord — session requise. */
   @Get('stats')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   stats(@Req() request: AuthenticatedRequest) {
     return this.shipments.stats(actorOf(request));
   }
 
   /** Livreurs disponibles dans le service de l'appelant — session requise. */
   @Get('couriers')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   couriers(@Req() request: AuthenticatedRequest) {
     return this.shipments.couriers(actorOf(request));
   }
@@ -68,7 +64,7 @@ export class ShipmentsController {
   }
 
   @Get(':id')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   findOne(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
     return this.shipments.findOne(id, actorOf(request));
   }

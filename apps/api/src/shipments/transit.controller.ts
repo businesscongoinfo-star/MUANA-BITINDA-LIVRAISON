@@ -9,11 +9,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import {
-  FirebaseAuthGuard,
-  ManagerGuard,
-  type AuthenticatedRequest,
-} from '../firebase/auth.guard.js';
+import { FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard, type AuthenticatedRequest } from '../firebase/auth.guard.js';
 import { TransitService } from './transit.service.js';
 import { ShipmentsService } from './shipments.service.js';
 import { shipmentActorOf as actorOf } from './actor.js';
@@ -50,20 +46,20 @@ export class TransitController {
 
   /** Les 9 rubriques du bureau, avec compteurs et filtres. */
   @Get('offices/board')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   board(@Query() query: OfficeBoardQueryDto, @Req() request: AuthenticatedRequest) {
     return this.transit.officeBoard(query, actorOf(request));
   }
 
   /** Messages internes du bureau + compteur de nouveautés. */
   @Get('offices/inbox')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   inbox(@Req() request: AuthenticatedRequest) {
     return this.transit.inbox(actorOf(request));
   }
 
   @Post('offices/inbox/read')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   markRead(@Body() dto: MarkInboxReadDto, @Req() request: AuthenticatedRequest) {
     return this.transit.markInboxRead(dto, actorOf(request));
   }
@@ -128,7 +124,7 @@ export class TransitController {
 
   /** Chronologie unique (événements + étapes), en lecture seule. */
   @Get('shipments/:id/timeline')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   async timeline(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
     // Le périmètre est vérifié par le service d'expédition (même règle 404).
     await this.shipments.findOne(id, actorOf(request));
@@ -147,7 +143,7 @@ export class TransitController {
   }
 
   @Get('incidents')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   incidents(
     @Query() query: ListIncidentsQueryDto,
     @Req() request: AuthenticatedRequest,
@@ -168,7 +164,7 @@ export class TransitController {
   // --- Conteneurs -----------------------------------------------------------
 
   @Get('containers')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   containers(@Req() request: AuthenticatedRequest) {
     return this.transit.containers(actorOf(request));
   }
@@ -200,7 +196,7 @@ export class TransitController {
 
   /** Manifeste du groupage (le client ne voit que ses colis). */
   @Get('containers/:id/manifest')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   manifest(@Param('id') id: string) {
     return this.transit.containerManifest(id);
   }

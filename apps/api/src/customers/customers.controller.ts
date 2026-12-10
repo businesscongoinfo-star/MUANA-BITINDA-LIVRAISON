@@ -13,11 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { CustomersService } from './customers.service.js';
-import {
-  FirebaseAuthGuard,
-  ManagerGuard,
-  type AuthenticatedRequest,
-} from '../firebase/auth.guard.js';
+import { FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard, type AuthenticatedRequest } from '../firebase/auth.guard.js';
 import type { CustomerActor } from './customers.service.js';
 import { CreateCustomerDto, ListCustomersQueryDto, UpdateCustomerDto } from './customer.dto.js';
 
@@ -65,7 +61,7 @@ export class CustomersController {
    * Brazzaville ne reçoit pas le carnet d'adresses de Kinshasa.
    */
   @Get()
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   findAll(
     @Query() query: ListCustomersQueryDto,
     @Req() request: AuthenticatedRequest,
@@ -74,7 +70,7 @@ export class CustomersController {
   }
 
   @Get(':id')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   findOne(@Param('id') id: string) {
     return this.customers.findOne(id);
   }

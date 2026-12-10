@@ -20,7 +20,11 @@ export const instant = false;
 export default async function VendorLayout({ children }: { children: React.ReactNode }) {
   const session = await readSession();
   const user = decodeSessionUser(session.token);
-  if (!user) redirect("/login?espace=personnel&next=/fournisseur");
+  // Un fournisseur n'est pas un membre du personnel : l'onglet « personnel »
+  // annoncerait un accès réservé à l'équipe et le laisserait dehors. Il
+  // s'inscrit comme client de la boutique (compte Firebase ordinaire), puis
+  // ouvre sa boutique depuis cet espace.
+  if (!user) redirect("/login?espace=client&next=/fournisseur");
 
   const locale = await currentLocale();
   const t = dictionary(locale).shop;

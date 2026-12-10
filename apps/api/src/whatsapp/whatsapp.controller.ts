@@ -11,12 +11,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import {
-  FirebaseAuthGuard,
-  ManagerGuard,
-  type AuthenticatedRequest,
-  type RequestUser,
-} from '../firebase/auth.guard.js';
+import { FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard, type AuthenticatedRequest, type RequestUser } from '../firebase/auth.guard.js';
 import { effectivePermissions } from '../common/permissions.js';
 import { WhatsappSettingsService } from './whatsapp-settings.service.js';
 import { WhatsappClient } from './whatsapp-client.service.js';
@@ -105,7 +100,7 @@ export class WhatsappController {
 
   /** État du canal, événements disponibles, transport configuré ou non. */
   @Get('settings')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   async readSettings(@Req() request: AuthenticatedRequest) {
     const settings = await this.settings.read();
     const described = this.settings.describe(settings);
@@ -165,7 +160,7 @@ export class WhatsappController {
 
   /** Catalogue des événements et de leurs textes (aperçu côté écran). */
   @Get('events')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   events() {
     return WHATSAPP_EVENTS.map((event) => ({
       ...event,
@@ -232,7 +227,7 @@ export class WhatsappController {
   // -------------------------------------------------------------------------
 
   @Get('messages')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   async list(
     @Query() query: ListWhatsappQueryDto,
     @Req() request: AuthenticatedRequest,
@@ -244,7 +239,7 @@ export class WhatsappController {
   }
 
   @Get('messages/:id')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   async findOne(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
     const message = await this.whatsapp.find(id);
     if (!message)

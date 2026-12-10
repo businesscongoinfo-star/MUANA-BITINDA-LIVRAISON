@@ -13,11 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AgenciesService } from './agencies.service.js';
-import {
-  FirebaseAuthGuard,
-  ManagerGuard,
-  type AuthenticatedRequest,
-} from '../firebase/auth.guard.js';
+import { FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard, type AuthenticatedRequest } from '../firebase/auth.guard.js';
 import type { AgencyActor } from './agencies.service.js';
 import { CreateAgencyDto, ListAgenciesQueryDto, UpdateAgencyDto } from './agency.dto.js';
 
@@ -43,7 +39,7 @@ export class AgenciesController {
   }
 
   @Get()
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   findAll(
     @Query() query: ListAgenciesQueryDto,
     @Req() request: AuthenticatedRequest,
@@ -52,7 +48,7 @@ export class AgenciesController {
   }
 
   @Get(':id')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   findOne(@Param('id') id: string) {
     return this.agencies.findOne(id);
   }

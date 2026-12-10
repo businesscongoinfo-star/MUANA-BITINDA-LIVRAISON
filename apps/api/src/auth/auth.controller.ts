@@ -8,10 +8,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import {
-  FirebaseAuthGuard,
-  type AuthenticatedRequest,
-} from '../firebase/auth.guard.js';
+import { FirebaseAuthGuard, StaffOnlyGuard, type AuthenticatedRequest } from '../firebase/auth.guard.js';
 import { FirebaseAuthService } from '../firebase/auth.service.js';
 import { FirebaseAccountsService } from '../firebase/firebase-accounts.service.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
@@ -46,6 +43,28 @@ export class AuthController {
   @UseGuards(FirebaseAuthGuard)
   async me(@Req() request: AuthenticatedRequest) {
     const user = request.user!;
+
+    // Compte extérieur (client, fournisseur) : profil minimal, et surtout
+    // **aucune** fiche équipe. C'est ici que le provisionnement implicite
+    // transformait autrefois le premier venu en membre du personnel.
+    if (user.external) {
+      return {
+        uid: user.uid,
+        email: user.email ?? null,
+        fullName: user.name ?? null,
+        avatarUrl: null,
+        phone: null,
+        role: 'CUSTOMER',
+        countries: [],
+        agencyId: null,
+        permissions: [],
+        effectivePermissions: [],
+        isActive: true,
+        memberId: null,
+        availablePermissions: [],
+      };
+    }
+
     let member = await this.auth.findMember(user.uid);
 
     // Fiche absente (compte créé hors de l'application) : on la crée plutôt que
@@ -163,7 +182,7 @@ export class AuthController {
    * base est branchée — sans lire de variable d'environnement.
    */
   @Get('settings')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   settings(@Req() request: AuthenticatedRequest) {
     const member = request.user!;
 
