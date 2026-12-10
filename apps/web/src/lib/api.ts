@@ -1430,6 +1430,8 @@ export async function listTeam(
     agencyId?: string;
     /** `true` : seulement les membres qui peuvent encore se connecter. */
     active?: boolean;
+    /** Page de résultats (100 fiches par page) : l'effectif des dépôts. */
+    page?: number;
   } = {},
   session: ApiSession = NO_SESSION,
 ): Promise<Paginated<TeamMember>> {
@@ -1440,6 +1442,7 @@ export async function listTeam(
   if (params.agencyId) query.set("agencyId", params.agencyId);
   if (params.active) query.set("active", "true");
   query.set("pageSize", "100");
+  if (params.page && params.page > 1) query.set("page", String(params.page));
 
   const response = await fetch(`${API_URL}/users?${query}`, {
     cache: "no-store",

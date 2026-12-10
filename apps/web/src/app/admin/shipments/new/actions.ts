@@ -114,6 +114,17 @@ export async function submitShipment(
     };
   }
 
+  // Un colis ne peut pas partir d'un dépôt et arriver au même endroit : le
+  // dossier ne serait traité par personne en route. La fiche de départ prévaut
+  // sur le pays saisi à part, ils doivent donc concorder.
+  const originAgencyId = text(formData.get("originAgencyId"));
+  if (originAgencyId && originAgencyId === destinationAgencyId) {
+    return {
+      error:
+        "Le bureau de départ et le bureau d'arrivée sont le même : choisissez deux dépôts différents.",
+    };
+  }
+
   const ownerEmail = text(formData.get("ownerEmail"));
   if (ownerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
     return { error: "L'adresse e-mail du reçu est invalide." };
@@ -140,7 +151,7 @@ export async function submitShipment(
         sender: sender.id ? undefined : sender,
         recipient: recipient.id ? undefined : recipient,
         ownerEmail,
-        originAgencyId: text(formData.get("originAgencyId")),
+        originAgencyId,
         destinationAgencyId,
         // Itinéraire multi-étapes (Chine → Dubaï → Congo) : la liste arrive
         // sous forme de valeurs multiples, dans l'ordre choisi.
