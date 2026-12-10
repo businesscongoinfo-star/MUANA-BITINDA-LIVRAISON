@@ -1877,6 +1877,47 @@ export async function getPublicOffices(): Promise<PublicOffice[]> {
   return body.data;
 }
 
+/**
+ * Estimation publique d'un envoi, calculée par l'API depuis la grille tarifaire.
+ *
+ * `from` ou `to` vides laissent la grille choisir le tarif générique
+ * (`*`). Aucun montant n'est calculé ici : le navigateur n'envoie que des
+ * mesures, jamais un prix.
+ */
+export type PublicEstimate =
+  | {
+      available: true;
+      totalCents: number;
+      currency: string;
+      leadTime: string;
+      mode: string;
+    }
+  | { available: false };
+
+export async function getPublicEstimate(input: {
+  from?: string;
+  to?: string;
+  weightKg?: number;
+  volumeM3?: number;
+  lengthCm?: number;
+  widthCm?: number;
+  heightCm?: number;
+}): Promise<PublicEstimate> {
+  const query = new URLSearchParams();
+  if (input.from) query.set("from", input.from);
+  if (input.to) query.set("to", input.to);
+  if (input.weightKg) query.set("weight", String(input.weightKg));
+  if (input.volumeM3) query.set("volume", String(input.volumeM3));
+  if (input.lengthCm) query.set("length", String(input.lengthCm));
+  if (input.widthCm) query.set("width", String(input.widthCm));
+  if (input.heightCm) query.set("height", String(input.heightCm));
+
+  const response = await fetch(`${API_URL}/public/estimate?${query}`, {
+    cache: "no-store",
+  });
+  return parse<PublicEstimate>(response);
+}
+
 /** Questions fréquentes publiées (administrables). */
 /**
  * Questions fréquentes publiées.

@@ -1,13 +1,14 @@
 "use client";
 
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { dialCode, getCountry, isSameParty } from "@mb/shared";
 import { CountrySelect } from "@/components/country-select";
 import { PhotoField } from "@/components/photo-field";
 import { flag } from "@/lib/flag";
 import { CURRENCY_OPTIONS, type Agency, type Courier, type Customer } from "@/lib/api";
 import { submitShipment, type FormState } from "./actions";
+import { quoteShipment, type RateQuote } from "./rate-quote";
 
 const initial: FormState = { error: null };
 
@@ -292,6 +293,9 @@ export function ShipmentForm({
   const [ownerEmail, setOwnerEmail] = useState("");
   const [price, setPrice] = useState("");
   const [weight, setWeight] = useState("");
+  // Volume saisi (m³) : la grille facture la base la plus chère entre le poids
+  // réel et le poids volumétrique, il lui faut donc les deux.
+  const [volume, setVolume] = useState("");
   const [priority, setPriority] = useState("STANDARD");
   const [originCountry, setOriginCountry] = useState(
     ownAgency?.country ?? agencies[0]?.country ?? "CD",
@@ -310,13 +314,29 @@ export function ShipmentForm({
 
   const international = originCountry !== destinationCountry;
 
-  const estimate = (() => {
-    const kg = Number(weight.replace(",", ".")) || 0;
-    const base = priority === "SAME_DAY" ? 20 : priority === "EXPRESS" ? 12 : 8;
-    const internationalFactor = international ? 4.5 : 1;
-    const total = base * internationalFactor + kg * (international ? 9 : 3);
-    return Math.round(total * 100) / 100;
-  })();
+  // Prix indicatif : demandé à la grille tarifaire, pas recalculé ici.
+  const [quote, setQuote] = useState<RateQuote | null>(null);
+  const [quoting, startQuote] = useTransition();
+
+  const askQuote = () => {
+    startQuote(async () => {
+      const answer = await quoteShipment({
+        fromCountry: originCountry,
+        toCountry: destinationCountry,
+        weightKg: Number(weight.replace(",", ".")) || 0,
+        volumeM3: Number(volume.replace(",", ".")) || 0,
+      });
+      setQuote(answer);
+    });
+  };
+
+  const estimate =
+    quote?.available === true
+      ? (quote.totalCents / 100).toFixed(2)
+      : quote?.available === false
+        ? null
+        : undefined;
+  const estimateCurrency = quote?.available ? quote.currency : undefined;
 
   return (
     <form action={action} className="space-y-5">
@@ -651,6 +671,11 @@ export function ShipmentForm({
             <input
               id="volumeM3"
               name="volumeM3"
+              value={volume}
+              onChange={(event) => {
+                setVolume(event.target.value);
+                setQuote(null);
+              }}
               inputMode="decimal"
               placeholder="0.45"
               className={inputClass}
@@ -782,16 +807,32 @@ export function ShipmentForm({
               min={0}
               value={price}
               onChange={(event) => setPrice(event.target.value)}
-              placeholder={String(estimate)}
+              placeholder={estimate ? estimate : undefined}
               className={inputClass}
             />
             <button
               type="button"
-              onClick={() => setPrice(String(estimate))}
-              className="mt-1 text-[11px] font-medium text-brand hover:text-brand-dark"
+              onClick={askQuote}
+              disabled={quoting}
+              className="mt-1 block text-[11px] font-medium text-brand hover:text-brand-dark disabled:opacity-60"
             >
-              Estimer : {estimate} $
+              {quoting ? "Calcul…" : "Prix de la grille"}
             </button>
+            {estimate && (
+              <button
+                type="button"
+                onClick={() => setPrice(estimate)}
+                className="text-[11px] text-muted underline hover:text-brand-dark"
+              >
+                Utiliser {estimate} {estimateCurrency}
+                {quote?.available && quote.leadTime ? ` · ${quote.leadTime}` : ""}
+              </button>
+            )}
+            {quote?.available === false && (
+              <p className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
+                {quote.reason}
+              </p>
+            )}
           </div>
           <div>
             <Label htmlFor="currency">Devise</Label>

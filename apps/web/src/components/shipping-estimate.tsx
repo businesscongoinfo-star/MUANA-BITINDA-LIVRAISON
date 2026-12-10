@@ -1,0 +1,233 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { getPublicEstimate } from "@/lib/api";
+import type { Dictionary } from "@/lib/i18n";
+import type { Locale } from "@mb/shared";
+
+type EstimateText = Dictionary["estimate"];
+
+type Answer =
+  | { kind: "idle" }
+  | { kind: "loading" }
+  | { kind: "none" }
+  | { kind: "error" }
+  | {
+      kind: "ok";
+      totalCents: number;
+      currency: string;
+      leadTime: string;
+      mode: string;
+    };
+
+const money = (cents: number, currency: string, locale: Locale) =>
+  new Intl.NumberFormat(locale === "en" ? "en-GB" : locale === "pt" ? "pt-BR" : "fr-FR", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 2,
+  }).format(cents / 100);
+
+/**
+ * Estimation publique d'un envoi, sur la vitrine.
+ *
+ * La grille tarifaire était réglable depuis l'administration et servait déjà
+ * la route `GET /api/public/estimate`, mais **rien sur le site ne l'appelait** :
+ * un visiteur devait demander un devis à la main. Ici il choisit le corridor,
+ * le poids et les dimensions, et reçoit le prix de la grille — le même que
+ * celui utilisé au guichet.
+ *
+ * Deux choix assumés :
+ *  - le calcul est fait **par l'API**, jamais dans le navigateur : un tarif
+ *    recalculé côté client finirait par diverger de la grille ;
+ *  - aucune donnée interne n'est exposée (prix au kilo, minimum de
+ *    facturation, pondération volumétrique) : le visiteur voit un prix, un
+ *    délai et un mode, pas la mécanique commerciale.
+ */
+export function ShippingEstimate({
+  locale,
+  t,
+  countries,
+  from: initialFrom,
+}: {
+  locale: Locale;
+  t: EstimateText;
+  /** Pays de départ proposés (ceux du réseau, puis les corridors). */
+  countries: { code: string; name: string }[];
+  from?: string;
+}) {
+  const [from, setFrom] = useState(initialFrom ?? countries[0]?.code ?? "CG");
+  const [to, setTo] = useState("");
+  const [weight, setWeight] = useState("");
+  const [length, setLength] = useState("");
+  const [width, setWidth] = useState("");
+  const [height, setHeight] = useState("");
+  const [answer, setAnswer] = useState<Answer>({ kind: "idle" });
+
+  const destinations = useMemo(
+    () => countries.filter((country) => country.code !== from),
+    [countries, from],
+  );
+
+  // Changer de départ peut laisser une destination identique : la valeur est
+  // ignorée à l'affichage comme au calcul, sans passer par un effet qui
+  // réécrirait l'état (et ferait sauter le choix sous les doigts).
+  const destination = to === from ? "" : to;
+
+  const ask = async () => {
+    if (!destination) {
+      setAnswer({ kind: "idle" });
+      return;
+    }
+    setAnswer({ kind: "loading" });
+    try {
+      const result = await getPublicEstimate({
+        from,
+        to: destination,
+        weightKg: Number(weight.replace(",", ".")) || 0,
+        lengthCm: Number(length) || 0,
+        widthCm: Number(width) || 0,
+        heightCm: Number(height) || 0,
+      });
+      setAnswer(
+        result.available
+          ? {
+              kind: "ok",
+              totalCents: result.totalCents,
+              currency: result.currency,
+              leadTime: result.leadTime,
+              mode: result.mode,
+            }
+          : { kind: "none" },
+      );
+    } catch {
+      setAnswer({ kind: "error" });
+    }
+  };
+
+  const field =
+    "mt-1 h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
+
+  return (
+    <section
+      id="estimation"
+      className="mt-8 scroll-mt-24 rounded-2xl border border-line bg-surface p-5 sm:p-6"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-base font-semibold">{t.title}</h2>
+        <p className="text-[11px] text-muted">{t.hint}</p>
+      </div>
+
+      <form
+        className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void ask();
+        }}
+      >
+        <label className="block">
+          <span className="text-[11px] font-medium text-muted">{t.from}</span>
+          <select
+            value={from}
+            onChange={(event) => setFrom(event.target.value)}
+            className={field}
+          >
+            {countries.map((country) => (
+              <option key={country.code} value={country.code}>
+                {country.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="text-[11px] font-medium text-muted">{t.to}</span>
+          <select
+            value={destination}
+            onChange={(event) => setTo(event.target.value)}
+            required
+            className={field}
+          >
+            <option value="">—</option>
+            {destinations.map((country) => (
+              <option key={country.code} value={country.code}>
+                {country.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="text-[11px] font-medium text-muted">{t.weight}</span>
+          <input
+            value={weight}
+            onChange={(event) => setWeight(event.target.value)}
+            inputMode="decimal"
+            placeholder="12"
+            className={field}
+          />
+        </label>
+        <fieldset className="sm:col-span-2 lg:col-span-2">
+          <legend className="text-[11px] font-medium text-muted">
+            {t.dimensions}
+          </legend>
+          <div className="mt-1 flex items-center gap-2">
+            {[
+              { value: length, set: setLength, label: t.length },
+              { value: width, set: setWidth, label: t.width },
+              { value: height, set: setHeight, label: t.height },
+            ].map((side) => (
+              <label key={side.label} className="flex-1">
+                <span className="sr-only">{side.label}</span>
+                <input
+                  value={side.value}
+                  onChange={(event) => side.set(event.target.value)}
+                  inputMode="numeric"
+                  placeholder={side.label}
+                  className={field}
+                />
+              </label>
+            ))}
+            <span className="text-[11px] text-muted">cm</span>
+          </div>
+        </fieldset>
+        <div className="flex items-end">
+          <button
+            type="submit"
+            disabled={answer.kind === "loading" || !destination}
+            className="h-10 w-full rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+          >
+            {answer.kind === "loading" ? t.calculating : t.calculate}
+          </button>
+        </div>
+      </form>
+
+      {answer.kind === "ok" && (
+        <div className="mt-4 flex flex-wrap items-center gap-4 rounded-xl border border-brand/30 bg-brand/5 px-4 py-3">
+          <div>
+            <p className="text-[11px] text-muted">{t.result}</p>
+            <p className="text-xl font-semibold text-brand-dark">
+              {money(answer.totalCents, answer.currency, locale)}
+            </p>
+          </div>
+          <div className="text-[11px] text-muted">
+            <p>
+              {t.delay} : <span className="font-medium text-foreground">{answer.leadTime}</span>
+            </p>
+            <p>
+              {t.mode} : <span className="font-medium text-foreground">{answer.mode}</span>
+            </p>
+          </div>
+          <p className="w-full text-[11px] leading-relaxed text-muted">{t.caveat}</p>
+        </div>
+      )}
+      {answer.kind === "none" && (
+        <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          {t.none}
+        </p>
+      )}
+      {answer.kind === "error" && (
+        <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+          {t.error}
+        </p>
+      )}
+    </section>
+  );
+}
