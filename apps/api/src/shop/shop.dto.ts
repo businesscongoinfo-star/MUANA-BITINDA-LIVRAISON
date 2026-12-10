@@ -130,6 +130,16 @@ export class CreateProductDto {
   @IsInt()
   @Min(0)
   sortOrder?: number;
+
+  /**
+   * Boutique vendeuse. Absent = article de la plateforme elle-même ; posé par
+   * l'API (jamais choisi par le fournisseur) quand l'article est créé depuis
+   * l'espace fournisseur.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  vendorId?: string;
 }
 
 export class UpdateProductDto {
@@ -223,6 +233,12 @@ export class UpdateProductDto {
   @IsInt()
   @Min(0)
   sortOrder?: number;
+
+  /** Rattachement à une boutique (voir `CreateProductDto.vendorId`). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  vendorId?: string | null;
 }
 
 /** Une ligne de commande : le produit et la quantité, rien de plus. */
@@ -481,4 +497,89 @@ export class ShopChannelDto {
   @IsOptional() @IsString() @MaxLength(500) note?: string;
 
   @IsOptional() @IsBoolean() enabled?: boolean;
+}
+
+/**
+ * Boutique d'un fournisseur (face « place de marché »).
+ *
+ * La boutique est créée par son fournisseur, puis **validée** par la
+ * direction : c'est cette validation qui décide de son apparition dans la
+ * vitrine publique. Un compte fraîchement créé ne peut donc rien vendre tant
+ * que personne ne l'a examiné — et cette décision laisse une trace
+ * (`reviewedAt`, `reviewedBy`).
+ *
+ * La commission est un taux en points de base (500 = 5 %) : un pourcentage
+ * flottant finit par produire des centimes perdus sur une facture.
+ */
+export const VENDOR_STATUSES = ['PENDING', 'ACTIVE', 'SUSPENDED'] as const;
+export type VendorStatus = (typeof VENDOR_STATUSES)[number];
+
+export class VendorApplicationDto {
+  /** Nom commercial affiché sur la vitrine et dans le flux produits. */
+  @IsString() @MinLength(2) @MaxLength(80) name!: string;
+
+  /** Adresse de la boutique : `monsieur-cafe`. */
+  @IsString() @MinLength(2) @MaxLength(40) slug!: string;
+
+  /** Responsable, pour joindre le fournisseur sans ouvrir son dossier. */
+  @IsOptional() @IsString() @MaxLength(120) contactName?: string;
+
+  @IsOptional() @IsString() @MaxLength(32) phone?: string;
+
+  @IsOptional() @IsEmail() @MaxLength(160) email?: string;
+
+  @IsOptional() @IsString() @MaxLength(120) city?: string;
+
+  @IsOptional() @IsString() @MaxLength(40) country?: string;
+
+  /** Ce que le fournisseur vend, en une phrase. */
+  @IsOptional() @IsString() @MaxLength(400) description?: string;
+
+  /** Devise de ses prix (le panier refuse de mélanger deux devises). */
+  @IsOptional() @IsIn(SHOP_CURRENCIES) currency?: string;
+
+  /** Logo ou photo de la boutique. */
+  @IsOptional() @IsString() @MaxLength(500) logoUrl?: string;
+}
+
+/** Réglages qu'un fournisseur modifie lui-même sur sa boutique. */
+export class UpdateVendorDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(80) name?: string;
+  @IsOptional() @IsString() @MaxLength(400) description?: string;
+  @IsOptional() @IsString() @MaxLength(500) logoUrl?: string;
+  @IsOptional() @IsString() @MaxLength(120) contactName?: string;
+  @IsOptional() @IsString() @MaxLength(32) phone?: string;
+  @IsOptional() @IsEmail() @MaxLength(160) email?: string;
+  @IsOptional() @IsString() @MaxLength(120) city?: string;
+  @IsOptional() @IsString() @MaxLength(40) country?: string;
+  @IsOptional() @IsString() @MaxLength(120) pickupInfo?: string;
+  @IsOptional() @IsIn(SHOP_CURRENCIES) currency?: string;
+
+  /** Fermer temporairement sa boutique sans perdre son catalogue. */
+  @IsOptional() @IsBoolean() open?: boolean;
+}
+
+/** Décision de la direction sur une boutique. */
+export class ReviewVendorDto {
+  @IsIn(VENDOR_STATUSES as unknown as string[]) status!: VendorStatus;
+
+  /** Taux de commission en points de base (500 = 5 %). */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(10_000)
+  commissionBps?: number;
+
+  /** Motif, repris dans le message affiché au fournisseur. */
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
+}
+
+/** Filtres de la liste des boutiques (administration). */
+export class ListVendorsQueryDto {
+  @IsOptional() @IsIn(VENDOR_STATUSES as unknown as string[]) status?: VendorStatus;
+
+  @IsOptional() @IsString() @MaxLength(80) search?: string;
+}
+
+/** Filtres de la liste des commandes : par boutique, par fournisseur. */
+export class ListOrdersFilterDto extends ListOrdersQueryDto {
+  /** Ne garder que les commandes contenant un article de cette boutique. */
+  @IsOptional() @IsString() @MaxLength(64) vendorId?: string;
 }

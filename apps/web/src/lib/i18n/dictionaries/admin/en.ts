@@ -25,6 +25,7 @@ export const adminEn: AdminDictionary = {
       support: "Support",
       quotes: "Quotes",
       shop: "Shop",
+      vendors: "Vendor shops",
       faq: "Site FAQ",
       customers: "Customers",
       newsletter: "Newsletter",
