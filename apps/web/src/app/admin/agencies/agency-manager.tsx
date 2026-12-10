@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState } from "react";
 import type { Agency } from "@/lib/api";
 import {
@@ -27,6 +28,7 @@ const inputClass =
  *    agence créée par erreur — pas pour un bureau qui ferme.
  */
 export function AgencyManager({ agency }: { agency: Agency }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(saveAgency, initial);
   const [closeState, closeAction, closing] = useActionState(
     closeAgency,
@@ -44,7 +46,7 @@ export function AgencyManager({ agency }: { agency: Agency }) {
   return (
     <details className="mt-3 border-t border-line pt-3">
       <summary className="cursor-pointer text-xs font-medium text-brand hover:underline">
-        Gérer cette agence
+        {text("agencies/gerer-cette-agence")}
       </summary>
 
       <form action={action} className="mt-3 space-y-2">
@@ -98,7 +100,7 @@ export function AgencyManager({ agency }: { agency: Agency }) {
         </label>
 
         <label className="block text-[11px] font-medium text-muted">
-          Téléphone
+          {text("agencies/telephone")}
           <input
             name="phone"
             defaultValue={agency.phone ?? ""}
@@ -108,7 +110,7 @@ export function AgencyManager({ agency }: { agency: Agency }) {
 
         <label className="flex items-center justify-between gap-3 rounded-lg border border-line px-2.5 py-2">
           <span className="text-[11px] text-muted">
-            {agency.isActive ? "Agence ouverte" : "Agence fermée"}
+            {agency.isActive ? "Agence ouverte" : text("agencies/agence-fermee")}
           </span>
           <select
             name="isActive"
@@ -116,7 +118,7 @@ export function AgencyManager({ agency }: { agency: Agency }) {
             className="h-8 rounded-lg border border-line px-2 text-xs"
           >
             <option value="true">Ouverte</option>
-            <option value="false">Fermée</option>
+            <option value="false">{text("agencies/fermee")}</option>
           </select>
         </label>
 
@@ -233,7 +235,7 @@ export function AgencyManager({ agency }: { agency: Agency }) {
             disabled={reopening}
             className="mt-2 rounded-lg border border-emerald-300 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
           >
-            {reopening ? "Réouverture…" : "Rouvrir l'agence"}
+            {reopening ? text("agencies/reouverture") : "Rouvrir l'agence"}
           </button>
         </form>
       )}

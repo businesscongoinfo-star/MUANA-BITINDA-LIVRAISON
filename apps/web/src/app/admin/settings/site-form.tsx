@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState } from "react";
 import type { SiteSettings } from "@/lib/api";
 import { saveSite, type SettingsState } from "./actions";
@@ -17,21 +18,21 @@ const inputClass =
  * reçu : les modifier ici évite un redéploiement pour un changement de numéro.
  */
 export function SiteForm({ site }: { site: SiteSettings }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(saveSite, initial);
 
   return (
     <section className="rounded-xl border border-line bg-surface p-5">
-      <h2 className="text-sm font-semibold">Informations publiques du site</h2>
+      <h2 className="text-sm font-semibold">{text("settings/informations-publiques-du-site")}</h2>
       <p className="mt-1 text-xs text-muted">
-        Affichées sur le site, la page contact, l’aide et dans les e-mails
-        envoyés aux clients. Modifiables à tout moment, sans redéploiement.
+        {text("settings/affichees-sur-le-site-la-page-contact-laide-et")}
       </p>
 
       <form action={action} className="mt-4 space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label htmlFor="brandName" className="text-xs font-medium text-muted">
-              Nom de la marque
+              {text("settings/nom-de-la-marque")}om de la marque
             </label>
             <input
               id="brandName"
@@ -69,7 +70,7 @@ export function SiteForm({ site }: { site: SiteSettings }) {
 
           <div>
             <label htmlFor="supportEmail" className="text-xs font-medium text-muted">
-              E-mail du support
+              {text("settings/e-mail-du-support")}mail du support
             </label>
             <input
               id="supportEmail"
@@ -177,7 +178,7 @@ export function SiteForm({ site }: { site: SiteSettings }) {
             ce réglage, qui ne décide que de la langue d'arrivée. */}
         <fieldset className="rounded-xl border border-line bg-black/[0.015] p-3">
           <legend className="px-1 text-xs font-semibold">
-            Langue du site public
+            {text("settings/langue-du-site-public")}u site public
           </legend>
           <p className="text-[11px] leading-relaxed text-muted">
             Langue affichée aux visiteurs qui n&apos;en ont pas encore choisi
@@ -187,9 +188,9 @@ export function SiteForm({ site }: { site: SiteSettings }) {
           <div className="mt-2 grid gap-1.5 sm:grid-cols-3">
             {(
               [
-                { code: "fr", label: "Français", hint: "Congo, RDC" },
+                { code: "fr", label: text("settings/francais"), hint: "Congo, RDC" },
                 { code: "en", label: "English", hint: "International" },
-                { code: "pt", label: "Português", hint: "Angola" },
+                { code: "pt", label: text("settings/portugues"), hint: "Angola" },
               ] as const
             ).map((option) => (
               <label

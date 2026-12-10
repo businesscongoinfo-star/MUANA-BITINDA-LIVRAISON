@@ -16,6 +16,8 @@ import {
 } from "@/components/admin-api-error";
 import { PublicTicketReply } from "./public-ticket-reply";
 import { StaffReplyForm } from "./reply-form";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 export const metadata = { title: "Support et réclamations" };
@@ -40,6 +42,7 @@ function first(value: string | string[] | undefined): string | undefined {
 export default async function AdminSupport({
   searchParams,
 }: { searchParams: Promise<{ status?: string | string[]; search?: string | string[]; claim?: string | string[] }>; }) {
+  const text = adminText(await currentLocale());
   const params = await searchParams;
   const status = first(params.status) ?? "";
   const search = first(params.search) ?? "";
@@ -73,10 +76,10 @@ export default async function AdminSupport({
     return (
       <>
         <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-          Support et réclamations
+          {text("support/support-et-reclamations")}
         </h1>
         <p className="mt-1 text-sm text-muted">
-          Conversations ouvertes par les clients depuis leur espace.
+          {text("support/conversations-ouvertes-par-les-clients-depuis")}eur espace.
         </p>
         {problem && <ApiErrorPanel problem={problem} />}
       </>
@@ -92,7 +95,7 @@ export default async function AdminSupport({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-            Support et réclamations
+            {text("support/support-et-reclamations")}
           </h1>
           <p className="mt-1 text-sm text-muted">
             {threads.length} conversation{threads.length > 1 ? "s" : ""} ·{" "}
@@ -117,7 +120,7 @@ export default async function AdminSupport({
             defaultValue={status}
             className="h-10 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-brand"
           >
-            <option value="">Tous les statuts</option>
+            <option value="">{text("support/tous-les-statuts")}</option>
             {Object.entries(SUPPORT_STATUS_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -132,12 +135,12 @@ export default async function AdminSupport({
               defaultChecked={claimsOnly}
               className="size-4 rounded border-line"
             />
-            Réclamations
+            {text("support/reclamations")}
           </label>
           <input
             name="search"
             defaultValue={search}
-            placeholder="Sujet, référence, colis…"
+            placeholder={text("support/sujet-reference-colis")}
             className="h-10 w-full min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-brand sm:w-56 sm:flex-none"
           />
           <button
@@ -161,18 +164,17 @@ export default async function AdminSupport({
           </span>
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-muted">
-          Ouverts depuis la page de connexion, la page d’aide ou le bouton
-          messagerie, sans session client. Le visiteur n’a que sa référence
+          {text("support/ouverts-depuis-la-page-de-connexion-la-page-da")}
           <span className="font-mono"> SUP-…</span> : toute réponse part aussi par
           e-mail à l’adresse laissée.{" "}
           <Link href="/login" className="font-medium text-brand hover:underline">
-            Voir la page publique
+            {text("support/voir-la-page-publique")} page publique
           </Link>
         </p>
 
         {publicTickets.length === 0 ? (
           <p className="mt-3 rounded-xl border border-line bg-surface p-4 text-xs text-muted">
-            Aucun ticket sans compte pour ces filtres.
+            {text("support/aucun-ticket-sans-compte-pour-ces-filtres")} ces filtres.
           </p>
         ) : (
           <ul className="mt-3 space-y-3">
@@ -250,7 +252,7 @@ export default async function AdminSupport({
       </section>
 
       <h2 className="mt-8 text-sm font-semibold">
-        Conversations des clients connectés
+        {text("support/conversations-des-clients-connectes")}
         <span className="ml-2 rounded-full bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-muted">
           {threads.length}
         </span>
@@ -258,8 +260,7 @@ export default async function AdminSupport({
 
       {threads.length === 0 ? (
         <p className="mt-6 rounded-xl border border-line bg-surface p-5 text-sm text-muted">
-          Aucune conversation pour ces filtres. Les clients ouvrent un dossier
-          depuis « Support et réclamations » dans leur espace.
+          {text("support/aucune-conversation-pour-ces-filtres-les-clien")}
         </p>
       ) : (
         <ul className="mt-5 space-y-3">
@@ -281,7 +282,7 @@ export default async function AdminSupport({
                 </span>
                 {thread.claim && (
                   <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-medium text-rose-700">
-                    Réclamation
+                    {text("support/reclamation")}
                   </span>
                 )}
                 <span className="ml-auto text-[11px] text-muted">

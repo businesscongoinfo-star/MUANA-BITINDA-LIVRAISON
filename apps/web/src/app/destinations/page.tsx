@@ -23,10 +23,8 @@ import {
 import { WorldNetworkMap } from "@/components/world-network-map";
 import { buildNetworkMap } from "@/lib/network-map-data";
 import { currentLocale } from "@/lib/i18n/server";
-import { dictionary, type Dictionary } from "@/lib/i18n";
+import { dictionary, fill, type Dictionary } from "@/lib/i18n";
 
-const fill = (template: string, values: Record<string, string>) =>
-  template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 
 export const metadata: Metadata = {
   title: "Destinations internationales",

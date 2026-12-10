@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState, useState } from "react";
 import {
   ALL_PERMISSIONS,
@@ -25,6 +26,7 @@ export function MemberEditor({
   member: TeamMember;
   agencies: Agency[];
 }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(saveMember, initial);
   const [role, setRole] = useState<Role>(member.role);
   const [countries, setCountries] = useState<string[]>(member.countries);
@@ -39,7 +41,7 @@ export function MemberEditor({
       className="rounded-xl border border-line bg-surface p-5"
     >
       <input type="hidden" name="id" value={member.id} />
-      <h2 className="text-sm font-semibold">Rôle, pays et permissions</h2>
+      <h2 className="text-sm font-semibold">{text("team-[id]/role-pays-et-permissions")}</h2>
       <p className="mt-1 text-xs text-muted">
         L&apos;administrateur garde le contrôle : le rôle détermine les
         permissions héritées, les cases ajoutent des droits supplémentaires.
@@ -92,7 +94,7 @@ export function MemberEditor({
 
         <fieldset>
           <legend className="text-xs font-medium text-muted">
-            Permissions supplémentaires
+            {text("team-[id]/permissions-supplementaires")}
           </legend>
           <div className="mt-1 space-y-1">
             {ALL_PERMISSIONS.map((permission) => {
@@ -126,7 +128,7 @@ export function MemberEditor({
                   {PERMISSION_LABELS[permission]}
                   {inheritedPermission && (
                     <span className="rounded bg-black/[0.04] px-1 text-[10px]">
-                      rôle
+                      {text("team-[id]/role-inherite")}
                     </span>
                   )}
                 </label>
@@ -134,8 +136,7 @@ export function MemberEditor({
             })}
           </div>
           <p className="mt-1 text-[11px] text-muted">
-            Les permissions grisées sont héritées du rôle et ne peuvent pas être
-            retirées individuellement.
+            {text("team-[id]/les-permissions-grisees-sont-heritees-du-role")}
           </p>
         </fieldset>
 
@@ -145,7 +146,7 @@ export function MemberEditor({
               {active ? "Compte actif" : "Compte suspendu"}
             </span>
             <span className="block text-[11px] text-muted">
-              Un compte suspendu ne peut plus se connecter ni recevoir de colis.
+              {text("team-[id]/un-compte-suspendu-ne-peut-plus-se-connecter-n")}evoir de colis.
             </span>
           </span>
           <input

@@ -16,6 +16,8 @@ function first(value: string | string[] | undefined): string | null {
   return value ?? null;
 }
 import { AgencyManager } from "./agency-manager";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
@@ -24,6 +26,7 @@ export default async function AdminAgencies({
 }: {
   searchParams: Promise<{ supprimee?: string | string[] }>;
 }) {
+  const text = adminText(await currentLocale());
   const session = await readSession();
   const params = await searchParams;
   const removed = first(params.supprimee);
@@ -51,7 +54,7 @@ export default async function AdminAgencies({
             Agences
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Réseau de dépôts et volume traité par ville.
+            {text("agencies/reseau-de-depots-et-volume-traite-par-ville")}
           </p>
         </div>
         {problem && <ApiErrorPanel problem={problem} />}
@@ -79,7 +82,7 @@ export default async function AdminAgencies({
             Agences
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Réseau de dépôts et volume traité par ville.
+            {text("agencies/reseau-de-depots-et-volume-traite-par-ville")}
           </p>
         </div>
         <div className="rounded-xl border border-line bg-surface px-4 py-2 text-sm">
@@ -113,8 +116,7 @@ export default async function AdminAgencies({
         <div className="space-y-3">
           {agencies.data.length === 0 && (
             <div className="rounded-xl border border-dashed border-line bg-surface p-8 text-center text-sm text-muted">
-              Aucune agence dans votre périmètre pour le moment. Créez-en une
-              avec le formulaire à droite.
+              {text("agencies/aucune-agence-dans-votre-perimetre-pour-le-mom")}
             </div>
           )}
 
@@ -159,8 +161,7 @@ export default async function AdminAgencies({
                         if (managers.length === 0) {
                           return (
                             <p className="mt-1 text-[11px] text-amber-700">
-                              Aucun responsable : personne ne gère encore cette
-                              agence.
+                              {text("agencies/aucun-responsable-personne-ne-gere-encore-cett")}
                             </p>
                           );
                         }
@@ -189,7 +190,7 @@ export default async function AdminAgencies({
                         : "bg-slate-100 text-slate-500"
                     }`}
                   >
-                    {agency.isActive ? "Ouverte" : "Fermée"}
+                    {agency.isActive ? "Ouverte" : text("agencies/fermee")}
                   </span>
                 </div>
 
@@ -199,7 +200,7 @@ export default async function AdminAgencies({
                       {outgoing}
                     </p>
                     <p className="text-[11px] uppercase tracking-wide text-muted">
-                      Départs
+                      {text("agencies/departs")}
                     </p>
                   </div>
                   <div>
@@ -207,7 +208,7 @@ export default async function AdminAgencies({
                       {incoming}
                     </p>
                     <p className="text-[11px] uppercase tracking-wide text-muted">
-                      Arrivées
+                      {text("agencies/arrivees")}
                     </p>
                   </div>
                   <div>
@@ -228,7 +229,7 @@ export default async function AdminAgencies({
                     href={`/admin/shipments?agency=${agency.id}`}
                     className="ml-auto font-medium text-brand hover:underline"
                   >
-                    Voir les expéditions →
+                    {text("agencies/voir-les-expeditions")}
                   </Link>
                 </div>
 

@@ -22,7 +22,6 @@ import {
 } from "@/lib/dossier-client";
 import { currentLocale } from "@/lib/i18n/server";
 import {
-  IconCheck,
   IconClock,
   IconPackage,
   IconPerson,
@@ -38,12 +37,14 @@ import {
 
 import { CustomerEditForm } from "./edit-form";
 import { CustomerDanger } from "./customer-danger";
+import { adminText, type AdminTranslator } from "@/lib/i18n/screens";
 
 export const instant = false;
 
 export default async function CustomerDetail({
   params,
 }: PageProps<"/admin/customers/[id]">) {
+  const text = adminText(await currentLocale());
   const { id } = await params;
   const session = await readSession();
 
@@ -159,7 +160,7 @@ export default async function CustomerDetail({
           href={`/client?tel=${encodeURIComponent(customer.phone)}`}
           className="rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold hover:border-brand"
         >
-          Voir son espace client ↗
+          {text("customers-[id]/voir-son-espace-client")}ce client ↗
         </Link>
       </div>
 
@@ -173,7 +174,7 @@ export default async function CustomerDetail({
       <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
         {[
           {
-            label: "Expéditions",
+            label: text("customers-[id]/expeditions"),
             value: dossier.stats.shipments,
             hint: `${dossier.stats.sent} envoyées · ${dossier.stats.received} reçues`,
             tone: "neutral" as const,
@@ -197,7 +198,7 @@ export default async function CustomerDetail({
             tone: "neutral" as const,
           },
           {
-            label: "Volume facturé",
+            label: text("customers-[id]/volume-facture"),
             value: formatMoney(dossier.stats.billed),
             hint: `${dossier.stats.currency} · client depuis ${formatDate(customer.createdAt)}`,
             tone: "neutral" as const,
@@ -223,11 +224,11 @@ export default async function CustomerDetail({
       </section>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
-        <DossierTimeline entries={dossier.timeline} />
+        <DossierTimeline entries={dossier.timeline} text={text} />
 
         <div className="space-y-4">
-          <ShipmentList title="Expéditions envoyées" items={sent} />
-          <ShipmentList title="Colis reçus" items={received} />
+          <ShipmentList text={text} title={text("customers-[id]/expeditions-envoyees")} items={sent} />
+          <ShipmentList text={text} title={text("customers-[id]/colis-recus")} items={received} />
         </div>
       </div>
 
@@ -267,7 +268,7 @@ export default async function CustomerDetail({
 
       {(customer.address || customer.email || customer.notes) && (
         <section className="mt-4 rounded-xl border border-line bg-surface p-5 text-sm">
-          <h2 className="text-sm font-semibold">Coordonnées</h2>
+          <h2 className="text-sm font-semibold">{text("customers-[id]/coordonnees")}</h2>
           <dl className="mt-3 space-y-2">
             {customer.email && (
               <div className="flex justify-between gap-3">
@@ -301,7 +302,13 @@ export default async function CustomerDetail({
  * on répond au téléphone (« le colis est parti mardi, il est bloqué en
  * douane depuis jeudi »). Chaque ligne mène à l'écran de traitement.
  */
-function DossierTimeline({ entries }: { entries: DossierEntry[] }) {
+function DossierTimeline({
+  entries,
+  text,
+}: {
+  entries: DossierEntry[];
+  text: AdminTranslator;
+}) {
   /*
    * Icônes SVG de la maison, pas des émojis : selon la police du poste, un
    * émoji sort en carré vide — un dossier client ne peut pas s'offrir ce genre
@@ -318,8 +325,8 @@ function DossierTimeline({ entries }: { entries: DossierEntry[] }) {
   return (
     <section className="rounded-xl border border-line bg-surface">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <h2 className="text-sm font-semibold">Dossier du client</h2>
-        <span className="text-xs text-muted">{entries.length} mouvement(s)</span>
+        <h2 className="text-sm font-semibold">{text("customers-[id]/dossier-du-client")}</h2>
+        <span className="text-xs text-muted">{entries.length} {text("customers-[id]/mouvements")}</span>
       </div>
       <ol className="divide-y divide-line">
         {entries.map((entry) => {
@@ -443,7 +450,15 @@ function DossierTable({
   );
 }
 
-function ShipmentList({ title, items }: { title: string; items: Shipment[] }) {
+function ShipmentList({
+  text,
+  title,
+  items,
+}: {
+  text: AdminTranslator;
+  title: string;
+  items: Shipment[];
+}) {
   return (
     <section className="rounded-xl border border-line bg-surface">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
@@ -451,7 +466,7 @@ function ShipmentList({ title, items }: { title: string; items: Shipment[] }) {
         <span className="text-xs text-muted">{items.length}</span>
       </div>
       {items.length === 0 ? (
-        <p className="p-6 text-center text-sm text-muted">Aucune expédition.</p>
+        <p className="p-6 text-center text-sm text-muted">{text("customers-[id]/aucune-expedition")}</p>
       ) : (
         <ul className="divide-y divide-line">
           {items.map((shipment) => (

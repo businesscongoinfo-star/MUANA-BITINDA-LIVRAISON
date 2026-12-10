@@ -12,10 +12,13 @@ import {
   describeApiProblem,
   type AdminApiProblem,
 } from "@/components/admin-api-error";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
 export default async function NewShipmentPage() {
+  const text = adminText(await currentLocale());
   const session = await readSession();
 
   let customers: Awaited<ReturnType<typeof listCustomers>> | null = null;
@@ -48,14 +51,14 @@ export default async function NewShipmentPage() {
           href="/admin/shipments"
           className="text-sm text-muted transition-colors hover:text-foreground"
         >
-          ← Expéditions
+          {text("shipments-new/expeditions")}
         </Link>
         <div className="mt-3">
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-            Nouvelle expédition
+            {text("shipments-new/nouvelle-expedition")}
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Le formulaire a besoin de la liste des clients et des agences.
+            {text("shipments-new/le-formulaire-a-besoin-de-la-liste-des-clients")} des agences.
           </p>
         </div>
         {problem && <ApiErrorPanel problem={problem} />}
@@ -69,15 +72,15 @@ export default async function NewShipmentPage() {
         href="/admin/shipments"
         className="text-sm text-muted transition-colors hover:text-foreground"
       >
-        ← Expéditions
+        {text("shipments-new/expeditions")}
       </Link>
 
       <div className="mt-3">
         <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-          Nouvelle expédition
+          {text("shipments-new/nouvelle-expedition")}
         </h1>
         <p className="mt-1 text-sm text-muted">
-          Enregistrez un colis : le statut démarre à « Enregistrée ».
+          {text("shipments-new/enregistrez-un-colis-le-statut-demarre-a-enreg")}
         </p>
       </div>
 

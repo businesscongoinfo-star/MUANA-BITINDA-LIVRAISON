@@ -28,6 +28,8 @@ import { NotifyPanel } from "./notify-panel";
 import { WhatsappPanel } from "./whatsapp-panel";
 import { ShipmentEditForm } from "./edit-form";
 import { StatusForm } from "./status-form";
+import { adminText, type AdminTranslator } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
@@ -45,6 +47,7 @@ export default async function ShipmentDetail({
   params,
   searchParams,
 }: PageProps<"/admin/shipments/[id]">) {
+  const text = adminText(await currentLocale());
   const { id } = await params;
   const query = await searchParams;
   const justCreated = query.created === "1";
@@ -74,7 +77,7 @@ export default async function ShipmentDetail({
           href="/admin/shipments"
           className="text-sm text-muted hover:text-foreground"
         >
-          ← Expéditions
+          {text("shipments-[id]/expeditions")}
         </Link>
         <ApiErrorPanel problem={problem} />
       </>
@@ -117,7 +120,7 @@ export default async function ShipmentDetail({
             href="/admin/shipments"
             className="text-sm text-muted transition-colors hover:text-foreground"
           >
-            ← Expéditions
+            {text("shipments-[id]/expeditions")}
           </Link>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <h1 className="font-mono text-xl font-semibold tracking-tight sm:text-2xl">
@@ -135,22 +138,21 @@ export default async function ShipmentDetail({
           href={`/suivi?numero=${shipment.trackingNumber}`}
           className="rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold transition-colors hover:border-brand"
         >
-          Voir le suivi public ↗
+          {text("shipments/[id]/voir-le-suivi-public")}vi public ↗
         </Link>
       </div>
 
       {justCreated && (
         <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
           Expédition créée. Numéro de suivi :{" "}
-          <strong className="font-mono">{shipment.trackingNumber}</strong> — à
-          communiquer au client.
+          <strong className="font-mono">{shipment.trackingNumber}</strong> {text("shipments-[id]/a-communiquer-au-client")}
         </div>
       )}
 
       {outdatedApi && (
         <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           <p className="font-semibold">
-            Colis enregistré, e-mail du propriétaire non pris en compte.
+            {text("shipments-[id]/colis-enregistre-e-mail-du-proprietaire-non-pr")}
           </p>
           <p className="mt-1 leading-relaxed">
             La version de l&apos;API déployée ne connaît pas encore l&apos;adresse
@@ -258,7 +260,7 @@ export default async function ShipmentDetail({
             <h2 className="text-sm font-semibold">Colis</h2>
             <dl className="mt-3 space-y-2.5 text-sm">
               <Row label="Contenu" value={shipment.description ?? "—"} />
-              <Row label="Quantité" value={String(shipment.quantity)} />
+              <Row label={text("shipments-[id]/quantite")} value={String(shipment.quantity)} />
               <Row
                 label="Poids"
                 value={shipment.weightKg ? `${shipment.weightKg} kg` : "—"}
@@ -268,10 +270,10 @@ export default async function ShipmentDetail({
                 value={formatMoney(shipment.price, shipment.currency)}
               />
               <Row
-                label="Livraison prévue"
+                label={text("shipments-[id]/livraison-prevue")}
                 value={formatDate(shipment.expectedAt)}
               />
-              <Row label="Livrée le" value={formatDate(shipment.deliveredAt)} />
+              <Row label={text("shipments-[id]/livree-le")} value={formatDate(shipment.deliveredAt)} />
             </dl>
             {shipment.notes && (
               <p className="mt-3 rounded-lg bg-black/[0.03] p-2 text-xs text-muted">
@@ -284,7 +286,7 @@ export default async function ShipmentDetail({
                 marchandise sans ouvrir un fichier. */}
             {shipment.photoUrl && (
               <div className="mt-3">
-                <p className="text-xs text-muted">Photo du colis</p>
+                <p className="text-xs text-muted">{text("shipments/[id]/photo-du-colis")}</p>
                 <a
                   href={shipment.photoUrl}
                   target="_blank"
@@ -310,7 +312,7 @@ export default async function ShipmentDetail({
                 agence de départ affichait deux tirets. */}
             <div className="mt-3 flex items-start gap-3 text-sm">
               <div className="min-w-0 flex-1">
-                <p className="text-xs text-muted">Départ</p>
+                <p className="text-xs text-muted">{text("shipments-[id]/depart")}</p>
                 <p className="flex items-center gap-1.5 font-medium">
                   <span aria-hidden>{flag(shipment.originCountry)}</span>
                   <span className="truncate">
@@ -325,7 +327,7 @@ export default async function ShipmentDetail({
               </div>
               <span className="pt-4 text-muted">→</span>
               <div className="min-w-0 flex-1 text-right">
-                <p className="text-xs text-muted">Arrivée</p>
+                <p className="text-xs text-muted">{text("shipments-[id]/arrivee")}</p>
                 <p className="flex items-center justify-end gap-1.5 font-medium">
                   <span className="truncate">
                     {shipment.destinationCity ??
@@ -344,7 +346,7 @@ export default async function ShipmentDetail({
             <div className="mt-4 border-t border-line pt-3 text-sm">
               <p className="text-xs text-muted">Livreur</p>
               <p className="font-medium">
-                {shipment.courier?.fullName ?? "Non affecté"}
+                {shipment.courier?.fullName ?? text("shipments-[id]/non-affecte")}
               </p>
               {shipment.courier?.phone && (
                 <p className="text-xs text-muted">{shipment.courier.phone}</p>
@@ -352,15 +354,15 @@ export default async function ShipmentDetail({
             </div>
           </section>
 
-          <ItinerarySection shipment={shipment} />
+          <ItinerarySection text={text} shipment={shipment} />
 
-          <QueueSection shipment={shipment} />
+          <QueueSection text={text} shipment={shipment} />
 
           <section className="rounded-xl border border-line bg-surface p-5">
             <h2 className="text-sm font-semibold">Clients</h2>
             <div className="mt-3 space-y-3 text-sm">
               <div>
-                <p className="text-xs text-muted">Expéditeur</p>
+                <p className="text-xs text-muted">{text("shipments-[id]/expediteur")}</p>
                 <Link
                   href={`/admin/customers/${shipment.sender.id}`}
                   className="font-medium text-brand hover:underline"
@@ -387,7 +389,13 @@ export default async function ShipmentDetail({
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
   return (
     <div className="flex items-start justify-between gap-3">
       <dt className="text-xs text-muted">{label}</dt>
@@ -396,13 +404,14 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-const STOP_STATUS_LABELS: Record<string, string> = {
-  ANNOUNCED: "Transmis (non reçu)",
-  DEPARTED: "Parti",
-  RECEIVED: "Reçu physiquement",
-  TRANSFERRED: "Transféré",
-  CLOSED: "Clôturé",
-};
+/** Libellés des étapes d'itinéraire, dans la langue de l'écran. */
+const stopStatusLabels = (text: AdminTranslator): Record<string, string> => ({
+  ANNOUNCED: text("shipments-[id]/transmis-non-recu"),
+  DEPARTED: text("shipments-[id]/parti"),
+  RECEIVED: text("shipments-[id]/recu-physiquement"),
+  TRANSFERRED: text("shipments-[id]/transfere"),
+  CLOSED: text("shipments-[id]/cloture"),
+});
 
 /**
  * Itinéraire multi-étapes.
@@ -411,16 +420,19 @@ const STOP_STATUS_LABELS: Record<string, string> = {
  * garantie demandée qu'une transmission informatique ne vaut jamais réception.
  */
 function ItinerarySection({
+  text,
   shipment,
 }: {
+  text: AdminTranslator;
   shipment: NonNullable<Awaited<ReturnType<typeof getShipment>>>;
 }) {
+  const STOP_STATUS_LABELS = stopStatusLabels(text);
   const stops = shipment.stops ?? [];
   if (stops.length === 0) return null;
 
   return (
     <section className="rounded-xl border border-line bg-surface p-5">
-      <h2 className="text-sm font-semibold">Itinéraire</h2>
+      <h2 className="text-sm font-semibold">{text("shipments-[id]/itineraire")}</h2>
       <ol className="mt-3 space-y-3">
         {stops.map((stop, index) => (
           <li key={stop.id} className="flex gap-3 text-sm">
@@ -430,9 +442,9 @@ function ItinerarySection({
             <div className="min-w-0">
               <p className="font-medium">
                 {stop.agencyId === shipment.originAgency?.id
-                  ? (shipment.originAgency?.city ?? "Départ")
+                  ? (shipment.originAgency?.city ?? text("shipments-[id]/depart"))
                   : stop.agencyId === shipment.destinationAgency?.id
-                    ? (shipment.destinationAgency?.city ?? "Arrivée")
+                    ? (shipment.destinationAgency?.city ?? text("shipments-[id]/arrivee"))
                     : `Étape ${index + 1}`}
               </p>
               <p className="text-xs text-muted">
@@ -460,22 +472,26 @@ function ItinerarySection({
   );
 }
 
-const QUEUE_LABELS: Record<string, string> = {
-  PENDING: "En attente",
-  SENDING: "En cours",
-  SENT: "Envoyé",
-  DELIVERED: "Distribué",
-  FAILED: "Échec",
-  RETRY: "Nouvelle tentative",
-  SKIPPED: "Non envoyé",
-};
+/** File d'envoi des messages client, dans la langue de l'écran. */
+const queueLabels = (text: AdminTranslator): Record<string, string> => ({
+  PENDING: text("shipments-[id]/en-attente"),
+  SENDING: text("shipments-[id]/en-cours"),
+  SENT: text("shipments-[id]/envoye-2"),
+  DELIVERED: text("shipments-[id]/distribue"),
+  FAILED: text("shipments-[id]/echec-2"),
+  RETRY: text("shipments-[id]/nouvelle-tentative"),
+  SKIPPED: text("shipments-[id]/non-envoye"),
+});
 
 /** Messages client du dossier (file d'envoi), avec motif d'échec. */
 function QueueSection({
+  text,
   shipment,
 }: {
+  text: AdminTranslator;
   shipment: NonNullable<Awaited<ReturnType<typeof getShipment>>>;
 }) {
+  const QUEUE_LABELS = queueLabels(text);
   const entries = shipment.notifications ?? [];
   if (entries.length === 0) return null;
 
@@ -494,7 +510,7 @@ function QueueSection({
 
   return (
     <section className="rounded-xl border border-line bg-surface p-5">
-      <h2 className="text-sm font-semibold">Messages client</h2>
+      <h2 className="text-sm font-semibold">{text("shipments/[id]/messages-client")}</h2>
       <ul className="mt-3 space-y-2 text-sm">
         {sorted.slice(0, 8).map((entry) => (
           <li key={entry.id} className="flex items-start justify-between gap-2">

@@ -91,6 +91,58 @@ export const adminFr = {
     CUSTOMER_COMPANY: "Client entreprise",
     CUSTOMER_INDIVIDUAL: "Client particulier",
   },
+  /** Tableau de bord : quatre lectures (un angle par métier). */
+  dashboard: {
+    views: {
+      ADMIN: {
+        title: "Tableau de bord",
+        subtitle: "Vue d’ensemble des opérations et accès rapides.",
+        hints: ["au total", "à traiter", "terminées", "hors annulées"],
+      },
+      MANAGER: {
+        title: "Tableau de bord",
+        subtitle: "Pilotage des expéditions et de l’équipe sur vos pays assignés.",
+        hints: ["sur vos pays", "à traiter", "terminées", "sur vos pays"],
+      },
+      AGENT: {
+        title: "Mon agence",
+        subtitle: "Les colis de votre agence et ceux que vous avez enregistrés.",
+        hints: ["dans votre périmètre", "à faire avancer", "livrés", "recettes suivies"],
+      },
+      COURIER: {
+        title: "Mes livraisons",
+        subtitle: "Les colis qui vous sont affectés, à livrer et à clôturer.",
+        hints: ["affectés", "en cours", "livrés", "valeur suivie"],
+      },
+    },
+    cards: {
+      shipments: "Expéditions",
+      active: "En cours",
+      delivered: "Livrées",
+      revenue: "Recettes",
+    },
+    byStatus: "Répartition par statut",
+    customers: "Clients",
+    manageCustomers: "Gérer les clients →",
+    team: "Équipe",
+    rolesAndCountries: "Rôles et pays →",
+    agencies: "Agences",
+    viewNetwork: "Voir le réseau →",
+    byCountry: "Destinations par pays",
+    filterShipments: "Filtrer les expéditions →",
+    latestShipments: "Dernières expéditions",
+    seeAll: "Tout voir →",
+    columns: {
+      number: "Numéro",
+      recipient: "Destinataire",
+      status: "Statut",
+      price: "Prix",
+      created: "Créée",
+    },
+    apiError: "L’API a répondu {status} : {message}",
+    apiUnreachable: "Impossible de joindre l’API.",
+  },
+
   /** Description de chaque rôle, pour le sélecteur d'équipe. */
   roleDescriptions: {
     SUPER_ADMIN:
@@ -162,6 +214,38 @@ export type AdminDictionary = {
       backToDashboard: string;
       myShipments: string;
     };
+  };
+  dashboard: {
+    views: Record<
+      "ADMIN" | "MANAGER" | "AGENT" | "COURIER",
+      { title: string; subtitle: string; hints: [string, string, string, string] }
+    >;
+    cards: {
+      shipments: string;
+      active: string;
+      delivered: string;
+      revenue: string;
+    };
+    byStatus: string;
+    customers: string;
+    manageCustomers: string;
+    team: string;
+    rolesAndCountries: string;
+    agencies: string;
+    viewNetwork: string;
+    byCountry: string;
+    filterShipments: string;
+    latestShipments: string;
+    seeAll: string;
+    columns: {
+      number: string;
+      recipient: string;
+      status: string;
+      price: string;
+      created: string;
+    };
+    apiError: string;
+    apiUnreachable: string;
   };
   roles: Record<keyof typeof adminFr.roles, string>;
   roleDescriptions: Record<keyof typeof adminFr.roles, string>;

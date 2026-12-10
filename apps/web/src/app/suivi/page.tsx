@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { currentDictionary } from "@/lib/i18n/server";
 import { StatusBadge } from "@/components/status-badge";
 import { AssistantDock } from "@/components/assistant-panel";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
@@ -13,10 +12,8 @@ import {
   type PublicTracking,
 } from "@/lib/api";
 import { currentLocale } from "@/lib/i18n/server";
-import { dictionary, type Dictionary } from "@/lib/i18n";
+import { dictionary, fill, type Dictionary } from "@/lib/i18n";
 
-const fill = (template: string, values: Record<string, string>) =>
-  template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 
 // Page de données : rendu à la requête (pas de pré-rendu statique).
 export const instant = false;

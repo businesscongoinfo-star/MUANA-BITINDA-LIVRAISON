@@ -2,6 +2,8 @@ import { API_URL, type PublicFaqEntry } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { ApiErrorPanel, describeApiProblem, type AdminApiProblem } from "@/components/admin-api-error";
 import { FaqCreate, FaqEditor } from "./faq-editor";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 export const metadata = { title: "Questions fréquentes" };
@@ -17,6 +19,7 @@ export const metadata = { title: "Questions fréquentes" };
  * menu que pour les profils concernés.
  */
 export default async function AdminFaq() {
+  const text = adminText(await currentLocale());
   const session = await readSession();
 
   let entries: PublicFaqEntry[] | null = null;
@@ -32,7 +35,7 @@ export default async function AdminFaq() {
         status: response.status,
         message:
           response.status === 403
-            ? "Votre rôle ne permet pas de modifier les contenus publics du site."
+            ? text("faq/votre-role-ne-permet-pas-de-modifier-les-conte")
             : `L'API a répondu ${response.status}.`,
         notes: [],
       };
@@ -46,7 +49,7 @@ export default async function AdminFaq() {
   if (!entries) {
     return (
       <>
-        <h1 className="text-lg font-semibold">Questions fréquentes</h1>
+        <h1 className="text-lg font-semibold">{text("faq/questions-frequentes")}</h1>
         {problem && <ApiErrorPanel problem={problem} />}
       </>
     );
@@ -58,7 +61,7 @@ export default async function AdminFaq() {
   return (
     <>
       <div>
-        <h1 className="text-lg font-semibold">Questions fréquentes</h1>
+        <h1 className="text-lg font-semibold">{text("faq/questions-frequentes")}</h1>
         <p className="mt-1 text-xs text-muted">
           Ces {entries.length} questions alimentent la page d&apos;accueil et la
           page d&apos;aide. Une question retirée disparaît du site sans être
@@ -92,7 +95,7 @@ export default async function AdminFaq() {
         <div>
           <FaqCreate />
           <div className="mt-3 rounded-2xl border border-line bg-surface p-4 text-[11px] leading-relaxed text-muted">
-            <p className="font-semibold text-foreground">Bon à savoir</p>
+            <p className="font-semibold text-foreground">{text("faq/bon-a-savoir")}</p>
             <ul className="mt-1.5 space-y-1">
               <li>
                 Les réponses sont du texte simple : aucun HTML n&apos;est

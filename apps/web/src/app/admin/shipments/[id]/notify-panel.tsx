@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -33,6 +34,7 @@ export function NotifyPanel({
   /** Adresse qui a réellement reçu le message automatique. */
   notifyEmail?: string | null;
 }) {
+  const text = useAdminText();
   const router = useRouter();
   const [busy, setBusy] = useState<"email" | "sms" | "both" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -50,7 +52,7 @@ export function NotifyPanel({
     try {
       const token = await currentIdToken();
       if (!token) {
-        setError("Session expirée : reconnectez-vous.");
+        setError(text("shipments-[id]/session-expiree-reconnectez-vous"));
         return;
       }
 
@@ -67,7 +69,7 @@ export function NotifyPanel({
         report.sms?.status === "skipped"
       ) {
         setMessage(
-          "Aucun transport configuré : l’envoi a été simulé (voir la configuration SMTP / Twilio).",
+          text("shipments-[id]/aucun-transport-configure-lenvoi-a-ete-simule"),
         );
       } else {
         const help = explainMailFailure({
@@ -79,7 +81,7 @@ export function NotifyPanel({
         setError(
           `${help.title} — ${help.detail} ${help.action}` ||
             report.sms?.error ||
-            "L’envoi a échoué. Vérifiez les coordonnées du client.",
+            text("shipments-[id]/lenvoi-a-echoue-verifiez-les-coordonnees-du-cl"),
         );
       }
       startTransition(() => router.refresh());
@@ -98,11 +100,11 @@ export function NotifyPanel({
     <div className="rounded-xl border border-line bg-surface p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold">Notifications client</h2>
+          <h2 className="text-sm font-semibold">{text("shipments/[id]/notifications-client")}</h2>
           <p className="mt-0.5 text-xs text-muted">
             {done.length > 0
               ? `${done.length} message${done.length > 1 ? "s" : ""} envoyé${done.length > 1 ? "s" : ""} au client`
-              : "Aucun message envoyé pour cette expédition"}
+              : text("shipments-[id]/aucun-message-envoye-pour-cette-expedition")}
             {last ? ` · dernier le ${humanDate(last.createdAt)}` : ""}
           </p>
         </div>
@@ -111,15 +113,15 @@ export function NotifyPanel({
       <dl className="mt-3 grid gap-1 text-[11px] text-muted">
         <div className="flex gap-1">
           <dt className="font-medium">E-mail :</dt>
-          <dd>{recipientEmail ?? "non renseigné dans la fiche client"}</dd>
+          <dd>{recipientEmail ?? text("shipments-[id]/non-renseigne-dans-la-fiche-client")}</dd>
         </div>
         <div className="flex gap-1">
-          <dt className="font-medium">Téléphone :</dt>
+          <dt className="font-medium">{text("shipments-[id]/telephone")}</dt>
           <dd>{recipientPhone}</dd>
         </div>
         <div className="flex gap-1">
-          <dt className="font-medium">Propriétaire :</dt>
-          <dd>{ownerEmail ?? "non renseigné au dépôt"}</dd>
+          <dt className="font-medium">{text("shipments-[id]/proprietaire")}</dt>
+          <dd>{ownerEmail ?? text("shipments-[id]/non-renseigne-au-depot")}</dd>
         </div>
         {notifyEmail && (
           <div className="flex gap-1">
@@ -161,7 +163,7 @@ export function NotifyPanel({
 
       {!recipientEmail && (
         <p className="mt-2 text-[11px] leading-relaxed text-amber-800">
-          Renseignez l’e-mail du client dans sa fiche pour activer l’envoi par
+          {text("shipments/[id]/renseignez-le-mail-du-client-dans-sa-fiche-pou")} par
           e-mail.
         </p>
       )}
@@ -176,14 +178,14 @@ export function NotifyPanel({
             <p className="font-semibold">{help.title}</p>
             <p className="mt-1">{help.detail}</p>
             <p className="mt-1.5">
-              <span className="font-semibold">Pour corriger :</span> {help.action}
+              <span className="font-semibold">{text("shipments/[id]/pour-corriger")}</span> {help.action}
             </p>
             <details className="mt-1.5">
               <summary className="cursor-pointer text-rose-700/80">
-                Réponse brute du fournisseur
+                {text("shipments-[id]/reponse-brute-du-fournisseur")}
               </summary>
               <code className="mt-1 block whitespace-pre-wrap break-words text-[10px] text-rose-900/70">
-                {failed.error ?? "aucune réponse"}
+                {failed.error ?? text("shipments-[id]/aucune-reponse")}
               </code>
             </details>
           </div>
@@ -209,13 +211,13 @@ export function NotifyPanel({
                 }
               >
                 {entry.status === "sent"
-                  ? "envoyé"
+                  ? text("shipments-[id]/envoye")
                   : entry.status === "skipped"
-                    ? "simulé"
+                    ? text("shipments-[id]/simule")
                     : mailFailureReason(null, entry.error) ===
                         "sandbox_recipient"
-                      ? "non délivré"
-                      : "échec"}
+                      ? text("shipments-[id]/non-delivre")
+                      : text("shipments-[id]/echec")}
               </span>
             </li>
           ))}

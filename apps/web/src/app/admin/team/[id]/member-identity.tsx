@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState } from "react";
 import Link from "next/link";
 import type { TeamMember } from "@/lib/api";
@@ -28,6 +29,7 @@ const inputClass =
  * s'attende à un effacement.
  */
 export function MemberIdentity({ member }: { member: TeamMember }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(saveMemberIdentity, initial);
   const [statusState, statusAction, statusPending] = useActionState(
     setMemberActive,
@@ -45,7 +47,7 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
         className="rounded-xl border border-line bg-surface p-5"
       >
         <input type="hidden" name="id" value={member.id} />
-        <h2 className="text-sm font-semibold">Identité</h2>
+        <h2 className="text-sm font-semibold">{text("team-[id]/identite")}</h2>
         <p className="mt-1 text-xs text-muted">
           L&apos;e-mail est l&apos;identifiant de connexion : le changer change
           la façon dont le membre se connecte.
@@ -86,7 +88,7 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
             />
           </label>
           <label className="block text-xs font-medium text-muted">
-            Téléphone
+            {text("team-[id]/telephone")}
             <input
               name="phone"
               defaultValue={member.phone ?? ""}
@@ -101,13 +103,13 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
           disabled={pending}
           className="mt-3 rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
         >
-          {pending ? "Enregistrement…" : "Enregistrer l'identité"}
+          {pending ? "Enregistrement…" : text("team-[id]/enregistrer-l-identite")}
         </button>
       </form>
 
       <section className="rounded-xl border border-line bg-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">Accès au compte</h2>
+          <h2 className="text-sm font-semibold">{text("team-[id]/acces-au-compte")}</h2>
           <span
             className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
               member.isActive
@@ -120,7 +122,7 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
             {member.isActive
               ? "Actif"
               : member.countries.length === 0
-                ? "Retiré de l'équipe"
+                ? text("team-[id]/retire-de-l-equipe")
                 : "Suspendu"}
           </span>
         </div>
@@ -128,8 +130,8 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
           {member.isActive
             ? "Le membre peut se connecter et recevoir des colis."
             : member.countries.length === 0
-              ? "Le membre a été retiré : il ne peut plus se connecter et n'a plus de pays de travail. Sa fiche reste ici pour l'historique."
-              : "Le membre ne peut plus se connecter : l'API refuse chaque requête."}
+              ? text("team-[id]/le-membre-a-ete-retire-il-ne-peut-plus-se-conn")
+              : text("team-[id]/le-membre-ne-peut-plus-se-connecter-l-api-refu")}
         </p>
 
         {statusState.error && (
@@ -163,8 +165,8 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
               {statusPending
                 ? "En cours…"
                 : member.isActive
-                  ? "Suspendre l'accès"
-                  : "Réactiver l'accès"}
+                  ? text("team-[id]/suspendre-l-acces")
+                  : text("team-[id]/reactiver-l-acces")}
             </button>
           </form>
 
@@ -172,14 +174,14 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
             href={`/admin/messages?to=${member.id}`}
             className="rounded-lg border border-line px-3 py-2 text-xs font-semibold hover:border-brand"
           >
-            Envoyer un message
+            {text("team-[id]/envoyer-un-message")}er un message
           </Link>
         </div>
       </section>
 
       <section className="rounded-xl border border-dashed border-rose-200 bg-rose-50/40 p-5">
         <h2 className="text-sm font-semibold text-rose-900">
-          Supprimer ce membre
+          {text("team-[id]/supprimer-ce-membre")}r ce membre
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-rose-800">
           La fiche disparaît de la liste de l&apos;équipe. Si la personne a

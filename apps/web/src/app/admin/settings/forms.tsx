@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState, useRef, useState } from "react";
 import type { Profile } from "@/lib/api";
 import {
@@ -73,6 +74,7 @@ async function toAvatarDataUrl(file: File): Promise<string> {
 }
 
 export function SettingsForms({ profile }: { profile: Profile }) {
+  const text = useAdminText();
   const [profileState, saveProfileAction, savingProfile] = useActionState(
     saveProfile,
     initial,
@@ -121,7 +123,7 @@ export function SettingsForms({ profile }: { profile: Profile }) {
                   disabled={uploading}
                   className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium transition-colors hover:border-brand hover:text-brand-dark disabled:opacity-50"
                 >
-                  {uploading ? "Préparation…" : "Changer la photo"}
+                  {uploading ? text("settings/preparation") : "Changer la photo"}
                 </button>
                 {avatar && (
                   <button
@@ -161,7 +163,7 @@ export function SettingsForms({ profile }: { profile: Profile }) {
                 try {
                   setAvatar(await toAvatarDataUrl(file));
                 } catch {
-                  setAvatarError("Cette image n'a pas pu être lue.");
+                  setAvatarError(text("settings/cette-image-n-a-pas-pu-etre-lue"));
                 } finally {
                   setUploading(false);
                 }
@@ -190,7 +192,7 @@ export function SettingsForms({ profile }: { profile: Profile }) {
             </div>
             <div>
               <label htmlFor="phone" className="text-xs font-medium text-muted">
-                Téléphone
+                {text("settings/telephone")}
               </label>
               <input
                 id="phone"
@@ -218,8 +220,7 @@ export function SettingsForms({ profile }: { profile: Profile }) {
       <section className="rounded-xl border border-line bg-surface p-5">
         <h2 className="text-sm font-semibold">Mot de passe</h2>
         <p className="mt-1 text-xs text-muted">
-          Votre mot de passe actuel est demandé : une session ouverte ne suffit
-          pas à le changer.
+          {text("settings/votre-mot-de-passe-actuel-est-demande-une-sess")}
         </p>
 
         <form action={savePasswordAction} className="mt-4 space-y-4">
@@ -283,7 +284,7 @@ export function SettingsForms({ profile }: { profile: Profile }) {
             disabled={savingPassword}
             className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold transition-colors hover:border-brand hover:text-brand-dark disabled:opacity-50"
           >
-            {savingPassword ? "Mise à jour…" : "Changer le mot de passe"}
+            {savingPassword ? text("settings/mise-a-jour") : "Changer le mot de passe"}
           </button>
         </form>
       </section>
@@ -305,6 +306,7 @@ export function TestEmailPanel({
   enabled: boolean;
   defaultTo: string;
 }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(testEmail, initial);
 
   return (
@@ -312,8 +314,8 @@ export function TestEmailPanel({
       <p className="text-xs font-semibold">Tester l&apos;envoi</p>
       <p className="mt-1 text-[11px] leading-relaxed text-muted">
         {enabled
-          ? "Un message de vérification est envoyé via Resend. Le diagnostic affiché est celui du fournisseur. Tant que le domaine d'envoi n'est pas vérifié, seul le compte Resend peut recevoir."
-          : "Aucun transport n'est configuré : ajoutez RESEND_API_KEY dans Vercel, puis redéployez."}
+          ? text("settings/un-message-de-verification-est-envoye-via-rese")
+          : text("settings/aucun-transport-n-est-configure-ajoutez-resend")}
       </p>
 
       <form action={action} className="mt-3 flex flex-col gap-2 sm:flex-row">

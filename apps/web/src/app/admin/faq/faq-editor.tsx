@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState, useState } from "react";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 import type { PublicFaqEntry } from "@/lib/api";
@@ -16,6 +17,7 @@ const inputClass =
  * attendu — l'administrateur reprend la main sur le contenu publié.
  */
 export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
+  const text = useAdminText();
   const [state, save, saving] = useActionState(saveFaq, EMPTY_ACTION_STATE);
   const [toggleState, toggle, toggling] = useActionState(
     toggleFaq,
@@ -40,11 +42,11 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
           </span>
           {entry.isActive ? (
             <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700 ring-1 ring-emerald-200">
-              publiée
+              {text("faq/publiee")}
             </span>
           ) : (
             <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600 ring-1 ring-slate-200">
-              retirée
+              {text("faq/retiree")}
             </span>
           )}
         </div>
@@ -109,7 +111,7 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
             />
           </label>
           <label className="mt-2 block text-[11px] font-medium text-muted">
-            Réponse
+            {text("faq/reponse")}
             <textarea
               name="answer"
               defaultValue={entry.answer}
@@ -121,7 +123,7 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
           </label>
           <div className="mt-2 grid grid-cols-2 gap-2">
             <label className="text-[11px] font-medium text-muted">
-              Catégorie
+              {text("faq/categorie")}
               <input
                 name="category"
                 defaultValue={entry.category}
@@ -154,11 +156,12 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
 
 /** Ajout d'une nouvelle question. */
 export function FaqCreate() {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(saveFaq, EMPTY_ACTION_STATE);
 
   return (
     <form action={action} className="rounded-2xl border border-line bg-surface p-4">
-      <p className="text-sm font-semibold">Ajouter une question</p>
+      <p className="text-sm font-semibold">{text("faq/ajouter-une-question")}</p>
       <p className="mt-0.5 text-[11px] text-muted">
         Elle apparaîtra immédiatement sur la page d&apos;accueil et la page d&apos;aide.
       </p>
@@ -179,12 +182,12 @@ export function FaqCreate() {
         <input name="question" required minLength={3} className={inputClass} />
       </label>
       <label className="mt-2 block text-[11px] font-medium text-muted">
-        Réponse
+        {text("faq/reponse")}
         <textarea name="answer" required minLength={3} rows={3} className={inputClass} />
       </label>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <label className="text-[11px] font-medium text-muted">
-          Catégorie
+          {text("faq/categorie")}
           <input name="category" defaultValue="general" className={inputClass} />
         </label>
         <label className="text-[11px] font-medium text-muted">

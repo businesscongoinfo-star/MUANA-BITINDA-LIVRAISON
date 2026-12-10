@@ -24,12 +24,15 @@ import {
 } from "@/components/admin-api-error";
 import { MemberEditor } from "./member-editor";
 import { MemberIdentity } from "./member-identity";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
 export default async function MemberDetail({
   params,
 }: PageProps<"/admin/team/[id]">) {
+  const text = adminText(await currentLocale());
   const { t } = await currentDictionary();
 
   const { id } = await params;
@@ -63,7 +66,7 @@ export default async function MemberDetail({
           href="/admin/team"
           className="text-sm text-muted hover:text-foreground"
         >
-          ← Équipe
+          {text("team-[id]/equipe")}
         </Link>
         <ApiErrorPanel problem={problem} />
       </>
@@ -82,7 +85,7 @@ export default async function MemberDetail({
         href="/admin/team"
         className="text-sm text-muted transition-colors hover:text-foreground"
       >
-        ← Équipe
+        {text("team-[id]/equipe")}
       </Link>
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
@@ -131,7 +134,7 @@ export default async function MemberDetail({
         />
         <Stat label="Permissions" value={String(permissions.length)} />
         <Stat
-          label="Colis affectés"
+          label={text("team-[id]/colis-affectes")}
           value={String(assigned?.meta.total ?? 0)}
         />
         <Stat label="Membre depuis" value={formatDate(member.createdAt)} />
@@ -145,11 +148,11 @@ export default async function MemberDetail({
 
         <div className="space-y-4">
           <section className="rounded-xl border border-line bg-surface p-5">
-            <h2 className="text-sm font-semibold">Couverture géographique</h2>
+            <h2 className="text-sm font-semibold">{text("team-[id]/couverture-geographique")}</h2>
             {member.countries.length === 0 ? (
               <p className="mt-2 text-sm text-muted">
                 Aucun pays limité : ce membre peut travailler sur{" "}
-                <strong>tous les pays</strong>.
+                <strong>{text("team-[id]/tous-les-pays")}</strong>.
               </p>
             ) : (
               <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
@@ -185,7 +188,7 @@ export default async function MemberDetail({
                         : "bg-black/[0.04] text-muted"
                     }`}
                   >
-                    {extra.includes(permission) ? "accordée" : "rôle"}
+                    {extra.includes(permission) ? text("team-[id]/accordee") : text("team-[id]/role")}
                   </span>
                 </li>
               ))}

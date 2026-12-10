@@ -64,6 +64,57 @@ export const adminEn: AdminDictionary = {
     },
   },
 
+  dashboard: {
+    views: {
+      ADMIN: {
+        title: "Dashboard",
+        subtitle: "Overview of operations and quick access.",
+        hints: ["in total", "to process", "completed", "excluding cancelled"],
+      },
+      MANAGER: {
+        title: "Dashboard",
+        subtitle: "Shipments and team across your assigned countries.",
+        hints: ["in your countries", "to process", "completed", "in your countries"],
+      },
+      AGENT: {
+        title: "My agency",
+        subtitle: "Your agency's parcels, and the ones you registered.",
+        hints: ["in your scope", "to move forward", "delivered", "revenue tracked"],
+      },
+      COURIER: {
+        title: "My deliveries",
+        subtitle: "The parcels assigned to you, to deliver and close.",
+        hints: ["assigned", "in progress", "delivered", "value tracked"],
+      },
+    },
+    cards: {
+      shipments: "Shipments",
+      active: "In progress",
+      delivered: "Delivered",
+      revenue: "Revenue",
+    },
+    byStatus: "Breakdown by status",
+    customers: "Customers",
+    manageCustomers: "Manage customers →",
+    team: "Staff",
+    rolesAndCountries: "Roles and countries →",
+    agencies: "Agencies",
+    viewNetwork: "View the network →",
+    byCountry: "Destinations by country",
+    filterShipments: "Filter shipments →",
+    latestShipments: "Latest shipments",
+    seeAll: "See all →",
+    columns: {
+      number: "Number",
+      recipient: "Recipient",
+      status: "Status",
+      price: "Price",
+      created: "Created",
+    },
+    apiError: "The API answered {status}: {message}",
+    apiUnreachable: "Cannot reach the API.",
+  },
+
   roles: {
     SUPER_ADMIN: "Super administrator",
     ADMIN: "Administrator",

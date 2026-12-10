@@ -7,6 +7,9 @@ import {
   describeApiProblem,
   type AdminApiProblem,
 } from "@/components/admin-api-error";
+import { adminText, type AdminTranslator } from "@/lib/i18n/screens";
+import { dateLocale, type Locale } from "@/lib/i18n";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
@@ -22,6 +25,8 @@ export default async function AdminHistory({
 }: {
   searchParams: Promise<{ search?: string | string[] }>;
 }) {
+  const locale = await currentLocale();
+  const text = adminText(locale);
   const params = await searchParams;
   const search = first(params.search) ?? "";
   const { t } = await currentDictionary();
@@ -45,15 +50,14 @@ export default async function AdminHistory({
             Historique
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Qui a modifié quoi : corrections d’expéditions, changements de
-            statut et fiches clients.
+            {text("history/qui-a-modifie-quoi-corrections-dexpeditions-ch")}
           </p>
         </div>
         <Link
           href="/admin/shipments"
           className="rounded-xl border border-line bg-surface px-4 py-2.5 text-center text-sm font-semibold"
         >
-          Expéditions
+          {text("history/expeditions")}
         </Link>
       </div>
 
@@ -64,7 +68,7 @@ export default async function AdminHistory({
         <input
           name="search"
           defaultValue={search}
-          placeholder="Numéro de suivi, membre, champ modifié…"
+          placeholder={text("history/numero-de-suivi-membre-champ-modifie")}
           className="h-11 flex-1 rounded-xl border border-line bg-surface px-4 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
         />
         <button
@@ -78,7 +82,7 @@ export default async function AdminHistory({
             href="/admin/history"
             className="grid h-11 place-items-center rounded-xl border border-line bg-surface px-4 text-sm"
           >
-            Réinitialiser
+            {text("history/reinitialiser")}
           </Link>
         )}
       </form>
@@ -87,17 +91,15 @@ export default async function AdminHistory({
 
       {log && log.demo && (
         <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          Mode démonstration : les entrées ci-dessous sont réelles, mais elles
-          vivent en mémoire et disparaissent au redémarrage du serveur. En
-          production, chaque action est conservée et signée par son auteur.
+          {text("history/mode-demonstration-les-entrees-ci-dessous-sont")}
         </div>
       )}
 
       {log && !log.demo && log.entries.length === 0 && (
         <div className="mt-5 rounded-xl border border-dashed border-line bg-surface p-10 text-center text-sm text-muted">
           {search
-            ? "Aucune modification ne correspond à cette recherche."
-            : "Aucune modification enregistrée pour le moment. Les corrections d’expéditions et de fiches clients apparaîtront ici."}
+            ? text("history/aucune-modification-ne-correspond-a-cette-rech")
+            : text("history/aucune-modification-enregistree-pour-le-moment")}
         </div>
       )}
 
@@ -127,7 +129,7 @@ export default async function AdminHistory({
                 {log.entries.map((entry) => (
                   <tr key={entry.id}>
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-muted">
-                      {whenLabel(entry.createdAt)}
+                      {whenLabel(entry.createdAt, text, locale)}
                     </td>
                     <td className="px-3 py-3">
                       <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand-dark">
@@ -169,17 +171,23 @@ export default async function AdminHistory({
 }
 
 /** Date lisible et relative, tolérante aux valeurs manquantes. */
-function whenLabel(value: string | null): string {
+function whenLabel(
+  value: string | null,
+  text: AdminTranslator,
+  locale: Locale,
+): string {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "date inconnue";
 
   const minutes = Math.round((Date.now() - date.getTime()) / 60_000);
-  if (minutes < 1) return "à l’instant";
-  if (minutes < 60) return `il y a ${minutes} min`;
-  if (minutes < 24 * 60) return `il y a ${Math.round(minutes / 60)} h`;
-  if (minutes < 7 * 24 * 60) return `il y a ${Math.round(minutes / 1440)} j`;
-  return date.toLocaleDateString("fr-FR", {
+  if (minutes < 1) return text("history/a-linstant");
+  if (minutes < 60) return `${minutes} ${text("history/min")}`;
+  if (minutes < 24 * 60)
+    return `${Math.round(minutes / 60)} ${text("history/heure")}`;
+  if (minutes < 7 * 24 * 60)
+    return `${Math.round(minutes / 1440)} ${text("history/jour")}`;
+  return date.toLocaleDateString(dateLocale(locale), {
     day: "2-digit",
     month: "short",
     year: "numeric",

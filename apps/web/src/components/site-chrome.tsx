@@ -10,8 +10,9 @@ import {
   type SiteSettings,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import { adminText, type ScreenKey } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
-import { dictionary, type Dictionary } from "@/lib/i18n";
+import { dictionary, fill, type Dictionary } from "@/lib/i18n";
 import type { Locale } from "@mb/shared";
 import { LanguageSwitcher } from "./language-switcher";
 import { PHONE_DISPLAY, telHref, whatsappHref } from "@/lib/contact";
@@ -299,15 +300,22 @@ export async function SiteHeader({
  * encore branchée côté API (réponse `demo: true`). Il disparaît dès que
  * `FIREBASE_SERVICE_ACCOUNT` est renseignée sur Vercel.
  */
-export function DemoBanner({ scope }: { scope?: string }) {
+export function DemoBanner({
+  scope,
+  text,
+}: {
+  scope?: string;
+  text: (key: ScreenKey) => string;
+}) {
   return (
     <div className="border-b border-amber-200 bg-amber-50">
       <div className="mx-auto w-full max-w-7xl px-4 py-2 text-[11px] leading-relaxed text-amber-900 sm:px-6 sm:text-xs">
         <span className="mr-1.5 inline-flex items-center rounded-full bg-amber-200/70 px-2 py-0.5 font-semibold uppercase tracking-wide">
-          Démo
+          {text("demo/bandeau-titre")}
         </span>
-        Données d&apos;exemple — la base Firebase n&apos;est pas encore
-        connectée (<code className="font-mono">FIREBASE_SERVICE_ACCOUNT</code>).
+        {fill(text("demo/bandeau-texte"), {
+          var: "FIREBASE_SERVICE_ACCOUNT",
+        })}
         {scope ? ` ${scope}` : ""}
       </div>
     </div>
@@ -328,7 +336,8 @@ export async function DemoBannerGate({ scope }: { scope?: string }) {
     demo = false;
   }
 
-  return demo ? <DemoBanner scope={scope} /> : null;
+  const locale = await currentLocale();
+  return demo ? <DemoBanner scope={scope} text={adminText(locale)} /> : null;
 }
 
 /**

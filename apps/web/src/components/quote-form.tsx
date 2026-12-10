@@ -12,11 +12,9 @@ import {
 } from "@/lib/api";
 import { IconArrowRight, IconCheck } from "@/components/icons";
 import { whatsappHref } from "@/lib/contact";
-import type { Dictionary } from "@/lib/i18n";
+import { fill, type Dictionary } from "@/lib/i18n";
 import { QUOTE_PRESET_EVENT } from "@/components/service-quote-link";
 
-const fill = (template: string, values: Record<string, string>) =>
-  template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 
 /**
  * Formulaire de demande de devis.

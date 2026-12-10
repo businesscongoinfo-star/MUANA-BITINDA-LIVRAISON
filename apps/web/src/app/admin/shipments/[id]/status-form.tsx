@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -20,6 +21,7 @@ export function StatusForm({
   current: ShipmentStatus;
   defaultLocation: string;
 }) {
+  const text = useAdminText();
   const router = useRouter();
   const options = ALLOWED_TRANSITIONS[current] ?? [];
   const [target, setTarget] = useState<ShipmentStatus | "">(options[0] ?? "");
@@ -32,7 +34,7 @@ export function StatusForm({
   if (options.length === 0) {
     return (
       <div className="rounded-xl border border-line bg-surface p-5 text-sm text-muted">
-        Statut final — plus aucune transition possible.
+        {text("shipments/[id]/statut-final-plus-aucune-transition-possible")} possible.
       </div>
     );
   }
@@ -44,7 +46,7 @@ export function StatusForm({
     try {
       const token = await currentIdToken();
       if (!token) {
-        setError("Session expirée : reconnectez-vous pour continuer.");
+        setError(text("shipments-[id]/session-expiree-reconnectez-vous-pour-continue"));
         return;
       }
       await updateStatus(
@@ -60,7 +62,7 @@ export function StatusForm({
       startTransition(() => router.refresh());
     } catch (cause) {
       setError(
-        cause instanceof ApiError ? cause.message : "Échec de la mise à jour.",
+        cause instanceof ApiError ? cause.message : text("shipments-[id]/echec-de-la-mise-a-jour"),
       );
     } finally {
       setSubmitting(false);
@@ -69,7 +71,7 @@ export function StatusForm({
 
   return (
     <div className="rounded-xl border border-line bg-surface p-5">
-      <h2 className="text-sm font-semibold">Faire avancer le statut</h2>
+      <h2 className="text-sm font-semibold">{text("shipments/[id]/faire-avancer-le-statut")}</h2>
       <div className="mt-3 flex flex-wrap gap-2">
         {options.map((option) => (
           <button
@@ -119,7 +121,7 @@ export function StatusForm({
         disabled={submitting || pending || !target}
         className="mt-4 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-50"
       >
-        {submitting || pending ? "Mise à jour…" : "Appliquer le nouveau statut"}
+        {submitting || pending ? text("shipments-[id]/mise-a-jour") : "Appliquer le nouveau statut"}
       </button>
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState, useState } from "react";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 import {
@@ -23,6 +24,7 @@ const STATUSES = Object.keys(QUOTE_STATUS_LABELS) as QuoteStatus[];
  * brouillerait la lecture du dossier par l'équipe suivante.
  */
 export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(
     saveQuoteDecision,
     EMPTY_ACTION_STATE,
@@ -65,7 +67,7 @@ export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
         {withAmount && (
           <div className="grid grid-cols-[1fr_auto] gap-2">
             <label className="text-[11px] font-medium text-muted">
-              Montant proposé
+              {text("quotes/montant-propose")}
               <input
                 name="quotedAmount"
                 type="number"
@@ -94,7 +96,7 @@ export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
       </div>
 
       <label className="mt-2 block text-[11px] font-medium text-muted">
-        Responsable du dossier
+        {text("quotes/responsable-du-dossier")}u dossier
         <input
           name="assignedTo"
           defaultValue={quote.assignedTo ?? ""}
@@ -118,7 +120,7 @@ export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
         disabled={pending}
         className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
       >
-        {pending ? "Enregistrement…" : "Enregistrer la décision"}
+        {pending ? "Enregistrement…" : text("quotes/enregistrer-la-decision")}
       </button>
     </form>
   );

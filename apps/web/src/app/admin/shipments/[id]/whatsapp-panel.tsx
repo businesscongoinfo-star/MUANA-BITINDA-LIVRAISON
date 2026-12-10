@@ -1,12 +1,12 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   ApiError,
   WHATSAPP_STATUS_LABELS,
   formatDate,
-  getShipmentWhatsapp,
   previewWhatsapp,
   retryWhatsapp,
   sendWhatsapp,
@@ -105,6 +105,7 @@ export function WhatsappPanel({
   /** Permission `shipments.status` : décide de l'affichage du bouton d'envoi. */
   canSend: boolean;
 }) {
+  const text = useAdminText();
   const router = useRouter();
   const [preview, setPreview] = useState<WhatsappPreview | null>(null);
   const [body, setBody] = useState("");
@@ -118,7 +119,7 @@ export function WhatsappPanel({
 
   async function token(): Promise<string | null> {
     const value = await currentIdToken();
-    if (!value) setError("Session expirée : reconnectez-vous.");
+    if (!value) setError(text("shipments-[id]/session-expiree-reconnectez-vous"));
     return value;
   }
 
@@ -141,7 +142,7 @@ export function WhatsappPanel({
       setError(
         cause instanceof ApiError
           ? cause.message
-          : "Impossible de préparer le message : API injoignable.",
+          : text("shipments-[id]/impossible-de-preparer-le-message-api-injoigna"),
       );
     } finally {
       setOpening(false);
@@ -164,14 +165,14 @@ export function WhatsappPanel({
       if (message.status === "ACCEPTED" || message.status === "DELIVERED") {
         setNotice(
           result.duplicate
-            ? "Ce message avait déjà été envoyé : aucun doublon créé."
-            : "Message accepté par WhatsApp. La distribution sera confirmée par l’accusé du fournisseur.",
+            ? text("shipments-[id]/ce-message-avait-deja-ete-envoye-aucun-doublon")
+            : text("shipments-[id]/message-accepte-par-whatsapp-la-distribution-s"),
         );
         setPreview(null);
       } else if (message.status === "SKIPPED") {
-        setError(message.lastError ?? "Message non envoyé.");
+        setError(message.lastError ?? text("shipments-[id]/message-non-envoye"));
       } else if (message.status === "RETRY" || message.status === "FAILED") {
-        setError(message.lastError ?? "Le fournisseur a refusé le message.");
+        setError(message.lastError ?? text("shipments-[id]/le-fournisseur-a-refuse-le-message"));
       } else {
         setNotice(
           `Message enregistré (${WHATSAPP_STATUS_LABELS[message.status]}).`,
@@ -198,9 +199,9 @@ export function WhatsappPanel({
       if (!value) return;
       const message = await retryWhatsapp(id, { token: value });
       if (message.status === "ACCEPTED") {
-        setNotice("Message renvoyé et accepté par WhatsApp.");
+        setNotice(text("shipments-[id]/message-renvoye-et-accepte-par-whatsapp"));
       } else {
-        setError(message.lastError ?? "Nouvel échec du fournisseur.");
+        setError(message.lastError ?? text("shipments-[id]/nouvel-echec-du-fournisseur"));
       }
       startTransition(() => router.refresh());
     } catch (cause) {
@@ -239,7 +240,7 @@ export function WhatsappPanel({
             disabled={opening || sending}
             className="rounded-xl bg-[#25D366] px-4 py-2.5 text-sm font-semibold text-[#083b21] shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
           >
-            {opening ? "Préparation…" : "🟢 Envoyer une notification WhatsApp"}
+            {opening ? text("shipments-[id]/preparation") : "🟢 Envoyer une notification WhatsApp"}
           </button>
         )}
       </div>
@@ -285,7 +286,7 @@ export function WhatsappPanel({
         <div className="mt-4 rounded-xl border border-[#25D366]/40 bg-[#25D366]/5 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-[#0b5f36]">
-              Aperçu — aucun envoi effectué
+              {text("shipments-[id]/apercu-aucun-envoi-effectue")}
             </p>
             <button
               type="button"
@@ -302,15 +303,14 @@ export function WhatsappPanel({
               <span className="font-medium">{preview.recipientName}</span>
             </p>
             <p>
-              <span className="text-muted">Numéro : </span>
+              <span className="text-muted">{text("shipments-[id]/numero")} </span>
               <span className="font-mono">{preview.recipient ?? "absent"}</span>
             </p>
           </div>
 
           {!preview.valid && (
             <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              Le dossier ne contient pas de numéro WhatsApp exploitable.
-              Complétez la fiche client avant d’envoyer.
+              {text("shipments-[id]/le-dossier-ne-contient-pas-de-numero-whatsapp")}
             </p>
           )}
           {!preview.consent && (
@@ -321,9 +321,7 @@ export function WhatsappPanel({
           )}
           {preview.requiresTemplate && (
             <p className="mt-2 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">
-              Fenêtre de 24 h fermée : seul un modèle approuvé peut partir. Un
-              texte personnalisé sera refusé par WhatsApp — laissez le texte
-              proposé si vous utilisez l’étape.
+              {text("shipments-[id]/fenetre-de-24-h-fermee-seul-un-modele-approuve")}
             </p>
           )}
 
@@ -331,7 +329,7 @@ export function WhatsappPanel({
             className="mt-3 block text-xs font-medium"
             htmlFor="whatsapp-event"
           >
-            Étape annoncée
+            {text("shipments-[id]/etape-annoncee")}
           </label>
           <select
             id="whatsapp-event"
@@ -379,7 +377,7 @@ export function WhatsappPanel({
               disabled={opening}
               className="rounded-xl border border-line px-4 py-2 text-sm font-medium hover:border-brand"
             >
-              Rétablir le texte proposé
+              {text("shipments-[id]/retablir-le-texte-propose")}
             </button>
           </div>
         </div>
@@ -391,7 +389,7 @@ export function WhatsappPanel({
       </h3>
       {messages.length === 0 && (
         <p className="mt-2 rounded-lg border border-dashed border-line px-3 py-4 text-center text-xs text-muted">
-          Aucun message WhatsApp pour ce dossier.
+          {text("shipments/[id]/aucun-message-whatsapp-pour-ce-dossier")} ce dossier.
         </p>
       )}
       <ul className="mt-2 space-y-2">
@@ -424,7 +422,7 @@ export function WhatsappPanel({
                     disabled={retrying === message.id}
                     className="ml-auto rounded-lg border border-line px-2 py-1 text-[11px] font-medium hover:border-brand disabled:opacity-50"
                   >
-                    {retrying === message.id ? "Relance…" : "Réessayer l’envoi"}
+                    {retrying === message.id ? "Relance…" : text("shipments-[id]/reessayer-lenvoi")}
                   </button>
                 )}
             </div>

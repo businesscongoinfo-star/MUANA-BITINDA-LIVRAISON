@@ -15,6 +15,8 @@ import {
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { getProfile, type Profile } from "@/lib/api";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
@@ -28,6 +30,7 @@ const PIPELINE: ShipmentStatus[] = [
 ];
 
 export default async function AdminDashboard() {
+  const text = adminText(await currentLocale());
   let stats: Stats | null = null;
   let recent: Awaited<ReturnType<typeof listShipments>> | null = null;
   let team: Awaited<ReturnType<typeof getTeamOverview>> | null = null;
@@ -59,26 +62,26 @@ export default async function AdminDashboard() {
     { title: string; subtitle: string; hints: [string, string, string, string] }
   > = {
     ADMIN: {
-      title: "Tableau de bord",
-      subtitle: "Vue d'ensemble des opérations et accès rapides.",
-      hints: ["au total", "à traiter", "terminées", "hors annulées"],
+      title: text("./tableau-de-bord"),
+      subtitle: text("./vue-d-ensemble-des-operations-et-acces-rapides"),
+      hints: [text("./au-total"), text("./a-traiter"), text("./terminees"), text("./hors-annulees")],
     },
     MANAGER: {
-      title: "Tableau de bord",
+      title: text("./tableau-de-bord"),
       subtitle:
-        "Pilotage des expéditions et de l'équipe sur vos pays assignés.",
-      hints: ["sur vos pays", "à traiter", "terminées", "sur vos pays"],
+        text("./pilotage-des-expeditions-et-de-l-equipe-sur-vo"),
+      hints: [text("./sur-vos-pays"), text("./a-traiter"), text("./terminees"), text("./sur-vos-pays")],
     },
     AGENT: {
-      title: "Mon agence",
+      title: text("./mon-agence"),
       subtitle:
-        "Les colis de votre agence et ceux que vous avez enregistrés.",
-      hints: ["dans votre périmètre", "à faire avancer", "livrés", "recettes suivies"],
+        text("./les-colis-de-votre-agence-et-ceux-que-vous-ave"),
+      hints: [text("./dans-votre-perimetre"), text("./a-faire-avancer"), text("./livres"), text("./recettes-suivies")],
     },
     COURIER: {
-      title: "Mes livraisons",
-      subtitle: "Les colis qui vous sont affectés, à livrer et à clôturer.",
-      hints: ["affectés", "en cours", "livrés", "valeur suivie"],
+      title: text("./mes-livraisons"),
+      subtitle: text("./les-colis-qui-vous-sont-affectes-a-livrer-et-a"),
+      hints: [text("./affectes"), text("./en-cours"), text("./livres"), text("./valeur-suivie")],
     },
   };
 
@@ -92,15 +95,15 @@ export default async function AdminDashboard() {
 
   const cards = stats
     ? [
-        { label: "Expéditions", value: String(stats.total), hint: view.hints[0] },
-        { label: "En cours", value: String(stats.active), hint: view.hints[1] },
+        { label: text("./expeditions"), value: String(stats.total), hint: view.hints[0] },
+        { label: text("./en-cours"), value: String(stats.active), hint: view.hints[1] },
         {
-          label: "Livrées",
+          label: text("./livrees"),
           value: String(stats.delivered),
           hint: view.hints[2],
         },
         {
-          label: "Recettes",
+          label: text("./recettes"),
           value: formatMoney(stats.revenue),
           hint: view.hints[3],
         },
@@ -122,14 +125,14 @@ export default async function AdminDashboard() {
               href="/admin/shipments/new"
               className="flex-1 rounded-xl bg-brand px-4 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-brand-dark sm:flex-none"
             >
-              + Nouvelle expédition
+              {text("./nouvelle-expedition")}
             </Link>
           )}
           <Link
             href="/admin/shipments"
             className="flex-1 rounded-xl border border-line bg-surface px-4 py-2.5 text-center text-sm font-semibold transition-colors hover:border-brand sm:flex-none"
           >
-            Expéditions
+            {text("./expeditions")}
           </Link>
         </div>
       </div>
@@ -160,7 +163,7 @@ export default async function AdminDashboard() {
       {stats && (
         <section className="mt-6 grid gap-4 lg:grid-cols-[1.35fr_0.65fr]">
           <div className="rounded-xl border border-line bg-surface p-5">
-            <h2 className="text-sm font-semibold">Répartition par statut</h2>
+            <h2 className="text-sm font-semibold">{text("./repartition-par-statut")}</h2>
             <div className="mt-4 space-y-2.5">
               {PIPELINE.concat(["RETURNED", "CANCELLED"]).map((status) => {
                 const count = stats.byStatus[status] ?? 0;
@@ -198,19 +201,19 @@ export default async function AdminDashboard() {
               <p className="mt-1 text-2xl font-semibold tabular-nums">
                 {stats.customers}
               </p>
-              <p className="text-xs text-brand">Gérer les clients →</p>
+              <p className="text-xs text-brand">{text("./gerer-les-clients")}</p>
             </Link>
             <Link
               href="/admin/team"
               className="block rounded-xl border border-line bg-surface p-5 transition-shadow hover:shadow-sm"
             >
               <p className="text-xs uppercase tracking-wider text-muted">
-                Équipe
+                {text("./equipe")}
               </p>
               <p className="mt-1 text-2xl font-semibold tabular-nums">
                 {team?.total ?? 0}
               </p>
-              <p className="text-xs text-brand">Rôles et pays →</p>
+              <p className="text-xs text-brand">{text("./roles-et-pays")}</p>
             </Link>
             <Link
               href="/admin/agencies"
@@ -222,7 +225,7 @@ export default async function AdminDashboard() {
               <p className="mt-1 text-2xl font-semibold tabular-nums">
                 {stats.agencies}
               </p>
-              <p className="text-xs text-brand">Voir le réseau →</p>
+              <p className="text-xs text-brand">{text("./voir-le-reseau")}</p>
             </Link>
           </div>
         </section>
@@ -231,12 +234,12 @@ export default async function AdminDashboard() {
       {stats?.byCountry && stats.byCountry.length > 0 && (
         <section className="mt-6 rounded-xl border border-line bg-surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">Destinations par pays</h2>
+            <h2 className="text-sm font-semibold">{text("./destinations-par-pays")}</h2>
             <Link
               href="/admin/shipments"
               className="text-xs font-semibold text-brand hover:text-brand-dark"
             >
-              Filtrer les expéditions →
+              {text("./filtrer-les-expeditions")}
             </Link>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -267,7 +270,7 @@ export default async function AdminDashboard() {
       {recent && (
         <section className="mt-6 rounded-xl border border-line bg-surface">
           <div className="flex items-center justify-between border-b border-line px-5 py-3">
-            <h2 className="text-sm font-semibold">Dernières expéditions</h2>
+            <h2 className="text-sm font-semibold">{text("./dernieres-expeditions")}</h2>
             <Link
               href="/admin/shipments"
               className="text-xs font-semibold text-brand hover:text-brand-dark"
@@ -279,14 +282,14 @@ export default async function AdminDashboard() {
             <table className="w-full text-left text-sm">
               <thead className="text-xs uppercase tracking-wider text-muted">
                 <tr>
-                  <th className="px-4 py-2 font-medium sm:px-5">Numéro</th>
+                  <th className="px-4 py-2 font-medium sm:px-5">{text("./numero")}</th>
                   <th className="px-3 py-2 font-medium">Destinataire</th>
                   <th className="px-3 py-2 font-medium">Statut</th>
                   <th className="hidden px-3 py-2 font-medium sm:table-cell">
                     Prix
                   </th>
                   <th className="hidden px-3 py-2 font-medium md:table-cell">
-                    Créée
+                    {text("./creee")}
                   </th>
                 </tr>
               </thead>

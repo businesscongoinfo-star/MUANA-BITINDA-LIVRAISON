@@ -23,6 +23,8 @@ import {
   type AdminApiProblem,
 } from "@/components/admin-api-error";
 import { MemberForm } from "./member-form";
+import { adminText, type AdminTranslator } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
@@ -69,6 +71,7 @@ const ROLE_STYLES: Record<string, string> = {
 export default async function AdminTeam({
   searchParams,
 }: PageProps<"/admin/team">) {
+  const text = adminText(await currentLocale());
   const { t } = await currentDictionary();
 
   const params = await searchParams;
@@ -119,14 +122,14 @@ export default async function AdminTeam({
       <>
         <div>
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-            Équipe
+            {text("team/equipe")}
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Rôles, pays de travail et permissions de chaque membre.
+            {text("team/roles-pays-de-travail-et-permissions-de-chaq")}
           </p>
         </div>
         {problem && <ApiErrorPanel problem={problem} />}
-        {team && <TeamList team={team} roleLabels={t.admin.roles} />}
+        {team && <TeamList text={text} team={team} roleLabels={t.admin.roles} />}
       </>
     );
   }
@@ -136,17 +139,17 @@ export default async function AdminTeam({
       <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-            Équipe
+            {text("team/equipe")}
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Rôles, pays de travail et permissions de chaque membre.
+            {text("team/roles-pays-de-travail-et-permissions-de-chaq")}
           </p>
         </div>
         <form action="/admin/team" className="flex gap-2">
           <input
             name="search"
             defaultValue={search}
-            placeholder="Nom, email, téléphone…"
+            placeholder={text("team/nom-email-telephone")}
             className="h-10 w-full min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15 sm:w-56 sm:flex-none"
           />
           {role && <input type="hidden" name="role" value={role} />}
@@ -190,7 +193,7 @@ export default async function AdminTeam({
             <div className="h-8 w-px bg-line" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="text-[11px] uppercase tracking-wider text-muted">
-                Par rôle
+                {text("team/par-role")}
               </p>
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {ROLES.filter((option) => (overview.byRole[option] ?? 0) > 0).map(
@@ -244,7 +247,7 @@ export default async function AdminTeam({
       <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)]">
         <div className="space-y-1.5">
           {team ? (
-            <TeamList team={team} roleLabels={t.admin.roles} />
+            <TeamList text={text} team={team} roleLabels={t.admin.roles} />
           ) : (
             <div className="rounded-xl border border-dashed border-line bg-surface p-10 text-center text-sm text-muted">
               La liste des membres n&apos;a pas pu être chargée.
@@ -257,7 +260,7 @@ export default async function AdminTeam({
 
           <div className="rounded-xl border border-line bg-surface p-5">
             <h2 className="text-sm font-semibold">
-              Ce que chaque rôle peut faire
+              {text("team/ce-que-chaque-role-peut-faire")}
             </h2>
             <ul className="mt-3 space-y-3">
               {ROLES.map((option) => (
@@ -288,9 +291,11 @@ export default async function AdminTeam({
 
 /** Liste des membres (réutilisée quand seule une partie des données répond). */
 function TeamList({
+  text,
   team,
   roleLabels,
 }: {
+  text: AdminTranslator;
   team: { data: TeamMember[] };
   roleLabels: Record<string, string>;
 }) {
@@ -298,14 +303,15 @@ function TeamList({
     <>
       {team.data.map((member) => (
         <MemberCard
-            key={member.id}
-            member={member}
-            roleLabels={roleLabels}
-          />
+          key={member.id}
+          text={text}
+          member={member}
+          roleLabels={roleLabels}
+        />
       ))}
       {team.data.length === 0 && (
         <div className="rounded-xl border border-dashed border-line bg-surface p-10 text-center text-sm text-muted">
-          Aucun membre ne correspond à ces critères.
+          {text("team/aucun-membre-ne-correspond-a-ces-criteres")}
         </div>
       )}
     </>
@@ -313,9 +319,11 @@ function TeamList({
 }
 
 function MemberCard({
+  text,
   member,
   roleLabels,
 }: {
+  text: AdminTranslator;
   member: TeamMember;
   roleLabels: Record<string, string>;
 }) {
@@ -341,7 +349,7 @@ function MemberCard({
                     : "bg-slate-100 text-slate-500"
                 }`}
               >
-                {member.countries.length === 0 ? "Retiré" : "Suspendu"}
+                {member.countries.length === 0 ? text("team/retire") : "Suspendu"}
               </span>
             )}
           </div>
@@ -367,6 +375,7 @@ function MemberCard({
         </span>
         {member.countries.length === 0 ? (
           <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-medium text-brand-dark">
+            {text("team/tous-les-pays")}
             Tous les pays
           </span>
         ) : (

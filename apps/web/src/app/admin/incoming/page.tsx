@@ -16,6 +16,8 @@ import {
 import { readSession } from "@/lib/server-api";
 import { StatusBadge, PaymentBadge } from "@/components/status-badge";
 import { ReceiveForm, QuickAction, TransferForm } from "./actions-forms";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
@@ -167,6 +169,7 @@ export default async function IncomingPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const text = adminText(await currentLocale());
   const params = await searchParams;
   const bucket = (first(params.bucket) ?? "") as OfficeBucket | "";
   const search = first(params.search) ?? "";
@@ -233,7 +236,7 @@ export default async function IncomingPage({
       <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-            Expéditions entrantes
+            {text("incoming/expeditions-entrantes")}
           </h1>
           <p className="mt-1 text-sm text-muted">
             Dossiers transmis à votre bureau. Un colis n&apos;est « reçu »
@@ -293,7 +296,7 @@ export default async function IncomingPage({
         <input
           name="originCountry"
           defaultValue={originCountry}
-          placeholder="Pays expéditeur (CN)"
+          placeholder={text("incoming/pays-expediteur-cn")}
           maxLength={2}
           className="h-9 rounded-lg border border-line bg-surface px-2 text-sm uppercase"
         />
@@ -311,7 +314,7 @@ export default async function IncomingPage({
         >
           <option value="">Tout transport</option>
           <option value="SEA">Maritime</option>
-          <option value="AIR">Aérien</option>
+          <option value="AIR">{text("incoming/aerien")}</option>
           <option value="ROAD">Routier</option>
           <option value="RAIL">Ferroviaire</option>
         </select>
@@ -338,7 +341,7 @@ export default async function IncomingPage({
 
       {board && board.data.length === 0 && (
         <p className="rounded-xl border border-dashed border-line bg-surface p-6 text-center text-sm text-muted">
-          Aucun dossier dans cette rubrique pour votre bureau.
+          {text("incoming/aucun-dossier-dans-cette-rubrique-pour-votre-b")}tre bureau.
         </p>
       )}
 
@@ -373,7 +376,7 @@ export default async function IncomingPage({
                   },
                 }}
               >
-                Précédent
+                {text("incoming/precedent")}
               </Link>
             )}
             {board.meta.page < board.meta.totalPages && (
@@ -397,7 +400,7 @@ export default async function IncomingPage({
 
       {inbox && inbox.data.length > 0 && (
         <section className="rounded-xl border border-line bg-surface p-4">
-          <h2 className="text-sm font-semibold">Messages internes récents</h2>
+          <h2 className="text-sm font-semibold">{text("incoming/messages-internes-recents")}</h2>
           <ul className="mt-2 space-y-1.5">
             {inbox.data.slice(0, 8).map((message) => (
               <li key={message.id} className="text-xs">

@@ -12,6 +12,8 @@ import {
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { WhatsappSettingsForm } from "./settings-form";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
@@ -43,6 +45,7 @@ export default async function WhatsappAdminPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const text = adminText(await currentLocale());
   const params = await searchParams;
   const status = first(params.status) ?? "";
 
@@ -125,7 +128,7 @@ export default async function WhatsappAdminPage({
             href="/admin/notifications"
             className="text-xs text-brand hover:underline"
           >
-            Voir aussi la file e-mail / SMS ↗
+            {text("whatsapp/voir-aussi-la-file-e-mail-sms")}-mail / SMS ↗
           </Link>
         </div>
 
@@ -156,7 +159,7 @@ export default async function WhatsappAdminPage({
 
         {messages.length === 0 ? (
           <p className="mt-3 rounded-lg border border-dashed border-line px-3 py-6 text-center text-sm text-muted">
-            Aucun message pour ce filtre.
+            {text("whatsapp/aucun-message-pour-ce-filtre")}ur ce filtre.
           </p>
         ) : (
           <div className="mt-3 overflow-x-auto">
@@ -164,11 +167,11 @@ export default async function WhatsappAdminPage({
               <thead className="bg-black/[0.02] text-[10px] uppercase tracking-wide text-muted">
                 <tr>
                   <th className="px-3 py-2">Colis</th>
-                  <th className="px-3 py-2">Étape</th>
+                  <th className="px-3 py-2">{text("whatsapp/etape")}</th>
                   <th className="px-3 py-2">Client</th>
-                  <th className="px-3 py-2">Numéro</th>
+                  <th className="px-3 py-2">{text("whatsapp/numero")}</th>
                   <th className="px-3 py-2">Bureau</th>
-                  <th className="px-3 py-2">Employé</th>
+                  <th className="px-3 py-2">{text("whatsapp/employe")}</th>
                   <th className="px-3 py-2">Statut</th>
                   <th className="px-3 py-2">Date</th>
                 </tr>
@@ -203,7 +206,7 @@ export default async function WhatsappAdminPage({
                       {message.agencyName ?? "—"}
                     </td>
                     <td className="px-3 py-2 text-muted">
-                      {message.createdByName ?? "système"}
+                      {message.createdByName ?? text("whatsapp/systeme")}
                     </td>
                     <td className="px-3 py-2">
                       <span

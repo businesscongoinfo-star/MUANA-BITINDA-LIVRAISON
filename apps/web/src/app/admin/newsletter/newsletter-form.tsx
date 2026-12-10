@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState, useState } from "react";
 import type { Customer } from "@/lib/api";
 import { submitNewsletter } from "./actions";
@@ -16,6 +17,7 @@ const inputClass =
  * campagne ne part donc jamais par accident.
  */
 export function NewsletterForm({ customers }: { customers: Customer[] }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(
     submitNewsletter,
     emptyNewsletterState,
@@ -35,7 +37,7 @@ export function NewsletterForm({ customers }: { customers: Customer[] }) {
           name="subject"
           required
           maxLength={160}
-          placeholder="Nouveaux départs vers Dubaï en janvier"
+          placeholder={text("newsletter/nouveaux-departs-vers-dubai-en-janvier")}
           className={`${inputClass} h-11`}
         />
       </div>
@@ -50,13 +52,12 @@ export function NewsletterForm({ customers }: { customers: Customer[] }) {
           required
           rows={9}
           placeholder={
-            "Bonjour,\n\nNous ouvrons un nouveau départ hebdomadaire vers Dubaï à partir du 12 janvier. Les tarifs au kilo restent inchangés jusqu'à la fin du mois.\n\nPour réserver, répondez à cet e-mail ou passez à l'agence."
+            text("newsletter/bonjour-n-nnous-ouvrons-un-nouveau-depart-he")
           }
           className={`${inputClass} px-3 py-2 leading-relaxed`}
         />
         <p className="mt-1 text-[11px] text-muted">
-          Une ligne vide crée un nouveau paragraphe. Le lien de désinscription
-          est ajouté automatiquement.
+          {text("newsletter/une-ligne-vide-cree-un-nouveau-paragraphe-le-l")}
         </p>
       </div>
 
@@ -77,7 +78,7 @@ export function NewsletterForm({ customers }: { customers: Customer[] }) {
             <div className="max-h-56 space-y-1 overflow-y-auto border-t border-line pt-2">
               {withEmail.length === 0 ? (
                 <p className="text-xs text-muted">
-                  Aucun client n’a d’adresse e-mail : renseignez-la dans les
+                  {text("newsletter/aucun-client-na-dadresse-e-mail-renseignez-la")} les
                   fiches clients.
                 </p>
               ) : (
@@ -120,8 +121,7 @@ export function NewsletterForm({ customers }: { customers: Customer[] }) {
           {state.needsConfirmation ? (
             <>
               Aucun message n’a encore été envoyé. Cette campagne partirait vers{" "}
-              <strong>{state.result.audience ?? 0} client(s)</strong>. Vérifiez
-              l’objet et le texte, puis confirmez.
+              <strong>{state.result.audience ?? 0} client(s)</strong>{text("newsletter/verifiez-lobjet-et-le-texte-puis-confirmez")}
             </>
           ) : (
             <>
@@ -154,7 +154,7 @@ export function NewsletterForm({ customers }: { customers: Customer[] }) {
             ? "En cours…"
             : state.needsConfirmation
               ? "Confirmer l’envoi"
-              : "Préparer l’envoi"}
+              : text("newsletter/preparer-lenvoi")}
         </button>
         {state.needsConfirmation && (
           <input type="hidden" name="confirm" value="1" />

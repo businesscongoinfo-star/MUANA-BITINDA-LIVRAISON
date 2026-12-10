@@ -64,6 +64,57 @@ export const adminPt: AdminDictionary = {
     },
   },
 
+  dashboard: {
+    views: {
+      ADMIN: {
+        title: "Painel",
+        subtitle: "Visão geral das operações e acessos rápidos.",
+        hints: ["no total", "por tratar", "concluídas", "excluindo anuladas"],
+      },
+      MANAGER: {
+        title: "Painel",
+        subtitle: "Gestão das expedições e da equipa nos países que lhe estão atribuídos.",
+        hints: ["nos seus países", "por tratar", "concluídas", "nos seus países"],
+      },
+      AGENT: {
+        title: "A minha agência",
+        subtitle: "As encomendas da sua agência e as que registou.",
+        hints: ["no seu âmbito", "por fazer avançar", "entregues", "receitas acompanhadas"],
+      },
+      COURIER: {
+        title: "As minhas entregas",
+        subtitle: "As encomendas que lhe estão atribuídas, a entregar e a fechar.",
+        hints: ["atribuídas", "em curso", "entregues", "valor acompanhado"],
+      },
+    },
+    cards: {
+      shipments: "Expedições",
+      active: "Em curso",
+      delivered: "Entregues",
+      revenue: "Receitas",
+    },
+    byStatus: "Distribuição por estado",
+    customers: "Clientes",
+    manageCustomers: "Gerir os clientes →",
+    team: "Equipa",
+    rolesAndCountries: "Funções e países →",
+    agencies: "Agências",
+    viewNetwork: "Ver a rede →",
+    byCountry: "Destinos por país",
+    filterShipments: "Filtrar as expedições →",
+    latestShipments: "Últimas expedições",
+    seeAll: "Ver tudo →",
+    columns: {
+      number: "Número",
+      recipient: "Destinatário",
+      status: "Estado",
+      price: "Preço",
+      created: "Criada",
+    },
+    apiError: "A API respondeu {status}: {message}",
+    apiUnreachable: "Não é possível contactar a API.",
+  },
+
   roles: {
     SUPER_ADMIN: "Superadministrador",
     ADMIN: "Administrador",
