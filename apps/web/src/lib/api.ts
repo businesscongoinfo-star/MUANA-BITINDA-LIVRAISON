@@ -1017,6 +1017,41 @@ export async function updateAgency(
  * 409 quand elle en a : dans ce cas, l'appelant affiche le message et propose
  * la fermeture. L'historique n'est jamais rendu illisible.
  */
+/**
+ * Nomme (ou retire) le responsable d'une agence existante.
+ *
+ * `userId` rattache un agent déjà enregistré ; `fullName` + `email` créent une
+ * nouvelle fiche ; `revoke` retire la fonction sans supprimer le compte.
+ */
+export async function nominateAgencyManager(
+  id: string,
+  input: {
+    userId?: string;
+    fullName?: string;
+    email?: string;
+    phone?: string;
+    password?: string;
+    revoke?: boolean;
+  },
+  session: ApiSession = NO_SESSION,
+): Promise<{
+  message: string;
+  agency: Agency;
+  manager?: {
+    id: string;
+    email: string;
+    fullName: string;
+    initialPassword?: string;
+    accountCreated?: boolean;
+  };
+}> {
+  const response = await fetch(
+    `${API_URL}/agencies/${encodeURIComponent(id)}/manager`,
+    { method: "POST", ...json(input, session) },
+  );
+  return parse(response);
+}
+
 export async function deleteAgency(
   id: string,
   session: ApiSession = NO_SESSION,

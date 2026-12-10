@@ -9,6 +9,7 @@ import {
 } from "@/components/admin-api-error";
 import { flag } from "@/lib/flag";
 import { AgencyForm } from "./agency-form";
+import { AgencyManagerNomination } from "./agency-manager-nomination";
 
 /** Premier élément d'un paramètre de recherche pouvant être un tableau. */
 function first(value: string | string[] | undefined): string | null {
@@ -73,6 +74,20 @@ export default async function AdminAgencies({
         member.isActive &&
         (member.role === "MANAGER" || member.role === "ADMIN"),
     );
+
+  /**
+   * Fiches proposables comme responsable : agents actifs **sans affectation**.
+   *
+   * On ne propose pas les membres déjà rattachés à un autre dépôt : les
+   * déplacer en silence priverait ce dépôt de son responsable.
+   */
+  const candidates = members
+    .filter((member) => member.isActive && !member.agencyId)
+    .map((member) => ({
+      id: member.id,
+      fullName: member.fullName,
+      email: member.email,
+    }));
 
   return (
     <>
@@ -232,6 +247,15 @@ export default async function AdminAgencies({
                     {text("agencies/voir-les-expeditions")}
                   </Link>
                 </div>
+
+                {/* Nommer le responsable : une agence sans responsable ne peut
+                    enregistrer aucun colis, et il fallait jusqu'ici la recréer. */}
+                <AgencyManagerNomination
+                  agencyId={agency.id}
+                  agencyName={agency.name}
+                  manager={managerOf(agency.id)[0] ?? null}
+                  candidates={candidates}
+                />
 
                 {/* Renommer, déplacer, suspendre ou rouvrir : sans quitter la
                     fiche, et sans effacer l'historique. */}

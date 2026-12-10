@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -21,6 +22,7 @@ import { demoDb, newId as demoNewId, type DemoAgency } from '../common/demo-stor
 import { demoUsers } from '../common/demo-users.js';
 import { Role } from '../common/enums.js';
 import { CreateAgencyDto, ListAgenciesQueryDto, UpdateAgencyDto } from './agency.dto.js';
+import { NominateManagerDto } from './agency-manager.dto.js';
 
 type AgencyDoc = {
   code: string;
@@ -30,6 +32,14 @@ type AgencyDoc = {
   address: string | null;
   phone: string | null;
   isActive: boolean;
+  /**
+   * Fiche du responsable du dépôt, si elle est connue.
+   *
+   * Une agence sans responsable restait une coquille et rien ne permettait
+   * d'en nommer un après coup. On conserve donc l'identifiant ici, en plus du
+   * `agencyId` porté par la fiche équipe : les deux se répondent.
+   */
+  managerId?: string | null;
   createdAt: Date;
   updatedAt: Date;
   searchKey: string;
@@ -405,22 +415,138 @@ export class AgenciesService {
 
     const [users, shipments] = await Promise.all([
       readAll<{
+        id: string;
         agencyId: string | null;
         fullName: string;
+        email?: string | null;
+        phone?: string | null;
         role: string;
         isActive?: boolean;
       }>(db, COLLECTIONS.users),
       readAll<ShipmentLite>(db, COLLECTIONS.shipments),
     ]);
 
+    const staff = users.filter((user) => user.agencyId === id && user.isActive !== false);
+    // Le responsable est la fiche désignée ; à défaut, le premier rôle de
+    // gestion rattaché au dépôt (comportement historique, conservé pour les
+    // agences créées avant cette évolution).
+    const manager =
+      staff.find((user) => user.id === agency.managerId) ??
+      staff.find((user) => user.role === Role.MANAGER) ??
+      null;
+
     return {
       ...agency,
-      users: users
-        .filter((user) => user.agencyId === id && user.isActive !== false)
-        .map((user) => ({ fullName: user.fullName, role: user.role })),
+      manager: manager
+        ? {
+            id: manager.id,
+            fullName: manager.fullName,
+            email: manager.email ?? null,
+            phone: manager.phone ?? null,
+          }
+        : null,
+      users: staff.map((user) => ({ fullName: user.fullName, role: user.role })),
       _count: {
         originShipments: shipments.filter((s) => s.originAgencyId === id).length,
         targetShipments: shipments.filter((s) => s.destinationAgencyId === id).length,
+      },
+    };
+  }
+
+  /**
+   * Nomme un responsable — ou retire cette fonction — sur une agence existante.
+   *
+   * Trois cas, une seule route :
+   *
+   *  1. `userId` : un agent **déjà enregistré** est rattaché au dépôt et reçoit
+   *     les droits de gestion. On ne crée pas un second compte pour quelqu'un
+   *     qui travaille déjà dans l'entreprise : c'est la source des doublons et
+   *     des accès perdus.
+   *  2. `fullName` + `email` : une nouvelle fiche est créée, avec un mot de
+   *     passe initial s'il n'est pas fourni — il n'est renvoyé qu'une fois.
+   *  3. `revoke` : la personne garde son compte, elle perd seulement la
+   *     fonction sur ce dépôt (retour au rôle AGENT et sortie de l'agence).
+   *
+   * Le mot de passe initial n'est jamais relisible ensuite : l'appelant doit
+   * le transmettre à la personne, ou laisser l'intéressée le réinitialiser.
+   */
+  async nominateManager(id: string, dto: NominateManagerDto) {
+    const agency = await this.findOne(id);
+    const target = dto.userId?.trim();
+
+    if (dto.revoke) {
+      if (target) {
+        await this.users.update(target, {
+          agencyId: null,
+          role: Role.AGENT,
+          permissions: [],
+        });
+      }
+      await patchOne(this.db, COLLECTIONS.agencies, id, {
+        managerId: null,
+        updatedAt: new Date(),
+      });
+      return {
+        agency: await this.findOne(id),
+        message: `Aucun responsable n’est plus désigné pour ${agency.name ?? 'cette agence'}.`,
+      };
+    }
+
+    if (target) {
+      if (target === (agency as { manager?: { id: string } | null }).manager?.id) {
+        return { agency, message: 'Cette personne est déjà responsable du dépôt.' };
+      }
+      // Rattachement : la fiche existante devient responsable du dépôt.
+      await this.users.update(target, {
+        agencyId: id,
+        role: Role.MANAGER,
+        // Le responsable gère son dépôt : agences, équipe, colis et clients —
+        // exactement ce que reçoit un responsable créé avec l'agence.
+        permissions: ['agencies.manage', 'users.manage'],
+      });
+      await patchOne(this.db, COLLECTIONS.agencies, id, {
+        managerId: target,
+        updatedAt: new Date(),
+      });
+      return {
+        agency: await this.findOne(id),
+        message: `Responsable nommé pour ${agency.name ?? 'cette agence'}.`,
+      };
+    }
+
+    const email = dto.email?.trim().toLowerCase();
+    if (!dto.fullName?.trim() || !email) {
+      throw new BadRequestException(
+        'Choisissez un membre déjà enregistré, ou indiquez le nom et l’adresse e-mail de la nouvelle personne.',
+      );
+    }
+
+    const created = await this.users.create({
+      email,
+      fullName: dto.fullName.trim(),
+      phone: dto.phone,
+      password: dto.password,
+      role: Role.MANAGER,
+      agencyId: id,
+      countries: [agency.country],
+      permissions: ['agencies.manage', 'users.manage'],
+    });
+
+    await patchOne(this.db, COLLECTIONS.agencies, id, {
+      managerId: created.id,
+      updatedAt: new Date(),
+    });
+
+    const extra = created as { initialPassword?: string; accountCreated?: boolean };
+    return {
+      agency: await this.findOne(id),
+      message: `Responsable créé pour ${agency.name ?? 'cette agence'}.`,
+      manager: {
+        id: created.id,
+        email: created.email,
+        fullName: created.fullName,
+        ...(extra.initialPassword ? { initialPassword: extra.initialPassword } : {}),
+        accountCreated: Boolean(extra.accountCreated),
       },
     };
   }
