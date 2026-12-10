@@ -16,6 +16,7 @@ import { CustomersService } from './customers.service.js';
 import { FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard, type AuthenticatedRequest } from '../firebase/auth.guard.js';
 import type { CustomerActor } from './customers.service.js';
 import { CreateCustomerDto, ListCustomersQueryDto, UpdateCustomerDto } from './customer.dto.js';
+import { MergeCustomersDto } from './customer-merge.dto.js';
 
 /** Périmètre transmis au service (rôle, agence, pays administré). */
 const actorOf = (request: AuthenticatedRequest): CustomerActor => ({
@@ -67,6 +68,30 @@ export class CustomersController {
     @Req() request: AuthenticatedRequest,
   ) {
     return this.customers.findAll(query, actorOf(request));
+  }
+
+  /**
+   * Fiches en double, regroupées par numéro de téléphone.
+   *
+   * Déclarée **avant** `:id`, sinon NestJS prendrait « duplicates » pour un
+   * identifiant de client.
+   */
+  @Get('duplicates')
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
+  duplicates() {
+    return this.customers.duplicates();
+  }
+
+  /**
+   * Fusionne des fiches en double dans celle qui porte l'historique.
+   *
+   * Les colis des fiches absorbées sont réaffectés, jamais supprimés : le suivi
+   * et les reçus continuent de nommer le client.
+   */
+  @Post('merge')
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('customers.manage'))
+  merge(@Body() dto: MergeCustomersDto) {
+    return this.customers.mergeDuplicates(dto.keepId, dto.mergeIds);
   }
 
   @Get(':id')
