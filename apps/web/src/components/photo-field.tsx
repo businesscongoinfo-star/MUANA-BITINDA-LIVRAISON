@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ApiError, getRecentUploads, uploadPhoto, type RecentUpload, type UploadedPhoto } from "@/lib/api";
+import { ApiError, getRecentUploads, type RecentUpload, type UploadedPhoto } from "@/lib/api";
+import { uploadPhotoResilient } from "@/lib/photo-upload";
 import { currentIdToken } from "@/lib/auth-token";
 import { compressImage, formatSize } from "@/lib/image-compress";
 
@@ -111,7 +112,10 @@ export function PhotoField({
         return;
       }
 
-      const uploaded = await uploadPhoto(
+      // Envoi résilient : si l'API n'a pas encore le droit d'écrire dans le
+      // bucket (503), la photo part directement vers Storage avec la session
+      // de l'agent, au lieu de bloquer la preuve de dépôt au guichet.
+      const uploaded = await uploadPhotoResilient(
         payload,
         { folder, entityId: entityId ?? draftId },
         { token },

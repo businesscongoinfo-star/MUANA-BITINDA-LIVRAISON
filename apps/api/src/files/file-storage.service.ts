@@ -169,7 +169,7 @@ export class FileStorageService {
       // 503 explicite : l'écran peut dire « envoi de photos indisponible »
       // au lieu d'afficher une erreur serveur opaque, et n'enregistre rien.
       throw new ServiceUnavailableException(
-        'L’envoi de fichiers n’est pas encore activé sur ce serveur. Aucun fichier n’a été enregistré : vous pouvez envoyer votre demande sans pièce jointe.',
+        'Le stockage Firebase n’est pas encore activé sur ce serveur. Aucun fichier n’a été enregistré : vous pouvez envoyer votre demande sans pièce jointe.',
       );
     }
 
@@ -185,7 +185,7 @@ export class FileStorageService {
     const bucket = await this.resolveBucket(app);
     if (!bucket) {
       throw new ServiceUnavailableException(
-        'L’envoi de fichiers n’est pas encore activé sur ce serveur. Aucun fichier n’a été enregistré.',
+        'Le stockage Firebase n’est pas encore activé sur ce serveur. Aucun fichier n’a été enregistré.',
       );
     }
     const bucketName = bucket.name;
