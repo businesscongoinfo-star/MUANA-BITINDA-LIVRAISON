@@ -2,15 +2,24 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Post,
+  Query,
+  Req,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { IsIn, IsOptional, Matches, ValidateIf } from 'class-validator';
-import { FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard } from '../firebase/auth.guard.js';
+import {
+  FirebaseAuthGuard,
+  ManagerGuard,
+  StaffOnlyGuard,
+  type AuthenticatedRequest,
+} from '../firebase/auth.guard.js';
 import { FileStorageService } from './file-storage.service.js';
+import { UploadsService } from './uploads.service.js';
 
 /** Dossiers ouverts à l'envoi de photos. */
 export const UPLOAD_FOLDERS = [
@@ -97,7 +106,10 @@ export const MAX_PHOTO_BYTES = 6 * 1024 * 1024;
  */
 @Controller('files')
 export class FilesController {
-  constructor(private readonly storage: FileStorageService) {}
+  constructor(
+    private readonly storage: FileStorageService,
+    private readonly uploads: UploadsService,
+  ) {}
 
   /** Le stockage est-il branché ? (l'écran affiche alors le vrai bouton) */
   @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
@@ -111,6 +123,45 @@ export class FilesController {
     };
   }
 
+  /**
+   * Règle le bucket de stockage depuis l'écran d'administration.
+   *
+   * Le test précède l'enregistrement : un nom de bucket valide en forme mais
+   * inexistant côté Firebase produirait des envois qui échouent sans raison
+   * apparente. On dit donc immédiatement « ce bucket est introuvable ».
+   */
+  @Post('storage')
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('settings.manage'))
+  async configureStorage(
+    @Body() dto: { bucket?: string | null; verify?: boolean },
+  ) {
+    const name = (dto.bucket ?? '').trim();
+    if (!name) {
+      this.storage.setBucket(null);
+      return {
+        configured: this.storage.configured,
+        bucket: this.storage.bucketName,
+        message: 'Réglage retiré : le bucket de l’environnement est utilisé.',
+      };
+    }
+
+    if (dto.verify !== false) {
+      const exists = await this.storage.verifyBucket(name);
+      if (!exists) {
+        throw new BadRequestException(
+          `Le bucket « ${name} » est introuvable : vérifiez son nom exact dans la console Firebase (onglet Storage), puis réessayez.`,
+        );
+      }
+    }
+
+    this.storage.setBucket(name);
+    return {
+      configured: this.storage.configured,
+      bucket: this.storage.bucketName,
+      message: 'Bucket enregistré : les photos partent maintenant vers lui.',
+    };
+  }
+
   @Post('photo')
   @UseGuards(FirebaseAuthGuard, ManagerGuard('shipments.status'))
   @UseInterceptors(
@@ -121,6 +172,7 @@ export class FilesController {
   async uploadPhoto(
     @UploadedFile() file: UploadedPhoto | undefined,
     @Body() dto: UploadPhotoDto,
+    @Req() request: AuthenticatedRequest,
   ) {
     if (!file?.buffer?.length) {
       throw new BadRequestException(
@@ -155,10 +207,46 @@ export class FilesController {
       originalName: file.originalname ?? null,
     });
 
+    // Trace de l'envoi : elle seule permet de retrouver une photo transmise
+    // pour un brouillon, si le formulaire n'est jamais validé.
+    const entityId = dto.entityId ?? 'draft';
+    await this.uploads.record({
+      stored,
+      folder: dto.folder,
+      entityId,
+      caption: dto.caption ?? null,
+      uid: request.user?.uid ?? null,
+      email: request.user?.email ?? null,
+    });
+
     return {
       ...stored,
       caption: dto.caption ?? null,
     };
+  }
+
+  /**
+   * Derniers fichiers envoyés — le plus souvent « mes dernières photos ».
+   *
+   * Le filtre par auteur est le défaut pour un agent : chacun retrouve ses
+   * propres envois sans voir ceux du voisin. La direction peut demander un
+   * dossier précis (`folder`), par exemple toutes les photos d'un colis.
+   */
+  @Get('recent')
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
+  async recent(
+    @Req() request: AuthenticatedRequest,
+    @Query('folder') folder?: string,
+    @Query('entityId') entityId?: string,
+    @Query('mine') mine?: string,
+  ) {
+    const items = await this.uploads.list({
+      folder: folder || undefined,
+      entityId: entityId || undefined,
+      uid: mine === '0' ? undefined : request.user?.uid,
+      limit: 24,
+    });
+    return { items };
   }
 
   /**

@@ -134,12 +134,21 @@ export default async function ShipmentDetail({
             Créée le {formatDate(shipment.createdAt)}
           </p>
         </div>
-        <Link
-          href={`/suivi?numero=${shipment.trackingNumber}`}
-          className="rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold transition-colors hover:border-brand"
-        >
-          {text("shipments/[id]/voir-le-suivi-public")}vi public ↗
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Talons d'expédition : un par carton, au format du dépôt. */}
+          <Link
+            href={`/admin/etiquettes/${shipment.id}`}
+            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
+          >
+            Imprimer les talons
+          </Link>
+          <Link
+            href={`/suivi?numero=${shipment.trackingNumber}`}
+            className="rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold transition-colors hover:border-brand"
+          >
+            {text("shipments/[id]/voir-le-suivi-public")}vi public ↗
+          </Link>
+        </div>
       </div>
 
       {justCreated && (

@@ -69,14 +69,45 @@ export function buildDownloadUrl(
 export class FileStorageService {
   private readonly logger = new Logger('FileStorage');
 
+  /**
+   * Bucket réglé depuis l'écran d'administration.
+   *
+   * Pourquoi une variable de processus plutôt que seulement l'environnement :
+   * Vercel n'applique une nouvelle variable qu'après un redéploiement. Le
+   * responsable qui vient de créer le bucket dans la console Firebase doit
+   * pouvoir l'indiquer **et le tester immédiatement**, sans attendre une mise
+   * en ligne. Le réglage reste prioritaire sur l'environnement, mais n'est
+   * jamais visible par les clients : il ne sert qu'à l'API.
+   */
+  private override: string | null = null;
+
   /** Bucket configuré (`FIREBASE_STORAGE_BUCKET`), sinon celui du projet. */
   get bucketName(): string | null {
     return (
       bucketCandidates(
-        process.env.FIREBASE_STORAGE_BUCKET,
+        this.override ?? process.env.FIREBASE_STORAGE_BUCKET,
         process.env.FIREBASE_PROJECT_ID,
       )[0] ?? null
     );
+  }
+
+  /** Indique un bucket à utiliser tout de suite (ou `null` pour revenir). */
+  setBucket(name: string | null): void {
+    const clean = name?.trim() || null;
+    this.override = clean;
+  }
+
+  /** Le bucket indiqué existe-t-il vraiment ? (test depuis l'écran d'admin) */
+  async verifyBucket(name: string): Promise<boolean> {
+    const app = this.ensureApp();
+    if (!app) return false;
+    try {
+      const bucket = getStorage(app).bucket(name.trim());
+      const [exists] = await bucket.exists();
+      return exists;
+    } catch {
+      return false;
+    }
   }
 
   /**

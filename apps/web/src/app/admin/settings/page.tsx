@@ -14,6 +14,7 @@ import {
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { SettingsForms, TestEmailPanel } from "./forms";
+import { StorageCard } from "./storage-card";
 import { SiteForm } from "./site-form";
 import { adminText, type AdminTranslator } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
@@ -80,6 +81,7 @@ export default async function SettingsPage() {
           {settings ? (
             <>
               <IntegrationsCard text={text} settings={settings} />
+              {profile.role === "ADMIN" && <StorageCard />}
               <AccountCard text={text} profile={profile} settings={settings} />
             </>
           ) : null}
