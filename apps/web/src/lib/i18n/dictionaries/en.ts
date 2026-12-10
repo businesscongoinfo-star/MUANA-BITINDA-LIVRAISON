@@ -98,7 +98,7 @@ export const en: Dictionary = {
     lookup: 'Find it',
     notFound: 'No order matches.',
     status: 'Status',
-    paymentLater: 'Online payment is not open yet: you pay on collection or delivery.',
+    paymentLater: 'Online payment and Mobile Money are coming soon: your order is recorded and no payment is taken on this site.',
     statuses: {
       NEW: 'Received',
       CONFIRMED: 'Confirmed',

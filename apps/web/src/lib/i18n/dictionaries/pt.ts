@@ -98,7 +98,7 @@ export const pt: Dictionary = {
     lookup: 'Encontrar',
     notFound: 'Nenhuma encomenda corresponde.',
     status: 'Estado',
-    paymentLater: 'O pagamento online ainda não está aberto: paga no levantamento ou na entrega.',
+    paymentLater: 'Pagamento online e Mobile Money em breve: o seu pedido fica registado e nenhum pagamento é cobrado neste site.',
     statuses: {
       NEW: 'Recebida',
       CONFIRMED: 'Confirmada',
