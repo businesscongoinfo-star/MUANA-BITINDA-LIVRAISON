@@ -48,12 +48,24 @@ export class PublicCatalogController {
     @Query('to') to?: string,
     @Query('weight') weight?: string,
     @Query('volume') volume?: string,
+    // Dimensions en centimètres : un carton de 50×40×30 fait 0,06 m³. Le
+    // visiteur n'a pas à convertir, et la plupart des gens connaissent les
+    // dimensions d'un colis, pas son volume.
+    @Query('length') length?: string,
+    @Query('width') width?: string,
+    @Query('height') height?: string,
   ) {
+    const sides = [length, width, height].map((value) => Number(value) || 0);
+    const fromBox =
+      sides.every((value) => value > 0)
+        ? (sides[0] * sides[1] * sides[2]) / 1_000_000
+        : 0;
+
     const quote = await this.rates.quote({
       fromCountry: from,
       toCountry: to,
       weightKg: Number(weight) || 0,
-      volumeM3: Number(volume) || 0,
+      volumeM3: Number(volume) || fromBox,
     });
     if (!quote.found || !quote.breakdown) return { available: false };
 

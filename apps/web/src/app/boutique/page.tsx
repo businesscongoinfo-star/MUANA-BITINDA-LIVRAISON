@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { ShopCheckout } from "@/components/shop-checkout";
+import { ShippingEstimate } from "@/components/shipping-estimate";
 import Link from "next/link";
 import {
+  getPublicDestinations,
   getPublicOffices,
   getShopMarketplace,
   getShopProducts,
@@ -32,15 +34,19 @@ export const instant = false;
  */
 export default async function ShopPage() {
   const locale = await currentLocale();
-  const t = dictionary(locale).shop;
+  const dict = dictionary(locale);
+  const t = dict.shop;
 
-  const [catalogue, offices, settings, marketplace] = await Promise.all([
+  const [catalogue, offices, settings, marketplace, destinations] = await Promise.all([
     // `getShopProducts` a un cache navigateur ; côté serveur il n'y en a pas,
     // d'où le repli sur une liste vide si l'API ne répond pas au chargement.
     getShopProducts().catch(() => ({ products: [], fromCache: false })),
     getPublicOffices().catch(() => []),
     getShopSettings(),
     getShopMarketplace(),
+    // Pays desservis : ils alimentent l'estimation de prix, calculée par l'API
+    // depuis la grille tarifaire réglée dans l'administration.
+    getPublicDestinations().catch(() => ({ source: "vide" as const, countries: [] })),
   ]);
 
   return (
@@ -119,6 +125,18 @@ export default async function ShopPage() {
             <p className="mt-3 text-[11px] text-muted">{t.becomeVendorText}</p>
           )}
         </section>
+
+        {destinations.countries.length > 0 && (
+          <ShippingEstimate
+            locale={locale}
+            t={dict.estimate}
+            countries={destinations.countries.map((country) => ({
+              code: country.code,
+              name: country.name,
+            }))}
+            from={destinations.countries[0]?.code}
+          />
+        )}
 
         <ShopCheckout
           locale={locale}
