@@ -67,6 +67,8 @@ describe('règles d’envoi', () => {
       'customers',
       // Pièces jointes d'une demande de devis (document public).
       'quotes',
+      // Photos d'un article publié depuis l'administration de la boutique.
+      'shop',
     ]);
   });
 });

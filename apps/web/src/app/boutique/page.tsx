@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { ShopCheckout } from "@/components/shop-checkout";
-import { getPublicOffices, getShopProducts } from "@/lib/api";
+import { getPublicOffices, getShopProducts, getShopSettings } from "@/lib/api";
 import { currentLocale } from "@/lib/i18n/server";
 import { dictionary } from "@/lib/i18n";
 
@@ -28,11 +28,12 @@ export default async function ShopPage() {
   const locale = await currentLocale();
   const t = dictionary(locale).shop;
 
-  const [catalogue, offices] = await Promise.all([
+  const [catalogue, offices, settings] = await Promise.all([
     // `getShopProducts` a un cache navigateur ; côté serveur il n'y en a pas,
     // d'où le repli sur une liste vide si l'API ne répond pas au chargement.
     getShopProducts().catch(() => ({ products: [], fromCache: false })),
     getPublicOffices().catch(() => []),
+    getShopSettings(),
   ]);
 
   return (
@@ -45,13 +46,42 @@ export default async function ShopPage() {
         <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
           {t.title}
         </h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted">{t.intro}</p>
+        <p className="mt-2 max-w-2xl text-sm text-muted">
+          {settings?.tagline || t.intro}
+        </p>
+
+        {settings && (
+          <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
+            <span className="rounded-full bg-brand-soft px-3 py-1 font-medium text-brand-dark">
+              {settings.preparationDelay}
+            </span>
+            <span className="rounded-full border border-line bg-surface px-3 py-1 text-muted">
+              {settings.pickupHours}
+            </span>
+            {settings.deliveryFeeCents > 0 ? (
+              <span className="rounded-full border border-line bg-surface px-3 py-1 text-muted">
+                + {(settings.deliveryFeeCents / 100).toFixed(2)} {settings.defaultCurrency}
+              </span>
+            ) : (
+              <span className="rounded-full border border-line bg-surface px-3 py-1 text-muted">
+                {settings.pickupInfo}
+              </span>
+            )}
+          </div>
+        )}
+
+        {settings && !settings.enabled && (
+          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            {settings.paymentNote}
+          </p>
+        )}
 
         <ShopCheckout
           locale={locale}
           t={t}
           products={catalogue.products}
           fromCache={catalogue.fromCache}
+          settings={settings}
           offices={offices.map((office) => ({
             id: office.id,
             name: office.name,

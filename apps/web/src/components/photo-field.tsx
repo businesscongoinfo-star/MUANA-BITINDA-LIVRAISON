@@ -24,7 +24,7 @@ export type PhotoFieldProps = {
   /** Photo déjà enregistrée (modification d'un dossier). */
   initialUrl?: string | null;
   /** Dossier côté API : colis, incident, livraison, conteneur. */
-  folder: "shipments" | "incidents" | "deliveries" | "containers" | "customers";
+  folder: "shipments" | "incidents" | "deliveries" | "containers" | "customers" | "shop";
   /**
    * Identifiant du dossier auquel rattacher la photo.
    *

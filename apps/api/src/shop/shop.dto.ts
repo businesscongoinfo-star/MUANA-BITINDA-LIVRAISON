@@ -64,10 +64,52 @@ export class CreateProductDto {
   @MaxLength(500)
   imageUrl?: string;
 
+  /**
+   * Photos supplémentaires (galerie de la fiche article).
+   *
+   * La première photo reste `imageUrl` : les écrans qui n'affichent qu'une
+   * vignette (liste du catalogue, panier, e-mail) n'ont pas à connaître la
+   * galerie.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @IsString({ each: true })
+  @MaxLength(500, { each: true })
+  images?: string[];
+
   @IsOptional()
   @IsString()
   @MaxLength(80)
   sku?: string;
+
+  /** Rayon du catalogue (« Café », « Emballage »…), libre. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  category?: string;
+
+  /** Prix barré, pour afficher une promotion (facultatif). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100_000_000)
+  compareAtCents?: number | null;
+
+  /** Poids en grammes, utile pour le fret (facultatif). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(10_000_000)
+  weightGrams?: number | null;
+
+  /** Mots-clés de recherche, séparés par des virgules. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  tags?: string;
 
   /** Stock restant ; `null` = stock non suivi (service, précommande). */
   @IsOptional()
@@ -118,10 +160,52 @@ export class UpdateProductDto {
   @MaxLength(500)
   imageUrl?: string;
 
+  /**
+   * Photos supplémentaires (galerie de la fiche article).
+   *
+   * La première photo reste `imageUrl` : les écrans qui n'affichent qu'une
+   * vignette (liste du catalogue, panier, e-mail) n'ont pas à connaître la
+   * galerie.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @IsString({ each: true })
+  @MaxLength(500, { each: true })
+  images?: string[];
+
   @IsOptional()
   @IsString()
   @MaxLength(80)
   sku?: string;
+
+  /** Rayon du catalogue (« Café », « Emballage »…), libre. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  category?: string;
+
+  /** Prix barré, pour afficher une promotion (facultatif). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100_000_000)
+  compareAtCents?: number | null;
+
+  /** Poids en grammes, utile pour le fret (facultatif). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(10_000_000)
+  weightGrams?: number | null;
+
+  /** Mots-clés de recherche, séparés par des virgules. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  tags?: string;
 
   @IsOptional()
   @Type(() => Number)
@@ -247,4 +331,154 @@ export class UpdateOrderDto {
   @IsNumber()
   @Min(0)
   totalCents?: number;
+}
+
+/**
+ * Réglages de la boutique.
+ *
+ * Ces valeurs vivent en base (`shop_settings/shop`) : changer un horaire de
+ * retrait ou un frais de livraison ne doit pas demander un redéploiement. Un
+ * champ absent garde sa valeur actuelle — la mise à jour est partielle.
+ */
+export class ShopSettingsDto {
+  /** Ouverture de la boutique (bandeau + bouton commander). */
+  @IsOptional() @IsBoolean() enabled?: boolean;
+
+  /** Phrase d'accroche affichée en tête de la vitrine. */
+  @IsOptional() @IsString() @MaxLength(240) tagline?: string;
+
+  @IsOptional() @IsString() @MaxLength(2000) intro?: string;
+
+  /** Devise par défaut proposée à la création d'un article. */
+  @IsOptional() @IsIn(SHOP_CURRENCIES) defaultCurrency?: string;
+
+  /** Frais de livraison à domicile, en centimes (0 = offerte). */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
+  deliveryFeeCents?: number;
+
+  /** Montant à partir duquel la livraison est offerte (0 = jamais). */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000)
+  freeDeliveryFromCents?: number;
+
+  /** Où les clients peuvent retirer (texte libre, bureaux publiés). */
+  @IsOptional() @IsString() @MaxLength(400) pickupInfo?: string;
+
+  /** Délai de préparation annoncé (« 24 h », « 2 jours ouvrés »). */
+  @IsOptional() @IsString() @MaxLength(120) preparationDelay?: string;
+
+  /** Horaires de retrait. */
+  @IsOptional() @IsString() @MaxLength(200) pickupHours?: string;
+
+  /** Message affiché quand une commande est confirmée. */
+  @IsOptional() @IsString() @MaxLength(400) confirmationMessage?: string;
+
+  /** Téléphone WhatsApp de la boutique (bouton flottant). */
+  @IsOptional() @IsString() @MaxLength(32) whatsapp?: string;
+
+  /** Adresse de contact boutique (reçus, questions). */
+  @IsOptional() @IsEmail() @MaxLength(160) email?: string;
+
+  /** Conditions de vente affichées à la commande. */
+  @IsOptional() @IsString() @MaxLength(4000) terms?: string;
+
+  /** Le paiement en ligne est-il ouvert ? (non branché : reste `false`). */
+  @IsOptional() @IsBoolean() onlinePaymentEnabled?: boolean;
+
+  /** Mention affichée à la place du paiement en ligne. */
+  @IsOptional() @IsString() @MaxLength(400) paymentNote?: string;
+}
+
+/** Rôles qu'un responsable de boutique peut donner à un membre. */
+export const SHOP_STAFF_ROLES = ['MANAGER', 'PREPARER', 'SUPPORT'] as const;
+export type ShopStaffRole = (typeof SHOP_STAFF_ROLES)[number];
+
+/**
+ * Membre de l'équipe boutique.
+ *
+ * On ne crée pas de compte : on accorde un droit sur le compte existant. La
+ * fiche porte le rôle boutique ; les permissions globales restent celles du
+ * compte, gérées dans « Équipe ».
+ */
+export class ShopStaffDto {
+  @IsString() @MinLength(1) @MaxLength(64) memberId!: string;
+
+  @IsIn(SHOP_STAFF_ROLES as unknown as string[]) role!: ShopStaffRole;
+
+  /** Peut publier et modifier les articles. */
+  @IsOptional() @IsBoolean() canManageProducts?: boolean;
+
+  /** Peut traiter les commandes (statut, note interne). */
+  @IsOptional() @IsBoolean() canManageOrders?: boolean;
+
+  /** Peut changer les réglages de la boutique. */
+  @IsOptional() @IsBoolean() canManageSettings?: boolean;
+
+  @IsOptional() @IsString() @MaxLength(200) note?: string;
+}
+
+/**
+ * Mise à jour d'un membre de l'équipe boutique.
+ *
+ * `@IsIn` est appliqué directement ici : le helper `IsIn(SHOP_STAFF_ROLES)` de
+ * `UpdateProductDto` fonctionne parce que le décorateur reçoit un tableau de
+ * chaînes, et la liste des rôles en est un.
+ */
+export class UpdateShopStaffDto {
+  @IsOptional() @IsIn(SHOP_STAFF_ROLES as unknown as string[]) role?: ShopStaffRole;
+  @IsOptional() @IsBoolean() canManageProducts?: boolean;
+  @IsOptional() @IsBoolean() canManageOrders?: boolean;
+  @IsOptional() @IsBoolean() canManageSettings?: boolean;
+  @IsOptional() @IsString() @MaxLength(200) note?: string;
+  @IsOptional() @IsBoolean() active?: boolean;
+}
+
+/**
+ * Plateformes vers lesquelles le catalogue peut être poussé.
+ *
+ * Le connecteur est **décrit** et **testé**, pas encore synchronisé : pousser
+ * un catalogue chez un tiers exige un accord explicite et des identifiants ;
+ * l'emplacement est prêt, la synchronisation reste à activer.
+ */
+export const SHOP_CHANNELS = [
+  'facebook',
+  'instagram',
+  'whatsapp',
+  'shopify',
+  'chariow',
+  'youcan',
+  'google',
+] as const;
+export type ShopChannel = (typeof SHOP_CHANNELS)[number];
+
+export const SHOP_CHANNEL_STATUSES = ['DISCONNECTED', 'READY', 'ERROR'] as const;
+export type ShopChannelStatus = (typeof SHOP_CHANNEL_STATUSES)[number];
+
+export class ShopChannelDto {
+  @IsIn(SHOP_CHANNELS as unknown as string[]) channel!: ShopChannel;
+
+  /** Identifiant public côté plateforme (boutique, catalogue, pixel). */
+  @IsOptional() @IsString() @MaxLength(200) shopId?: string;
+
+  /**
+   * Adresse du flux produits publié par la boutique.
+   *
+   * Chez Shopify, Chariow, YouCan et Meta, on colle cette URL dans leur
+   * écran d'import : c'est ce qui rend le catalogue visible depuis leurs
+   * outils publicitaires, sans synchronisation propriétaire.
+   */
+  @IsOptional() @IsString() @MaxLength(300) feedUrl?: string;
+
+  /**
+   * Jeton ou clé d'API.
+   *
+   * Jamais renvoyé en clair : la lecture d'un connecteur dit seulement s'il y
+   * en a un. Écrit ici, il remplace l'ancien ; champ vide le conserve.
+   */
+  @IsOptional() @IsString() @MaxLength(2000) token?: string;
+
+  @IsOptional() @IsString() @MaxLength(200) accountName?: string;
+
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+
+  @IsOptional() @IsBoolean() enabled?: boolean;
 }

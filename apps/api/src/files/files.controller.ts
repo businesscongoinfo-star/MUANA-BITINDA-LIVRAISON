@@ -23,6 +23,8 @@ export const UPLOAD_FOLDERS = [
   // fournisseur). Le visiteur n'a pas de compte : la photo est rangée sous
   // `draft/…` et rattachée par la référence DEV-… à l'enregistrement.
   'quotes',
+  // Photo d'un article de la boutique (galerie du téléphone ou appareil photo).
+  'shop',
 ] as const;
 
 export type UploadFolder = (typeof UPLOAD_FOLDERS)[number];
