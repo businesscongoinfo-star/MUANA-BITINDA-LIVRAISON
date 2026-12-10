@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { PasswordCard } from "./password-card";
+import type { Locale } from "@mb/shared";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import type { VendorOrder, VendorProduct, VendorSession } from "@/lib/api";
@@ -316,6 +318,7 @@ export function VendorDashboard({
   orders,
   stats,
   labels,
+  locale,
 }: {
   vendor: NonNullable<VendorSession["vendor"]>;
   /** Champs éditables de la boutique (la session n'en porte qu'une partie). */
@@ -332,6 +335,7 @@ export function VendorDashboard({
   products: VendorProduct[];
   orders: VendorOrder[];
   stats: Awaited<ReturnType<typeof import("@/lib/api").getVendorStats>> | null;
+  locale: Locale;
   labels: {
     articles: string;
     commandes: string;
@@ -424,23 +428,87 @@ export function VendorDashboard({
 
         <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
-            { label: labels.articles, value: stats?.published ?? 0 },
-            { label: labels.commandes, value: stats?.orders ?? orders.length },
-            { label: labels.aPreparer, value: stats?.pending ?? 0 },
+            {
+              label: labels.articles,
+              value: stats?.published ?? 0,
+              hint:
+                (stats?.outOfStock ?? 0) > 0
+                  ? `${stats?.outOfStock} en rupture`
+                  : `${stats?.products ?? products.length} au catalogue`,
+            },
+            {
+              label: labels.commandes,
+              value: stats?.orders ?? orders.length,
+              hint: "depuis l'ouverture",
+            },
+            {
+              label: labels.aPreparer,
+              value: stats?.pending ?? 0,
+              hint:
+                (stats?.pending ?? 0) > 0
+                  ? "à traiter aujourd'hui"
+                  : "rien en attente",
+            },
             {
               label: labels.ventes,
               value: money(stats?.salesCents ?? 0, stats?.currency ?? vendor.currency),
+              hint: `commission ${(vendor.commissionBps / 100).toFixed(1)} %`,
             },
           ].map((item) => (
-            <div key={item.label} className="rounded-lg bg-slate-50 p-2">
+            <div
+              key={item.label}
+              className={`rounded-lg p-2 ${
+                item.label === labels.aPreparer && (stats?.pending ?? 0) > 0
+                  ? "bg-amber-50 ring-1 ring-amber-200"
+                  : "bg-slate-50"
+              }`}
+            >
               <dt className="text-[10px] text-muted">{item.label}</dt>
               <dd className="text-sm font-semibold">{item.value}</dd>
+              <dd className="text-[10px] text-muted">{item.hint}</dd>
             </div>
           ))}
         </dl>
+
+        {/* Ce qu'il y a à faire, dit explicitement : un fournisseur qui ouvre
+            son espace doit voir en trois secondes s'il a du travail. */}
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-background px-3 py-2 text-[11px]">
+          {vendor.status === "PENDING" ? (
+            <span className="text-amber-800">
+              Votre boutique attend la validation de l&apos;équipe — vous pouvez
+              déjà préparer votre catalogue.
+            </span>
+          ) : (stats?.pending ?? 0) > 0 ? (
+            <>
+              <span className="font-medium text-amber-800">
+                {stats?.pending} commande{stats?.pending === 1 ? "" : "s"} à
+                préparer
+              </span>
+              <a href="#commandes" className="font-medium text-brand hover:underline">
+                Voir les commandes →
+              </a>
+            </>
+          ) : (
+            <span className="text-muted">Aucune commande en attente.</span>
+          )}
+          <span className="ml-auto flex gap-2">
+            <a
+              href="#articles"
+              className="rounded-lg border border-line bg-surface px-2 py-1 font-medium hover:border-brand/40"
+            >
+              + Article
+            </a>
+            <Link
+              href={labels.publicLink}
+              className="rounded-lg border border-line bg-surface px-2 py-1 font-medium hover:border-brand/40"
+            >
+              Voir ma vitrine
+            </Link>
+          </span>
+        </div>
       </div>
 
-      <section className="space-y-3">
+      <section id="articles" className="space-y-3">
         <h3 className="text-sm font-semibold">{labels.articles}</h3>
         {products.length === 0 ? (
             <p className="rounded-xl border border-dashed border-line bg-surface px-4 py-6 text-center text-[11px] text-muted">
@@ -456,7 +524,7 @@ export function VendorDashboard({
         <NewProduct currency={vendor.currency} />
       </section>
 
-      <section className="space-y-3">
+      <section id="commandes" className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="text-sm font-semibold">{labels.commandes}</h3>
           <p className="text-[11px] text-muted">{labels.sansCoordonnees}</p>
@@ -521,6 +589,7 @@ export function VendorDashboard({
             <p className="sm:col-span-2 text-[11px] text-emerald-800">{state.ok}</p>
           )}
         </form>
+        <PasswordCard locale={locale} />
       </details>
     </div>
   );

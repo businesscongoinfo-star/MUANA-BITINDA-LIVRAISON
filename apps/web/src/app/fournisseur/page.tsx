@@ -89,16 +89,20 @@ export default async function VendorHome() {
   return (
     <VendorDashboard
       vendor={vendorSession.vendor}
+      // Les réglages sont pré-remplis avec la fiche réelle : sans cela,
+      // enregistrer ses horaires de retrait depuis « Réglages » effaçait la
+      // description, la ville et le contact de la boutique.
       shop={{
         name: vendorSession.vendor.name,
-        description: "",
-        city: "",
-        country: "",
-        phone: "",
-        contactName: "",
-        email: "",
-        pickupInfo: "",
+        description: vendorSession.vendor.description ?? "",
+        city: vendorSession.vendor.city ?? "",
+        country: vendorSession.vendor.country ?? "",
+        phone: vendorSession.vendor.phone ?? "",
+        contactName: vendorSession.vendor.contactName ?? "",
+        email: vendorSession.vendor.email ?? vendorSession.email ?? "",
+        pickupInfo: vendorSession.vendor.pickupInfo ?? "",
       }}
+      locale={locale}
       products={payload.products}
       orders={payload.orders}
       stats={payload.stats}
