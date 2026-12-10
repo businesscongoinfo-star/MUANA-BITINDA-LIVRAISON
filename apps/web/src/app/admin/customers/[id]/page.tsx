@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getCountry } from "@mb/shared";
 import { notFound } from "next/navigation";
 import { StatusBadge } from "@/components/status-badge";
 import {
@@ -154,6 +155,7 @@ export default async function CustomerDetail({
             {customer.type === "COMPANY" ? "Entreprise" : "Particulier"} ·{" "}
             {customer.phone}
             {customer.city ? ` · ${customer.city}` : ""}
+            {customer.country ? ` · ${getCountry(customer.country)?.name ?? customer.country}` : ""}
           </p>
         </div>
         <Link

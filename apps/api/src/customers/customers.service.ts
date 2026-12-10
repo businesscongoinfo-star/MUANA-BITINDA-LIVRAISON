@@ -20,6 +20,60 @@ import { demoDb, newId as demoNewId, type DemoCustomer } from '../common/demo-st
 import { CreateCustomerDto, ListCustomersQueryDto, UpdateCustomerDto } from './customer.dto.js';
 import { phoneDigits } from '../common/phone.js';
 
+/**
+ * Langue déduite du pays quand le guichet ne la précise pas.
+ *
+ * Trois langues seulement : ce sont celles du site et des messages envoyés.
+ * Partout ailleurs, on écrit en français — langue de l'entreprise.
+ */
+const LOCALE_BY_COUNTRY: Record<string, string> = {
+  CD: 'fr',
+  CG: 'fr',
+  RW: 'fr',
+  BI: 'fr',
+  CM: 'fr',
+  CI: 'fr',
+  SN: 'fr',
+  ML: 'fr',
+  BF: 'fr',
+  TG: 'fr',
+  BJ: 'fr',
+  GA: 'fr',
+  TD: 'fr',
+  CF: 'fr',
+  FR: 'fr',
+  BE: 'fr',
+  CH: 'fr',
+  CA: 'fr',
+  AO: 'pt',
+  MZ: 'pt',
+  PT: 'pt',
+  BR: 'pt',
+  CV: 'pt',
+  GW: 'pt',
+  ST: 'pt',
+  NG: 'en',
+  GH: 'en',
+  KE: 'en',
+  TZ: 'en',
+  UG: 'en',
+  ZM: 'en',
+  ZW: 'en',
+  ZA: 'en',
+  NA: 'en',
+  GB: 'en',
+  US: 'en',
+  AE: 'en',
+  CN: 'en',
+  IN: 'en',
+};
+
+/** Langue à retenir pour un pays donné, ou `fr` à défaut. */
+export function localeForCountry(country: string | null | undefined): string {
+  if (!country) return 'fr';
+  return LOCALE_BY_COUNTRY[country.toUpperCase()] ?? 'fr';
+}
+
 type CustomerDoc = {
   type: CustomerType;
   fullName: string;
@@ -27,6 +81,10 @@ type CustomerDoc = {
   email: string | null;
   address: string | null;
   city: string | null;
+  /** Pays du client (ISO 3166-1 alpha-2). Absent sur les fiches anciennes. */
+  country?: string | null;
+  /** Langue de correspondance (`fr`, `en`, `pt`). */
+  preferredLocale?: string | null;
   taxId: string | null;
   notes: string | null;
   isActive: boolean;
@@ -150,6 +208,9 @@ export class CustomersService {
         email: dto.email ?? null,
         address: dto.address ?? null,
         city: dto.city ?? null,
+        country: dto.country?.toUpperCase() ?? null,
+        preferredLocale:
+          dto.preferredLocale ?? localeForCountry(dto.country ?? null),
         taxId: dto.taxId ?? null,
         notes: dto.notes ?? null,
         isActive: true,
@@ -169,6 +230,9 @@ export class CustomersService {
       email: dto.email ?? null,
       address: dto.address ?? null,
       city: dto.city ?? null,
+      country: dto.country?.toUpperCase() ?? null,
+      preferredLocale:
+        dto.preferredLocale ?? localeForCountry(dto.country ?? null),
       taxId: dto.taxId ?? null,
       notes: dto.notes ?? null,
       isActive: true,
@@ -208,6 +272,10 @@ export class CustomersService {
     let items = scopeCustomers(customers, shipments, actor);
 
     if (query.type) items = items.filter((customer) => customer.type === query.type);
+    if (query.country) {
+      const country = query.country.toUpperCase();
+      items = items.filter((customer) => customer.country === country);
+    }
     if (query.search) {
       items = items.filter((customer) => matchesSearch(customer, query.search!));
     }
@@ -299,14 +367,31 @@ export class CustomersService {
     if (isDemoMode()) {
       const customer = demoDb().customers.find((c) => c.id === id);
       if (!customer) throw new NotFoundException(`Client ${id} introuvable`);
-      Object.assign(customer, dto, { updatedAt: new Date() });
+      const patch = {
+        ...dto,
+        ...(dto.country ? { country: dto.country.toUpperCase() } : {}),
+        // Changer le pays sans préciser la langue la remet à jour : un client
+        // qui déménage au Portugal ne doit pas continuer à recevoir du français.
+        ...(dto.country && !dto.preferredLocale
+          ? { preferredLocale: localeForCountry(dto.country) }
+          : {}),
+        updatedAt: new Date(),
+      };
+      Object.assign(customer, patch);
       return customer;
     }
 
     const existing = await readOne<CustomerDoc>(this.db, COLLECTIONS.customers, id);
     if (!existing) throw new NotFoundException(`Client ${id} introuvable`);
 
-    const patch: Record<string, unknown> = { ...dto, updatedAt: new Date() };
+    const patch: Record<string, unknown> = {
+      ...dto,
+      ...(dto.country ? { country: dto.country.toUpperCase() } : {}),
+      ...(dto.country && !dto.preferredLocale
+        ? { preferredLocale: localeForCountry(dto.country) }
+        : {}),
+      updatedAt: new Date(),
+    };
     patch.searchKey = searchKey(
       `${dto.fullName ?? existing.fullName} ${dto.phone ?? existing.phone} ${
         dto.email ?? existing.email ?? ''

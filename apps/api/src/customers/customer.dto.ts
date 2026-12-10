@@ -66,6 +66,30 @@ export class CreateCustomerDto {
   @MaxLength(80)
   city?: string;
 
+  /**
+   * Pays du client (ISO 3166-1 alpha-2).
+   *
+   * Pourquoi c'est structurant : sans pays, deux clients homonymes de deux
+   * pays voisins étaient indiscernables au téléphone, et l'indicatif affiché
+   * au guichet ne correspondait pas toujours au numéro saisi. Le pays porte
+   * donc aussi la langue d'échange (voir `preferredLocale`).
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(2)
+  country?: string;
+
+  /**
+   * Langue de correspondance : `fr`, `en` ou `pt`.
+   *
+   * Un client de Luanda ne reçoit pas ses avis en français. Le champ reste
+   * facultatif : à défaut, la langue se déduit du pays.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(5)
+  preferredLocale?: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(64)
@@ -113,6 +137,30 @@ export class UpdateCustomerDto {
   @MaxLength(80)
   city?: string;
 
+  /**
+   * Pays du client (ISO 3166-1 alpha-2).
+   *
+   * Pourquoi c'est structurant : sans pays, deux clients homonymes de deux
+   * pays voisins étaient indiscernables au téléphone, et l'indicatif affiché
+   * au guichet ne correspondait pas toujours au numéro saisi. Le pays porte
+   * donc aussi la langue d'échange (voir `preferredLocale`).
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(2)
+  country?: string;
+
+  /**
+   * Langue de correspondance : `fr`, `en` ou `pt`.
+   *
+   * Un client de Luanda ne reçoit pas ses avis en français. Le champ reste
+   * facultatif : à défaut, la langue se déduit du pays.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(5)
+  preferredLocale?: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(64)
@@ -154,6 +202,12 @@ export class ListCustomersQueryDto {
   @IsOptional()
   @IsEnum(CustomerType)
   type?: CustomerType;
+
+  /** Restreint à un pays (ISO 3166-1 alpha-2). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(2)
+  country?: string;
 
   @IsOptional()
   @Type(() => Number)

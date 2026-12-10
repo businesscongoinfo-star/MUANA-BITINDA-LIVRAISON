@@ -130,6 +130,11 @@ export async function saveCustomerEdits(
   }
 
   const input: Record<string, unknown> = {};
+  const country = optional(formData.get("country"))?.toUpperCase();
+  if (country !== undefined) input.country = country;
+  const locale = optional(formData.get("preferredLocale"));
+  if (locale !== undefined) input.preferredLocale = locale;
+
   for (const key of ["fullName", "phone", "email", "city", "address", "notes"]) {
     const value = optional(formData.get(key));
     if (value !== undefined) input[key] = value;

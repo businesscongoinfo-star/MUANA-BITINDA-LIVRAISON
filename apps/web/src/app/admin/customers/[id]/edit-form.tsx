@@ -3,8 +3,19 @@
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState, useState } from "react";
 import type { Customer } from "@/lib/api";
+import { COUNTRIES } from "@mb/shared";
 import { saveCustomerEdits, type EditState } from "@/app/admin/edit-actions";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
+
+/**
+ * Liste des pays proposés sur la fiche client.
+ *
+ * Construite une fois hors du composant : 249 entrées triées à chaque frappe
+ * seraient un gaspillage, et l'ordre alphabétique français est stable.
+ */
+const COUNTRIES_OPTIONS = [...COUNTRIES]
+  .sort((a, b) => a.name.localeCompare(b.name, "fr"))
+  .map((country) => ({ code: country.code, label: `${country.name} (${country.phone})` }));
 
 const inputClass =
   "mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
@@ -110,6 +121,40 @@ export function CustomerEditForm({ customer }: { customer: Customer }) {
                 defaultValue={customer.city ?? ""}
                 className={inputClass}
               />
+            </div>
+            <div>
+              <label htmlFor="country" className="text-xs font-medium text-muted">
+                Pays
+              </label>
+              <select
+                id="country"
+                name="country"
+                defaultValue={customer.country ?? ""}
+                className={inputClass}
+              >
+                <option value="">Non précisé</option>
+                {COUNTRIES_OPTIONS.map((option) => (
+                  <option key={option.code} value={option.code}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="preferredLocale" className="text-xs font-medium text-muted">
+                Langue des avis
+              </label>
+              <select
+                id="preferredLocale"
+                name="preferredLocale"
+                defaultValue={customer.preferredLocale ?? ""}
+                className={inputClass}
+              >
+                <option value="">Selon le pays</option>
+                <option value="fr">Français</option>
+                <option value="en">English</option>
+                <option value="pt">Português</option>
+              </select>
             </div>
             <div className="sm:col-span-2">
               <label htmlFor="address" className="text-xs font-medium text-muted">

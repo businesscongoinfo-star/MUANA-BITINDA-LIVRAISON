@@ -3,6 +3,7 @@
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState } from "react";
 import { submitCustomer, type FormState } from "./actions";
+import { CountryFields } from "./country-fields";
 
 const initial: FormState = { error: null, ok: null };
 const inputClass =
@@ -35,15 +36,11 @@ export function CustomerForm() {
           Nom complet *
           <input name="fullName" required className={inputClass} />
         </label>
-        <label className="text-xs font-medium text-muted">
-          {text("customers/telephone")}
-          <input
-            name="phone"
-            required
-            placeholder="+243 8xx xxx xxx"
-            className={inputClass}
-          />
-        </label>
+        {/* Pays, langue et téléphone forment un seul groupe : l'indicatif du
+            numéro découle du pays, et la langue des avis aussi. */}
+        <div className="grid gap-3 sm:col-span-2 sm:grid-cols-3">
+          <CountryFields />
+        </div>
         <label className="text-xs font-medium text-muted">
           Type
           <select name="type" className={inputClass} defaultValue="INDIVIDUAL">
