@@ -3796,6 +3796,13 @@ export type VendorSession = {
     commissionBps: number;
     reviewNote: string;
     currency: string;
+    city: string;
+    country: string | null;
+    phone: string;
+    contactName: string;
+    description: string;
+    email: string | null;
+    pickupInfo: string;
   } | null;
   isStaff: boolean;
   canSelfApprove: boolean;

@@ -187,6 +187,16 @@ export class ShopVendorController {
             commissionBps: vendor.commissionBps,
             reviewNote: vendor.reviewNote,
             currency: vendor.currency,
+            // Réglages de la boutique : le tableau de bord les pré-remplissait
+            // avec des chaînes vides, si bien qu'enregistrer ses horaires
+            // depuis « Réglages » effaçait sa description et sa ville.
+            city: vendor.city,
+            country: vendor.country,
+            phone: vendor.phone,
+            contactName: vendor.contactName,
+            description: vendor.description,
+            email: vendor.email,
+            pickupInfo: vendor.pickupInfo,
           }
         : null,
       /** Un membre du personnel peut aussi ouvrir une boutique ; on le dit. */
