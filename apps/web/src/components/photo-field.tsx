@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { ApiError, uploadPhoto, type UploadedPhoto } from "@/lib/api";
 import { currentIdToken } from "@/lib/auth-token";
+import { compressImage, formatSize } from "@/lib/image-compress";
 
 /**
  * Choix d'une photo de colis.
@@ -85,6 +86,11 @@ export function PhotoField({
     setBusy(true);
 
     try {
+      // Une photo de téléphone pèse facilement 8 Mo : on la réduit **avant**
+      // le réseau. C'est la cause la plus fréquente de l'échec d'envoi au
+      // guichet, et le serveur n'a pas à recevoir des images inutilement
+      // lourdes pour une preuve de dépôt.
+      const { file: payload, compressed, originalSize } = await compressImage(file);
       const token = await currentIdToken();
       if (!token) {
         setError("Session expirée : reconnectez-vous avant d’envoyer la photo.");
@@ -92,13 +98,17 @@ export function PhotoField({
       }
 
       const uploaded = await uploadPhoto(
-        file,
+        payload,
         { folder, entityId: entityId ?? draftId },
         { token },
       );
       setUrl(uploaded.url);
       setPreview(uploaded.url);
-      setNotice(`Photo enregistrée (${Math.round(uploaded.size / 1024)} Ko).`);
+      setNotice(
+        compressed
+          ? `Photo enregistrée (${formatSize(uploaded.size)}, réduite depuis ${formatSize(originalSize)}).`
+          : `Photo enregistrée (${formatSize(uploaded.size)}).`,
+      );
       onUploaded?.(uploaded);
     } catch (cause) {
       setPreview(url);

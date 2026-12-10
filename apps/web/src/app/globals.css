@@ -443,3 +443,55 @@ p {
     animation-delay: 0s;
   }
 }
+
+/* ------------------------------------------------------------------ *
+ * Talons d'expédition (voir `app/admin/etiquettes`)                    *
+ * ------------------------------------------------------------------ *
+ * L'écran et le papier ne demandent pas la même chose : à l'écran, une
+ * grille lisible ; sur papier, des dimensions physiques exactes.
+ *
+ * Les formats passent par des **pages nommées** (`page: talon-100`), et non
+ * par un `@page` global : sans cela, le réglage s'appliquerait aussi aux
+ * reçus clients et à tout le reste du site, qui s'impriment en A4.
+ */
+
+.label-sheet {
+  aspect-ratio: 100 / 150;
+}
+
+.label-sheet--a4 {
+  aspect-ratio: auto;
+  min-height: 130mm;
+}
+
+@media print {
+  @page talon-100 {
+    size: 100mm 150mm;
+    margin: 0;
+  }
+
+  @page talon-a4 {
+    size: A4 portrait;
+    margin: 8mm;
+  }
+
+  .label-sheet--roll {
+    page: talon-100;
+    width: 100mm;
+    height: 150mm;
+    border: none;
+    border-radius: 0;
+    padding: 4mm;
+    page-break-after: always;
+    break-after: page;
+    aspect-ratio: auto;
+  }
+
+  .label-sheet--a4 {
+    page: talon-a4;
+    min-height: 0;
+    border-width: 1px;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}
