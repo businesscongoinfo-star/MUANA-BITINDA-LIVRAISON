@@ -16,6 +16,7 @@ import { AgenciesService } from './agencies.service.js';
 import { FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard, type AuthenticatedRequest } from '../firebase/auth.guard.js';
 import type { AgencyActor } from './agencies.service.js';
 import { CreateAgencyDto, ListAgenciesQueryDto, UpdateAgencyDto } from './agency.dto.js';
+import { NominateManagerDto } from './agency-manager.dto.js';
 
 const actorOf = (
   request: AuthenticatedRequest,
@@ -57,6 +58,23 @@ export class AgenciesController {
   @UseGuards(FirebaseAuthGuard, ManagerGuard('agencies.manage'))
   update(@Param('id') id: string, @Body() dto: UpdateAgencyDto) {
     return this.agencies.update(id, dto);
+  }
+
+  /**
+   * Nomme le responsable du dépôt, ou retire cette fonction.
+   *
+   * Une agence ouverte sans responsable restait une coquille : personne pour y
+   * enregistrer un colis ni suivre son activité, et aucun moyen de la
+   * compléter ensuite. On peut désormais y rattacher un agent déjà enregistré,
+   * ou y nommer une nouvelle personne.
+   */
+  @Post(':id/manager')
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('agencies.manage'))
+  nominateManager(
+    @Param('id') id: string,
+    @Body() dto: NominateManagerDto,
+  ) {
+    return this.agencies.nominateManager(id, dto);
   }
 
   /**

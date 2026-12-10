@@ -2,7 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ApiError, deleteAgency, updateAgency } from "@/lib/api";
+import {
+  ApiError,
+  deleteAgency,
+  nominateAgencyManager,
+  updateAgency,
+} from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 
 /**
@@ -157,4 +162,55 @@ export async function closeAgency(
     error: null,
     ok: "Agence fermée. Les colis déjà enregistrés restent consultables.",
   };
+}
+
+/**
+ * Nomme le responsable d'une agence, ou retire cette fonction.
+ *
+ * Trois gestes, un seul formulaire : rattacher un agent existant, créer une
+ * nouvelle personne, ou retirer la fonction. Le mot de passe initial n'est
+ * renvoyé qu'une fois — le message le dit explicitement, sinon il est perdu.
+ */
+export async function nominateAgencyManagerAction(
+  _previous: ManageState,
+  formData: FormData,
+): Promise<ManageState> {
+  const id = text(formData.get("id"));
+  if (!id) return { error: "Agence introuvable.", ok: null };
+
+  const session = await readSession();
+
+  try {
+    const result = await nominateAgencyManager(
+      id,
+      {
+        userId: text(formData.get("userId")),
+        fullName: text(formData.get("fullName")),
+        email: text(formData.get("email")),
+        phone: text(formData.get("phone")),
+        password: text(formData.get("password")),
+        revoke: formData.get("revoke") === "1",
+      },
+      session,
+    );
+
+    revalidatePath("/admin/agencies");
+    revalidatePath("/admin/team");
+
+    const password = result.manager?.initialPassword;
+    return {
+      error: null,
+      ok: password
+        ? `${result.message} Mot de passe initial : ${password} — notez-le maintenant, il ne sera plus affiché.`
+        : result.message,
+    };
+  } catch (cause) {
+    return {
+      error:
+        cause instanceof ApiError
+          ? cause.message
+          : "Nomination impossible : vérifiez la connexion.",
+      ok: null,
+    };
+  }
 }

@@ -156,7 +156,7 @@ export class UsersService {
     if (existing.some((user) => user.email === email)) {
       throw new ConflictException(`Un compte utilise déjà l'adresse ${email}`);
     }
-    await this.assertAgencyExists(dto.agencyId);
+    await this.assertAgencyExists(dto.agencyId ?? undefined);
 
     const now = new Date();
     const record: UserDoc = {
@@ -465,7 +465,7 @@ export class UsersService {
 
     const existing = await readOne<UserDoc>(this.db, COLLECTIONS.users, id);
     if (!existing) throw new NotFoundException(`Membre ${id} introuvable`);
-    await this.assertAgencyExists(dto.agencyId);
+    await this.assertAgencyExists(dto.agencyId ?? undefined);
 
     let email: string | undefined;
     if (dto.email) {

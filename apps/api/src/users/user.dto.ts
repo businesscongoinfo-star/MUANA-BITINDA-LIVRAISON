@@ -10,6 +10,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  ValidateIf,
   Length,
   Max,
   MaxLength,
@@ -62,8 +63,9 @@ export class CreateUserDto {
   role?: Role;
 
   @IsOptional()
+  @ValidateIf((_, value) => value !== null)
   @IsUUID()
-  agencyId?: string;
+  agencyId?: string | null;
 
   /** Pays de travail (ISO 3166-1 alpha-2). Vide = tous les pays. */
   @IsOptional()
@@ -105,9 +107,15 @@ export class UpdateUserDto {
   @IsEnum(Role)
   role?: Role;
 
+  /**
+   * Agence de rattachement. `null` détache la fiche — c'est ce qu'utilise le
+   * retrait d'un responsable d'agence, qui garde son compte mais quitte le
+   * dépôt.
+   */
   @IsOptional()
+  @ValidateIf((_, value) => value !== null)
   @IsUUID()
-  agencyId?: string;
+  agencyId?: string | null;
 
   @IsOptional()
   @IsArray()
