@@ -20,6 +20,11 @@ export function proxy(request: NextRequest) {
   const url = request.nextUrl.clone();
   url.pathname = "/login";
   url.search = "";
+  // D'une page d'administration, on arrive directement sur l'onglet
+  // « personnel » du formulaire : sans cela, le personnel tombait sur le
+  // formulaire client, qui refuse ses identifiants et le renvoie à l'accueil
+  // de l'espace client.
+  url.searchParams.set("espace", "personnel");
   url.searchParams.set("next", `${pathname}${search}`);
   return NextResponse.redirect(url);
 }
