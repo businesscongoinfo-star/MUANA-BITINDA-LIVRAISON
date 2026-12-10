@@ -156,6 +156,10 @@ export function ShopCheckout({
   const [result, setResult] = useState<Result | null>(null);
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [mode, setMode] = useState<"pickup" | "delivery">("pickup");
+  // Parcours en deux temps : on remplit le panier, puis on le confirme.
+  // Le formulaire se dépliait sous le total, si bien qu'on pouvait saisir son
+  // adresse avant d'avoir fini de choisir ses articles.
+  const [step, setStep] = useState<"cart" | "details">("cart");
   const [error, setError] = useState<string | null>(null);
 
   const categories = useMemo(() => {
@@ -182,6 +186,7 @@ export function ShopCheckout({
     () => lines.reduce((sum, line) => sum + line.product.priceCents * line.quantity, 0),
     [lines],
   );
+  const articleCount = lines.reduce((sum, line) => sum + line.quantity, 0);
   const currency = lines[0]?.product.currency ?? "USD";
 
   // État du réseau + file d'attente : on envoie ce qui attend dès que possible.
@@ -299,7 +304,10 @@ export function ShopCheckout({
         )}
         <button
           type="button"
-          onClick={() => setResult(null)}
+          onClick={() => {
+            setResult(null);
+            setStep("cart");
+          }}
           className="mt-5 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
         >
           {t.add}
@@ -466,12 +474,58 @@ export function ShopCheckout({
         )}
       </section>
 
-      <aside className="h-fit rounded-2xl border border-line bg-surface p-5">
-        <h2 className="text-sm font-semibold">{t.cart}</h2>
+      <aside id="panier" className="h-fit scroll-mt-24 rounded-2xl border border-line bg-surface p-5">
+        {/* Fil du parcours : où l'on en est, et ce qu'il reste à faire. */}
+        <ol className="mb-4 flex items-center gap-2 text-[11px]">
+          {[
+            { key: "cart" as const, label: `1 · ${t.cart}` },
+            { key: "details" as const, label: `2 · ${t.checkout}` },
+          ].map((item, index) => {
+            const active = step === item.key;
+            const done = item.key === "cart" && step === "details";
+            return (
+              <li key={item.key} className="flex flex-1 items-center gap-2">
+                <span
+                  className={`flex-1 rounded-full px-2 py-1 text-center font-medium ${
+                    active
+                      ? "bg-brand text-white"
+                      : done
+                        ? "bg-brand/10 text-brand-dark"
+                        : "bg-slate-100 text-muted"
+                  }`}
+                >
+                  {item.label}
+                </span>
+                {index === 0 && <span className="text-muted">→</span>}
+              </li>
+            );
+          })}
+        </ol>
+        <h2 className="text-sm font-semibold">
+          {step === "cart" ? t.cart : t.checkout}
+        </h2>
         {lines.length === 0 ? (
           <p className="mt-3 text-xs text-muted">
             {t.empty} {t.emptyHint}
           </p>
+        ) : step === "details" ? (
+          // Résumé compact : la place est prise par le formulaire de livraison.
+          <ul className="mt-3 space-y-1 text-[11px] text-muted">
+            {lines.map((line) => (
+              <li key={line.product.id} className="flex justify-between gap-2">
+                <span>
+                  {line.quantity} × {line.product.name}
+                </span>
+                <span className="tabular-nums">
+                  {money(
+                    line.product.priceCents * line.quantity,
+                    line.product.currency,
+                    locale,
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
         ) : (
           <ul className="mt-3 divide-y divide-line">
             {lines.map((line) => (
@@ -524,7 +578,35 @@ export function ShopCheckout({
         )}
         <p className="mt-1 text-[11px] text-muted">{t.deviceNotice}</p>
 
-        <form action={submit} className="mt-4 space-y-3">
+        {step === "cart" ? (
+          <div className="mt-4 space-y-2">
+            <button
+              type="button"
+              disabled={lines.length === 0}
+              onClick={() => {
+                setStep("details");
+                // Le formulaire est dans la colonne de droite sur grand écran,
+                // sous le catalogue sur téléphone : on y amène la personne.
+                document
+                  .getElementById("panier")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              className="w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-slate-300"
+            >
+              {articleCount > 0
+                ? `${t.checkout} · ${articleCount} article${articleCount > 1 ? "s" : ""}`
+                : t.checkout}
+            </button>
+            <p className="text-center text-[11px] text-muted">
+              Vous pourrez encore modifier votre panier à l&apos;étape suivante.
+            </p>
+          </div>
+        ) : null}
+
+        <form
+          action={submit}
+          className={step === "details" ? "mt-4 space-y-3" : "hidden"}
+        >
           <Field label={t.fullName} name="fullName" required />
           <Field label={t.phone} name="phone" type="tel" required />
           <Field label={t.email} name="email" type="email" />
@@ -601,6 +683,13 @@ export function ShopCheckout({
             className="w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-slate-300"
           >
             {sending ? t.ordering : t.checkout}
+          </button>
+          <button
+            type="button"
+            onClick={() => setStep("cart")}
+            className="w-full rounded-xl border border-line px-4 py-2 text-[11px] font-medium text-muted hover:border-brand/40"
+          >
+            ← Modifier le panier
           </button>
         </form>
       </aside>

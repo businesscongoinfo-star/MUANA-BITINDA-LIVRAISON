@@ -108,7 +108,7 @@ export const fr = {
     lookup: 'Retrouver',
     notFound: 'Aucune commande ne correspond.',
     status: 'Statut',
-    paymentLater: 'Le paiement en ligne n’est pas encore ouvert : vous réglez au retrait ou à la livraison.',
+    paymentLater: 'Paiement en ligne et Mobile Money bientôt disponibles : votre commande est enregistrée, aucun paiement n’est encaissé sur le site.',
     statuses: {
       NEW: 'Reçue',
       CONFIRMED: 'Confirmée',

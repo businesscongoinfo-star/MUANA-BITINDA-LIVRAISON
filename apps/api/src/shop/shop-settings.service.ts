@@ -95,7 +95,7 @@ export const DEFAULT_SHOP_SETTINGS: ShopSettings = {
   // Le paiement en ligne n'est pas branché : la mention le dit clairement.
   onlinePaymentEnabled: false,
   paymentNote:
-    'Le paiement en ligne n’est pas encore ouvert : vous réglez au retrait ou à la livraison.',
+    'Le paiement en ligne et le Mobile Money seront bientôt disponibles. Votre commande est enregistrée et l’équipe vous contacte pour le règlement ; aucun paiement n’est encaissé sur le site.',
 };
 
 function text(value: unknown, max: number, fallback = ''): string {
