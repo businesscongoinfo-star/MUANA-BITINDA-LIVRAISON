@@ -137,14 +137,18 @@ async function uploadDirect(
   const token = await user.getIdToken();
   const safeName =
     file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-60) || "photo.jpg";
-  // Arborescence **imposée par les règles Storage** : `dossier/<uid>/...`.
+  // Arborescence **imposée par les règles Storage** : `dossier/<uid>/fichier`.
   // Le repli écrivait `shipments/<identifiant de colis>/…`, et les règles
   // exigeaient que le deuxième segment soit l'identifiant de l'agent : toute
   // photo de colis était donc refusée en 403, ce qui ramenait l'agent au
   // message d'erreur alors que le stockage, lui, fonctionnait.
-  const path = `${input.folder}/${user.uid}/${
-    input.entityId ?? "draft"
-  }/${Date.now()}-${safeName}`;
+  //
+  // Le colis n'ajoute donc **pas** de segment : il est préfixé au nom du
+  // fichier. Trois niveaux exactement, ce qui satisfait aussi bien la règle
+  // déjà en production que la règle élargie du dépôt — la photo part sans
+  // attendre un déploiement des règles.
+  const scope = (input.entityId ?? "draft").replace(/[^a-zA-Z0-9-]/g, "");
+  const path = `${input.folder}/${user.uid}/${scope}-${Date.now()}-${safeName}`;
 
   const response = await fetch(
     `https://firebasestorage.googleapis.com/v0/b/${bucket}/o?uploadType=media&name=${encodeURIComponent(path)}`,
