@@ -1,3 +1,4 @@
+import { CARGO_CATEGORIES, type CargoCategory } from '../common/cargo.js';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -88,6 +89,17 @@ export class CreateProductDto {
   @IsString()
   @MaxLength(60)
   category?: string;
+
+  /**
+   * Catégorie de marchandise, qui décide du supplément d'expédition.
+   *
+   * Distincte du rayon (`category`, libre) : le rayon sert à ranger la
+   * vitrine, la catégorie cargo sert à calculer les frais. Deux articles du
+   * même rayon peuvent avoir des tarifs de transport différents.
+   */
+  @IsOptional()
+  @IsIn(CARGO_CATEGORIES as unknown as string[])
+  cargoCategory?: CargoCategory;
 
   /** Prix barré, pour afficher une promotion (facultatif). */
   @IsOptional()

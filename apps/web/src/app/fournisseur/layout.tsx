@@ -39,15 +39,15 @@ export default async function VendorLayout({ children }: { children: React.React
               {t.vendorShop}
             </p>
             <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
-              {t.vendorsTitle}
+              Ma boutique
             </h1>
           </div>
           <nav className="flex flex-wrap gap-2 text-xs">
             <Link
-              href="/fournisseur"
+              href="/tarifs"
               className="rounded-lg border border-line bg-surface px-3 py-1.5 font-medium hover:border-brand/40"
             >
-              {t.vendorShop}
+              Tarifs publics
             </Link>
             <Link
               href="/boutique"

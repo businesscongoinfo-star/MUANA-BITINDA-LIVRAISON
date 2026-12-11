@@ -88,6 +88,8 @@ export const COLLECTIONS = {
    * n'est pas un membre du personnel.
    */
   shopVendors: 'shop_vendors',
+  /** Équipe **d'une boutique**, composée par son propriétaire. */
+  shopVendorMembers: 'shop_vendor_members',
   /**
    * Questions fréquentes publiées sur le site.
    *

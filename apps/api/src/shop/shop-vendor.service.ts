@@ -76,6 +76,29 @@ export type PublicVendor = {
   currency: string;
 };
 
+/**
+ * Membre de l'équipe d'une boutique.
+ *
+ * Distinct de l'équipe boutique globale (`shop_staff`, côté opérateur) : ici,
+ * c'est le **vendeur** qui compose son équipe. On n'ajoute pas de nouveau
+ * compte — on rattache une fiche `users` existante (membre du personnel) à la
+ * boutique, avec des droits bornés.
+ */
+export type VendorMemberRecord = {
+  id: string;
+  vendorId: string;
+  /** Fiche `users` du membre rattaché : la source de vérité des droits réels. */
+  memberId: string;
+  role: 'MANAGER' | 'PREPARER' | 'SUPPORT';
+  canManageProducts: boolean;
+  canManageOrders: boolean;
+  canManageSettings: boolean;
+  note: string;
+  active: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 /** Commission par défaut quand la direction n'a rien fixé : 5 %. */
 export const DEFAULT_COMMISSION_BPS = 500;
 
@@ -128,6 +151,100 @@ export class ShopVendorService {
       this.firestore.ready,
       () => this.firestore.client,
     );
+  }
+
+  private get membersStore() {
+    return documentStore<VendorMemberRecord>(
+      COLLECTIONS.shopVendorMembers,
+      this.firestore.ready,
+      () => this.firestore.client,
+    );
+  }
+
+  // ------------------------------------------------------------------ équipe
+
+  /** Équipe d'une boutique, telle que son propriétaire la voit. */
+  async listMembers(vendorId: string): Promise<VendorMemberRecord[]> {
+    const items = await this.membersStore.list().catch(() => [] as VendorMemberRecord[]);
+    return items
+      .filter((item) => item.vendorId === vendorId)
+      .sort((a, b) =>
+        a.role === b.role ? a.createdAt.getTime() - b.createdAt.getTime() : a.role === 'MANAGER' ? -1 : 1,
+      );
+  }
+
+  /** Rattache une fiche `users` à la boutique, ou met à jour ses droits. */
+  async addMember(
+    vendorId: string,
+    dto: {
+      memberId: string;
+      role?: 'MANAGER' | 'PREPARER' | 'SUPPORT';
+      canManageProducts?: boolean;
+      canManageOrders?: boolean;
+      canManageSettings?: boolean;
+      note?: string;
+    },
+  ): Promise<VendorMemberRecord> {
+    const memberId = (dto.memberId ?? '').trim();
+    if (!memberId) {
+      throw new BadRequestException('Choisissez un membre du personnel à rattacher.');
+    }
+    const items = await this.membersStore.list().catch(() => [] as VendorMemberRecord[]);
+    const existing = items.find(
+      (item) => item.vendorId === vendorId && item.memberId === memberId,
+    );
+
+    const now = new Date();
+    const record: VendorMemberRecord = {
+      id: existing?.id ?? newId(),
+      vendorId,
+      memberId,
+      role: dto.role ?? existing?.role ?? 'PREPARER',
+      canManageProducts: dto.canManageProducts ?? existing?.canManageProducts ?? true,
+      canManageOrders: dto.canManageOrders ?? existing?.canManageOrders ?? true,
+      canManageSettings: dto.canManageSettings ?? existing?.canManageSettings ?? false,
+      note: (dto.note ?? existing?.note ?? '').slice(0, 200),
+      active: true,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+    await this.membersStore.put(record.id, record as unknown as Record<string, unknown>, {
+      merge: false,
+    });
+    return record;
+  }
+
+  async updateMember(
+    vendorId: string,
+    id: string,
+    dto: {
+      role?: 'MANAGER' | 'PREPARER' | 'SUPPORT';
+      canManageProducts?: boolean;
+      canManageOrders?: boolean;
+      canManageSettings?: boolean;
+      note?: string;
+      active?: boolean;
+    },
+  ): Promise<VendorMemberRecord> {
+    const existing = await this.membersStore.get(id);
+    if (!existing || existing.vendorId !== vendorId) {
+      throw new NotFoundException('Membre d’équipe introuvable.');
+    }
+    const patch: Record<string, unknown> = { updatedAt: new Date() };
+    for (const [key, value] of Object.entries(dto)) {
+      if (value !== undefined) patch[key] = value;
+    }
+    await this.membersStore.put(id, patch, { merge: true });
+    return { ...existing, ...(patch as Partial<VendorMemberRecord>), id };
+  }
+
+  async removeMember(vendorId: string, id: string): Promise<{ deleted: true }> {
+    const existing = await this.membersStore.get(id);
+    if (!existing || existing.vendorId !== vendorId) {
+      throw new NotFoundException('Membre d’équipe introuvable.');
+    }
+    await this.membersStore.remove(id);
+    return { deleted: true };
   }
 
   // --------------------------------------------------------------- réglages

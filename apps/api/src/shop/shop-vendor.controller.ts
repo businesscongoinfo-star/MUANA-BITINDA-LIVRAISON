@@ -1,8 +1,10 @@
 import {
   Body,
+  BadRequestException,
   Controller,
   Delete,
   ForbiddenException,
+  Res,
   Get,
   NotFoundException,
   Param,
@@ -19,6 +21,8 @@ import {
 } from '../firebase/auth.guard.js';
 import { FirebaseAuthService } from '../firebase/auth.service.js';
 import { ShopService } from './shop.service.js';
+import type { OrderStatus } from './shop.dto.js';
+import { buildInvoicePdf, invoiceNumber } from './shop-invoice-pdf.js';
 import { ShopVendorService } from './shop-vendor.service.js';
 import {
   CreateProductDto,
@@ -146,6 +150,104 @@ export class ShopVendorController {
     return this.shop.vendorOrders(vendor.id);
   }
 
+  /**
+   * Détail d'une commande de la boutique, **avec** les coordonnées du client.
+   *
+   * Le vendeur doit pouvoir joindre la personne qui a commandé : sans cela, il
+   * prépare un colis sans savoir à qui l'annoncer, et le client rappelle
+   * l'opérateur. Le contrôle est le même que partout ici : la commande doit
+   * contenir au moins une ligne de **sa** boutique.
+   */
+  @Get('orders/:id')
+  async orderDetail(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
+    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    const detail = await this.shop.vendorOrderDetail(vendor.id, id);
+    return {
+      id: detail.order.id,
+      reference: detail.order.reference,
+      status: detail.order.vendorStatus?.[vendor.id] ?? 'NEW',
+      orderStatus: detail.order.status,
+      createdAt: detail.order.createdAt,
+      currency: detail.order.currency,
+      subtotalCents: detail.subtotalCents,
+      deliveryCents: detail.deliveryCents,
+      totalCents: detail.subtotalCents + detail.deliveryCents,
+      note: detail.order.note,
+      pickupAgencyId: detail.order.pickupAgencyId,
+      lines: detail.lines.map((line) => ({
+        name: line.name,
+        quantity: line.quantity,
+        unitPriceCents: line.unitPriceCents,
+        lineTotalCents: line.lineTotalCents,
+      })),
+      // Coordonnées du client : c'est l'objet de cette route.
+      customer: {
+        fullName: detail.order.fullName,
+        phone: detail.order.phone,
+        email: detail.order.email,
+        city: detail.order.city,
+        address: detail.order.address,
+        country: detail.order.country,
+      },
+    };
+  }
+
+  /**
+   * Facture PDF d'une commande de la boutique.
+   *
+   * `inline` par défaut : le navigateur affiche la facture et l'imprime
+   * directement. `?download=1` force le téléchargement d'un fichier, ce que
+   * demandent les vendeurs qui archivent leurs ventes.
+   */
+  @Get('orders/:id/invoice')
+  async orderInvoice(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Query('download') download: string | undefined,
+    @Res() response: import('express').Response,
+  ) {
+    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    const detail = await this.shop.vendorOrderDetail(vendor.id, id);
+    const order = detail.order;
+
+    const pdf = buildInvoicePdf({
+      number: invoiceNumber(order.reference),
+      reference: order.reference,
+      createdAt:
+        order.createdAt instanceof Date ? order.createdAt : new Date(order.createdAt),
+      vendorName: vendor.name,
+      vendorCity: vendor.city,
+      vendorPhone: vendor.phone,
+      vendorEmail: vendor.email,
+      customerName: order.fullName,
+      customerPhone: order.phone,
+      customerCity: order.city,
+      customerAddress: order.address,
+      lines: detail.lines.map((line) => ({
+        name: line.name,
+        quantity: line.quantity,
+        unitPriceCents: line.unitPriceCents,
+        lineTotalCents: line.lineTotalCents,
+      })),
+      subtotalCents: detail.subtotalCents,
+      deliveryCents: detail.deliveryCents,
+      totalCents: detail.subtotalCents + detail.deliveryCents,
+      currency: order.currency,
+      status: order.status,
+      note: order.note,
+      contactEmail: vendor.email,
+    });
+
+    const name = `${invoiceNumber(order.reference)}.pdf`;
+    response.set({
+      'content-type': 'application/pdf',
+      'content-disposition': `${download ? 'attachment' : 'inline'}; filename="${name}"`,
+      'content-length': String(pdf.length),
+      'cache-control': 'private, no-store',
+    });
+    response.end(pdf);
+  }
+
   @Patch('orders/:id')
   async setOrderStatus(
     @Req() request: AuthenticatedRequest,
@@ -153,8 +255,113 @@ export class ShopVendorController {
     @Body() body: { status?: string },
   ) {
     const vendor = await this.vendors.requireOwned(request.user!.uid);
-    const status = (body?.status ?? '') as 'NEW' | 'PREPARING' | 'READY';
+    const status = (body?.status ?? '') as OrderStatus;
+    if (!['CONFIRMED', 'PREPARING', 'READY'].includes(status)) {
+      throw new BadRequestException(
+        'Une boutique peut valider une commande, la passer en préparation ou la marquer prête.',
+      );
+    }
     return this.shop.setVendorStatus(vendor.id, id, status);
+  }
+
+  /**
+   * Clients de la boutique, agrégés depuis ses commandes.
+   *
+   * Le vendeur n'a pas accès à la base clients de l'opérateur : il ne voit que
+   * les personnes qui ont commandé **chez lui**, avec le total de leurs achats
+   * dans **sa** boutique.
+   */
+  @Get('clients')
+  async clients(@Req() request: AuthenticatedRequest) {
+    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    return this.shop.vendorClients(vendor.id, vendor.currency);
+  }
+
+  // ---------------------------------------------------------------- équipe
+
+  /**
+   * Équipe de la boutique.
+   *
+   * On renvoie les rattachements **et** le nom de chaque membre, pour que
+   * l'écran n'ait pas à recroiser l'annuaire complet du personnel.
+   */
+  @Get('team')
+  async team(@Req() request: AuthenticatedRequest) {
+    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    const members = await this.vendors.listMembers(vendor.id);
+    const known = await Promise.all(
+      members.map((member) => this.auth.findMemberById(member.memberId).catch(() => null)),
+    );
+    return members.map((member, index) => ({
+      ...member,
+      fullName: known[index]?.fullName ?? null,
+      email: known[index]?.email ?? null,
+    }));
+  }
+
+  /**
+   * Rattache une personne à l'équipe.
+   *
+   * Par `memberId` (fiche déjà connue) ou par `email` : un vendeur n'a pas
+   * accès à l'annuaire du personnel — `/users` lui est fermé — et ne peut donc
+   * pas choisir un identifiant dans une liste. Il saisit l'e-mail de son
+   * collègue, on retrouve la fiche. Un e-mail inconnu est refusé : on ne crée
+   * pas de compte dans le dos de l'opérateur.
+   */
+  @Post('team')
+  async addTeamMember(
+    @Req() request: AuthenticatedRequest,
+    @Body()
+    body: {
+      memberId?: string;
+      email?: string;
+      role?: 'MANAGER' | 'PREPARER' | 'SUPPORT';
+      canManageProducts?: boolean;
+      canManageOrders?: boolean;
+      canManageSettings?: boolean;
+      note?: string;
+    },
+  ) {
+    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    let memberId = (body?.memberId ?? '').trim();
+    if (!memberId) {
+      const email = (body?.email ?? '').trim().toLowerCase();
+      if (!email) {
+        throw new BadRequestException('Indiquez l’e-mail ou choisissez un membre à rattacher.');
+      }
+      const found = await this.auth.findMemberByEmail(email).catch(() => null);
+      if (!found) {
+        throw new NotFoundException(
+          'Aucun membre du personnel ne correspond à cet e-mail. Demandez-lui de créer son compte, ou contactez l’opérateur.',
+        );
+      }
+      memberId = found.id;
+    }
+    return this.vendors.addMember(vendor.id, { ...body, memberId });
+  }
+
+  @Patch('team/:id')
+  async updateTeamMember(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body()
+    body: {
+      role?: 'MANAGER' | 'PREPARER' | 'SUPPORT';
+      canManageProducts?: boolean;
+      canManageOrders?: boolean;
+      canManageSettings?: boolean;
+      note?: string;
+      active?: boolean;
+    },
+  ) {
+    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    return this.vendors.updateMember(vendor.id, id, body ?? {});
+  }
+
+  @Delete('team/:id')
+  async removeTeamMember(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
+    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    return this.vendors.removeMember(vendor.id, id);
   }
 
   /**
@@ -197,6 +404,7 @@ export class ShopVendorController {
             description: vendor.description,
             email: vendor.email,
             pickupInfo: vendor.pickupInfo,
+            logoUrl: vendor.logoUrl,
           }
         : null,
       /** Un membre du personnel peut aussi ouvrir une boutique ; on le dit. */

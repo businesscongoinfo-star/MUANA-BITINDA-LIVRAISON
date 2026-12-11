@@ -1,8 +1,11 @@
 import {
+  listCategoryFees,
   getVendorSession,
   getVendorStats,
+  listVendorClients,
   listVendorOrders,
   listVendorProducts,
+  listVendorTeam,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { ApiErrorPanel, describeApiProblem, type AdminApiProblem } from "@/components/admin-api-error";
@@ -35,28 +38,47 @@ export default async function VendorHome() {
     vendorSession: Awaited<ReturnType<typeof getVendorSession>> | null;
     products: Awaited<ReturnType<typeof listVendorProducts>>;
     orders: Awaited<ReturnType<typeof listVendorOrders>>;
+    clients: Awaited<ReturnType<typeof listVendorClients>>;
+    team: Awaited<ReturnType<typeof listVendorTeam>>;
     stats: Awaited<ReturnType<typeof getVendorStats>> | null;
+    rates: Awaited<ReturnType<typeof listCategoryFees>>;
     slug: string | null;
-  } = { vendorSession: null, products: [], orders: [], stats: null, slug: null };
+  } = {
+    vendorSession: null,
+    products: [],
+    orders: [],
+    clients: [],
+    team: [],
+    stats: null,
+    rates: {} as Awaited<ReturnType<typeof listCategoryFees>>,
+    slug: null,
+  };
   let problem: AdminApiProblem | null = null;
 
   try {
     const vendorSession = await getVendorSession(session);
     const hasVendor = Boolean(vendorSession.vendor);
 
-    const [products, orders, stats] = hasVendor
+    // Une seule vague de requêtes : l'espace boutique doit s'ouvrir vite.
+    const [products, orders, clients, team, stats, rates] = hasVendor
       ? await Promise.all([
           listVendorProducts(session).catch(() => []),
           listVendorOrders(session).catch(() => []),
+          listVendorClients(session).catch(() => []),
+          listVendorTeam(session).catch(() => []),
           getVendorStats(session).catch(() => null),
+          listCategoryFees(session).catch(() => ({}) as Awaited<ReturnType<typeof listCategoryFees>>),
         ])
-      : [[], [], null];
+      : [[], [], [], [], null, {} as Awaited<ReturnType<typeof listCategoryFees>>];
 
     payload = {
       vendorSession,
       products,
       orders,
+      clients,
+      team,
       stats,
+      rates,
       slug: vendorSession.vendor?.slug ?? null,
     };
   } catch (cause) {
@@ -101,10 +123,14 @@ export default async function VendorHome() {
         contactName: vendorSession.vendor.contactName ?? "",
         email: vendorSession.vendor.email ?? vendorSession.email ?? "",
         pickupInfo: vendorSession.vendor.pickupInfo ?? "",
+        logoUrl: vendorSession.vendor.logoUrl ?? "",
       }}
       locale={locale}
       products={payload.products}
       orders={payload.orders}
+      clients={payload.clients}
+      team={payload.team}
+      rates={payload.rates}
       stats={payload.stats}
       labels={{
         articles: text("fournisseur/articles"),

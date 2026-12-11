@@ -143,15 +143,67 @@ export async function deleteVendorProduct(
   return send(`/shop/vendor/products/${encodeURIComponent(id)}`, "DELETE");
 }
 
-/** Avancement d'une part de commande : à préparer / en préparation / prête. */
+/**
+ * Avancement d'une part de commande : valider / en préparation / prête.
+ *
+ * `CONFIRMED` est la **validation** par la boutique : elle accepte la commande
+ * et s'engage à la préparer. `DELIVERED` et `CANCELLED` restent des décisions
+ * de l'opérateur — la boutique ne peut pas clore une livraison qu'elle n'a pas
+ * faite.
+ */
 export async function setVendorOrderStatus(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   const id = text(formData.get("id"));
   const status = text(formData.get("status"));
-  if (!id || !["NEW", "PREPARING", "READY"].includes(status)) {
+  if (!id || !["CONFIRMED", "PREPARING", "READY"].includes(status)) {
     return { error: "Demande invalide.", ok: null };
   }
   return send(`/shop/vendor/orders/${encodeURIComponent(id)}`, "PATCH", { status });
+}
+
+/** Rattache un collègue à l'équipe de la boutique, par e-mail. */
+export async function addVendorTeamMember(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const email = text(formData.get("email"));
+  if (!email.includes("@")) return { error: "Indiquez l’e-mail du collègue.", ok: null };
+  const role = text(formData.get("role"));
+  return send("/shop/vendor/team", "POST", {
+    email,
+    role: ["MANAGER", "PREPARER", "SUPPORT"].includes(role) ? role : "PREPARER",
+    canManageProducts: formData.get("canManageProducts") === "on",
+    canManageOrders: formData.get("canManageOrders") === "on",
+    canManageSettings: formData.get("canManageSettings") === "on",
+    note: text(formData.get("note")) || undefined,
+  });
+}
+
+/** Change le rôle ou les droits d'un membre déjà rattaché. */
+export async function updateVendorTeamMember(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const id = text(formData.get("id"));
+  if (!id) return { error: "Membre inconnu.", ok: null };
+  const role = text(formData.get("role"));
+  const body: Record<string, unknown> = {
+    canManageProducts: formData.get("canManageProducts") === "on",
+    canManageOrders: formData.get("canManageOrders") === "on",
+    canManageSettings: formData.get("canManageSettings") === "on",
+  };
+  if (["MANAGER", "PREPARER", "SUPPORT"].includes(role)) body.role = role;
+  if (formData.get("active") !== null) body.active = formData.get("active") === "on";
+  return send(`/shop/vendor/team/${encodeURIComponent(id)}`, "PATCH", body);
+}
+
+export async function removeVendorTeamMember(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const id = text(formData.get("id"));
+  if (!id) return { error: "Membre inconnu.", ok: null };
+  return send(`/shop/vendor/team/${encodeURIComponent(id)}`, "DELETE");
 }

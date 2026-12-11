@@ -14,7 +14,7 @@ import { asFirestoreService, createFakeFirestore } from '../test/fake-firestore.
  * Quatre règles vérifiées ici, celles qui coûtent cher si elles cèdent :
  *  - un article d'une boutique **non validée** n'est pas en vente ;
  *  - la commission est figée à l'achat, en centimes entiers ;
- *  - un fournisseur ne voit jamais les coordonnées du client ;
+ *  - un fournisseur ne voit du client que le nom et le téléphone ;
  *  - il ne touche que sa boutique, jamais le catalogue d'un autre.
  */
 
@@ -44,6 +44,22 @@ async function activeVendor(slug = 'monsieur-cafe', commissionBps = 500) {
     commissionBps,
   });
   return { shop, vendors, vendor: active };
+}
+
+/** Une boutique validée, plus une seconde boutique sans ligne dans la commande. */
+async function activeVendorWithSecond() {
+  const { shop, vendors } = build();
+  const created = await vendors.apply('uid-cafe', 'cafe@exemple.cd', {
+    ...application,
+    slug: 'cafe',
+  });
+  const vendor = await vendors.review(created.id, 'admin@exemple.cd', { status: 'ACTIVE' });
+  const otherCreated = await vendors.apply('uid-autre', 'autre@exemple.cd', {
+    ...application,
+    slug: 'autre',
+  });
+  const other = await vendors.review(otherCreated.id, 'admin@exemple.cd', { status: 'ACTIVE' });
+  return { shop, vendor, vendors: { other } };
 }
 
 describe('place de marché — boutiques', () => {
@@ -161,7 +177,7 @@ describe('place de marché — commandes', () => {
     expect(stored.vendorStatus[vendor.id]).toBe('NEW');
   });
 
-  it('ne montre au fournisseur aucune coordonnée du client', async () => {
+  it('ne montre au fournisseur que le strict nécessaire sur le client', async () => {
     const { shop, vendor } = await activeVendor();
     const product = await shop.createProduct({
       name: 'Café 5 kg',
@@ -180,10 +196,43 @@ describe('place de marché — commandes', () => {
 
     const [view] = await shop.vendorOrders(vendor.id);
     const serialised = JSON.stringify(view);
-    expect(serialised).not.toContain('Sarah');
-    expect(serialised).not.toContain('810 000 021');
+    // Décision produit : le vendeur doit pouvoir **reconnaître et joindre** le
+    // client de la commande qu'il prépare — nom et téléphone, rien de plus.
+    expect(view).toMatchObject({
+      city: 'Brazzaville',
+      status: 'NEW',
+      customerName: 'Sarah Ilunga',
+      customerPhone: '+243 810 000 021',
+    });
+    // Ni e-mail, ni adresse postale : ils restent à l'opérateur.
+    expect(serialised).not.toContain('sarah@exemple.cd');
     expect(serialised).not.toContain('Palmiers');
-    expect(view).toMatchObject({ city: 'Brazzaville', status: 'NEW' });
+  });
+
+  it('donne au fournisseur le détail complet de **sa** commande, jamais celle d’une autre', async () => {
+    const { shop, vendor, vendors } = await activeVendorWithSecond();
+    const product = await shop.createProduct({
+      name: 'Café 5 kg',
+      priceCents: 5000,
+      published: true,
+      vendorId: vendor.id,
+    });
+    const order = await shop.createOrder({
+      fullName: 'Sarah Ilunga',
+      phone: '+243 810 000 021',
+      email: 'sarah@exemple.cd',
+      address: '12 rue des Palmiers',
+      city: 'Brazzaville',
+      lines: [{ productId: product.id, quantity: 2 }],
+    });
+
+    const orderId = order?.id ?? '';
+    const detail = await shop.vendorOrderDetail(vendor.id, orderId);
+    expect(detail.subtotalCents).toBe(10000);
+    expect(detail.lines).toHaveLength(1);
+
+    // Une boutique qui n'a aucune ligne dans la commande n'y a pas accès.
+    await expect(shop.vendorOrderDetail(vendors.other.id, orderId)).rejects.toThrow();
   });
 
   it('ne donne à un fournisseur que les articles de sa boutique', async () => {
