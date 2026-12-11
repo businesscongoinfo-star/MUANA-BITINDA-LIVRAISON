@@ -70,14 +70,72 @@ export async function uploadPhotoResilient(
   } catch (cause) {
     // Un refus net du serveur (format, taille, droits) ne doit pas être
     // contourné : on le laisse remonter **avec son message**.
-    if (
-      !BROWSER_FALLBACK_FOLDERS.includes(input.folder) ||
-      !storageUnavailable(cause)
-    ) {
+    if (!storageUnavailable(cause)) {
+      throw new UploadError(explainFailure(cause));
+    }
+
+    // 1. Relais du site : la route `/api/uploads/photo` écrit directement
+    //    dans le stockage avec une clé serveur. C'est le chemin qui marche en
+    //    production, l'API n'ayant aucun bucket Firebase.
+    const viaSite = await uploadThroughSite(file, input);
+    if (viaSite) return viaSite;
+
+    // 2. Dernier recours : envoi direct depuis le navigateur (Firebase).
+    if (!BROWSER_FALLBACK_FOLDERS.includes(input.folder)) {
       throw new UploadError(explainFailure(cause));
     }
     return uploadDirect(file, input);
   }
+}
+
+/**
+ * Envoi par la route du site (`POST /api/uploads/photo`).
+ *
+ * Renvoie `null` quand la route n'existe pas ou n'est pas configurée : on
+ * laisse alors la main au repli Firebase, qui reste le dernier filet.
+ * Un refus du stockage (droits, format) remonte avec son message, jamais
+ * masqué.
+ */
+async function uploadThroughSite(
+  file: File,
+  input: { folder: PhotoFolder; entityId?: string; caption?: string },
+): Promise<UploadedPhoto | null> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("folder", input.folder);
+  if (input.entityId) form.append("entityId", input.entityId);
+
+  let response: Response;
+  try {
+    response = await fetch("/api/uploads/photo", { method: "POST", body: form });
+  } catch {
+    return null;
+  }
+  // 404/405 : route absente de ce déploiement ; 503 : stockage non configuré
+  // côté site. Dans les deux cas, on tente autre chose.
+  if (response.status === 404 || response.status === 405 || response.status === 503) {
+    return null;
+  }
+
+  const body = (await response.json().catch(() => ({}))) as Partial<UploadedPhoto> & {
+    message?: string;
+  };
+  if (!response.ok) {
+    throw new UploadError(
+      body.message ?? `Envoi de la photo refusé (${response.status}). Réessayez.`,
+    );
+  }
+  if (!body.url) return null;
+
+  return {
+    url: body.url,
+    path: body.path ?? "",
+    bucket: body.bucket ?? "",
+    contentType: body.contentType ?? file.type,
+    size: body.size ?? file.size,
+    expiresIn: null,
+    caption: input.caption ?? null,
+  };
 }
 
 /**
