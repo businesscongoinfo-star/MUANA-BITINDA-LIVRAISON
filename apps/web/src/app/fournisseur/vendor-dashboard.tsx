@@ -945,11 +945,14 @@ export function VendorDashboard({
             <div className="rounded-xl border border-line bg-surface p-3">
               <h4 className="text-[11px] font-semibold">{text("fournisseur/tarifs-titre")}</h4>
               <p className="mt-1 text-[10px] text-muted">{text("fournisseur/tarifs-texte")}</p>
-              <ul className="mt-2 grid gap-1 text-[11px] sm:grid-cols-2">
+              <ul className="mt-2 grid gap-1.5 text-[11px] sm:grid-cols-2">
                 {CARGO_CATEGORIES.filter((code) => rates[code]?.active).map((code) => (
-                  <li key={code} className="flex justify-between gap-2">
-                    <span>{CARGO_LABELS[code]}</span>
-                    <span className="font-medium">
+                  <li
+                    key={code}
+                    className="flex items-center justify-between gap-3 rounded-lg bg-background px-2.5 py-1.5"
+                  >
+                    <span className="truncate text-muted">{CARGO_LABELS[code]}</span>
+                    <span className="shrink-0 font-semibold">
                       +{rates[code].percent} %
                       {rates[code].perKgCents
                         ? ` · ${money(rates[code].perKgCents, vendor.currency)}/kg`

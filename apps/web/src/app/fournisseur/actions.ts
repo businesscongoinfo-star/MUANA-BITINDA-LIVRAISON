@@ -95,6 +95,8 @@ export async function saveVendorShop(
     contactName: text(formData.get("contactName")),
     email: text(formData.get("email")),
     pickupInfo: text(formData.get("pickupInfo")),
+    // Le logo est une adresse d'image : vide = on retire le logo existant.
+    logoUrl: text(formData.get("logoUrl")),
     open: formData.get("open") === "on",
   });
 }
