@@ -6,9 +6,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { FirestoreService } from '../firebase/firestore.service.js';
+import { FirebaseAccountsService } from '../firebase/firebase-accounts.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
 import { documentStore } from '../common/document-store.js';
 import { newId } from '../firebase/firestore.utils.js';
+import { randomBytes } from 'node:crypto';
 import {
   ReviewVendorDto,
   UpdateVendorDto,
@@ -84,11 +86,68 @@ export type PublicVendor = {
  * compte — on rattache une fiche `users` existante (membre du personnel) à la
  * boutique, avec des droits bornés.
  */
+/**
+ * Invitation d'un membre d'équipe.
+ *
+ * Le propriétaire saisit le nom et l'e-mail du futur membre ; l'API garde une
+ * invitation portant un **code court** (huit caractères, sans voyelles
+ * confondables). Le collègue ouvre la page d'activation, saisit ce code, choisit
+ * son mot de passe : son compte Firebase est créé et le code est consommé.
+ *
+ * Pourquoi un code plutôt qu'un lien signé : il se dicte au téléphone et
+ * s'écrit sur un bout de papier au comptoir, ce qui correspond à l'usage réel
+ * d'une boutique. Le code expire (sept jours) et n'ouvre qu'une fois.
+ */
+export type VendorInviteRecord = {
+  id: string;
+  vendorId: string;
+  /** Code à dicter au membre, en majuscules sans tirets. */
+  code: string;
+  email: string;
+  fullName: string;
+  role: 'MANAGER' | 'PREPARER' | 'SUPPORT';
+  canManageProducts: boolean;
+  canManageOrders: boolean;
+  canManageSettings: boolean;
+  /** Date d'expiration (ISO) : passé ce délai, le code ne vaut plus rien. */
+  expiresAt: string;
+  usedAt: Date | null;
+  createdAt: Date;
+};
+
+/** Alphabet sans I, O, 0 et 1 : un code se lit au téléphone sans hésitation. */
+const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/** Code à huit caractères, tiré au sort (crypto, pas Math.random). */
+export function inviteCode(): string {
+  const bytes = randomBytes(8);
+  return Array.from(bytes, (byte) => INVITE_ALPHABET[byte % INVITE_ALPHABET.length]).join('');
+}
+
 export type VendorMemberRecord = {
   id: string;
   vendorId: string;
   /** Fiche `users` du membre rattaché : la source de vérité des droits réels. */
   memberId: string;
+  /**
+   * Compte Firebase du membre, quand il en a un.
+   *
+   * Les premiers rattachements pointaient vers une fiche `users` sans compte :
+   * le membre figurait dans l'équipe mais ne pouvait pas se connecter. Depuis
+   * l'invitation par code, on note aussi l'`uid` et l'e-mail de connexion, et
+   * c'est cet uid qui ouvre le back-office.
+   */
+  memberUid?: string | null;
+  memberEmail?: string | null;
+  /**
+   * Code d'accès initial (huit caractères), remis au membre pour sa première
+   * connexion. Vide une fois le mot de passe choisi : il ne sert qu'une fois.
+   */
+  inviteCode?: string | null;
+  /** Vrai tant que le membre n'a pas choisi son propre mot de passe. */
+  pendingActivation?: boolean;
+  /** Devise de la boutique au moment du rattachement (factures, clients). */
+  invitedAt?: Date | null;
   role: 'MANAGER' | 'PREPARER' | 'SUPPORT';
   canManageProducts: boolean;
   canManageOrders: boolean;
@@ -135,7 +194,11 @@ export function commissionOf(totalCents: number, bps: number): number {
 
 @Injectable()
 export class ShopVendorService {
-  constructor(private readonly firestore: FirestoreService) {}
+  constructor(
+    private readonly firestore: FirestoreService,
+    // Création du compte du membre invité (API REST Identity Toolkit).
+    private readonly accounts: FirebaseAccountsService,
+  ) {}
 
   private get vendors() {
     return documentStore<VendorRecord>(
@@ -153,6 +216,14 @@ export class ShopVendorService {
     );
   }
 
+  private get inviteStore() {
+    return documentStore<VendorInviteRecord>(
+      COLLECTIONS.shopVendorInvites,
+      this.firestore.ready,
+      () => this.firestore.client,
+    );
+  }
+
   private get membersStore() {
     return documentStore<VendorMemberRecord>(
       COLLECTIONS.shopVendorMembers,
@@ -164,6 +235,249 @@ export class ShopVendorService {
   // ------------------------------------------------------------------ équipe
 
   /** Équipe d'une boutique, telle que son propriétaire la voit. */
+  /**
+   * Boutique d'un **membre d'équipe** (pas le propriétaire).
+   *
+   * Le propriétaire est retrouvé par `ownerUid` ; un membre rattaché par
+   * l'invitation l'est par son `uid` de connexion. Les deux ouvrent le même
+   * back-office — c'est la promesse faite au vendeur : « chacun voit son
+   * tableau de bord ».
+   */
+  async findByMember(uid: string): Promise<{ vendor: VendorRecord; member: VendorMemberRecord } | null> {
+    if (!uid) return null;
+    const members = await this.membersStore.list().catch(() => [] as VendorMemberRecord[]);
+    const link = members.find(
+      (item) => item.active !== false && item.memberUid === uid && item.pendingActivation !== true,
+    );
+    if (!link) return null;
+    const vendor = await this.vendors.get(link.vendorId).catch(() => null);
+    return vendor ? { vendor, member: link } : null;
+  }
+
+  /** Membre d'équipe rattaché à un compte de connexion. */
+  async memberForUid(uid: string): Promise<{ vendor: VendorRecord; member: VendorMemberRecord } | null> {
+    return this.findByMember(uid);
+  }
+
+  /**
+   * Crée (ou renouvelle) une invitation d'équipe.
+   *
+   * Renvoyer un code pour la même adresse **remplace** l'ancien : deux codes
+   * valides pour un même futur membre seraient une porte ouverte, et le
+   * propriétaire qui « renvoie l'invitation » attend justement que l'ancien
+   * cesse de fonctionner.
+   */
+  async createInvite(
+    vendorId: string,
+    dto: {
+      email: string;
+      fullName?: string;
+      role?: 'MANAGER' | 'PREPARER' | 'SUPPORT';
+      canManageProducts?: boolean;
+      canManageOrders?: boolean;
+      canManageSettings?: boolean;
+    },
+  ): Promise<VendorInviteRecord> {
+    const email = (dto.email ?? '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      throw new BadRequestException('Indiquez l’adresse e-mail du collègue.');
+    }
+
+    // Un membre déjà rattaché n'a pas besoin d'un code : on le dit, plutôt que
+    // de créer une seconde invitation qui échouerait à l'activation.
+    const members = await this.membersStore.list().catch(() => [] as VendorMemberRecord[]);
+    if (
+      members.some(
+        (item) =>
+          item.vendorId === vendorId &&
+          (item.memberEmail ?? '').toLowerCase() === email &&
+          item.pendingActivation !== true,
+      )
+    ) {
+      throw new ConflictException('Cette personne fait déjà partie de l’équipe.');
+    }
+
+    const invites = await this.inviteStore.list().catch(() => [] as VendorInviteRecord[]);
+    for (const stale of invites.filter(
+      (item) => item.vendorId === vendorId && item.email === email && !item.usedAt,
+    )) {
+      await this.inviteStore.remove(stale.id);
+    }
+
+    const now = new Date();
+    const record: VendorInviteRecord = {
+      id: newId(),
+      vendorId,
+      code: inviteCode(),
+      email,
+      fullName: (dto.fullName ?? '').trim().slice(0, 80),
+      role: dto.role ?? 'PREPARER',
+      canManageProducts: dto.canManageProducts !== false,
+      canManageOrders: dto.canManageOrders !== false,
+      canManageSettings: dto.canManageSettings === true,
+      expiresAt: new Date(now.getTime() + 7 * 24 * 3600 * 1000).toISOString(),
+      usedAt: null,
+      createdAt: now,
+    };
+    await this.inviteStore.put(record.id, record as unknown as Record<string, unknown>, {
+      merge: false,
+    });
+    return record;
+  }
+
+  /** Invitations en cours d'une boutique (jamais l'historique consommé). */
+  async listInvites(vendorId: string): Promise<VendorInviteRecord[]> {
+    const invites = await this.inviteStore.list().catch(() => [] as VendorInviteRecord[]);
+    return invites
+      .filter((item) => item.vendorId === vendorId && !item.usedAt)
+      .sort((a, b) => a.email.localeCompare(b.email));
+  }
+
+  /** Annule une invitation : le code cesse immédiatement de fonctionner. */
+  async cancelInvite(vendorId: string, id: string): Promise<{ deleted: true }> {
+    const invite = await this.inviteStore.get(id).catch(() => null);
+    if (!invite || invite.vendorId !== vendorId) {
+      throw new NotFoundException('Invitation introuvable.');
+    }
+    await this.inviteStore.remove(id);
+    return { deleted: true };
+  }
+
+  /**
+   * Invitation correspondant à un code, encore valable.
+   *
+   * Sert à l'écran d'activation : avant de créer un compte, on veut afficher
+   * « Bienvenue chez PAULE SHOP » plutôt que « code invalide ».
+   */
+  async inviteByCode(code: string): Promise<VendorInviteRecord> {
+    const wanted = (code ?? '').trim().toUpperCase();
+    const invites = await this.inviteStore.list().catch(() => [] as VendorInviteRecord[]);
+    const invite = invites.find((item) => item.code.toUpperCase() === wanted && !item.usedAt);
+    if (!invite || new Date(invite.expiresAt).getTime() < Date.now()) {
+      throw new NotFoundException(
+        'Code inconnu ou expiré. Demandez un nouveau code au responsable de la boutique.',
+      );
+    }
+    return invite;
+  }
+
+  /**
+   * Active une invitation : le membre rejoint l'équipe avec un compte.
+   *
+   * Écrit le rattachement (`memberUid`), marque l'invitation consommée, et
+   * renvoie la boutique pour que le front redirige vers le tableau de bord.
+   */
+  async redeemInvite(input: {
+    code: string;
+    uid: string;
+    email: string;
+    password: string;
+    fullName?: string;
+  }): Promise<{ vendor: VendorRecord; member: VendorMemberRecord; invite: VendorInviteRecord }> {
+    const invite = await this.inviteByCode(input.code);
+
+    const email = input.email.trim().toLowerCase();
+    if (email !== invite.email) {
+      throw new BadRequestException(
+        `Cette invitation est nominative : connectez-vous avec ${invite.email}.`,
+      );
+    }
+
+    // Création du compte Firebase.
+    //
+    // Si l'adresse a déjà un compte, on **s'arrête** : sans identifiant de ce
+    // compte, on écrirait un rattachement vide (`memberUid` inconnu) et la
+    // personne ne pourrait jamais se connecter. Le message dit quoi faire —
+    // se connecter, puis demander un rattachement par e-mail au propriétaire.
+    let uid = '';
+    try {
+      const created = await this.accounts.createAccount({
+        email,
+        password: input.password,
+        displayName: input.fullName || invite.fullName,
+      });
+      uid = created.uid;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/EMAIL_EXISTS/i.test(message)) {
+        throw new ConflictException(
+          'Un compte existe déjà avec cette adresse. Connectez-vous, puis demandez au propriétaire de vous rattacher à l’équipe par e-mail.',
+        );
+      }
+      throw error;
+    }
+    if (!uid) {
+      throw new BadRequestException(
+        'Le compte n’a pas pu être créé : réessayez dans un instant.',
+      );
+    }
+
+    const attached = await this.attachMember(invite, uid, email);
+    return { ...attached, invite };
+  }
+
+  /**
+   * Rattache un compte **déjà connecté** via un code.
+   *
+   * Cas courant : la personne avait déjà un compte NATAPHIL (cliente, ou
+   * ancienne employée) et reçoit un code d'équipe. Créer un second compte avec
+   * la même adresse est impossible ; ici, l'identité est celle de la session
+   * Firebase, donc le code ne peut pas être détourné par quelqu'un d'autre.
+   */
+  async redeemInviteForAccount(input: {
+    code: string;
+    uid: string;
+    email: string | null;
+  }): Promise<{ vendor: VendorRecord; member: VendorMemberRecord }> {
+    const invite = await this.inviteByCode(input.code);
+    const email = (input.email ?? '').trim().toLowerCase();
+    if (!email || email !== invite.email) {
+      throw new BadRequestException(
+        `Cette invitation est nominative : connectez-vous avec ${invite.email}.`,
+      );
+    }
+    return this.attachMember(invite, input.uid, email);
+  }
+
+  /** Écrit le rattachement et consomme le code — un seul chemin d'écriture. */
+  private async attachMember(
+    invite: VendorInviteRecord,
+    uid: string,
+    email: string,
+  ): Promise<{ vendor: VendorRecord; member: VendorMemberRecord }> {
+    const now = new Date();
+    const member: Omit<VendorMemberRecord, 'id'> = {
+      vendorId: invite.vendorId,
+      memberId: uid,
+      memberUid: uid,
+      memberEmail: email,
+      role: invite.role,
+      canManageProducts: invite.canManageProducts,
+      canManageOrders: invite.canManageOrders,
+      canManageSettings: invite.canManageSettings,
+      note: '',
+      active: true,
+      pendingActivation: false,
+      inviteCode: null,
+      createdAt: now,
+      updatedAt: now,
+    } as Omit<VendorMemberRecord, 'id'>;
+    const id = newId();
+    await this.membersStore.put(id, member as unknown as Record<string, unknown>, {
+      merge: false,
+    });
+    await this.inviteStore.put(
+      invite.id,
+      { usedAt: now, updatedAt: now } as unknown as Record<string, unknown>,
+      { merge: true },
+    );
+    const vendor = await this.vendors.get(invite.vendorId);
+    if (!vendor) {
+      throw new NotFoundException('Boutique introuvable pour cette invitation.');
+    }
+    return { vendor, member: { id, ...member } };
+  }
+
   async listMembers(vendorId: string): Promise<VendorMemberRecord[]> {
     const items = await this.membersStore.list().catch(() => [] as VendorMemberRecord[]);
     return items
@@ -298,6 +612,65 @@ export class ShopVendorService {
     if (!uid) return null;
     const items = await this.vendors.list().catch(() => [] as VendorRecord[]);
     return items.find((item) => item.ownerUid === uid) ?? null;
+  }
+
+  /**
+   * Qui agit, et sur quelle boutique ?
+   *
+   * Trois cas : le propriétaire (`ownerUid`), un membre actif de son équipe
+   * (`memberUid`, invité par code), ou personne. Le drapeau `isOwner` borne ce
+   * que l'équipe ne peut pas faire : gérer l'équipe, changer les réglages,
+   * fermer la boutique.
+   */
+  async access(uid: string): Promise<{
+    vendor: VendorRecord;
+    member: VendorMemberRecord | null;
+    isOwner: boolean;
+    canManageProducts: boolean;
+    canManageOrders: boolean;
+    canManageSettings: boolean;
+  }> {
+    const owned = await this.findByOwner(uid);
+    if (owned) {
+      return {
+        vendor: owned,
+        member: null,
+        isOwner: true,
+        canManageProducts: true,
+        canManageOrders: true,
+        canManageSettings: true,
+      };
+    }
+    const joined = await this.findByMember(uid);
+    if (!joined) {
+      throw new NotFoundException(
+        'Aucune boutique n’est rattachée à ce compte. Créez la vôtre depuis l’espace fournisseur.',
+      );
+    }
+    return {
+      vendor: joined.vendor,
+      member: joined.member,
+      isOwner: false,
+      canManageProducts: joined.member.canManageProducts !== false,
+      canManageOrders: joined.member.canManageOrders !== false,
+      canManageSettings: joined.member.canManageSettings === true,
+    };
+  }
+
+  /** Lève un refus si l'appelant n'est ni propriétaire ni membre actif. */
+  async requireAccess(uid: string) {
+    return this.access(uid);
+  }
+
+  /** Réservé au propriétaire : équipe, réglages, ouverture de la boutique. */
+  async requireOwner(uid: string): Promise<VendorRecord> {
+    const vendor = await this.findByOwner(uid);
+    if (!vendor) {
+      throw new ForbiddenException(
+        'Seul le propriétaire de la boutique peut modifier ces éléments.',
+      );
+    }
+    return vendor;
   }
 
   /** Lève un refus explicite quand l'appelant ne possède pas la boutique. */

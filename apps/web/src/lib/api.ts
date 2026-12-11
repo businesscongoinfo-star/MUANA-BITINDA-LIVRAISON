@@ -4014,7 +4014,14 @@ export type VendorOrder = {
   createdAt: string;
   status: ShopOrderStatus;
   orderStatus: ShopOrderStatus;
-  lines: { name: string; quantity: number; unitPriceCents: number; lineTotalCents: number }[];
+  lines: {
+    name: string;
+    quantity: number;
+    unitPriceCents: number;
+    lineTotalCents: number;
+    /** Photo de l'article, pour préparer de vue. */
+    imageUrl?: string | null;
+  }[];
   subtotalCents: number;
   currency: string;
   city: string | null;
@@ -4058,6 +4065,14 @@ export type VendorTeamMember = {
   id: string;
   vendorId: string;
   memberId: string;
+  /** Compte du membre, une fois le code d'accès utilisé. */
+  memberUid?: string | null;
+  memberEmail?: string | null;
+  /** Code d'accès encore valable, à dicter au membre (jamais affiché au membre). */
+  inviteCode?: string | null;
+  /** Vrai tant que le membre n'a pas encore utilisé son code. */
+  pendingActivation?: boolean;
+  invitedAt?: string | null;
   role: "MANAGER" | "PREPARER" | "SUPPORT";
   canManageProducts: boolean;
   canManageOrders: boolean;
@@ -4066,6 +4081,31 @@ export type VendorTeamMember = {
   active: boolean;
   fullName: string | null;
   email: string | null;
+};
+
+/** Invitation en attente : un code à donner au futur membre. */
+export type VendorInvite = {
+  id: string;
+  vendorId: string;
+  code: string;
+  email: string;
+  fullName: string;
+  role: "MANAGER" | "PREPARER" | "SUPPORT";
+  canManageProducts: boolean;
+  canManageOrders: boolean;
+  canManageSettings: boolean;
+  expiresAt: string;
+  createdAt: string;
+};
+
+/** Aperçu d'une invitation, avant création du compte. */
+export type VendorInvitePreview = {
+  email: string;
+  fullName: string;
+  role: "MANAGER" | "PREPARER" | "SUPPORT";
+  shopName: string | null;
+  slug: string | null;
+  expiresAt: string;
 };
 
 export type VendorSession = {
@@ -4091,6 +4131,15 @@ export type VendorSession = {
   } | null;
   isStaff: boolean;
   canSelfApprove: boolean;
+  /** Propriétaire de la boutique, ou membre de son équipe. */
+  role?: "OWNER" | "MEMBER" | null;
+  member?: {
+    id: string;
+    role: "MANAGER" | "PREPARER" | "SUPPORT";
+    canManageProducts: boolean;
+    canManageOrders: boolean;
+    canManageSettings: boolean;
+  } | null;
 };
 
 /** Annuaire public des boutiques + ouverture des candidatures. */
@@ -4125,6 +4174,95 @@ export async function getVendorSession(
     headers: authHeaders(session),
   });
   return parse<VendorSession>(response);
+}
+
+/* ------------------------------------------------- invitations d'équipe */
+
+export async function listVendorInvites(
+  session: ApiSession = NO_SESSION,
+): Promise<VendorInvite[]> {
+  const response = await fetch(`${API_URL}/shop/vendor/team/invites`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<VendorInvite[]>(response);
+}
+
+export async function createVendorInvite(
+  input: {
+    email: string;
+    fullName?: string;
+    role?: "MANAGER" | "PREPARER" | "SUPPORT";
+    canManageProducts?: boolean;
+    canManageOrders?: boolean;
+    canManageSettings?: boolean;
+  },
+  session: ApiSession = NO_SESSION,
+): Promise<VendorInvite> {
+  const response = await fetch(`${API_URL}/shop/vendor/team/invites`, {
+    method: "POST",
+    cache: "no-store",
+    headers: authHeaders(session),
+    body: JSON.stringify(input),
+  });
+  return parse<VendorInvite>(response);
+}
+
+export async function cancelVendorInvite(
+  id: string,
+  session: ApiSession = NO_SESSION,
+): Promise<{ deleted: true }> {
+  const response = await fetch(`${API_URL}/shop/vendor/team/invites/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<{ deleted: true }>(response);
+}
+
+/** Vérifie un code d'invitation (page publique d'activation). */
+export async function lookupVendorInvite(code: string): Promise<VendorInvitePreview | null> {
+  const response = await fetch(
+    `${API_URL}/shop/vendor-invites/lookup?code=${encodeURIComponent(code)}`,
+    { cache: "no-store" },
+  );
+  if (response.status === 404) return null;
+  return parse<VendorInvitePreview>(response);
+}
+
+/** Crée le compte du membre et consomme le code. */
+export async function activateVendorInvite(input: {
+  code: string;
+  email: string;
+  password: string;
+  fullName?: string;
+}): Promise<{ ok: true; shopName: string; slug: string; role: string }> {
+  const response = await fetch(`${API_URL}/shop/vendor-invites/activate`, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return parse<{ ok: true; shopName: string; slug: string; role: string }>(response);
+}
+
+/**
+ * Rejoint une équipe avec un code, depuis un compte **déjà connecté**.
+ *
+ * Le repli utile quand l'adresse a déjà un compte NATAPHIL : on ne recrée pas
+ * de compte, on rattache celui de la session.
+ */
+export async function joinVendorTeamWithCode(
+  code: string,
+  session: ApiSession = NO_SESSION,
+): Promise<{ ok: true; shopName: string; slug: string; role: string }> {
+  const response = await fetch(`${API_URL}/shop/vendor-invites/join`, {
+    method: "POST",
+    cache: "no-store",
+    headers: authHeaders(session),
+    body: JSON.stringify({ code }),
+  });
+  return parse<{ ok: true; shopName: string; slug: string; role: string }>(response);
 }
 
 export async function createVendorShop(

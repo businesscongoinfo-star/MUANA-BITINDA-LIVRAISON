@@ -14,6 +14,14 @@ import { readSession } from "@/lib/server-api";
  * page dans son navigateur.
  */
 
+/** Nettoie une liste de photos : adresses http(s) valides, huit au plus. */
+function imageList(values: FormDataEntryValue[]): string[] {
+  return values
+    .map((value) => (typeof value === "string" ? value.trim() : ""))
+    .filter((value) => /^https?:\/\//i.test(value) || value.startsWith("data:image/"))
+    .slice(0, 8);
+}
+
 function text(value: FormDataEntryValue | null): string {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -30,6 +38,7 @@ async function send(
   path: string,
   method: "POST" | "PATCH" | "DELETE",
   body?: Record<string, unknown>,
+  success = "Enregistré.",
 ): Promise<ActionState> {
   const session = await readSession();
   try {
@@ -53,7 +62,7 @@ async function send(
 
     revalidatePath("/fournisseur");
     revalidatePath("/boutique");
-    return { error: null, ok: "Enregistré." };
+    return { error: null, ok: success };
   } catch {
     return { error: "L’API ne répond pas : rien n’a été enregistré. Réessayez.", ok: null };
   }
@@ -118,13 +127,21 @@ export async function saveVendorProduct(
     return { error: "Le stock doit être un nombre entier positif.", ok: null };
   }
 
+  // Les photos viennent du champ caché rempli par l'upload : une liste
+  // ordonnée, la première servant de vignette. `imageUrl` reste le contrat
+  // public du catalogue (vitrine, factures, e-mails), il recopie la première.
+  const images = imageList(formData.getAll("images"));
+  const manualImage = text(formData.get("imageUrl"));
+  const cover = images[0] ?? manualImage ?? "";
+
   const body: Record<string, unknown> = {
     name,
     description: text(formData.get("description")) || undefined,
     priceCents,
     currency: text(formData.get("currency")) || "USD",
     category: text(formData.get("category")) || undefined,
-    imageUrl: text(formData.get("imageUrl")) || undefined,
+    imageUrl: cover || undefined,
+    images,
     stock,
     published: formData.get("published") === "on",
   };
@@ -133,6 +150,32 @@ export async function saveVendorProduct(
     id ? `/shop/vendor/products/${encodeURIComponent(id)}` : "/shop/vendor/products",
     id ? "PATCH" : "POST",
     body,
+  );
+}
+
+/**
+ * Ajuste le stock d'un article en un geste (+1, -1, ou valeur saisie).
+ *
+ * Passer par l'enregistrement complet du produit obligerait le vendeur à
+ * rouvrir la fiche pour compter une boîte reçue. Le prix, la description et
+ * les photos ne sont pas touchés : seul le compteur change.
+ */
+export async function adjustVendorStock(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const id = text(formData.get("id"));
+  if (!id) return { error: "Article inconnu.", ok: null };
+  const raw = text(formData.get("stock"));
+  const stock = Number.parseInt(raw, 10);
+  if (!Number.isFinite(stock) || stock < 0 || stock > 1_000_000) {
+    return { error: "Indiquez une quantité valide.", ok: null };
+  }
+  return send(
+    `/shop/vendor/products/${encodeURIComponent(id)}`,
+    "PATCH",
+    { stock },
+    stock === 0 ? "Article marqué en rupture." : `Stock mis à jour : ${stock}.`,
   );
 }
 
@@ -165,7 +208,52 @@ export async function setVendorOrderStatus(
   return send(`/shop/vendor/orders/${encodeURIComponent(id)}`, "PATCH", { status });
 }
 
-/** Rattache un collègue à l'équipe de la boutique, par e-mail. */
+/**
+ * Invite un collègue et lui remet un **code d'accès**.
+ *
+ * C'est le parcours normal d'une boutique : le propriétaire saisit le nom et
+ * l'e-mail, reçoit un code court, le dicte au collègue. Celui-ci ouvre
+ * `/acces-boutique`, choisit son mot de passe, et arrive sur **son** tableau
+ * de bord. Aucun compte du personnel n'est nécessaire.
+ */
+export async function inviteVendorTeamMember(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const email = text(formData.get("email")).toLowerCase();
+  if (!email.includes("@")) return { error: "Indiquez l’e-mail du collègue.", ok: null };
+  const role = text(formData.get("role"));
+  return send(
+    "/shop/vendor/team/invites",
+    "POST",
+    {
+      email,
+      fullName: text(formData.get("fullName")) || undefined,
+      role: ["MANAGER", "PREPARER", "SUPPORT"].includes(role) ? role : "PREPARER",
+      canManageProducts: formData.get("canManageProducts") === "on",
+      canManageOrders: formData.get("canManageOrders") === "on",
+      canManageSettings: formData.get("canManageSettings") === "on",
+    },
+    "Invitation créée : le code s’affiche ci-dessous, il ne s’affichera plus ensuite.",
+  );
+}
+
+/** Annule une invitation : le code cesse de fonctionner immédiatement. */
+export async function cancelVendorInvite(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const id = text(formData.get("id"));
+  if (!id) return { error: "Invitation inconnue.", ok: null };
+  return send(
+    `/shop/vendor/team/invites/${encodeURIComponent(id)}`,
+    "DELETE",
+    undefined,
+    "Invitation annulée.",
+  );
+}
+
+/** Rattache un collègue **déjà inscrit** à l'équipe de la boutique, par e-mail. */
 export async function addVendorTeamMember(
   _state: ActionState,
   formData: FormData,

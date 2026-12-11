@@ -21,7 +21,10 @@ import { asFirestoreService, createFakeFirestore } from '../test/fake-firestore.
 function build() {
   const fake = createFakeFirestore();
   const firestore = asFirestoreService(fake) as never;
-  const vendors = new ShopVendorService(firestore);
+  // `accounts` n'est sollicité que par l'activation d'une invitation ; les
+  // tests de catalogue n'en ont pas besoin.
+  const accounts = { createAccount: async () => ({ uid: 'uid', created: true }) } as never;
+  const vendors = new ShopVendorService(firestore, accounts);
   const shop = new ShopService(firestore, vendors);
   return { shop, vendors, fake };
 }
@@ -349,5 +352,145 @@ describe('place de marché — commandes', () => {
     const stats = await shop.stats();
     expect(stats.vendors).toBe(2);
     expect(stats.vendorSalesCents).toBe(2700);
+  });
+});
+
+/**
+ * Équipe d'une boutique : code d'accès initial, droits, et cloisonnement.
+ *
+ * Ce sont les règles qui, si elles cèdent, donnent à un préparateur les clés de
+ * la caisse : on les vérifie une par une.
+ */
+describe('équipe et codes d’accès', () => {
+  it('crée un code lisible, sans caractères confondables', async () => {
+    const { vendors, vendor } = await activeVendor();
+    const invite = await vendors.createInvite(vendor.id, {
+      email: 'Chantal@Exemple.cd',
+      fullName: 'Chantal',
+    });
+    // Majuscules, chiffres, jamais I/O/0/1 : un code se dicte au téléphone.
+    expect(invite.code).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
+    expect(invite.email).toBe('chantal@exemple.cd');
+    expect(invite.usedAt).toBeNull();
+    expect(new Date(invite.expiresAt).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('remplace l’ancien code quand on réinvite la même adresse', async () => {
+    const { vendors, vendor } = await activeVendor();
+    const first = await vendors.createInvite(vendor.id, { email: 'a@exemple.cd' });
+    const second = await vendors.createInvite(vendor.id, { email: 'a@exemple.cd' });
+    const pending = await vendors.listInvites(vendor.id);
+    expect(pending).toHaveLength(1);
+    expect(pending[0].id).toBe(second.id);
+    await expect(vendors.inviteByCode(first.code)).rejects.toThrow();
+  });
+
+  it('active un code : le membre rejoint l’équipe et le code est consommé', async () => {
+    const { vendors, vendor } = await activeVendor();
+    const invite = await vendors.createInvite(vendor.id, {
+      email: 'prep@exemple.cd',
+      role: 'PREPARER',
+      canManageSettings: false,
+    });
+
+    const result = await vendors.redeemInvite({
+      code: invite.code.toLowerCase(),
+      uid: '',
+      email: 'prep@exemple.cd',
+      password: 'motdepasse123',
+      fullName: 'Préparateur',
+    });
+    expect(result.vendor.id).toBe(vendor.id);
+    expect(result.member.role).toBe('PREPARER');
+    expect(result.member.canManageProducts).toBe(true);
+    expect(result.member.canManageSettings).toBe(false);
+
+    // Le code ne vaut plus rien, et l'invitation disparaît de la liste.
+    await expect(vendors.inviteByCode(invite.code)).rejects.toThrow();
+    expect(await vendors.listInvites(vendor.id)).toHaveLength(0);
+
+    // Le nouveau compte retrouve la boutique, sans en être propriétaire.
+    const access = await vendors.access('uid');
+    expect(access.vendor.id).toBe(vendor.id);
+    expect(access.isOwner).toBe(false);
+  });
+
+  it('refuse une activation avec une autre adresse que celle invitée', async () => {
+    const { vendors, vendor } = await activeVendor();
+    const invite = await vendors.createInvite(vendor.id, { email: 'moi@exemple.cd' });
+    await expect(
+      vendors.redeemInvite({
+        code: invite.code,
+        uid: '',
+        email: 'quelquun@exemple.cd',
+        password: 'motdepasse123',
+      }),
+    ).rejects.toThrow(/nominative/);
+  });
+
+  it('refuse un code expiré', async () => {
+    const { vendors, fake: built } = build();
+    const created = await vendors.apply('uid-tard', 'tard@exemple.cd', {
+      ...application,
+      slug: 'tard',
+    });
+    const vendor = await vendors.review(created.id, 'admin@exemple.cd', { status: 'ACTIVE' });
+    const invite = await vendors.createInvite(vendor.id, { email: 'tard@exemple.cd' });
+    // On recule l'expiration dans le magasin simulé, comme le ferait une
+    // invitation créée la semaine dernière.
+    const stored = built._dump('shop_vendor_invites').find((item) => item.id === invite.id);
+    expect(stored).toBeTruthy();
+    await built
+      .collection('shop_vendor_invites')
+      .doc(invite.id)
+      .set({ expiresAt: new Date(Date.now() - 86_400_000).toISOString() }, { merge: true });
+    await expect(vendors.inviteByCode(invite.code)).rejects.toThrow(/expiré/);
+  });
+
+  it('le propriétaire seul modifie la fiche et l’équipe ; un membre n’a que ses droits', async () => {
+    const { vendors, vendor } = await activeVendor();
+    const invite = await vendors.createInvite(vendor.id, {
+      email: 'support@exemple.cd',
+      role: 'SUPPORT',
+      canManageProducts: false,
+    });
+    await vendors.redeemInvite({
+      code: invite.code,
+      uid: '',
+      email: 'support@exemple.cd',
+      password: 'motdepasse123',
+    });
+
+    const access = await vendors.access('uid');
+    expect(access.canManageProducts).toBe(false);
+    expect(access.canManageOrders).toBe(true); // non précisé : vrai par défaut
+    await expect(vendors.requireOwner('uid')).rejects.toThrow(/propriétaire/);
+    // Le propriétaire, lui, passe.
+    expect((await vendors.requireOwner(vendor.ownerUid)).id).toBe(vendor.id);
+  });
+
+  it('joint la photo de l’article à la ligne de commande', async () => {
+    const { shop, vendors, vendor } = await activeVendor();
+    const product = await shop.createProduct({
+      name: 'Café moulu',
+      priceCents: 2500,
+      currency: 'XAF',
+      vendorId: vendor.id,
+      imageUrl: 'https://exemple.cd/cafe.jpg',
+      published: true,
+    });
+    await shop.createOrder({
+      lines: [{ productId: product.id, quantity: 2 }],
+      fullName: 'Client Test',
+      phone: '+242060000000',
+      city: 'Brazzaville',
+      currency: 'XAF',
+    } as never);
+    const orders = await shop.vendorOrders(vendor.id);
+    expect(orders[0].lines[0].imageUrl).toBe('https://exemple.cd/cafe.jpg');
+    // La fiche de commande porte la même vignette.
+    const detail = await shop.vendorOrderDetail(vendor.id, orders[0].id);
+    expect(detail.lines[0].imageUrl).toBe('https://exemple.cd/cafe.jpg');
+    expect(vendors).toBeTruthy();
   });
 });

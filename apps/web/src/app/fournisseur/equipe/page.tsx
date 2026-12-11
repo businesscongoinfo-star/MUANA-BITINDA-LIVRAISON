@@ -1,4 +1,4 @@
-import { listVendorTeam } from "@/lib/api";
+import { listVendorInvites, listVendorTeam } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { loadVendor } from "../data";
 import { TeamClient } from "../team-client";
@@ -16,6 +16,11 @@ export default async function VendorTeamPage() {
     );
   }
   const session = await readSession();
-  const team = await listVendorTeam(session).catch(() => []);
-  return <TeamClient team={team} />;
+  const [team, invites] = await Promise.all([
+    listVendorTeam(session).catch(() => []),
+    // Les codes ne concernent que le propriétaire : un membre n'a pas à les
+    // voir, et l'API le refuse de toute façon.
+    context.isOwner ? listVendorInvites(session).catch(() => []) : Promise.resolve([]),
+  ]);
+  return <TeamClient team={team} invites={invites} canManage={context.can.team} />;
 }

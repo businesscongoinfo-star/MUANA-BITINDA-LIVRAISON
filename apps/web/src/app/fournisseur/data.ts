@@ -16,6 +16,19 @@ import { readSession } from "@/lib/server-api";
 export type VendorContext = {
   vendorSession: VendorSession;
   vendor: NonNullable<VendorSession["vendor"]>;
+  /** « OWNER » pour le propriétaire, « MEMBER » pour l'équipe. */
+  role: "OWNER" | "MEMBER";
+  /** Vrai pour le propriétaire : seule personne qui gère équipe et fiche. */
+  isOwner: boolean;
+  member: NonNullable<VendorSession["member"]> | null;
+  /** Droits effectifs, propriétaire compris. Une seule source pour les pages. */
+  can: {
+    products: boolean;
+    orders: boolean;
+    settings: boolean;
+    team: boolean;
+    shop: boolean;
+  };
 };
 
 export async function loadVendor(): Promise<VendorContext | null> {
@@ -25,5 +38,24 @@ export async function loadVendor(): Promise<VendorContext | null> {
 
   const vendorSession = await getVendorSession(session);
   if (!vendorSession.vendor) return null;
-  return { vendorSession, vendor: vendorSession.vendor };
+
+  const isOwner = vendorSession.role !== "MEMBER";
+  const member = vendorSession.member ?? null;
+
+  return {
+    vendorSession,
+    vendor: vendorSession.vendor,
+    role: isOwner ? "OWNER" : "MEMBER",
+    isOwner,
+    member,
+    can: {
+      products: isOwner || (member?.canManageProducts ?? false),
+      orders: isOwner || (member?.canManageOrders ?? false),
+      settings: isOwner || (member?.canManageSettings ?? false),
+      // Gérer l'équipe et les codes reste au propriétaire, par construction.
+      team: isOwner,
+      // La fiche publique (nom, logo, ouverture) engage la marque.
+      shop: isOwner,
+    },
+  };
 }

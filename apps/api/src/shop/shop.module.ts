@@ -9,6 +9,7 @@ import { ShopSettingsService } from './shop-settings.service.js';
 import { ShopVendorService } from './shop-vendor.service.js';
 import {
   ShopVendorController,
+  ShopVendorInviteController,
   ShopVendorsAdminController,
 } from './shop-vendor.controller.js';
 
@@ -24,6 +25,7 @@ import {
     ShopAdminController,
     ShopMarketplaceController,
     ShopVendorController,
+    ShopVendorInviteController,
     ShopVendorsAdminController,
   ],
   providers: [ShopService, ShopSettingsService, ShopVendorService],

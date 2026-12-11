@@ -26,12 +26,31 @@ export default async function VendorLayout({ children }: { children: React.React
   let shopName = "Ma boutique";
   let slug = "";
   let pending = 0;
+  let logoUrl: string | null = null;
+  let role: "OWNER" | "MEMBER" = "OWNER";
+  let roleLabel = "Propriétaire";
+  let accountEmail: string | null = user.email ?? null;
 
   try {
     const vendorSession = await getVendorSession(session);
+    accountEmail = vendorSession.email ?? user.email ?? null;
     if (vendorSession.vendor) {
       shopName = vendorSession.vendor.name;
       slug = `/boutique/b/${vendorSession.vendor.slug}`;
+      logoUrl = vendorSession.vendor.logoUrl ?? null;
+      role = vendorSession.role === "MEMBER" ? "MEMBER" : "OWNER";
+      roleLabel =
+        role === "OWNER"
+          ? "Propriétaire"
+          : vendorSession.member
+            ? `Équipe · ${
+                vendorSession.member.role === "MANAGER"
+                  ? "responsable"
+                  : vendorSession.member.role === "PREPARER"
+                    ? "préparation"
+                    : "support"
+              }`
+            : "Équipe";
       // Un seul appel léger : le compteur « à traiter » du menu. Les pages
       // chargent, elles, les données dont elles ont besoin.
       const orders = await listVendorOrders(session).catch(() => []);
@@ -41,26 +60,37 @@ export default async function VendorLayout({ children }: { children: React.React
     // API muette : le menu s'affiche quand même, les pages expliqueront l'erreur.
   }
 
+  // Le menu suit le rôle : un préparateur ne voit pas « Équipe » (réservé au
+  // propriétaire) et l'API le refuse de toute façon. Mieux vaut ne pas lui
+  // montrer une porte close.
   const groups: ShopNavGroup[] = [
     {
       title: "Vue d'ensemble",
       items: [
-        { href: "/fournisseur", label: "Tableau de bord", icon: "◎" },
-        { href: "/fournisseur/commandes", label: "Commandes", icon: "▤", badge: pending },
+        { href: "/fournisseur", label: "Tableau de bord", icon: "◎", short: "Accueil" },
+        {
+          href: "/fournisseur/commandes",
+          label: "Commandes",
+          icon: "▤",
+          short: "Cmd",
+          badge: pending,
+        },
       ],
     },
     {
       title: "Boutique",
       items: [
-        { href: "/fournisseur/produits", label: "Produits", icon: "▦" },
+        { href: "/fournisseur/produits", label: "Articles", icon: "▦", short: "Articles" },
         { href: "/fournisseur/clients", label: "Clients", icon: "☺" },
-        { href: "/fournisseur/equipe", label: "Équipe", icon: "◍" },
+        ...(role === "OWNER"
+          ? [{ href: "/fournisseur/equipe", label: "Équipe", icon: "◍", short: "Équipe" }]
+          : []),
       ],
     },
     {
       title: "Réglages",
       items: [
-        { href: "/fournisseur/reglages", label: "Paramètres", icon: "⚙" },
+        { href: "/fournisseur/reglages", label: "Paramètres", icon: "⚙", short: "Réglages" },
         { href: "/fournisseur/factures", label: "Factures", icon: "▥" },
       ],
     },
@@ -68,8 +98,16 @@ export default async function VendorLayout({ children }: { children: React.React
 
   return (
     <div className="min-h-screen bg-[#f4f5f7] lg:flex">
-      <ShopNav shopName={shopName} slug={slug} publicHref={slug || "/boutique"} groups={groups} />
-      <main className="min-w-0 flex-1 px-3 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6">
+      <ShopNav
+        shopName={shopName}
+        slug={slug}
+        publicHref={slug || "/boutique"}
+        groups={groups}
+        logoUrl={logoUrl}
+        account={{ email: accountEmail, role, roleLabel }}
+      />
+      {/* Le bas de page laisse la place à la barre d'onglets du téléphone. */}
+      <main className="min-w-0 flex-1 px-3 py-4 pb-20 sm:px-5 sm:py-5 lg:px-7 lg:py-6 lg:pb-6">
         <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>
     </div>

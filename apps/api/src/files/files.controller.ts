@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Body,
   Controller,
   Get,
@@ -210,8 +211,23 @@ export class FilesController {
     };
   }
 
+  /**
+   * Envoi d'une photo.
+   *
+   * Deux publics, un seul point d'entrée :
+   *  - le personnel (permission `shipments.status`) pour les colis, incidents,
+   *    livraisons, conteneurs et clients ;
+   *  - **tout compte connecté** pour le dossier `shop` : un vendeur n'est pas
+   *    un membre du personnel, il n'a aucune permission de l'entreprise, et
+   *    pourtant c'est lui qui photographie ses articles et son logo. Lui
+   *    refuser l'envoi l'obligeait à passer par le stockage Firebase direct,
+   *    avec un jeton qui expire et des erreurs silencieuses.
+   *
+   * Le contrôle reste strict sur le dossier : `shop` uniquement, et chaque
+   * compte n'écrit que sous son propre identifiant.
+   */
   @Post('photo')
-  @UseGuards(FirebaseAuthGuard, ManagerGuard('shipments.status'))
+  @UseGuards(FirebaseAuthGuard)
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: MAX_PHOTO_BYTES, files: 1 },
@@ -222,6 +238,18 @@ export class FilesController {
     @Body() dto: UploadPhotoDto,
     @Req() request: AuthenticatedRequest,
   ) {
+    const shopFolder = dto.folder === 'shop';
+    if (!shopFolder && !request.user?.permissions?.includes('shipments.status')) {
+      throw new ForbiddenException(
+        'Votre compte ne permet pas d’envoyer de photos dans ce dossier.',
+      );
+    }
+    if (shopFolder && dto.entityId && dto.entityId !== request.user?.uid) {
+      throw new ForbiddenException(
+        'Chaque boutique range ses photos dans son propre dossier.',
+      );
+    }
+
     if (!file?.buffer?.length) {
       throw new BadRequestException(
         'Aucun fichier reçu : choisissez une photo dans l’appareil ou la galerie.',
@@ -250,8 +278,9 @@ export class FilesController {
       folder: dto.folder,
       // Sans identifiant de dossier (création d'un colis), la photo est rangée
       // sous le brouillon : `draft` est un identifiant technique, pas un
-      // chemin fourni par le client.
-      entityId: dto.entityId ?? 'draft',
+      // chemin fourni par le client. Une photo de boutique va sous le compte
+      // de son propriétaire.
+      entityId: shopFolder ? request.user!.uid : (dto.entityId ?? 'draft'),
       originalName: file.originalname ?? null,
     });
 

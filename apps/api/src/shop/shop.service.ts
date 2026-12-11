@@ -743,8 +743,27 @@ ${entries}
    * colis, il ne reçoit pas le carnet d'adresses des clients. C'est l'opérateur
    * qui prend contact et organise la remise.
    */
+  /**
+   * Photo de chaque article, pour que la commande se prépare **de vue**.
+   *
+   * Une ligne de commande ne conserve que le nom et le prix ; le vendeur, lui,
+   * reconnaît un article à sa photo. On relit donc le catalogue de sa boutique
+   * (jamais celui des autres) et on associe l'image à chaque ligne.
+   */
+  private async photoByProduct(vendorId: string): Promise<Map<string, string>> {
+    const products = await this.listProducts().catch(() => [] as ProductRecord[]);
+    const photos = new Map<string, string>();
+    for (const product of products) {
+      if (product.vendorId !== vendorId) continue;
+      const photo = product.imageUrl || product.images?.[0];
+      if (photo) photos.set(product.id, photo);
+    }
+    return photos;
+  }
+
   async vendorOrders(vendorId: string): Promise<VendorOrderView[]> {
     const items = await this.orders.list().catch(() => [] as OrderRecord[]);
+    const photos = await this.photoByProduct(vendorId);
     return items
       .filter((order) => order.lines.some((line) => line.vendorId === vendorId))
       .sort(byDateDesc)
@@ -759,10 +778,12 @@ ${entries}
           /** Statut côté opérateur : le fournisseur voit où en est la remise. */
           orderStatus: order.status,
           lines: lines.map((line) => ({
+            productId: line.productId,
             name: line.name,
             quantity: line.quantity,
             unitPriceCents: line.unitPriceCents,
             lineTotalCents: line.lineTotalCents,
+            imageUrl: photos.get(line.productId) ?? null,
           })),
           subtotalCents,
           currency: order.currency,
@@ -873,7 +894,7 @@ ${entries}
     orderId: string,
   ): Promise<{
     order: OrderRecord;
-    lines: OrderLineRecord[];
+    lines: (OrderLineRecord & { imageUrl: string | null })[];
     subtotalCents: number;
     deliveryCents: number;
   }> {
@@ -881,7 +902,10 @@ ${entries}
     if (!order || !order.lines.some((line) => line.vendorId === vendorId)) {
       throw new NotFoundException('Commande introuvable.');
     }
-    const lines = order.lines.filter((line) => line.vendorId === vendorId);
+    const photos = await this.photoByProduct(vendorId);
+    const lines = order.lines
+      .filter((line) => line.vendorId === vendorId)
+      .map((line) => ({ ...line, imageUrl: photos.get(line.productId) ?? null }));
     const subtotalCents = lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
     // Les frais de livraison restent au prorata de la part du vendeur : c'est
     // ce qu'il facture, jamais les frais d'une autre boutique de la commande.
@@ -1019,10 +1043,14 @@ export type VendorOrderView = {
   status: OrderStatus;
   orderStatus: OrderStatus;
   lines: {
+    /** Article commandé : sert à retrouver sa photo dans le catalogue. */
+    productId?: string;
     name: string;
     quantity: number;
     unitPriceCents: number;
     lineTotalCents: number;
+    /** Vignette de l'article, relue dans le catalogue de la boutique. */
+    imageUrl?: string | null;
   }[];
   subtotalCents: number;
   currency: string;

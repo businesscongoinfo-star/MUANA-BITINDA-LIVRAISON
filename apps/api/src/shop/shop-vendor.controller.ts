@@ -20,6 +20,7 @@ import {
   type AuthenticatedRequest,
 } from '../firebase/auth.guard.js';
 import { FirebaseAuthService } from '../firebase/auth.service.js';
+import { FirebaseAccountsService } from '../firebase/firebase-accounts.service.js';
 import { ShopService } from './shop.service.js';
 import type { OrderStatus } from './shop.dto.js';
 import { buildInvoicePdf, invoiceNumber } from './shop-invoice-pdf.js';
@@ -81,19 +82,27 @@ export class ShopVendorController {
   /** La boutique du compte connecté, ou `null` si le compte n'en a pas. */
   @Get()
   async mine(@Req() request: AuthenticatedRequest) {
-    const vendor = await this.vendors.findByOwner(request.user!.uid);
+    const vendor = (await this.vendors.findByOwner(request.user!.uid)) ?? (await this.vendors.findByMember(request.user!.uid))?.vendor ?? null;
     return vendor ?? null;
   }
 
   @Patch()
   async updateOwn(@Req() request: AuthenticatedRequest, @Body() dto: UpdateVendorDto) {
+    // La fiche de la boutique (nom, logo, description) engage la vitrine
+    // publique : le propriétaire seul la modifie, même si un membre a reçu
+    // les droits « réglages » — ces droits ouvrent la lecture, pas la marque.
+    if (!(await this.vendors.findByOwner(request.user!.uid))) {
+      throw new ForbiddenException(
+        'Seul le propriétaire modifie la fiche de la boutique.',
+      );
+    }
     return this.vendors.updateOwn(request.user!.uid, dto);
   }
 
   /** Chiffres de la boutique : articles, ventes, commandes à préparer. */
   @Get('stats')
   async stats(@Req() request: AuthenticatedRequest) {
-    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    const { vendor } = await this.vendors.access(request.user!.uid);
     return this.shop.vendorStats(vendor.id);
   }
 
@@ -101,7 +110,7 @@ export class ShopVendorController {
 
   @Get('products')
   async products(@Req() request: AuthenticatedRequest) {
-    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    const { vendor } = await this.vendors.access(request.user!.uid);
     const all = await this.shop.listProducts();
     return all.filter((product) => product.vendorId === vendor.id);
   }
@@ -111,7 +120,10 @@ export class ShopVendorController {
     @Req() request: AuthenticatedRequest,
     @Body() dto: CreateProductDto,
   ) {
-    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    const { vendor, canManageProducts } = await this.vendors.access(request.user!.uid);
+    if (!canManageProducts) {
+      throw new ForbiddenException('Votre accès ne permet pas de gérer les articles.');
+    }
     // Le rattachement vient du serveur, jamais du formulaire.
     return this.shop.createProduct({ ...dto, vendorId: vendor.id });
   }
@@ -122,7 +134,10 @@ export class ShopVendorController {
     @Param('id') id: string,
     @Body() dto: UpdateProductDto,
   ) {
-    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    const { vendor, canManageProducts } = await this.vendors.access(request.user!.uid);
+    if (!canManageProducts) {
+      throw new ForbiddenException('Votre accès ne permet pas de gérer les articles.');
+    }
     const product = await this.shop.productForOwner(id, vendor.id);
     if (!product) throw new NotFoundException('Article introuvable.');
     return this.shop.updateProduct(id, { ...dto, vendorId: vendor.id });
@@ -130,7 +145,10 @@ export class ShopVendorController {
 
   @Delete('products/:id')
   async deleteProduct(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
-    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    const { vendor, canManageProducts } = await this.vendors.access(request.user!.uid);
+    if (!canManageProducts) {
+      throw new ForbiddenException('Votre accès ne permet pas de gérer les articles.');
+    }
     const product = await this.shop.productForOwner(id, vendor.id);
     if (!product) throw new NotFoundException('Article introuvable.');
     return this.shop.deleteProduct(id);
@@ -141,7 +159,7 @@ export class ShopVendorController {
   /** Commandes à préparer — sans les coordonnées du client. */
   @Get('orders')
   async orders(@Req() request: AuthenticatedRequest) {
-    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    const { vendor } = await this.vendors.access(request.user!.uid);
     if (vendor.status !== 'ACTIVE') {
       throw new ForbiddenException(
         'Votre boutique n’est pas encore validée : les commandes apparaîtront ici une fois la boutique active.',
@@ -160,7 +178,7 @@ export class ShopVendorController {
    */
   @Get('orders/:id')
   async orderDetail(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
-    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    const { vendor } = await this.vendors.access(request.user!.uid);
     const detail = await this.shop.vendorOrderDetail(vendor.id, id);
     return {
       id: detail.order.id,
@@ -179,6 +197,8 @@ export class ShopVendorController {
         quantity: line.quantity,
         unitPriceCents: line.unitPriceCents,
         lineTotalCents: line.lineTotalCents,
+        // Photo de l'article, relue dans le catalogue de la boutique.
+        imageUrl: line.imageUrl ?? null,
       })),
       // Coordonnées du client : c'est l'objet de cette route.
       customer: {
@@ -206,7 +226,7 @@ export class ShopVendorController {
     @Query('download') download: string | undefined,
     @Res() response: import('express').Response,
   ) {
-    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    const { vendor } = await this.vendors.access(request.user!.uid);
     const detail = await this.shop.vendorOrderDetail(vendor.id, id);
     const order = detail.order;
 
@@ -254,7 +274,10 @@ export class ShopVendorController {
     @Param('id') id: string,
     @Body() body: { status?: string },
   ) {
-    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    const { vendor, canManageOrders } = await this.vendors.access(request.user!.uid);
+    if (!canManageOrders) {
+      throw new ForbiddenException('Votre accès ne permet pas de gérer les commandes.');
+    }
     const status = (body?.status ?? '') as OrderStatus;
     if (!['CONFIRMED', 'PREPARING', 'READY'].includes(status)) {
       throw new BadRequestException(
@@ -273,7 +296,7 @@ export class ShopVendorController {
    */
   @Get('clients')
   async clients(@Req() request: AuthenticatedRequest) {
-    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    const { vendor } = await this.vendors.access(request.user!.uid);
     return this.shop.vendorClients(vendor.id, vendor.currency);
   }
 
@@ -285,9 +308,61 @@ export class ShopVendorController {
    * On renvoie les rattachements **et** le nom de chaque membre, pour que
    * l'écran n'ait pas à recroiser l'annuaire complet du personnel.
    */
+  /**
+   * Invitations d'équipe en cours.
+   *
+   * Un code à usage unique, valable sept jours, que le propriétaire dicte au
+   * futur membre. C'est l'alternative au rattachement par e-mail, qui exigeait
+   * une fiche du personnel : un vendeur n'en a pas.
+   */
+  @Get('team/invites')
+  async teamInvites(@Req() request: AuthenticatedRequest) {
+    const { vendor, isOwner } = await this.vendors.access(request.user!.uid);
+    if (!isOwner) {
+      throw new ForbiddenException('Seul le propriétaire gère l’équipe de la boutique.');
+    }
+    return this.vendors.listInvites(vendor.id);
+  }
+
+  @Post('team/invites')
+  async createTeamInvite(
+    @Req() request: AuthenticatedRequest,
+    @Body()
+    body: {
+      email?: string;
+      fullName?: string;
+      role?: 'MANAGER' | 'PREPARER' | 'SUPPORT';
+      canManageProducts?: boolean;
+      canManageOrders?: boolean;
+      canManageSettings?: boolean;
+    },
+  ) {
+    const { vendor, isOwner } = await this.vendors.access(request.user!.uid);
+    if (!isOwner) {
+      throw new ForbiddenException('Seul le propriétaire gère l’équipe de la boutique.');
+    }
+    return this.vendors.createInvite(vendor.id, {
+      email: body?.email ?? '',
+      fullName: body?.fullName,
+      role: body?.role,
+      canManageProducts: body?.canManageProducts,
+      canManageOrders: body?.canManageOrders,
+      canManageSettings: body?.canManageSettings,
+    });
+  }
+
+  @Delete('team/invites/:id')
+  async cancelTeamInvite(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
+    const { vendor, isOwner } = await this.vendors.access(request.user!.uid);
+    if (!isOwner) {
+      throw new ForbiddenException('Seul le propriétaire gère l’équipe de la boutique.');
+    }
+    return this.vendors.cancelInvite(vendor.id, id);
+  }
+
   @Get('team')
   async team(@Req() request: AuthenticatedRequest) {
-    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    const { vendor } = await this.vendors.access(request.user!.uid);
     const members = await this.vendors.listMembers(vendor.id);
     const known = await Promise.all(
       members.map((member) => this.auth.findMemberById(member.memberId).catch(() => null)),
@@ -322,7 +397,10 @@ export class ShopVendorController {
       note?: string;
     },
   ) {
-    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    const { vendor, isOwner } = await this.vendors.access(request.user!.uid);
+    if (!isOwner) {
+      throw new ForbiddenException('Seul le propriétaire gère l’équipe de la boutique.');
+    }
     let memberId = (body?.memberId ?? '').trim();
     if (!memberId) {
       const email = (body?.email ?? '').trim().toLowerCase();
@@ -354,13 +432,19 @@ export class ShopVendorController {
       active?: boolean;
     },
   ) {
-    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    const { vendor, isOwner } = await this.vendors.access(request.user!.uid);
+    if (!isOwner) {
+      throw new ForbiddenException('Seul le propriétaire gère l’équipe de la boutique.');
+    }
     return this.vendors.updateMember(vendor.id, id, body ?? {});
   }
 
   @Delete('team/:id')
   async removeTeamMember(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
-    const vendor = await this.vendors.requireOwned(request.user!.uid);
+    const { vendor, isOwner } = await this.vendors.access(request.user!.uid);
+    if (!isOwner) {
+      throw new ForbiddenException('Seul le propriétaire gère l’équipe de la boutique.');
+    }
     return this.vendors.removeMember(vendor.id, id);
   }
 
@@ -374,11 +458,14 @@ export class ShopVendorController {
   @Get('session')
   async session(@Req() request: AuthenticatedRequest) {
     const user = request.user!;
-    const vendor = await this.vendors.findByOwner(user.uid);
+    const owned = await this.vendors.findByOwner(user.uid);
+    const joined = owned ? null : await this.vendors.findByMember(user.uid);
+    const vendor = owned ?? joined?.vendor ?? null;
+    const member = joined?.member ?? null;
     // Sans Firestore, la fiche équipe est introuvable : on ne peut pas dire si
     // l'appelant appartient au personnel. On répond `false` plutôt que de
     // laisser croire à un accès d'administration.
-    const member = await this.auth.findMember(user.uid).catch(() => null);
+    const staff = await this.auth.findMember(user.uid).catch(() => null);
     const settings = await this.vendors.readMarketplaceSettings();
 
     return {
@@ -407,9 +494,123 @@ export class ShopVendorController {
             logoUrl: vendor.logoUrl,
           }
         : null,
+      /** Le compte est-il propriétaire, ou simple membre de l'équipe ? */
+      role: owned ? 'OWNER' : member ? 'MEMBER' : null,
+      member: member
+        ? {
+            id: member.id,
+            role: member.role,
+            canManageProducts: member.canManageProducts,
+            canManageOrders: member.canManageOrders,
+            canManageSettings: member.canManageSettings,
+          }
+        : null,
       /** Un membre du personnel peut aussi ouvrir une boutique ; on le dit. */
-      isStaff: Boolean(member),
+      isStaff: Boolean(staff),
       canSelfApprove: settings.autoApprove,
+    };
+  }
+}
+
+/**
+ * Activation d'une invitation d'équipe.
+ *
+ * **Sans session** : le futur membre n'a pas encore de compte, c'est le code
+ * qui prouve son invitation. La route crée le compte Firebase, rattache le
+ * membre à la boutique et consomme le code, en une seule fois.
+ */
+@Controller('shop/vendor-invites')
+export class ShopVendorInviteController {
+  constructor(
+    private readonly vendors: ShopVendorService,
+    private readonly accounts: FirebaseAccountsService,
+  ) {}
+
+  /** Vérifie un code avant création du compte (aperçu de la boutique). */
+  @Get('lookup')
+  async lookup(@Query('code') code?: string) {
+    const invite = await this.vendors.inviteByCode(code ?? '');
+    const vendor = await this.vendors.get(invite.vendorId).catch(() => null);
+    return {
+      email: invite.email,
+      fullName: invite.fullName,
+      role: invite.role,
+      shopName: vendor?.name ?? null,
+      slug: vendor?.slug ?? null,
+      expiresAt: invite.expiresAt,
+    };
+  }
+
+  /**
+   * Rejoint l'équipe avec un compte **déjà connecté**.
+   *
+   * Une personne qui a déjà un compte NATAPHIL (cliente, ancienne employée) ne
+   * peut pas en créer un second avec la même adresse. Son identité est ici
+   * celle de sa session : le code ne peut donc pas être utilisé par quelqu'un
+   * d'autre, et son mot de passe n'est jamais redemandé.
+   */
+  @Post('join')
+  @UseGuards(FirebaseAuthGuard)
+  async join(
+    @Req() request: AuthenticatedRequest,
+    @Body() body: { code?: string },
+  ) {
+    const user = request.user!;
+    const result = await this.vendors.redeemInviteForAccount({
+      code: body?.code ?? '',
+      uid: user.uid,
+      email: user.email ?? null,
+    });
+    return {
+      ok: true,
+      shopName: result.vendor.name,
+      slug: result.vendor.slug,
+      role: result.member.role,
+    };
+  }
+
+  /**
+   * Active l'invitation : mot de passe choisi, compte créé, équipe rejointe.
+   *
+   * Le mot de passe n'est jamais stocké ici : il part directement à Firebase
+   * Authentication. Un code déjà utilisé ou expiré est refusé **avant** toute
+   * création de compte.
+   */
+  @Post('activate')
+  async activate(
+    @Body()
+    body: {
+      code?: string;
+      email?: string;
+      password?: string;
+      fullName?: string;
+    },
+  ) {
+    const password = body?.password ?? '';
+    if (password.length < 8) {
+      throw new BadRequestException('Choisissez un mot de passe de 8 caractères minimum.');
+    }
+    const email = (body?.email ?? '').trim().toLowerCase();
+    if (!email) {
+      throw new BadRequestException('Indiquez votre adresse e-mail.');
+    }
+    if (!this.accounts.ready) {
+      throw new BadRequestException(
+        'La création de compte n’est pas disponible sur ce serveur. Demandez au responsable de vous ouvrir un accès.',
+      );
+    }
+    const result = await this.vendors.redeemInvite({
+      code: body?.code ?? '',
+      uid: '',
+      email,
+      password,
+      fullName: body?.fullName,
+    });
+    return {
+      ok: true,
+      shopName: result.vendor.name,
+      slug: result.vendor.slug,
+      role: result.member.role,
     };
   }
 }
