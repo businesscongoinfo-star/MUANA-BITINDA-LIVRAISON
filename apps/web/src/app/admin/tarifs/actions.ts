@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import {
   ApiError,
+  clearRateCurrency,
   deleteShippingRate,
+  saveRateCurrency,
   saveCategoryFees,
   saveShippingRate,
   type CategoryFee,
@@ -93,7 +95,10 @@ export async function saveRate(
     };
   }
 
+  // La vitrine publie cette grille : sans revalidation, le client voyait
+  // l'ancien prix jusqu'au prochain déploiement.
   revalidatePath("/admin/tarifs");
+  revalidatePath("/tarifs");
   return { error: null, ok: "Tarif enregistré : les nouveaux colis l’appliquent." };
 }
 
@@ -139,6 +144,7 @@ export async function saveCategoryFeeAction(
     patch[code] = {
       percent,
       perKgCents: perKgRaw ?? 0,
+      currency: text(formData.get(`currency-${code}`)),
       active: formData.get(`active-${code}`) === "on",
       note: text(formData.get(`note-${code}`)) ?? "",
     };
@@ -159,8 +165,63 @@ export async function saveCategoryFeeAction(
   }
 
   revalidatePath("/admin/tarifs");
+  revalidatePath("/tarifs");
   return {
     error: null,
     ok: "Suppléments enregistrés : ils s’ajoutent désormais au prix du corridor.",
   };
+}
+
+/**
+ * Devise d'affichage d'un corridor.
+ *
+ * Les tarifs sont enregistrés dans leur devise ; ce choix dit dans quelle
+ * devise la page Tarifs présente le prix à un pays donné. Un seul corridor par
+ * couple de pays : réenregistrer remplace la devise au lieu d'en ajouter une
+ * deuxième, sinon l'ordre d'affichage déciderait du prix montré au client.
+ */
+export async function saveCurrencyAction(
+  _previous: RateState,
+  formData: FormData,
+): Promise<RateState> {
+  const currency = text(formData.get("currency"));
+  if (!currency) {
+    return { error: "Choisissez une devise à publier.", ok: null };
+  }
+
+  const session = await readSession();
+
+  try {
+    await saveRateCurrency(
+      {
+        fromCountry: text(formData.get("fromCountry")) ?? "*",
+        toCountry: text(formData.get("toCountry")) ?? "*",
+        currency,
+      },
+      session,
+    );
+  } catch (cause) {
+    return {
+      error:
+        cause instanceof ApiError
+          ? cause.message
+          : "Enregistrement impossible : le serveur n’a pas répondu.",
+      ok: null,
+    };
+  }
+
+  revalidatePath("/admin/tarifs");
+  revalidatePath("/tarifs");
+  return { error: null, ok: `Devise publiée : ${currency}.` };
+}
+
+/** Retire le choix de devise d'un corridor (retour à la devise du tarif). */
+export async function removeCurrencyAction(input: {
+  fromCountry: string;
+  toCountry: string;
+}): Promise<void> {
+  const session = await readSession();
+  await clearRateCurrency(input, session);
+  revalidatePath("/admin/tarifs");
+  revalidatePath("/tarifs");
 }

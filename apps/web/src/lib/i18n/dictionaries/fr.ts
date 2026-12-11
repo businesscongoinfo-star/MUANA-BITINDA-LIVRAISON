@@ -46,6 +46,7 @@ export const fr = {
     delivery: 'Livraison',
     shop: 'Boutique',
     rates: 'Tarifs',
+    ratesHint: 'Prix au kilo, au m³ et suppléments par marchandise, publiés.',
     destinations: 'Destinations',
     about: 'À propos',
     help: 'Aide',

@@ -112,6 +112,18 @@ export class PublicCatalogController {
     return this.rates.publicRates();
   }
 
+  /**
+   * Devise d'affichage de chaque corridor.
+   *
+   * La page Tarifs propose au visiteur de lire la grille dans la devise de son
+   * pays d'arrivée ; ce sont ces choix-là qui s'appliquent, et non une
+   * conversion inventée côté site.
+   */
+  @Get('shipping-currencies')
+  shippingCurrencies() {
+    return this.rates.currencyOverrides();
+  }
+
   /** Questions fréquentes publiées. */
   @Get('faq')
   faqList(@Query('lang') lang?: string) {
@@ -160,6 +172,23 @@ export class CatalogAdminController {
     return this.rates.remove(id);
   }
 
+  /**
+   * Devises d'affichage par corridor.
+   *
+   * Un seul corridor par couple de pays : réenregistrer remplace la devise.
+   */
+  @Post('rates/currencies')
+  currencySave(
+    @Body() dto: { fromCountry?: string; toCountry?: string; currency: string },
+  ) {
+    return this.rates.setCurrencyOverride(dto);
+  }
+
+  @Delete('rates/currencies')
+  currencyClear(@Query('from') from?: string, @Query('to') to?: string) {
+    return this.rates.clearCurrencyOverride({ fromCountry: from, toCountry: to });
+  }
+
   /** Suppléments par catégorie de marchandise (cosmétiques, médicaments…). */
   @Get('rates/categories')
   categoryFees() {
@@ -168,7 +197,11 @@ export class CatalogAdminController {
 
   @Post('rates/categories')
   categoryFeesSave(
-    @Body() dto: Record<string, { percent?: number; perKgCents?: number; active?: boolean; note?: string }>,
+    @Body()
+    dto: Record<
+      string,
+      { percent?: number; perKgCents?: number; currency?: string; active?: boolean; note?: string }
+    >,
   ) {
     return this.rates.saveCategoryFees(dto);
   }

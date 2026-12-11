@@ -1,8 +1,15 @@
-import { listCategoryFees, listShippingRates, type CategoryFee } from "@/lib/api";
+import {
+  listCategoryFees,
+  listRateCurrencies,
+  listShippingRates,
+  type CategoryFee,
+  type PublicRateCurrency,
+} from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { ApiErrorPanel, describeApiProblem, type AdminApiProblem } from "@/components/admin-api-error";
 import { RateGrid, type RateRow } from "./rate-grid";
 import { CategoryFeeGrid } from "./category-fee-grid";
+import { CurrencyGrid } from "./currency-grid";
 import type { CargoCategory } from "@mb/shared";
 
 export const instant = false;
@@ -21,18 +28,21 @@ export default async function RatesPage() {
 
   let rates: Awaited<ReturnType<typeof listShippingRates>> = [];
   let fees: Record<CargoCategory, CategoryFee> | null = null;
+  let currencies: PublicRateCurrency[] = [];
   let problem: AdminApiProblem | null = null;
 
   try {
     // Une seule attente pour les deux lectures : la grille et les suppléments
     // s'affichent sur le même écran, les charger en série doublait le temps
     // d'ouverture de la page.
-    const [rateList, feeList] = await Promise.all([
+    const [rateList, feeList, currencyList] = await Promise.all([
       listShippingRates(session),
       listCategoryFees(session).catch(() => null),
+      listRateCurrencies(session).catch(() => []),
     ]);
     rates = rateList;
     fees = feeList;
+    currencies = currencyList;
   } catch (cause) {
     problem = await describeApiProblem(cause);
   }
@@ -106,6 +116,19 @@ export default async function RatesPage() {
           </div>
         </section>
       )}
+
+      <section className="mt-8">
+        <h2 className="text-base font-semibold">Devise affichée par pays</h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted">
+          Chaque tarif est enregistré dans sa devise. Choisissez ici celle que
+          la page Tarifs publie pour un pays d’arrivée : un prix en francs CFA
+          pour Pointe-Noire, en dollars pour Dubaï. Sans choix, le tarif garde
+          la sienne.
+        </p>
+        <div className="mt-4">
+          <CurrencyGrid rows={currencies} />
+        </div>
+      </section>
     </>
   );
 }

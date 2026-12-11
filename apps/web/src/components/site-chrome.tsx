@@ -29,6 +29,7 @@ export type Section =
   | "contact"
   | "devis"
   | "boutique"
+  | "tarifs"
   | "aide";
 
 /**
@@ -60,6 +61,8 @@ function navItems(t: Dictionary): { href: string; label: string; key: Section; h
       key: "destinations",
       hint: t.destinations.openCorridors,
     },
+    { href: "/boutique", label: t.nav.shop, key: "boutique", hint: t.shop.intro },
+    { href: "/tarifs", label: t.nav.rates, key: "tarifs", hint: t.nav.ratesHint },
     { href: "/#apropos", label: t.nav.about, key: "apropos", hint: t.commitments.eyebrow },
     { href: "/aide", label: t.nav.help, key: "aide", hint: t.help.title },
     { href: "/#contact", label: t.nav.contact, key: "contact", hint: t.contact.title },
@@ -84,37 +87,21 @@ const desktopNav = (t: Dictionary) =>
  * objets ne matchait jamais et tous les libellés finissaient au même palier
  * (c'est ce qui laissait la barre déborder de 1280 à 1600 px).
  *
- * Mesures sur la largeur réellement disponible :
- * - **1024–1279 px** — logo, « Appeler », suivi, devis, langue et connexion
- *   prennent ~500 px sur 976. Quatre entrées passent ;
- * - **1280–1535 px** — les sept faisaient 469 px pour 393 px disponibles :
- *   « Services » passait sous le logo, puis « Contact » recouvrait le numéro.
- *   Cinq entrées tiennent ;
- * - **≥ 1536 px** — tout tient à nouveau, la barre complète revient.
+ * Depuis que « Boutique » et « Tarifs » sont dans la barre — les deux pages
+ * que le client cherche en premier — les mesures (client 393 px au-delà de
+ * 1280 px) donnent :
+ * - **1024–1279 px** : Destinations, Boutique, Tarifs (226 px) ;
+ * - **≥ 1280 px** : on ajoute Services et Livraison (375 px), soit cinq
+ *   entrées qui tiennent exactement ;
+ * - « À propos » et « Aide » restent dans le menu et le pied de page, comme
+ *   « Import-export » (doublon des services) et « Contact ».
  */
-const NAV_UNTIL_LG = new Set(["services", "destinations", "aide"]);
+const NAV_UNTIL_LG = new Set(["destinations", "boutique", "tarifs"]);
 
-const NAV_UNTIL_XL = new Set(["livraison", "apropos"]);
+const NAV_UNTIL_XL = new Set(["services", "livraison"]);
 
-/**
- * Entrées qui ne passent **jamais** dans la barre, quelle que soit la largeur.
- *
- * Le conteneur plafonne à 1280 px : même sur un grand écran, sept libellés plus
- * le bloc-marque et les actions ne tiennent pas (546 px de libellés pour 393 px
- * disponibles). « Import-export » fait doublon avec la section des services et
- * « Contact » est dans le pied de page et le menu ; les deux y restent, mais
- * hors de la barre. Aucun lien n'est perdu : le menu reprend la liste entière.
- */
-// « boutique » n'est pas dans la barre faute de place : son accès passe par le
-// pied de page (colonne « Informations ») et la page d'accueil.
-const NAV_NEVER = new Set(["import-export", "contact", "boutique"]);
+const NAV_NEVER = new Set(["import-export", "contact", "apropos", "aide"]);
 
-/**
- * Classe de visibilité d'une entrée : c'est la largeur de l'écran qui décide,
- * pas la présence de la clé dans une liste d'objets. `lg:` = 1024, `2xl:` =
- * 1536 (Tailwind). Une clé inconnue (nouvelle section) reste visible dès
- * 1536 px plutôt que de disparaître silencieusement.
- */
 const navVisibility = (key: string): string => {
   if (NAV_NEVER.has(key)) return "hidden";
   if (NAV_UNTIL_LG.has(key)) return "";

@@ -36,6 +36,7 @@ export const en: Dictionary = {
     delivery: 'Delivery',
     shop: 'Shop',
     rates: 'Rates',
+    ratesHint: 'Price per kg, per m³ and surcharges by goods type, published.',
     destinations: 'Destinations',
     about: 'About',
     help: 'Help',

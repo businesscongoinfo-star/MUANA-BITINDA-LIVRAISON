@@ -36,6 +36,7 @@ export const pt: Dictionary = {
     delivery: 'Entrega',
     shop: 'Loja',
     rates: 'Tarifas',
+    ratesHint: 'Preço por kg, por m³ e sobretaxas por tipo de mercadoria, publicados.',
     destinations: 'Destinos',
     about: 'Sobre nós',
     help: 'Ajuda',
