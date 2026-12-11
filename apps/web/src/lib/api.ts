@@ -1123,6 +1123,8 @@ export type CategoryFee = {
   percent: number;
   /** Supplément fixe au kilo facturable, en centimes. */
   perKgCents: number;
+  /** Devise du supplément fixe (`USD` par défaut). */
+  currency?: string;
   /** `false` : la catégorie suit le tarif standard. */
   active: boolean;
   note: string;
@@ -1159,8 +1161,61 @@ export type PublicCategoryFee = {
   code: CargoCategory;
   percent: number;
   perKgCents: number;
+  /** Devise du supplément fixe au kilo. */
+  currency: string;
   note: string;
 };
+
+/** Devise publiée d'un corridor (page Tarifs). */
+export type PublicRateCurrency = {
+  fromCountry: string;
+  toCountry: string;
+  currency: string;
+};
+
+export async function getPublicRateCurrencies(): Promise<PublicRateCurrency[]> {
+  const response = await fetch(`${API_URL}/public/shipping-currencies`, {
+    cache: "no-store",
+  });
+  return parse<PublicRateCurrency[]>(response);
+}
+
+/** Devises d'affichage par corridor, réservées au personnel. */
+export async function listRateCurrencies(
+  session: ApiSession = NO_SESSION,
+): Promise<PublicRateCurrency[]> {
+  const response = await fetch(`${API_URL}/catalog/rates/currencies`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<PublicRateCurrency[]>(response);
+}
+
+export async function saveRateCurrency(
+  input: PublicRateCurrency,
+  session: ApiSession = NO_SESSION,
+): Promise<PublicRateCurrency[]> {
+  const response = await fetch(`${API_URL}/catalog/rates/currencies`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<PublicRateCurrency[]>(response);
+}
+
+export async function clearRateCurrency(
+  input: { fromCountry: string; toCountry: string },
+  session: ApiSession = NO_SESSION,
+): Promise<PublicRateCurrency[]> {
+  const query = new URLSearchParams({
+    from: input.fromCountry,
+    to: input.toCountry,
+  });
+  const response = await fetch(`${API_URL}/catalog/rates/currencies?${query}`, {
+    method: "DELETE",
+    headers: authHeaders(session),
+  });
+  return parse<PublicRateCurrency[]>(response);
+}
 
 export async function getPublicCategoryFees(): Promise<PublicCategoryFee[]> {
   const response = await fetch(`${API_URL}/public/shipping-categories`, {
@@ -1174,7 +1229,11 @@ export type PublicShippingRate = {
   fromCountry: string;
   toCountry: string;
   perKgCents: number;
+  /** Prix au mètre cube ; `0` = volume non facturé. */
+  perM3Cents: number;
   minimumCents: number;
+  /** Poids facturé plancher, en kilos. */
+  minimumKg: number;
   currency: string;
   leadTime: string;
   mode: string;

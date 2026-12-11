@@ -65,10 +65,21 @@ export function ShippingEstimate({
    * Catégories publiées (avec supplément). Absentes : le sélecteur reste mais
    * n'affiche que les familles sans majoration, et le prix ne bouge pas.
    */
-  categories?: { code: CargoCategory; percent: number; perKgCents: number; note: string }[];
+  categories?: {
+    code: CargoCategory;
+    percent: number;
+    perKgCents: number;
+    currency?: string;
+    note: string;
+  }[];
 }) {
   const [from, setFrom] = useState(initialFrom ?? countries[0]?.code ?? "CG");
-  const [to, setTo] = useState("");
+  // Destination présélectionnée : la première proposée, qui est aussi celle du
+  // corridor affiché en tête de grille. Un formulaire vide obligeait à ouvrir
+  // deux listes avant de voir un seul prix.
+  const [to, setTo] = useState(
+    countries.find((country) => country.code !== (initialFrom ?? countries[0]?.code))?.code ?? "",
+  );
   const [weight, setWeight] = useState("");
   // Cosmétiques, médicaments, vivres… La catégorie change le prix calculé par
   // le serveur : c'est elle qui déclenche le supplément réglé en administration.
@@ -289,8 +300,11 @@ export function ShippingEstimate({
                 <span className="font-medium">{CARGO_LABELS[fee.code]}</span>{" "}
                 <span className="text-brand-dark">
                   +{fee.percent} %
+                  {/* Chaque supplément fixe est libellé dans **sa** devise :
+                      afficher 0,45 $ comme des FCFA changerait le prix du
+                      simple au double. */}
                   {fee.perKgCents > 0
-                    ? ` · +${money(fee.perKgCents, answer.kind === "ok" ? answer.currency : "USD", locale)} ${t.perKg}`
+                    ? ` · +${money(fee.perKgCents, fee.currency ?? "USD", locale)} ${t.perKg}`
                     : ""}
                 </span>
               </li>

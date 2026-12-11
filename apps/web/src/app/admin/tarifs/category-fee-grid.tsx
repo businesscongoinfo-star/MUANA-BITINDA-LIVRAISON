@@ -6,6 +6,7 @@ import {
   CARGO_LABELS,
   type CargoCategory,
 } from "@mb/shared";
+import { CURRENCIES } from "@/lib/currencies";
 import type { CategoryFee } from "@/lib/api";
 import { saveCategoryFeeAction, type RateState } from "./actions";
 
@@ -44,15 +45,15 @@ export function CategoryFeeGrid({
 
   return (
     <form action={formAction} className="space-y-3">
-      <div className="overflow-hidden rounded-xl border border-line">
+      {/* Le tableau est large (huit colonnes) : sur téléphone il défile
+          horizontalement au lieu d'être rogné par un `overflow-hidden`. */}
+      <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-black/[0.03] text-[11px] uppercase tracking-wide text-muted">
             <tr>
               <th className="px-3 py-2 text-left font-semibold">Catégorie</th>
               <th className="px-3 py-2 text-left font-semibold">Majoration</th>
-              <th className="px-3 py-2 text-left font-semibold">
-                Fixe au kilo ({currency})
-              </th>
+              <th className="px-3 py-2 text-left font-semibold">Fixe au kilo</th>
               <th className="px-3 py-2 text-left font-semibold">Appliquée</th>
               <th className="px-3 py-2 text-left font-semibold">Note interne</th>
             </tr>
@@ -81,13 +82,30 @@ export function CategoryFeeGrid({
                     </div>
                   </td>
                   <td className="px-3 py-2">
-                    <input
-                      name={`perKg-${code}`}
-                      inputMode="decimal"
-                      defaultValue={toMajor(fee.perKgCents)}
-                      className={`${input} max-w-[110px]`}
-                      aria-label={`Supplément au kilo de ${CARGO_LABELS[code]}`}
-                    />
+                    {/* Le montant fixe a **sa** devise : 0,50 $ n'est pas
+                        0,50 €. La changer convertit la valeur saisie plutôt
+                        que de la relire dans la mauvaise unité. */}
+                    <div className="flex items-center gap-1">
+                      <input
+                        name={`perKg-${code}`}
+                        inputMode="decimal"
+                        defaultValue={toMajor(fee.perKgCents)}
+                        className={`${input} max-w-[100px]`}
+                        aria-label={`Supplément au kilo de ${CARGO_LABELS[code]}`}
+                      />
+                      <select
+                        name={`currency-${code}`}
+                        defaultValue={fee.currency ?? currency}
+                        className={`${input} max-w-[92px]`}
+                        aria-label={`Devise du supplément de ${CARGO_LABELS[code]}`}
+                      >
+                        {CURRENCIES.map((item) => (
+                          <option key={item.code} value={item.code}>
+                            {item.code}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </td>
                   <td className="px-3 py-2">
                     <input

@@ -69,6 +69,12 @@ export const COLLECTIONS = {
    */
   shippingCategoryFees: 'shipping_category_fees',
   /**
+   * Devise publiée de chaque corridor, quand la direction choisit une devise
+   * d'affichage par pays d'arrivée (un prix en FCFA pour le Congo, en dollars
+   * pour Dubaï). Le tarif, lui, reste enregistré en centimes de sa devise.
+   */
+  shippingRateCurrencies: 'shipping_rate_currencies',
+  /**
    * Derniers fichiers envoyés par le personnel (photos de colis, pièces
    * jointes).
    *

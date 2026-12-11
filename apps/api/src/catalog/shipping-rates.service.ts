@@ -68,6 +68,12 @@ export type CategoryFee = {
   percent: number;
   /** Supplément fixe au kilo facturable, en centimes. */
   perKgCents: number;
+  /**
+   * Devise du supplément fixe. Un supplément de 0,50 $ n'est pas 0,50 € : il
+   * est affiché et calculé dans la devise de son corridor quand elle est
+   * connue, sinon dans cette devise.
+   */
+  currency?: string;
   /** `false` : la catégorie suit le tarif standard. */
   active: boolean;
   /** Note interne affichée dans l'administration. */
@@ -85,14 +91,14 @@ export type CategoryFee = {
  * vitrine ne publie pas des tarifs à zéro.
  */
 export const DEFAULT_CATEGORY_FEES: Record<CargoCategory, CategoryFee> = {
-  COSMETICS: { percent: 15, perKgCents: 0, active: true, note: 'Emballage renforcé, envoi aérien.' },
-  MEDICINES: { percent: 25, perKgCents: 0, active: true, note: 'Chaîne du froid et documents douaniers.' },
-  FOOD: { percent: 10, perKgCents: 0, active: true, note: 'Périssable : manutention accélérée.' },
-  ELECTRONICS: { percent: 8, perKgCents: 0, active: true, note: 'Valeur déclarée élevée, assurance incluse.' },
-  CLOTHING: { percent: 0, perKgCents: 0, active: false, note: 'Tarif standard.' },
-  DOCUMENTS: { percent: 0, perKgCents: 0, active: false, note: 'Tarif standard.' },
-  MACHINERY: { percent: 5, perKgCents: 0, active: true, note: 'Manutention lourde.' },
-  OTHER: { percent: 0, perKgCents: 0, active: false, note: 'Tarif standard.' },
+  COSMETICS: { currency: 'USD', percent: 15, perKgCents: 0, active: true, note: 'Emballage renforcé, envoi aérien.' },
+  MEDICINES: { currency: 'USD', percent: 25, perKgCents: 0, active: true, note: 'Chaîne du froid et documents douaniers.' },
+  FOOD: { currency: 'USD', percent: 10, perKgCents: 0, active: true, note: 'Périssable : manutention accélérée.' },
+  ELECTRONICS: { currency: 'USD', percent: 8, perKgCents: 0, active: true, note: 'Valeur déclarée élevée, assurance incluse.' },
+  CLOTHING: { currency: 'USD', percent: 0, perKgCents: 0, active: false, note: 'Tarif standard.' },
+  DOCUMENTS: { currency: 'USD', percent: 0, perKgCents: 0, active: false, note: 'Tarif standard.' },
+  MACHINERY: { currency: 'USD', percent: 5, perKgCents: 0, active: true, note: 'Manutention lourde.' },
+  OTHER: { currency: 'USD', percent: 0, perKgCents: 0, active: false, note: 'Tarif standard.' },
 };
 
 export type RateQuote = {
@@ -118,7 +124,38 @@ export type RateQuote = {
     baseCents: number;
     /** Supplément de catégorie effectivement ajouté. */
     categoryFeeCents: number;
+    /**
+     * Devises en jeu : celle du tarif, celle publiée pour le corridor et celle
+     * du supplément fixe. Le total est exprimé en devise d'affichage ; les
+     * montants stockés restent en centimes de leur propre devise.
+     */
+    currencies: { rate: string; display: string; category: string };
   } | null;
+};
+
+/**
+ * Devises proposées par l'administration.
+ *
+ * Le franc CFA (XAF/XOF) est la devise de la majorité des clients ; le dollar
+ * et l'euro servent aux corridors internationaux. Toute autre devise est
+ * refusée à l'enregistrement plutôt que stockée et mal formatée à l'écran.
+ */
+export const RATE_CURRENCIES = ['USD', 'EUR', 'CDF', 'XAF', 'XOF', 'NGN', 'GBP', 'CAD', 'AED', 'CNY'] as const;
+export type RateCurrency = (typeof RATE_CURRENCIES)[number];
+
+/** Devise normalisée : code à trois lettres majuscules, `USD` par défaut. */
+function normaliseCurrency(value: unknown): string {
+  const code = String(value ?? '').trim().toUpperCase().slice(0, 3);
+  return /^[A-Z]{3}$/.test(code) ? code : 'USD';
+}
+
+/** Devise réellement publiée pour un corridor, à défaut celle du tarif. */
+export type RateCurrencyOverride = {
+  /** Corridor concerné (`fromCountry` / `toCountry`, `*` accepté). */
+  fromCountry: string;
+  toCountry: string;
+  /** Devise d'affichage choisie par la direction. */
+  currency: string;
 };
 
 /** 1 m³ ≈ 167 kg en fret aérien : convention du transport international. */
@@ -150,6 +187,91 @@ export class ShippingRatesService {
     );
   }
 
+  /**
+   * Devise d'affichage par corridor.
+   *
+   * Les prix restent enregistrés dans la devise de leur grille ; ce document
+   * dit seulement **dans quelle devise on les publie** pour un pays d'arrivée.
+   * Il existe parce qu'un prix en dollars pour Dubaï et en francs CFA pour
+   * Pointe-Noire n'ont pas le même sens pour le client.
+   */
+  private get currencyStore() {
+    return documentStore<{ id: string; overrides: RateCurrencyOverride[] }>(
+      COLLECTIONS.shippingRateCurrencies,
+      this.firestore.ready,
+      () => this.firestore.client,
+    );
+  }
+
+  /** Devises d'affichage par corridor. */
+  async currencyOverrides(): Promise<RateCurrencyOverride[]> {
+    const stored = await this.currencyStore.get('corridors').catch(() => null);
+    return (stored?.overrides ?? [])
+      .filter((item) => item && typeof item.currency === 'string')
+      .map((item) => ({
+        fromCountry: this.normaliseCountry(item.fromCountry),
+        toCountry: this.normaliseCountry(item.toCountry),
+        currency: normaliseCurrency(item.currency),
+      }));
+  }
+
+  /**
+   * Choisit la devise d'un corridor.
+   *
+   * Un corridor ne peut avoir qu'une devise : enregistrer deux fois le même
+   * couple remplace la valeur précédente, sinon l'ordre du tableau déciderait
+   * du prix affiché.
+   */
+  async setCurrencyOverride(input: {
+    fromCountry?: string | null;
+    toCountry?: string | null;
+    currency: string;
+  }): Promise<RateCurrencyOverride[]> {
+    const from = this.normaliseCountry(input.fromCountry);
+    const to = this.normaliseCountry(input.toCountry);
+    const currency = normaliseCurrency(input.currency);
+    const current = await this.currencyOverrides();
+    const next = [
+      ...current.filter((item) => !(item.fromCountry === from && item.toCountry === to)),
+      { fromCountry: from, toCountry: to, currency },
+    ];
+    await this.currencyStore.put('corridors', { id: 'corridors', overrides: next });
+    return next;
+  }
+
+  /** Retire le choix de devise d'un corridor (retour à la devise du tarif). */
+  async clearCurrencyOverride(input: {
+    fromCountry?: string | null;
+    toCountry?: string | null;
+  }): Promise<RateCurrencyOverride[]> {
+    const from = this.normaliseCountry(input.fromCountry);
+    const to = this.normaliseCountry(input.toCountry);
+    const next = (await this.currencyOverrides()).filter(
+      (item) => !(item.fromCountry === from && item.toCountry === to),
+    );
+    await this.currencyStore.put('corridors', { id: 'corridors', overrides: next });
+    return next;
+  }
+
+  /**
+   * Devise à publier pour un corridor.
+   *
+   * Même logique de précision que la grille : le couple exact l'emporte, puis
+   * « départ → tous » et « tous → arrivée », enfin le tarif général. En l'absence
+   * de choix, la devise du tarif retenu — c'est elle qui porte les montants.
+   */
+  private currencyFor(
+    overrides: RateCurrencyOverride[],
+    rate: RateRecord,
+  ): string {
+    const match =
+      overrides.find((i) => i.fromCountry === rate.fromCountry && i.toCountry === rate.toCountry) ??
+      overrides.find((i) => i.fromCountry === rate.fromCountry && i.toCountry === '*') ??
+      overrides.find((i) => i.fromCountry === '*' && i.toCountry === rate.toCountry) ??
+      overrides.find((i) => i.fromCountry === '*' && i.toCountry === '*');
+    return match?.currency ?? rate.currency;
+  }
+
   /** Suppléments en vigueur, toutes catégories (défauts inclus). */
   async listCategoryFees(): Promise<Record<CargoCategory, CategoryFee>> {
     const stored = await this.categoryStore.get('categories').catch(() => null);
@@ -160,6 +282,7 @@ export class ShippingRatesService {
       fees[key] = {
         percent: Math.min(200, Math.max(0, Number(fee.percent ?? 0))),
         perKgCents: Math.max(0, Math.round(Number(fee.perKgCents ?? 0))),
+        currency: normaliseCurrency(fee.currency ?? fees[key].currency),
         active: fee.active !== false,
         note: String(fee.note ?? '').slice(0, 200),
       };
@@ -178,6 +301,7 @@ export class ShippingRatesService {
       fees[key] = {
         percent: Math.min(200, Math.max(0, Number(patch?.percent ?? fees[key].percent))),
         perKgCents: Math.max(0, Math.round(Number(patch?.perKgCents ?? fees[key].perKgCents))),
+        currency: normaliseCurrency(patch?.currency ?? fees[key].currency),
         active: patch?.active ?? fees[key].active,
         note: String(patch?.note ?? fees[key].note).slice(0, 200),
       };
@@ -199,19 +323,26 @@ export class ShippingRatesService {
       fromCountry: string;
       toCountry: string;
       perKgCents: number;
+      perM3Cents: number;
       minimumCents: number;
+      minimumKg: number;
       currency: string;
       leadTime: string;
       mode: RateRecord['mode'];
     }[]
   > {
-    const rates = await this.list({ activeOnly: true });
+    const [rates, overrides] = await Promise.all([
+      this.list({ activeOnly: true }),
+      this.currencyOverrides(),
+    ]);
     return rates.map((rate) => ({
       fromCountry: rate.fromCountry,
       toCountry: rate.toCountry,
       perKgCents: rate.perKgCents,
+      perM3Cents: rate.perM3Cents,
       minimumCents: rate.minimumCents,
-      currency: rate.currency,
+      minimumKg: rate.minimumKg,
+      currency: this.currencyFor(overrides, rate),
       leadTime: rate.leadTime,
       mode: rate.mode,
     }));
@@ -219,7 +350,7 @@ export class ShippingRatesService {
 
   /** Ce que la vitrine affiche : la règle, pas les prix négociés du corridor. */
   async publicCategoryFees(): Promise<
-    { code: CargoCategory; percent: number; perKgCents: number; note: string }[]
+    { code: CargoCategory; percent: number; perKgCents: number; currency: string; note: string }[]
   > {
     const fees = await this.listCategoryFees();
     return (Object.keys(fees) as CargoCategory[])
@@ -228,6 +359,7 @@ export class ShippingRatesService {
         code,
         percent: fees[code].percent,
         perKgCents: fees[code].perKgCents,
+        currency: normaliseCurrency(fees[code].currency),
         note: fees[code].note,
       }));
   }
@@ -361,9 +493,10 @@ export class ShippingRatesService {
     category?: string | null;
   }): Promise<RateQuote> {
     try {
-      const [rates, fees] = await Promise.all([
+      const [rates, fees, overrides] = await Promise.all([
         this.list({ activeOnly: true }),
         this.listCategoryFees(),
+        this.currencyOverrides(),
       ]);
       const rate = this.pick(
         rates,
@@ -402,10 +535,12 @@ export class ShippingRatesService {
       );
       const totalCents = transitCents + categoryFeeCents;
 
+      const displayCurrency = this.currencyFor(overrides, rate);
+
       return {
         found: true,
         totalCents,
-        currency: rate.currency,
+        currency: displayCurrency,
         breakdown: {
           billableKg,
           volumetricKg,
@@ -422,6 +557,14 @@ export class ShippingRatesService {
           category,
           baseCents: transitCents,
           categoryFeeCents,
+          currencies: {
+            /** Devise du tarif lui-même. */
+            rate: rate.currency,
+            /** Devise publiée pour le corridor (celle affichée au client). */
+            display: displayCurrency,
+            /** Devise du supplément fixe de la catégorie. */
+            category: normaliseCurrency(fee?.currency),
+          },
         },
       };
     } catch (error) {
