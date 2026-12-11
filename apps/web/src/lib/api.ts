@@ -3435,6 +3435,8 @@ export type ShopProduct = {
   images?: string[];
   /** Rayon du catalogue. */
   category?: string | null;
+  /** Catégorie de marchandise (supplément d'expédition), si précisée. */
+  cargoCategory?: CargoCategory | null;
   /** Prix barré, pour afficher une promotion. */
   compareAtCents?: number | null;
   /** `null` = stock non suivi. */

@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { CARGO_LABELS } from "@mb/shared";
 import {
   createShopOrder,
   flushPendingOrders,
@@ -73,8 +75,17 @@ function ProductPhoto({ product, label }: { product: ShopProduct; label: string 
 
   return (
     <>
-      <div className="absolute inset-0 flex items-center justify-center text-[11px] text-muted">
-        {product.category ?? label}
+      {/* Cartouche lisible quand il n'y a pas de photo : initiale du produit
+          sur un fond tenu, plutôt qu'un rectangle gris vide. */}
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-gradient-to-br from-slate-50 to-slate-200/70">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 text-sm font-semibold text-slate-400 shadow-sm">
+          {product.name.slice(0, 1).toUpperCase()}
+        </span>
+        {product.category && (
+          <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+            {product.category}
+          </span>
+        )}
       </div>
       {current ? (
         // Fond CSS plutôt qu'une balise `img` : une adresse morte échoue en
@@ -148,6 +159,10 @@ export function ShopCheckout({
   // boutique sur sa propre page.
   const [vendorFilter, setVendorFilter] = useState<string>(vendorSlug ?? "all");
   const [query, setQuery] = useState("");
+  // Tri et filtre de disponibilité : les deux gestes qu'on fait dans un
+  // catalogue avant de commander (« les moins chers », « ce qui est là »).
+  const [sort, setSort] = useState<"new" | "priceAsc" | "priceDesc" | "name">("new");
+  const [inStockOnly, setInStockOnly] = useState(false);
   const [pending, setPending] = useState(0);
   // `useSyncExternalStore` plutôt qu'un `setState` dans un effet : l'état du
   // réseau est une donnée extérieure, lue au bon moment par React.
@@ -172,15 +187,24 @@ export function ShopCheckout({
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return products.filter((product) => {
+    const filtered = products.filter((product) => {
       if (vendorFilter !== "all" && product.vendorSlug !== vendorFilter) return false;
       if (category !== "all" && product.category !== category) return false;
+      if (inStockOnly && !product.available) return false;
       if (!needle) return true;
-      return `${product.name} ${product.description ?? ""} ${product.category ?? ""}`
+      return `${product.name} ${product.description ?? ""} ${product.category ?? ""} ${
+        product.vendorName ?? ""
+      }`
         .toLowerCase()
         .includes(needle);
     });
-  }, [products, category, query, vendorFilter]);
+
+    const sorted = [...filtered];
+    if (sort === "priceAsc") sorted.sort((a, b) => a.priceCents - b.priceCents);
+    else if (sort === "priceDesc") sorted.sort((a, b) => b.priceCents - a.priceCents);
+    else if (sort === "name") sorted.sort((a, b) => a.name.localeCompare(b.name));
+    return sorted;
+  }, [products, category, query, vendorFilter, sort, inStockOnly]);
 
   const total = useMemo(
     () => lines.reduce((sum, line) => sum + line.product.priceCents * line.quantity, 0),
@@ -290,34 +314,48 @@ export function ShopCheckout({
 
   if (result) {
     return (
-      <div className="mt-8 rounded-2xl border border-brand/30 bg-brand/5 p-6">
-        <h2 className="text-lg font-semibold">
+      <div className="mt-8 rounded-2xl border border-brand/25 bg-brand/5 p-6 text-center sm:p-10">
+        <span
+          aria-hidden
+          className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand text-xl text-white"
+        >
+          ✓
+        </span>
+        <h2 className="mt-3 text-lg font-semibold">
           {result.kind === "queued" ? t.queuedTitle : t.successTitle}
         </h2>
-        <p className="mt-2 text-sm text-muted">
+        <p className="mx-auto mt-1.5 max-w-md text-xs text-muted">
           {result.kind === "queued" ? t.queuedText : t.successText}
         </p>
         {result.kind === "ok" && (
-          <p className="mt-3 font-mono text-lg font-semibold text-brand-dark">
+          <p className="mt-4 inline-block rounded-xl bg-white px-4 py-2 font-mono text-lg font-semibold tracking-wide text-brand-dark shadow-sm">
             {result.reference}
           </p>
         )}
-        <button
-          type="button"
-          onClick={() => {
-            setResult(null);
-            setStep("cart");
-          }}
-          className="mt-5 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
-        >
-          {t.add}
-        </button>
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setResult(null);
+              setStep("cart");
+            }}
+            className="rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-white hover:bg-brand-dark"
+          >
+            {t.continueShopping}
+          </button>
+          <Link
+            href="/boutique/suivi"
+            className="rounded-xl border border-line bg-surface px-4 py-2.5 text-xs font-semibold hover:border-brand/50"
+          >
+            {t.searchOrder}
+          </Link>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="mt-8 grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
+    <div id="catalogue" className="mt-6 grid scroll-mt-24 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <section>
         {(!online || fromCache || pending > 0) && (
           <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
@@ -328,47 +366,89 @@ export function ShopCheckout({
         )}
 
         {products.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-line bg-surface p-8 text-center text-sm text-muted">
-            {t.emptyCatalog}
-          </p>
+          <div className="rounded-2xl border border-dashed border-line bg-surface p-10 text-center">
+            <p className="text-sm font-medium">{t.emptyCatalog}</p>
+            <p className="mt-1 text-[11px] text-muted">{t.emptyCatalogHint}</p>
+            <Link
+              href="/fournisseur"
+              className="mt-4 inline-block rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark"
+            >
+              {t.becomeSeller}
+            </Link>
+          </div>
         ) : (
           <>
-            <div className="mb-4 flex flex-wrap items-center gap-2">
-              <input
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t.searchPlaceholder}
-                aria-label={t.searchPlaceholder}
-                className="min-w-40 flex-1 rounded-xl border border-line bg-surface px-3 py-2 text-xs outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
-              />
-              {/* Filtre par boutique : utile dès qu'un fournisseur a rejoint
-                  la place de marché. Masqué sur la page d'une seule boutique,
-                  où la question ne se pose pas. */}
-              {!vendorSlug && vendors.length > 0 && (
+            {/* Barre de recherche et filtres, sur une seule rangée qui se replie
+                proprement sur téléphone. */}
+            <div className="sticky top-14 z-10 -mx-4 mb-4 border-b border-line bg-background/95 px-4 py-2.5 backdrop-blur sm:static sm:mx-0 sm:rounded-xl sm:border sm:px-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative w-full min-w-0 sm:w-auto sm:flex-1">
+                  <svg
+                    aria-hidden
+                    viewBox="0 0 20 20"
+                    className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 fill-none stroke-current stroke-[1.6] text-muted"
+                  >
+                    <circle cx="8.5" cy="8.5" r="5" />
+                    <path d="M12.5 12.5 16 16" strokeLinecap="round" />
+                  </svg>
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder={t.searchIn}
+                    aria-label={t.searchPlaceholder}
+                    className="w-full rounded-xl border border-line bg-surface py-2 pl-8 pr-3 text-xs outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                  />
+                </div>
+
+                {!vendorSlug && vendors.length > 0 && (
+                  <select
+                    value={vendorFilter}
+                    onChange={(event) => setVendorFilter(event.target.value)}
+                    aria-label={t.vendorSwitch}
+                    className="min-w-0 max-w-[45%] rounded-xl border border-line bg-surface px-2.5 py-2 text-xs outline-none focus:border-brand sm:max-w-none"
+                  >
+                    <option value="all">{t.allVendors}</option>
+                    {vendors.map((vendor) => (
+                      <option key={vendor.id} value={vendor.slug}>
+                        {vendor.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
                 <select
-                  value={vendorFilter}
-                  onChange={(event) => setVendorFilter(event.target.value)}
-                  aria-label={t.vendorSwitch}
-                  className="rounded-xl border border-line bg-surface px-3 py-2 text-xs outline-none focus:border-brand"
+                  value={sort}
+                  onChange={(event) => setSort(event.target.value as typeof sort)}
+                  aria-label={t.sortBy}
+                  className="min-w-0 max-w-[45%] rounded-xl border border-line bg-surface px-2.5 py-2 text-xs outline-none focus:border-brand sm:max-w-none"
                 >
-                  <option value="all">{t.allVendors}</option>
-                  {vendors.map((vendor) => (
-                    <option key={vendor.id} value={vendor.slug}>
-                      {vendor.name}
-                    </option>
-                  ))}
+                  <option value="new">{t.sortNew}</option>
+                  <option value="priceAsc">{t.sortPriceAsc}</option>
+                  <option value="priceDesc">{t.sortPriceDesc}</option>
+                  <option value="name">{t.sortName}</option>
                 </select>
-              )}
+
+                <label className="flex shrink-0 items-center gap-1.5 rounded-xl border border-line bg-surface px-2.5 py-2 text-[11px] font-medium">
+                  <input
+                    type="checkbox"
+                    checked={inStockOnly}
+                    onChange={(event) => setInStockOnly(event.target.checked)}
+                    className="accent-brand"
+                  />
+                  {t.inStockOnly}
+                </label>
+              </div>
+
               {categories.length > 1 && (
-                <div className="flex flex-wrap gap-1.5">
+                <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5">
                   <button
                     type="button"
                     onClick={() => setCategory("all")}
-                    className={`rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
+                    className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
                       category === "all"
                         ? "bg-brand text-white"
-                        : "border border-line bg-surface text-muted hover:border-brand"
+                        : "border border-line bg-surface text-muted hover:border-brand/50"
                     }`}
                   >
                     {t.allCategories}
@@ -378,10 +458,10 @@ export function ShopCheckout({
                       key={name}
                       type="button"
                       onClick={() => setCategory(name)}
-                      className={`rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
+                      className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
                         category === name
                           ? "bg-brand text-white"
-                          : "border border-line bg-surface text-muted hover:border-brand"
+                          : "border border-line bg-surface text-muted hover:border-brand/50"
                       }`}
                     >
                       {name}
@@ -391,170 +471,291 @@ export function ShopCheckout({
               )}
             </div>
 
-            {visible.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-line bg-surface p-8 text-center text-sm text-muted">
-                {t.noMatch}
+            <div className="mb-3 flex items-baseline justify-between gap-2">
+              <p className="text-[11px] text-muted">
+                {t.results.replace("{count}", String(visible.length))}
               </p>
+              <p className="hidden text-[10px] text-muted sm:block">{t.shippingNote}</p>
+            </div>
+
+            {visible.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-line bg-surface p-10 text-center">
+                <p className="text-sm font-medium">{t.noMatch}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    setCategory("all");
+                    setInStockOnly(false);
+                  }}
+                  className="mt-3 rounded-xl border border-line px-3 py-1.5 text-[11px] font-medium hover:border-brand/50"
+                >
+                  {t.allCategories}
+                </button>
+              </div>
             ) : (
-          <ul className="grid gap-4 sm:grid-cols-2">
-            {visible.map((product) => {
-              const promo =
-                product.compareAtCents && product.compareAtCents > product.priceCents
-                  ? Math.round(
-                      ((product.compareAtCents - product.priceCents) / product.compareAtCents) * 100,
-                    )
-                  : null;
+              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {visible.map((product) => {
+                  const promo =
+                    product.compareAtCents && product.compareAtCents > product.priceCents
+                      ? Math.round(
+                          ((product.compareAtCents - product.priceCents) /
+                            product.compareAtCents) *
+                            100,
+                        )
+                      : null;
+                  const inCart = lines.find((line) => line.product.id === product.id)?.quantity ?? 0;
 
-              return (
-              <li
-                key={product.id}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition hover:border-brand/40 hover:shadow-md"
-              >
-                <div className="relative h-40 w-full overflow-hidden bg-slate-100">
-                  <ProductPhoto product={product} label={t.title} />
-                  {promo && (
-                    <span className="absolute left-2 top-2 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-semibold text-white">
-                      −{promo}%
-                    </span>
-                  )}
-                  {product.stock === 0 && (
-                    <span className="absolute inset-x-0 bottom-0 bg-slate-900/75 py-1 text-center text-[10px] font-semibold uppercase tracking-wide text-white">
-                      {t.outOfStock}
-                    </span>
-                  )}
-                </div>
+                  return (
+                    <li
+                      key={product.id}
+                      className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-lg hover:shadow-brand/5"
+                    >
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                        <ProductPhoto product={product} label={t.title} />
+                        <div className="absolute left-2 top-2 flex flex-col items-start gap-1">
+                          {promo && (
+                            <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-sm">
+                              −{promo}%
+                            </span>
+                          )}
+                          {product.stock !== null && product.stock > 0 && product.stock <= 5 && (
+                            <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-semibold text-amber-950 shadow-sm">
+                              {t.stockLeft.replace("{count}", String(product.stock))}
+                            </span>
+                          )}
+                        </div>
+                        {inCart > 0 && (
+                          <span className="absolute right-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-white shadow">
+                            {inCart}
+                          </span>
+                        )}
+                        {product.stock === 0 ? (
+                          <span className="absolute inset-x-0 bottom-0 bg-slate-900/75 py-1 text-center text-[10px] font-semibold uppercase tracking-wide text-white">
+                            {t.outOfStock}
+                          </span>
+                        ) : (
+                          // Ajout direct depuis la photo : sur téléphone, le
+                          // bouton du bas de carte est souvent hors écran.
+                          <button
+                            type="button"
+                            onClick={() => add(product)}
+                            aria-label={`${t.add} — ${product.name}`}
+                            className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-lg font-semibold text-brand-dark shadow-md transition hover:bg-white active:scale-95"
+                          >
+                            {justAdded === product.id ? "✓" : "+"}
+                          </button>
+                        )}
+                      </div>
 
-                <div className="flex flex-1 flex-col p-4">
-                  {(product.category || product.vendorName) && (
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
-                      {product.category ?? product.vendorName}
-                    </p>
-                  )}
-                  {product.category && product.vendorName && (
-                    <p className="text-[10px] text-muted">{product.vendorName}</p>
-                  )}
-                  <h3 className="mt-1 text-sm font-semibold">{product.name}</h3>
-                  {product.description && (
-                    <p className="mt-1 line-clamp-3 text-xs text-muted">{product.description}</p>
-                  )}
-                  <div className="mt-auto pt-3">
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <p className="text-base font-semibold text-brand-dark">
-                        {money(product.priceCents, product.currency, locale)}
-                      </p>
-                      {product.compareAtCents && product.compareAtCents > product.priceCents && (
-                        <p className="text-xs text-muted line-through">
-                          {money(product.compareAtCents, product.currency, locale)}
-                        </p>
-                      )}
-                    </div>
-                  <p className="mt-0.5 text-[11px] text-muted">
-                    {product.stock === null
-                      ? t.notTouched
-                      : product.stock > 0
-                        ? t.stockLeft.replace("{count}", String(product.stock))
-                        : t.outOfStock}
-                  </p>
-                  <button
-                    type="button"
-                    disabled={!product.available}
-                    onClick={() => add(product)}
-                    className="mt-3 w-full rounded-xl bg-brand px-3 py-2 text-xs font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-slate-300"
-                  >
-                    {justAdded === product.id ? t.added : t.add}
-                  </button>
-                  </div>
-                </div>
-              </li>
-            );
-            })}
-          </ul>
+                      <div className="flex flex-1 flex-col p-3.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {product.category && (
+                            <span className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+                              {product.category}
+                            </span>
+                          )}
+                          {product.cargoCategory && (
+                            <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+                              {CARGO_LABELS[product.cargoCategory]}
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="mt-1 line-clamp-2 text-[13px] font-semibold leading-snug">
+                          {product.name}
+                        </h3>
+                        {product.description && (
+                          <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-muted">
+                            {product.description}
+                          </p>
+                        )}
+                        {product.vendorName && (
+                          <p className="mt-1 text-[10px] text-muted">
+                            {t.byVendor.replace("{name}", product.vendorName)}
+                          </p>
+                        )}
+
+                        <div className="mt-auto pt-3">
+                          <div className="flex flex-wrap items-baseline gap-1.5">
+                            <p className="text-base font-semibold text-brand-dark">
+                              {money(product.priceCents, product.currency, locale)}
+                            </p>
+                            {product.compareAtCents &&
+                              product.compareAtCents > product.priceCents && (
+                                <p className="text-[11px] text-muted line-through">
+                                  {money(product.compareAtCents, product.currency, locale)}
+                                </p>
+                              )}
+                          </div>
+                          <button
+                            type="button"
+                            disabled={!product.available}
+                            onClick={() => add(product)}
+                            className={`mt-2.5 w-full rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                              justAdded === product.id
+                                ? "bg-emerald-600 text-white"
+                                : "bg-brand text-white hover:bg-brand-dark"
+                            } disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500`}
+                          >
+                            {!product.available
+                              ? t.outOfStock
+                              : justAdded === product.id
+                                ? `✓ ${t.added}`
+                                : inCart > 0
+                                  ? `+ ${t.add}`
+                                  : t.add}
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </>
         )}
       </section>
 
-      <aside id="panier" className="h-fit scroll-mt-24 rounded-2xl border border-line bg-surface p-5">
-        {/* Fil du parcours : où l'on en est, et ce qu'il reste à faire. */}
-        <ol className="mb-4 flex items-center gap-2 text-[11px]">
-          {[
-            { key: "cart" as const, label: `1 · ${t.cart}` },
-            { key: "details" as const, label: `2 · ${t.checkout}` },
-          ].map((item, index) => {
-            const active = step === item.key;
-            const done = item.key === "cart" && step === "details";
-            return (
-              <li key={item.key} className="flex flex-1 items-center gap-2">
-                <span
-                  className={`flex-1 rounded-full px-2 py-1 text-center font-medium ${
-                    active
-                      ? "bg-brand text-white"
-                      : done
-                        ? "bg-brand/10 text-brand-dark"
-                        : "bg-slate-100 text-muted"
-                  }`}
-                >
-                  {item.label}
+      <aside id="panier" className="h-fit scroll-mt-20 lg:sticky lg:top-20">
+        <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+          <div className="border-b border-line bg-slate-50 px-4 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">
+                {step === "cart" ? t.cart : t.checkout}
+              </h2>
+              {articleCount > 0 && (
+                <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold text-white">
+                  {articleCount}
                 </span>
-                {index === 0 && <span className="text-muted">→</span>}
-              </li>
-            );
-          })}
-        </ol>
-        <h2 className="text-sm font-semibold">
-          {step === "cart" ? t.cart : t.checkout}
-        </h2>
+              )}
+            </div>
+            {/* Fil du parcours : où l'on en est. */}
+            <ol className="mt-2 flex items-center gap-1.5 text-[10px]">
+              {[
+                { key: "cart" as const, label: `1 · ${t.cart}` },
+                { key: "details" as const, label: `2 · ${t.checkout}` },
+              ].map((item, index) => {
+                const active = step === item.key;
+                const done = item.key === "cart" && step === "details";
+                return (
+                  <li key={item.key} className="flex flex-1 items-center gap-1.5">
+                    <span
+                      className={`flex-1 rounded-full px-2 py-1 text-center font-medium ${
+                        active
+                          ? "bg-brand text-white"
+                          : done
+                            ? "bg-brand/10 text-brand-dark"
+                            : "bg-slate-200/70 text-muted"
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                    {index === 0 && <span className="text-muted">›</span>}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+
+          <div className="px-4 py-3">
         {lines.length === 0 ? (
-          <p className="mt-3 text-xs text-muted">
-            {t.empty} {t.emptyHint}
-          </p>
+          <div className="py-6 text-center">
+            <svg
+              aria-hidden
+              viewBox="0 0 24 24"
+              className="mx-auto h-8 w-8 fill-none stroke-current stroke-[1.3] text-slate-300"
+            >
+              <path d="M3 4h2l2.4 10.2a2 2 0 0 0 2 1.6h7.2a2 2 0 0 0 2-1.55L20 8H6" strokeLinecap="round" />
+              <circle cx="9.5" cy="19" r="1.4" />
+              <circle cx="17" cy="19" r="1.4" />
+            </svg>
+            <p className="mt-1 text-xs font-medium">{t.emptyCartTitle}</p>
+            <p className="mt-0.5 text-[11px] text-muted">
+              {t.empty} {t.emptyHint}
+            </p>
+            <button
+              type="button"
+              onClick={() =>
+                document
+                  .getElementById("catalogue")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }
+              className="mt-3 rounded-xl border border-line px-3 py-1.5 text-[11px] font-medium hover:border-brand/50"
+            >
+              {t.keepBrowsing}
+            </button>
+          </div>
         ) : step === "details" ? (
           // Résumé compact : la place est prise par le formulaire de livraison.
-          <ul className="mt-3 space-y-1 text-[11px] text-muted">
+          <ul className="space-y-1.5 text-[11px]">
             {lines.map((line) => (
-              <li key={line.product.id} className="flex justify-between gap-2">
-                <span>
-                  {line.quantity} × {line.product.name}
+              <li key={line.product.id} className="flex justify-between gap-2 text-muted">
+                <span className="min-w-0 truncate">
+                  <span className="font-medium text-foreground">{line.quantity} ×</span>{" "}
+                  {line.product.name}
                 </span>
-                <span className="tabular-nums">
-                  {money(
-                    line.product.priceCents * line.quantity,
-                    line.product.currency,
-                    locale,
-                  )}
+                <span className="shrink-0 tabular-nums">
+                  {money(line.product.priceCents * line.quantity, line.product.currency, locale)}
                 </span>
               </li>
             ))}
           </ul>
         ) : (
-          <ul className="mt-3 divide-y divide-line">
+          <ul className="divide-y divide-line">
             {lines.map((line) => (
-              <li key={line.product.id} className="py-3">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-xs font-medium">{line.product.name}</p>
-                  <p className="text-xs font-semibold">
+              <li key={line.product.id} className="py-2.5 first:pt-0">
+                <div className="flex items-start gap-2">
+                  <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                    <ProductPhoto product={line.product} label={line.product.name} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[11px] font-medium">{line.product.name}</p>
+                    <p className="text-[10px] text-muted">
+                      {money(line.product.priceCents, line.product.currency, locale)} ×{" "}
+                      {line.quantity}
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-[11px] font-semibold tabular-nums">
                     {money(line.product.priceCents * line.quantity, line.product.currency, locale)}
                   </p>
                 </div>
-                <div className="mt-2 flex items-center gap-2">
-                  <label className="sr-only" htmlFor={`q-${line.product.id}`}>
-                    {t.quantity}
-                  </label>
-                  <input
-                    id={`q-${line.product.id}`}
-                    type="number"
-                    min={1}
-                    max={line.product.stock ?? 999}
-                    value={line.quantity}
-                    onChange={(event) =>
-                      setQuantity(line.product.id, Number(event.target.value) || 0)
-                    }
-                    className="h-8 w-16 rounded-lg border border-line bg-background px-2 text-xs"
-                  />
+                <div className="mt-1.5 flex items-center gap-2 pl-12">
+                  <div className="flex items-center rounded-lg border border-line">
+                    <button
+                      type="button"
+                      aria-label="−"
+                      onClick={() => setQuantity(line.product.id, line.quantity - 1)}
+                      className="px-2 py-1 text-[11px] font-semibold text-muted hover:text-brand-dark"
+                    >
+                      −
+                    </button>
+                    <label className="sr-only" htmlFor={`q-${line.product.id}`}>
+                      {t.quantity}
+                    </label>
+                    <input
+                      id={`q-${line.product.id}`}
+                      type="number"
+                      min={1}
+                      max={line.product.stock ?? 999}
+                      value={line.quantity}
+                      onChange={(event) =>
+                        setQuantity(line.product.id, Number(event.target.value) || 0)
+                      }
+                      className="w-9 border-x border-line bg-transparent py-1 text-center text-[11px] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                    />
+                    <button
+                      type="button"
+                      aria-label="+"
+                      onClick={() => setQuantity(line.product.id, line.quantity + 1)}
+                      className="px-2 py-1 text-[11px] font-semibold text-muted hover:text-brand-dark"
+                    >
+                      +
+                    </button>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setQuantity(line.product.id, 0)}
-                    className="text-[11px] text-muted underline hover:text-rose-700"
+                    className="text-[10px] text-muted underline hover:text-rose-700"
                   >
                     {t.remove}
                   </button>
@@ -564,29 +765,26 @@ export function ShopCheckout({
           </ul>
         )}
 
-        <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
+        <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
           <span className="text-sm font-semibold">{t.total}</span>
-          <span className="text-sm font-semibold text-brand-dark">
+          <span className="text-base font-semibold tabular-nums text-brand-dark">
             {money(total, currency, locale)}
           </span>
         </div>
-        <p className="mt-2 text-[11px] text-muted">
+        <p className="mt-2 text-[10px] leading-relaxed text-muted">
           {settings?.paymentNote || t.paymentLater}
         </p>
         {settings?.terms && (
-          <p className="mt-1 text-[11px] leading-relaxed text-muted">{settings.terms}</p>
+          <p className="mt-1 text-[10px] leading-relaxed text-muted">{settings.terms}</p>
         )}
-        <p className="mt-1 text-[11px] text-muted">{t.deviceNotice}</p>
 
         {step === "cart" ? (
-          <div className="mt-4 space-y-2">
+          <div className="mt-3 space-y-2">
             <button
               type="button"
               disabled={lines.length === 0}
               onClick={() => {
                 setStep("details");
-                // Le formulaire est dans la colonne de droite sur grand écran,
-                // sous le catalogue sur téléphone : on y amène la personne.
                 document
                   .getElementById("panier")
                   ?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -594,14 +792,13 @@ export function ShopCheckout({
               className="w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-slate-300"
             >
               {articleCount > 0
-                ? `${t.checkout} · ${articleCount} article${articleCount > 1 ? "s" : ""}`
+                ? `${t.checkout} · ${articleCount}`
                 : t.checkout}
             </button>
-            <p className="text-center text-[11px] text-muted">
-              Vous pourrez encore modifier votre panier à l&apos;étape suivante.
-            </p>
           </div>
         ) : null}
+          </div>
+        </div>
 
         <form
           action={submit}
