@@ -65,6 +65,44 @@ export function buildDownloadUrl(
   return `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/${encoded}?alt=media&token=${token}`;
 }
 
+/**
+ * Traduit un échec d'envoi en cause **nommée**.
+ *
+ * L'agent lisait « Envoi de la photo impossible : vérifiez la connexion et
+ * réessayez », quelle que soit la panne réelle : fichier trop lourd, bucket
+ * absent, droits manquants, identifiants Firebase non lus. Il réessayait donc
+ * indéfiniment, et le support ne pouvait rien diagnostiquer. Le message est
+ * maintenant celui de la cause, quand elle est reconnaissable.
+ */
+export function explainUploadFailure(error: {
+  status?: number;
+  detail?: string;
+  message?: string;
+}): string {
+  const detail = `${error.detail ?? ''} ${error.message ?? ''}`.toLowerCase();
+  const status = error.status ?? 0;
+
+  if (status === 413 || /entity too large|payload too large|file too large/.test(detail)) {
+    return 'Photo trop lourde pour le serveur (6 Mo maximum) : reprenez-la, ou choisissez une photo plus légère.';
+  }
+  if (/credential|private_key|service account|unauthorized|401/.test(detail)) {
+    return 'Le serveur n’a pas pu s’authentifier auprès de Firebase : ses identifiants (FIREBASE_PRIVATE_KEY) sont absents ou invalides.';
+  }
+  if (/permission|forbidden|403/.test(detail)) {
+    return 'Le compte de service n’a pas les droits d’écriture sur le stockage Firebase : autorisez-le dans la console (IAM → Storage Admin).';
+  }
+  if (/does not exist|not found|404/.test(detail)) {
+    return 'Le bucket de stockage indiqué est introuvable : vérifiez son nom dans la console Firebase (onglet Storage).';
+  }
+  if (/not been set up|not configured|has not been enabled|billing/.test(detail)) {
+    return 'Firebase Storage n’est pas activé pour ce projet : ouvrez la console Firebase, onglet Storage, puis « Commencer ».';
+  }
+  if (/timeout|etimedout|econnreset|network|fetch failed/.test(detail)) {
+    return 'Le stockage a mis trop de temps à répondre : vérifiez la connexion et réessayez.';
+  }
+  return 'Envoi de la photo impossible : vérifiez la connexion et réessayez.';
+}
+
 @Injectable()
 export class FileStorageService {
   private readonly logger = new Logger('FileStorage');
@@ -195,21 +233,34 @@ export class FileStorageService {
     // il rend l'objet lisible par une URL stable et non devinable.
     const downloadToken = randomToken();
 
-    await file.save(input.buffer, {
-      resumable: false,
+    try {
+      await file.save(input.buffer, {
+        resumable: false,
       contentType: input.contentType,
-      metadata: {
-        contentType: input.contentType,
-        cacheControl: 'private, max-age=3600',
         metadata: {
-          folder: input.folder,
-          entityId: safeEntity,
-          uploadedAt: new Date().toISOString(),
-          // Nom attendu par Firebase Storage pour autoriser `?alt=media`.
-          firebaseStorageDownloadTokens: downloadToken,
+          contentType: input.contentType,
+          cacheControl: 'private, max-age=3600',
+          metadata: {
+            folder: input.folder,
+            entityId: safeEntity,
+            uploadedAt: new Date().toISOString(),
+            // Nom attendu par Firebase Storage pour autoriser `?alt=media`.
+            firebaseStorageDownloadTokens: downloadToken,
+          },
         },
-      },
-    });
+      });
+    } catch (error) {
+      // On nomme la cause au lieu de laisser remonter un 500 opaque : c'est ce
+      // message que l'agent lit sous le bouton « Choisir dans la galerie ».
+      const raw = error instanceof Error ? error.message : String(error);
+      this.logger.error(`Envoi vers ${bucketName}/${path} refusé : ${raw}`);
+      throw new ServiceUnavailableException(
+        explainUploadFailure({
+          status: (error as { code?: number }).code,
+          detail: raw,
+        }),
+      );
+    }
 
     const url = buildDownloadUrl(bucketName, path, downloadToken);
 

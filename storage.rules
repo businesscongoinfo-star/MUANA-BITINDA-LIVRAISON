@@ -28,7 +28,7 @@ service firebase.storage {
     // Couvre les photos d'articles (`shop`) et, depuis que le guichet peut être
     // bloqué par le même 503, les photos de colis, incidents, livraisons,
     // conteneurs et clients.
-    match /{folder}/{uid}/{fileName} {
+    match /{folder}/{uid}/{allPaths=**} {
       allow write: if isStaff()
         && folder in ['shop', 'shipments', 'incidents', 'deliveries', 'containers', 'customers']
         && request.auth.uid == uid
