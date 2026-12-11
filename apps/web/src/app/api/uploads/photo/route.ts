@@ -140,22 +140,39 @@ export async function POST(request: NextRequest) {
     EXTENSIONS[type] ?? "jpg"
   }`;
 
-  const response = await fetch(
-    `${settings.url}/storage/v1/object/${settings.bucket}/${path
-      .split("/")
-      .map(encodeURIComponent)
-      .join("/")}`,
-    {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${settings.key}`,
-        "content-type": type,
-        "cache-control": "public, max-age=31536000",
-        "x-upsert": "false",
+  let response: Response;
+  try {
+    response = await fetch(
+      `${settings.url}/storage/v1/object/${settings.bucket}/${path
+        .split("/")
+        .map(encodeURIComponent)
+        .join("/")}`,
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${settings.key}`,
+          "content-type": type,
+          "cache-control": "public, max-age=31536000",
+          "x-upsert": "false",
+        },
+        body: bytes,
       },
-      body: bytes,
-    },
-  );
+    );
+  } catch (error) {
+    // Panne réseau (DNS, TLS, coupure) : sans ce filet, le navigateur recevait
+    // un 500 sans corps et le formulaire n'affichait aucun message lisible.
+    console.error(
+      `[photo] stockage injoignable : ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return NextResponse.json(
+      {
+        statusCode: 503,
+        message:
+          "Le stockage des photos n’a pas répondu (réseau). Réessayez dans un instant : la photo n’a pas été perdue.",
+      },
+      { status: 503 },
+    );
+  }
 
   if (!response.ok) {
     const body = await response.text().catch(() => "");
