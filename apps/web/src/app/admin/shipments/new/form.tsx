@@ -2,11 +2,17 @@
 
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState, useState, useTransition } from "react";
-import { dialCode, getCountry, isSameParty } from "@mb/shared";
+import { dialCode, getCountry, isSameParty, samePhone } from "@mb/shared";
 import { CountrySelect } from "@/components/country-select";
 import { PhotoField } from "@/components/photo-field";
 import { flag } from "@/lib/flag";
-import { CURRENCY_OPTIONS, type Agency, type Courier, type Customer } from "@/lib/api";
+import {
+  CURRENCY_OPTIONS,
+  type Agency,
+  type Courier,
+  type Customer,
+  type TeamMember,
+} from "@/lib/api";
 import { submitShipment, type FormState } from "./actions";
 import { quoteShipment, type RateQuote } from "./rate-quote";
 
@@ -24,33 +30,31 @@ const inputClass =
   "mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
 
 /**
- * Bloc expéditeur / destinataire.
+ * Bloc « expéditeur » : agent de l'agence ou saisie libre.
  *
- * Deux modes explicites : choisir une fiche existante (recherche par nom ou
- * téléphone dans la liste chargée) ou saisir un nouveau client. En saisie
- * libre, les champs alimentent `sender[...]`/`recipient[...]` ; l'API crée la
- * fiche et renvoie ses identifiants.
+ * Pourquoi pas la liste des clients : au guichet, l'expéditeur est **celui qui
+ * dépose le colis**, presque toujours un agent du bureau. Proposer le carnet
+ * clients faisait choisir un destinataire par erreur, et le système
+ * réutilisait la fiche d'un client comme expéditeur — d'où des dossiers où le
+ * même nom apparaissait des deux côtés. Un client ne peut donc plus être pris
+ * pour l'expéditeur : soit un collègue de l'équipe, soit un nom saisi à la main.
  */
-function PartyFields({
-  kind,
-  title,
+function SenderFields({
+  staff,
   mode,
   onMode,
-  customers,
-  selectedId,
-  onSelect,
+  memberId,
+  onMember,
   fullName,
   onFullName,
   phone,
   onPhone,
 }: {
-  kind: "sender" | "recipient";
-  title: string;
-  mode: "existing" | "new";
-  onMode: (mode: "existing" | "new") => void;
-  customers: Customer[];
-  selectedId: string;
-  onSelect: (id: string) => void;
+  staff: TeamMember[];
+  mode: "staff" | "new";
+  onMode: (mode: "staff" | "new") => void;
+  memberId: string;
+  onMember: (id: string) => void;
   fullName: string;
   onFullName: (value: string) => void;
   phone: string;
@@ -60,34 +64,26 @@ function PartyFields({
 
   const needle = search.trim().toLowerCase();
   const visible = needle
-    ? customers.filter(
-        (customer) =>
-          customer.fullName.toLowerCase().includes(needle) ||
-          customer.phone.replace(/\s/g, "").includes(needle.replace(/\s/g, "")),
+    ? staff.filter(
+        (member) =>
+          member.fullName.toLowerCase().includes(needle) ||
+          (member.phone ?? "").replace(/\s/g, "").includes(needle.replace(/\s/g, "")),
       )
-    : customers;
+    : staff;
 
-  const selected = customers.find((customer) => customer.id === selectedId);
-
-  // Saisie libre : si le numéro tapé correspond déjà à une fiche, on le dit et
-  // on propose de la choisir. Avant, l'API réutilisait cette fiche en silence,
-  // et l'agent ne comprenait pas pourquoi deux parties « distinctes » à
-  // l'écran se retrouvaient sur la même personne.
-  const matching = customers.filter((customer) =>
-    isSameParty({ phone }, { fullName: customer.fullName, phone: customer.phone }),
-  );
+  const selected = staff.find((member) => member.id === memberId);
 
   return (
     <div className="mt-4 rounded-lg border border-line/70 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
-          {title}
+          Expéditeur (agent du bureau)
         </h3>
         <div className="flex gap-1 rounded-lg bg-black/[0.04] p-0.5">
           {(
             [
-              ["existing", "Fiche existante"],
-              ["new", "Nouveau client"],
+              ["staff", "Agent de l’agence"],
+              ["new", "Saisie libre"],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -106,81 +102,67 @@ function PartyFields({
         </div>
       </div>
 
-      {fullName.trim() !== "" && phone.trim() !== "" && matching.length > 0 && (
-        <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
-          <p>
-            Ce numéro appartient déjà à{" "}
-            <strong>{matching.map((c) => c.fullName).join(", ")}</strong>. La
-            fiche sera réutilisée si le nom est identique, sinon une fiche
-            distincte est créée pour ne pas mélanger deux clients.
-          </p>
-        </div>
-      )}
-
-      {mode === "existing" ? (
+      {mode === "staff" ? (
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <div>
-            <Label htmlFor={`${kind}Search`}>Rechercher</Label>
+            <Label htmlFor="senderSearch">Rechercher un agent</Label>
             <input
-              id={`${kind}Search`}
+              id="senderSearch"
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Nom ou téléphone"
+              placeholder="Nom ou téléphone de l’agent"
               className={inputClass}
             />
           </div>
           <div>
-            <Label htmlFor={`${kind}Id`}>{title}</Label>
+            <Label htmlFor="senderMemberId">Agent expéditeur</Label>
+            {/* `senderId` n'est pas envoyé : c'est un membre du personnel, pas
+                une fiche client. L'API reçoit ses coordonnées et crée (ou
+                retrouve) la fiche expéditeur correspondante. */}
             <select
-              id={`${kind}Id`}
-              name={`${kind}Id`}
-              value={selectedId}
-              onChange={(event) => onSelect(event.target.value)}
+              id="senderMemberId"
+              value={memberId}
+              onChange={(event) => onMember(event.target.value)}
               className={inputClass}
             >
-              {visible.length === 0 && (
-                <option value="">Aucune fiche trouvée</option>
-              )}
-              {visible.map((customer) => (
-                <option key={customer.id} value={customer.id}>
-                  {customer.fullName} — {customer.phone}
+              {visible.length === 0 && <option value="">Aucun agent trouvé</option>}
+              {visible.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.fullName}
+                  {member.phone ? ` — ${member.phone}` : ""}
+                  {member.agency ? ` (${member.agency.city})` : ""}
                 </option>
               ))}
             </select>
           </div>
-          <div className="sm:col-span-2">
-            <Label htmlFor={`${kind}Email`}>
-              E-mail du client (reçoit le message automatique)
-            </Label>
-            <input
-              id={`${kind}Email`}
-              name={`${kind}Email`}
-              type="email"
-              key={`${kind}-${selectedId}`}
-              defaultValue={selected?.email ?? ""}
-              placeholder="client@exemple.com"
-              className={inputClass}
-            />
-            <p className="mt-1 text-[11px] text-muted">
-              {selected?.email
-                ? "Adresse déjà au dossier : modifiez-la pour l’envoyer ailleurs, elle sera enregistrée sur la fiche."
-                : "Aucun e-mail au dossier : saisissez-le ici, il sera ajouté à la fiche client."}
-            </p>
-          </div>
-          {selected && (selected.address || selected.city) && (
-            <p className="text-[11px] text-muted sm:col-span-2">
-              {[selected.address, selected.city].filter(Boolean).join(" · ")}
+          {selected && !selected.phone && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900 sm:col-span-2">
+              Cet agent n’a pas de téléphone sur sa fiche : le colis ne peut pas
+              être enregistré avec lui. Complétez sa fiche dans Personnel, ou
+              passez en «&nbsp;Saisie libre&nbsp;».
             </p>
           )}
+          {selected && (
+            <p className="text-[11px] text-muted sm:col-span-2">
+              {[selected.agency?.name, selected.agency?.city]
+                .filter(Boolean)
+                .join(" · ") || "Aucune agence rattachée"}
+              {selected.phone ? ` · ${selected.phone}` : ""}
+            </p>
+          )}
+          {/* Champs transmis au serveur : les coordonnées de l'agent choisi. */}
+          <input type="hidden" name="senderFullName" value={selected?.fullName ?? ""} />
+          <input type="hidden" name="senderPhone" value={selected?.phone ?? ""} />
+          <input type="hidden" name="senderEmail" value={selected?.email ?? ""} />
         </div>
       ) : (
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <div>
-            <Label htmlFor={`${kind}FullName`}>Nom complet</Label>
+            <Label htmlFor="senderFullName">Nom complet</Label>
             <input
-              id={`${kind}FullName`}
-              name={`${kind}FullName`}
+              id="senderFullName"
+              name="senderFullName"
               value={fullName}
               onChange={(event) => onFullName(event.target.value)}
               placeholder="Ex. Sarah Ilunga"
@@ -189,10 +171,10 @@ function PartyFields({
             />
           </div>
           <div>
-            <Label htmlFor={`${kind}Phone`}>Téléphone</Label>
+            <Label htmlFor="senderPhone">Téléphone</Label>
             <input
-              id={`${kind}Phone`}
-              name={`${kind}Phone`}
+              id="senderPhone"
+              name="senderPhone"
               type="tel"
               value={phone}
               onChange={(event) => onPhone(event.target.value)}
@@ -201,56 +183,147 @@ function PartyFields({
               required
             />
           </div>
-          <div>
-            <Label htmlFor={`${kind}Email`}>E-mail (optionnel)</Label>
-            <input
-              id={`${kind}Email`}
-              name={`${kind}Email`}
-              type="email"
-              placeholder="client@exemple.com"
-              className={inputClass}
-            />
-          </div>
-          <div>
-            <Label htmlFor={`${kind}City`}>Ville (optionnel)</Label>
-            <input
-              id={`${kind}City`}
-              name={`${kind}City`}
-              placeholder="Brazzaville"
-              className={inputClass}
-            />
-          </div>
           <div className="sm:col-span-2">
-            <Label htmlFor={`${kind}Address`}>Adresse (optionnel)</Label>
+            <Label htmlFor="senderEmail">E-mail (optionnel)</Label>
             <input
-              id={`${kind}Address`}
-              name={`${kind}Address`}
-              placeholder="Quartier, rue, numéro"
+              id="senderEmail"
+              name="senderEmail"
+              type="email"
+              placeholder="agent@nataphil.com"
               className={inputClass}
             />
           </div>
-          <p className="text-[11px] text-muted sm:col-span-2">
-            Une fiche est créée automatiquement. Si le numéro existe déjà, la
-            fiche existante est réutilisée et complétée (sans écraser ses
-            informations).
-          </p>
         </div>
       )}
     </div>
   );
 }
 
+/**
+ * Bloc « destinataire » : saisie libre uniquement.
+ *
+ * Le destinataire est le client qui reçoit le colis. Il est saisi à la main :
+ * le carnet clients peut contenir plusieurs homonymes, et choisir dans une
+ * liste ne faisait que ralentir le guichet. Si le numéro correspond déjà à une
+ * fiche, on le signale et l'API la complète sans l'écraser.
+ */
+function RecipientFields({
+  customers,
+  fullName,
+  onFullName,
+  phone,
+  onPhone,
+}: {
+  customers: Customer[];
+  fullName: string;
+  onFullName: (value: string) => void;
+  phone: string;
+  onPhone: (value: string) => void;
+}) {
+  // Numéro déjà au carnet — avec le même nom ou non. On compare les numéros
+  // seuls (`samePhone`) : `isSameParty` exige aussi le même nom, ce qui ne
+  // signalait jamais un numéro connu saisi sous un autre nom.
+  const matching = customers.filter((customer) =>
+    samePhone(phone, customer.phone),
+  );
+
+  return (
+    <div className="mt-4 rounded-lg border border-line/70 p-3">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
+        Destinataire (client)
+      </h3>
+
+      {phone.trim() !== "" && matching.length > 0 && (
+        <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
+          <p>
+            Ce numéro appartient déjà à <strong>{matching.map((c) => c.fullName).join(", ")}</strong>.
+            La fiche sera réutilisée si le nom est identique, sinon une fiche
+            distincte est créée pour ne pas mélanger deux clients.
+          </p>
+        </div>
+      )}
+
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="recipientFullName">Nom complet</Label>
+          <input
+            id="recipientFullName"
+            name="recipientFullName"
+            value={fullName}
+            onChange={(event) => onFullName(event.target.value)}
+            placeholder="Ex. Jean Mbemba"
+            className={inputClass}
+            required
+          />
+        </div>
+        <div>
+          <Label htmlFor="recipientPhone">Téléphone</Label>
+          <input
+            id="recipientPhone"
+            name="recipientPhone"
+            type="tel"
+            value={phone}
+            onChange={(event) => onPhone(event.target.value)}
+            placeholder="+242 06 000 00 00"
+            className={inputClass}
+            required
+          />
+        </div>
+        <div>
+          <Label htmlFor="recipientEmail">E-mail (optionnel)</Label>
+          <input
+            id="recipientEmail"
+            name="recipientEmail"
+            type="email"
+            placeholder="client@exemple.com"
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <Label htmlFor="recipientCity">Ville (optionnel)</Label>
+          <input
+            id="recipientCity"
+            name="recipientCity"
+            placeholder="Brazzaville"
+            className={inputClass}
+          />
+        </div>
+        <div className="sm:col-span-2">
+          <Label htmlFor="recipientAddress">Adresse (optionnel)</Label>
+          <input
+            id="recipientAddress"
+            name="recipientAddress"
+            placeholder="Quartier, rue, numéro"
+            className={inputClass}
+          />
+        </div>
+        <p className="text-[11px] text-muted sm:col-span-2">
+          Une fiche client est créée automatiquement. Si le numéro existe déjà,
+          la fiche existante est réutilisée et complétée (sans écraser ses
+          informations).
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export function ShipmentForm({
   customers,
+  staff,
   agencies,
   couriers,
   ownAgencyId = null,
+  ownMemberId = null,
 }: {
   customers: Customer[];
+  /** Agents qui peuvent déposer un colis (équipe de l'agence, actifs). */
+  staff: TeamMember[];
   agencies: Agency[];
   couriers: Courier[];
   /** Agence de l'agent : bureau de départ proposé par défaut. */
   ownAgencyId?: string | null;
+  /** Fiche équipe du compte connecté : expéditeur proposé par défaut. */
+  ownMemberId?: string | null;
 }) {
   const text = useAdminText();
   const [state, action, pending] = useActionState(submitShipment, initial);
@@ -275,17 +348,22 @@ export function ShipmentForm({
       : `draft-${Date.now()}`,
   );
 
-  // Chaque partie peut être une fiche existante ou une saisie libre. La saisie
-  // libre est le cas courant au guichet : beaucoup de clients n'ont pas encore
-  // de fiche, et l'API la crée (ou retrouve par téléphone) à l'enregistrement.
-  const [senderMode, setSenderMode] = useState<"existing" | "new">(
-    customers.length >= 2 ? "existing" : "new",
+  // Expéditeur : un **agent du bureau** (par défaut) ou une saisie libre. Le
+  // carnet clients n'est plus proposé ici : un client n'est pas l'expéditeur
+  // d'un colis qu'il n'a pas déposé.
+  //
+  // Destinataire : toujours saisi à la main. Le carnet clients reste consulté
+  // pour signaler un numéro déjà connu, mais il n'alimente plus le choix.
+  const [senderMode, setSenderMode] = useState<"staff" | "new">(
+    staff.length > 0 ? "staff" : "new",
   );
-  const [recipientMode, setRecipientMode] = useState<"existing" | "new">(
-    customers.length >= 2 ? "existing" : "new",
+  // L'agent connecté d'abord : au guichet, c'est le plus souvent lui qui
+  // dépose le colis. À défaut (fiche absente de la liste), le premier collègue.
+  const [senderMemberId, setSenderMemberId] = useState(
+    (ownMemberId && staff.some((member) => member.id === ownMemberId)
+      ? ownMemberId
+      : staff[0]?.id) ?? "",
   );
-  const [senderId, setSenderId] = useState(customers[0]?.id ?? "");
-  const [recipientId, setRecipientId] = useState(customers[1]?.id ?? "");
   const [senderName, setSenderName] = useState("");
   const [senderPhone, setSenderPhone] = useState("");
   const [recipientName, setRecipientName] = useState("");
@@ -349,32 +427,25 @@ export function ShipmentForm({
       <section className="rounded-xl border border-line bg-surface p-5">
         <h2 className="text-sm font-semibold">1. Parties</h2>
         <p className="mt-1 text-xs text-muted">
-          Le nom, le téléphone, l&apos;e-mail et l&apos;adresse sont enregistrés
-          sur la fiche client à l&apos;enregistrement du colis.
+          L&apos;expéditeur est un agent du bureau (ou un nom saisi librement) ;
+          le destinataire est le client. Ses coordonnées sont enregistrées sur
+          la fiche client à l&apos;enregistrement du colis.
         </p>
 
-        <PartyFields
-          kind="sender"
-          title={text("shipments-new/expediteur")}
+        <SenderFields
+          staff={staff}
           mode={senderMode}
           onMode={setSenderMode}
-          customers={customers}
-          selectedId={senderId}
-          onSelect={setSenderId}
+          memberId={senderMemberId}
+          onMember={setSenderMemberId}
           fullName={senderName}
           onFullName={setSenderName}
           phone={senderPhone}
           onPhone={setSenderPhone}
         />
 
-        <PartyFields
-          kind="recipient"
-          title="Destinataire"
-          mode={recipientMode}
-          onMode={setRecipientMode}
+        <RecipientFields
           customers={customers}
-          selectedId={recipientId}
-          onSelect={setRecipientId}
           fullName={recipientName}
           onFullName={setRecipientName}
           phone={recipientPhone}
@@ -401,20 +472,10 @@ export function ShipmentForm({
           </p>
         </div>
 
-        {senderMode === "existing" &&
-          recipientMode === "existing" &&
-          senderId !== "" &&
-          senderId === recipientId && (
-            <p className="mt-2 text-xs text-rose-700">
-              L&apos;expéditeur et le destinataire désignent la même fiche
-              client : choisissez deux fiches différentes.
-            </p>
-          )}
-        {(senderMode === "new" || recipientMode === "new") &&
-          isSameParty(
-            { fullName: senderName, phone: senderPhone },
-            { fullName: recipientName, phone: recipientPhone },
-          ) && (
+        {isSameParty(
+          { fullName: senderName, phone: senderPhone },
+          { fullName: recipientName, phone: recipientPhone },
+        ) && (
             <p className="mt-2 text-xs text-rose-700">
               Même nom et même numéro : l&apos;expéditeur et le destinataire
               seraient la même personne. Si le numéro est partagé (famille,
@@ -906,9 +967,13 @@ export function ShipmentForm({
           type="submit"
           disabled={
             pending ||
-            (senderMode === "existing" &&
-              recipientMode === "existing" &&
-              (!senderId || !recipientId || senderId === recipientId))
+            // Agent expéditeur : il en faut un de choisi, et sa fiche doit
+            // porter un téléphone (l'API refuse un expéditeur sans coordonnées).
+            // La saisie libre est contrôlée par les champs `required` et par le
+            // serveur.
+            (senderMode === "staff"
+              ? !staff.find((member) => member.id === senderMemberId)?.phone
+              : false)
           }
           className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
         >

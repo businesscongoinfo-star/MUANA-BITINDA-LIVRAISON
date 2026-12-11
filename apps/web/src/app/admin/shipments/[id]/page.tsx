@@ -368,7 +368,9 @@ export default async function ShipmentDetail({
           <QueueSection text={text} shipment={shipment} />
 
           <section className="rounded-xl border border-line bg-surface p-5">
-            <h2 className="text-sm font-semibold">Clients</h2>
+            <h2 className="text-sm font-semibold">
+              Expéditeur et destinataire
+            </h2>
             <div className="mt-3 space-y-3 text-sm">
               <div>
                 <p className="text-xs text-muted">{text("shipments-[id]/expediteur")}</p>

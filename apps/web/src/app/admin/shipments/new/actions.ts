@@ -35,20 +35,20 @@ type Party = {
   city?: string;
 };
 
+/**
+ * Expéditeur ou destinataire, toujours **saisi** (jamais choisi dans le carnet
+ * clients).
+ *
+ * L'expéditeur est un agent de l'agence : le formulaire transmet ses
+ * coordonnées (`senderFullName`, `senderPhone`, `senderEmail`), et l'API crée
+ * ou retrouve la fiche correspondante. Le destinataire est saisi à la main de
+ * la même façon. Aucun `senderId`/`recipientId` n'est envoyé : accepter un
+ * identifiant client comme expéditeur était justement le défaut à corriger.
+ */
 function readParty(
   formData: FormData,
   kind: "sender" | "recipient",
 ): Party | null {
-  const id = text(formData.get(`${kind}Id`));
-
-  if (id) {
-    // Fiche existante : on transmet l'e-mail saisi au guichet s'il y en a un.
-    // L'API ne complète que les champs vides de la fiche — jamais d'écrasement
-    // d'une adresse déjà enregistrée.
-    const email = text(formData.get(`${kind}Email`));
-    return email ? { id, email } : { id };
-  }
-
   const party: Party = {
     fullName: text(formData.get(`${kind}FullName`)),
     phone: text(formData.get(`${kind}Phone`)),

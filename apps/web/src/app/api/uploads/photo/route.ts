@@ -80,64 +80,6 @@ function explain(status: number, body: string): string {
   }`;
 }
 
-/**
- * Essai **temporaire** : `GET /api/uploads/photo` envoie une image témoin de
- * 1×1 pixel vers le stockage et renvoie le résultat. But : prouver en
- * production, sans navigateur ni session, que l'écriture fonctionne. À retirer
- * dès la vérification faite.
- */
-export async function GET() {
-  const settings = config();
-  if (!settings) {
-    return NextResponse.json(
-      {
-        statusCode: 503,
-        message:
-          "Le stockage des photos n’est pas configuré sur ce serveur (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY).",
-      },
-      { status: 503 },
-    );
-  }
-  // PNG 1×1 rouge, octets valides.
-  const png = Buffer.from(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
-    "base64",
-  );
-  const path = `shipments/essai/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
-  const target = `${settings.url}/storage/v1/object/${settings.bucket}/${path}`;
-  try {
-    const response = await fetch(target, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${settings.key}`,
-        "content-type": "image/png",
-        "x-upsert": "false",
-      },
-      body: new Uint8Array(png),
-    });
-    const detail = (await response.text().catch(() => "")).slice(0, 300);
-    return NextResponse.json(
-      {
-        ok: response.ok,
-        status: response.status,
-        bucket: settings.bucket,
-        path,
-        detail,
-      },
-      { status: 200 },
-    );
-  } catch (error) {
-    return NextResponse.json(
-      {
-        ok: false,
-        network: true,
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 200 },
-    );
-  }
-}
-
 export async function POST(request: NextRequest) {
   const settings = config();
   if (!settings) {
