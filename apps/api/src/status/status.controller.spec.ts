@@ -1,6 +1,7 @@
 import { StatusController } from './status.controller.js';
 import type { FirestoreService } from '../firebase/firestore.service.js';
 import type { FileStorageService } from '../files/file-storage.service.js';
+import type { SupabaseStorageService } from '../files/supabase-storage.service.js';
 
 /** Faux objet Response : on ne retient que le code HTTP posé. */
 const fakeResponse = () => {
@@ -34,6 +35,17 @@ const storage = (cause: string | null = null) =>
     }),
   }) as unknown as FileStorageService;
 
+/** Faux stockage Supabase : son diagnostic ne doit pas non plus bloquer. */
+const supabase = (reachable: boolean) =>
+  ({
+    diagnose: async () => ({
+      configured: true,
+      bucket: 'photos',
+      reachable,
+      cause: reachable ? null : 'Le bucket de photos n’existe pas dans Supabase',
+    }),
+  }) as unknown as SupabaseStorageService;
+
 describe('StatusController', () => {
   const env = process.env;
 
@@ -55,7 +67,7 @@ describe('StatusController', () => {
 
   it('signale le mode démonstration en 503 quand rien n’est configuré', async () => {
     const { state, response } = fakeResponse();
-    const body = await new StatusController(service(false), storage()).status(response);
+    const body = await new StatusController(service(false), storage(), supabase(true)).status(response);
 
     expect(state.status).toBe(503);
     expect(body.configured).toBe(false);
@@ -65,7 +77,7 @@ describe('StatusController', () => {
 
   it('répond 200 quand Firestore est branché, sans divulguer la clé', async () => {
     const { state, response } = fakeResponse();
-    const body = await new StatusController(service(true), storage()).status(response);
+    const body = await new StatusController(service(true), storage(), supabase(true)).status(response);
 
     expect(state.status).toBe(200);
     expect(body.configured).toBe(true);
@@ -78,10 +90,14 @@ describe('StatusController', () => {
     const body = await new StatusController(
       service(true),
       storage('Le bucket « x » n’existe pas dans le projet Firebase'),
+      supabase(false),
     ).status(response);
 
     const storageState = body.storage as { bucketExists: boolean | null; cause: string | null };
     expect(storageState.bucketExists).toBe(false);
     expect(storageState.cause).toContain('n’existe pas');
+    // Le stockage de secours est sondé lui aussi : c'est lui qui sert en
+    // production quand Firebase n'a pas de bucket.
+    expect((body.supabaseStorage as { reachable: boolean }).reachable).toBe(false);
   });
 });

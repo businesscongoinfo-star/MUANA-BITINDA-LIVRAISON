@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { hasServiceAccount } from '../firebase/credentials.js';
 import { FileStorageService } from '../files/file-storage.service.js';
+import { SupabaseStorageService } from '../files/supabase-storage.service.js';
 
 /**
  * Contrôle de configuration, public et sans secret.
@@ -18,6 +19,7 @@ export class StatusController {
   constructor(
     private readonly firestore: FirestoreService,
     private readonly storage: FileStorageService,
+    private readonly supabase: SupabaseStorageService,
   ) {}
 
   @Get()
@@ -39,6 +41,13 @@ export class StatusController {
       commit: process.env.VERCEL_GIT_COMMIT_SHA ?? null,
       // État réel du stockage des photos : bucket trouvé, écriture autorisée.
       // Aucun octet n'est écrit, aucun secret n'est révélé.
+      // Stockage des photos : Firebase d'abord (règles du dépôt), Supabase en
+      // secours. Les deux sont sondés : celui qui répond est celui qui sert.
+      supabaseStorage: await this.supabase.diagnose().catch(
+        (error: unknown): { cause: string } => ({
+          cause: error instanceof Error ? error.message : String(error),
+        }),
+      ),
       storage: await this.storage.diagnose().catch(
         (error: unknown): { cause: string } => ({
           cause: error instanceof Error ? error.message : String(error),
