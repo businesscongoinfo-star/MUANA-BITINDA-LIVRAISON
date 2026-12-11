@@ -1,6 +1,8 @@
 import { currentLocale } from "@/lib/i18n/server";
 import { loadVendor } from "../data";
 import { PageHeader } from "../ui";
+import { PasswordCard } from "../password-card";
+import { LogoutButton } from "../logout-button";
 import { SettingsForm } from "./settings-form";
 
 export const instant = false;
@@ -18,6 +20,29 @@ export default async function VendorSettingsPage() {
 
   const { vendor } = context;
   const locale = await currentLocale();
+
+  // La fiche publique engage la marque : seul le propriétaire la modifie. Un
+  // membre garde son mot de passe, qui est un droit personnel.
+  if (!context.can.shop) {
+    return (
+      <div className="space-y-3">
+        <PageHeader
+          title="Paramètres"
+          description="Identité de la boutique, contacts, retrait et mot de passe."
+        />
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+          Le nom, le logo et l’ouverture de la boutique sont réservés au propriétaire.
+        </p>
+        <div className="rounded-xl border border-line bg-white">
+          <PasswordCard locale={locale} />
+        </div>
+        <div className="flex items-center justify-between rounded-xl border border-line bg-white p-4">
+          <p className="text-[11px] text-muted">Quitter cet appareil</p>
+          <LogoutButton />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">

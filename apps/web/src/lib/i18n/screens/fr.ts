@@ -826,4 +826,6 @@ export const screensFr: Record<string, string> = {
   "fournisseur/annuler": "Annuler",
   "fournisseur/tarifs-titre": "Tarifs d'expédition appliqués",
   "fournisseur/tarifs-texte": "Ces suppléments sont publics : vos clients les voient sur la page tarifs.",
+  "fournisseur/equipe-code-titre": "Codes d’accès en attente",
+  "fournisseur/equipe-inviter-code": "Inviter par code",
 };

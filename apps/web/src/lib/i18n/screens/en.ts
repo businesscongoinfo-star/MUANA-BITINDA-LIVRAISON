@@ -824,4 +824,6 @@ export const screensEn: Record<string, string> = {
   "fournisseur/annuler": "Cancel",
   "fournisseur/tarifs-titre": "Applied shipping rates",
   "fournisseur/tarifs-texte": "These surcharges are public: your customers see them on the rates page.",
+  "fournisseur/equipe-code-titre": "Pending access codes",
+  "fournisseur/equipe-inviter-code": "Invite with a code",
 };

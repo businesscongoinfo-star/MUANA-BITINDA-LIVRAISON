@@ -25,7 +25,14 @@ const FILTERS: { id: "all" | ShopOrderStatus; label: string }[] = [
  * et une action principale évidente. C'est repris ici : on filtre, on ouvre, on
  * valide. Sur téléphone, chaque ligne s'empile au lieu de déborder.
  */
-export function OrdersClient({ orders }: { orders: VendorOrder[] }) {
+export function OrdersClient({
+  orders,
+  readOnly = false,
+}: {
+  orders: VendorOrder[];
+  /** Lecture seule : le compte n'a pas le droit « commandes ». */
+  readOnly?: boolean;
+}) {
   const text = useAdminText();
   const [filter, setFilter] = useState<"all" | ShopOrderStatus>("all");
   const [search, setSearch] = useState("");
@@ -96,7 +103,7 @@ export function OrdersClient({ orders }: { orders: VendorOrder[] }) {
         <ul className="overflow-hidden rounded-xl border border-line bg-white">
           {visible.map((order) => (
             <li key={order.id} className="border-b border-line last:border-b-0">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 pt-2.5">
                 <Link
                   href={`/fournisseur/commandes/${order.id}`}
                   className="font-mono text-[12px] font-semibold text-slate-900 hover:underline"
@@ -114,7 +121,55 @@ export function OrdersClient({ orders }: { orders: VendorOrder[] }) {
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5">
+              {/* Aperçu des articles : la vignette suffit à savoir quoi préparer. */}
+              {order.lines.length > 0 && (
+                <ul className="mt-1.5 flex flex-wrap gap-1.5 px-3">
+                  {order.lines.slice(0, 4).map((line) => (
+                    <li
+                      key={`${order.id}-${line.name}`}
+                      className="flex items-center gap-1.5 rounded-lg bg-slate-50 py-1 pl-1 pr-2"
+                    >
+                      {line.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={line.imageUrl}
+                          alt=""
+                          loading="lazy"
+                          className="h-7 w-7 rounded-md object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-7 w-7 items-center justify-center rounded-md bg-white text-[10px] text-slate-400">
+                          ▦
+                        </span>
+                      )}
+                      <span className="max-w-[120px] truncate text-[10px] text-slate-700">
+                        {line.quantity} × {line.name}
+                      </span>
+                    </li>
+                  ))}
+                  {order.lines.length > 4 && (
+                    <li className="self-center text-[10px] text-muted">
+                      +{order.lines.length - 4} autre(s)
+                    </li>
+                  )}
+                </ul>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5 pt-1.5">
+                {readOnly ? (
+                  <>
+                    <a href={vendorInvoiceUrl(order.id)} target="_blank" rel="noreferrer" className={ghost}>
+                      {text("fournisseur/voir-facture")}
+                    </a>
+                    <Link
+                      href={`/fournisseur/commandes/${order.id}`}
+                      className="text-[11px] font-medium text-brand hover:underline"
+                    >
+                      Détail →
+                    </Link>
+                  </>
+                ) : (
+                  <>
                 {order.status === "NEW" && (
                   <form action={save}>
                     <input type="hidden" name="id" value={order.id} />
@@ -157,6 +212,8 @@ export function OrdersClient({ orders }: { orders: VendorOrder[] }) {
                 >
                   Détail →
                 </Link>
+                  </>
+                )}
               </div>
             </li>
           ))}

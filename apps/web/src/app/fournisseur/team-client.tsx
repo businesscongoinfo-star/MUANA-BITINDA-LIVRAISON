@@ -1,11 +1,13 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import type { VendorTeamMember } from "@/lib/api";
+import type { VendorInvite, VendorTeamMember } from "@/lib/api";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import {
   addVendorTeamMember,
+  cancelVendorInvite,
+  inviteVendorTeamMember,
   removeVendorTeamMember,
   updateVendorTeamMember,
 } from "./actions";
@@ -30,15 +32,20 @@ function TeamRow({ member }: { member: VendorTeamMember }) {
         <input type="hidden" name="id" value={member.id} />
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 text-[12px] font-medium text-slate-900">
-            {member.fullName ?? member.memberId}
-            {!member.active && (
+            {member.fullName ?? member.memberEmail ?? member.memberId}
+            {member.pendingActivation && (
+              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                code non utilisé
+              </span>
+            )}
+            {!member.active && !member.pendingActivation && (
               <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
                 désactivé
               </span>
             )}
           </p>
           <p className="truncate text-[11px] text-muted">
-            {member.email ?? "—"}
+            {member.memberEmail || member.email || "—"}
             {member.note ? ` · ${member.note}` : ""}
           </p>
           <div className="mt-1 flex flex-wrap gap-3 text-[11px]">
@@ -71,8 +78,8 @@ function TeamRow({ member }: { member: VendorTeamMember }) {
             {text("fournisseur/enregistrer")}
           </button>
         </div>
-        {state.error && <p className="sm:col-span-3 text-[11px] text-rose-700">{state.error}</p>}
-        {state.ok && <p className="sm:col-span-3 text-[11px] text-emerald-800">{state.ok}</p>}
+        {state.error && <p className="text-[11px] text-rose-700 sm:col-span-3">{state.error}</p>}
+        {state.ok && <p className="text-[11px] text-emerald-800 sm:col-span-3">{state.ok}</p>}
       </form>
 
       <div className="mt-2 flex items-center gap-2">
@@ -108,40 +115,145 @@ function TeamRow({ member }: { member: VendorTeamMember }) {
 }
 
 /**
+ * Code d'accès d'un membre, avec le geste qui compte : le **copier**.
+ *
+ * Le propriétaire doit le dicter au téléphone ou l'envoyer par WhatsApp ; un
+ * code en police à chasse fixe, sur une seule ligne, se lit sans erreur. Le
+ * bouton copie le code seul, sans phrase autour.
+ */
+function InviteCard({ invite }: { invite: VendorInvite }) {
+  const [state, cancel, cancelling] = useActionState(cancelVendorInvite, EMPTY_ACTION_STATE);
+  const [copied, setCopied] = useState(false);
+  const expires = new Date(invite.expiresAt);
+  const days = Math.max(0, Math.ceil((expires.getTime() - Date.now()) / 86_400_000));
+
+  return (
+    <li className="border-b border-line px-3 py-2.5 last:border-b-0">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-[12px] font-medium text-slate-900">
+            {invite.fullName || invite.email}
+          </p>
+          <p className="truncate text-[11px] text-muted">
+            {invite.email} · {invite.role}
+          </p>
+        </div>
+        <span className="shrink-0 text-[10px] text-muted">
+          {days > 0 ? `valable ${days} j` : "expire aujourd’hui"}
+        </span>
+      </div>
+
+      {/* Le code sur sa propre ligne : il doit rester lisible en entier sur un
+          téléphone, c'est ce qu'on dicte. */}
+      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+        <code className="rounded-lg bg-slate-900 px-2.5 py-1.5 font-mono text-[14px] font-bold tracking-[0.18em] text-white">
+          {invite.code}
+        </code>
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(invite.code);
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 2000);
+            } catch {
+              // Presse-papiers refusé : le code reste lisible à l'écran.
+            }
+          }}
+          className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40"
+        >
+          {copied ? "Copié ✓" : "Copier"}
+        </button>
+        <form action={cancel} className="ml-auto">
+          <input type="hidden" name="id" value={invite.id} />
+          <button
+            type="submit"
+            disabled={cancelling}
+            className="text-[11px] font-medium text-rose-700 hover:underline disabled:opacity-50"
+          >
+            Annuler le code
+          </button>
+        </form>
+      </div>
+      {state.error && <p className="w-full text-[11px] text-rose-700">{state.error}</p>}
+    </li>
+  );
+}
+
+/**
  * Équipe de la boutique.
  *
- * On rattache une personne **déjà inscrite**, par son e-mail : le vendeur n'a
- * pas accès à l'annuaire du personnel, et l'on ne crée pas de compte dans le
- * dos de l'opérateur. Les droits sont bornés : un préparateur ne publie pas.
+ * Deux voies, dans cet ordre :
+ *  1. **Inviter par code** — le cas normal. Le propriétaire saisit nom et
+ *     e-mail, un code s'affiche, il le donne au collègue qui choisit son mot de
+ *     passe sur `/acces-boutique`. Aucun compte du personnel n'est requis.
+ *  2. **Rattacher un collègue déjà inscrit** — reste utile quand la personne a
+ *     déjà un compte (elle a oublié son code, ou travaille déjà ailleurs).
  */
-export function TeamClient({ team }: { team: VendorTeamMember[] }) {
+export function TeamClient({
+  team,
+  invites,
+  canManage = true,
+}: {
+  team: VendorTeamMember[];
+  invites: VendorInvite[];
+  canManage?: boolean;
+}) {
   const text = useAdminText();
-  const [state, add, adding] = useActionState(addVendorTeamMember, EMPTY_ACTION_STATE);
-  const [open, setOpen] = useState(false);
+  const [state, invite, inviting] = useActionState(inviteVendorTeamMember, EMPTY_ACTION_STATE);
+  const [attachState, attach, attaching] = useActionState(addVendorTeamMember, EMPTY_ACTION_STATE);
+  const [mode, setMode] = useState<"closed" | "invite" | "attach">("closed");
+
+  if (!canManage) {
+    return (
+      <div className="space-y-3">
+        <PageHeader title={text("fournisseur/equipe-titre")} description={text("fournisseur/equipe-texte")} />
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+          Seul le propriétaire de la boutique gère l’équipe et les codes d’accès.
+        </p>
+        {team.length > 0 && (
+          <ul className="rounded-xl border border-line bg-white">
+            {team.map((member) => (
+              <li key={member.id} className="border-b border-line px-3 py-2.5 text-[12px] last:border-b-0">
+                <p className="font-medium text-slate-900">{member.fullName ?? member.memberEmail ?? member.memberId}</p>
+                <p className="text-[11px] text-muted">
+                  {member.role} · {member.memberEmail ?? "—"}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">
       <PageHeader
         title={text("fournisseur/equipe-titre")}
-        description={text("fournisseur/equipe-texte")}
+        description="Invitez un collègue : il reçoit un code d’accès, choisit son mot de passe, et arrive sur son propre tableau de bord."
         action={
           <button
             type="button"
-            onClick={() => setOpen((value) => !value)}
+            onClick={() => setMode((value) => (value === "invite" ? "closed" : "invite"))}
             className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold text-white hover:bg-brand-dark"
           >
-            + {text("fournisseur/equipe-ajouter")}
+            + {text("fournisseur/equipe-inviter-code")}
           </button>
         }
       />
 
-      {open && (
-        <form action={add} className="grid gap-2 rounded-xl border border-line bg-white p-3 sm:grid-cols-2">
+      {mode === "invite" && (
+        <form action={invite} className="grid gap-2 rounded-xl border border-line bg-white p-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="text-[11px] font-medium text-slate-600">Nom du collègue</span>
+            <input name="fullName" maxLength={80} placeholder="Chantal Mboungou" className={input} />
+          </label>
           <label className="block">
             <span className="text-[11px] font-medium text-slate-600">
               {text("fournisseur/equipe-email")}
             </span>
-            <input name="email" type="email" required className={input} />
+            <input name="email" type="email" required autoComplete="off" className={input} />
           </label>
           <label className="block">
             <span className="text-[11px] font-medium text-slate-600">{text("fournisseur/role")}</span>
@@ -153,7 +265,7 @@ export function TeamClient({ team }: { team: VendorTeamMember[] }) {
               ))}
             </select>
           </label>
-          <div className="flex flex-wrap items-center gap-3 text-[11px] sm:col-span-2">
+          <div className="flex flex-wrap items-end gap-3 text-[11px]">
             <label className="flex items-center gap-1.5">
               <input type="checkbox" name="canManageProducts" defaultChecked />
               {text("fournisseur/droit-produits")}
@@ -167,14 +279,34 @@ export function TeamClient({ team }: { team: VendorTeamMember[] }) {
               {text("fournisseur/droit-reglages")}
             </label>
           </div>
-          <div className="flex items-end">
-            <button type="submit" disabled={adding} className={button}>
-              {text("fournisseur/equipe-ajouter")}
+          <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+            <button type="submit" disabled={inviting} className={button}>
+              {inviting ? "Création…" : "Créer le code d’accès"}
+            </button>
+            <button type="button" onClick={() => setMode("closed")} className={ghost}>
+              Fermer
             </button>
           </div>
-          {state.error && <p className="sm:col-span-2 text-[11px] text-rose-700">{state.error}</p>}
-          {state.ok && <p className="sm:col-span-2 text-[11px] text-emerald-800">{state.ok}</p>}
+          <p className="text-[10px] text-muted sm:col-span-2">
+            Le code s’affiche une fois, valable 7 jours. Le collègue l’utilise sur{" "}
+            <span className="font-mono">/acces-boutique</span> pour choisir son mot de passe.
+          </p>
+          {state.error && <p className="text-[11px] text-rose-700 sm:col-span-2">{state.error}</p>}
+          {state.ok && <p className="text-[11px] text-emerald-800 sm:col-span-2">{state.ok}</p>}
         </form>
+      )}
+
+      {invites.length > 0 && (
+        <section className="rounded-xl border border-line bg-white">
+          <h2 className="border-b border-line px-3 py-2.5 text-[13px] font-semibold text-slate-900">
+            {text("fournisseur/equipe-code-titre")}
+          </h2>
+          <ul>
+            {invites.map((item) => (
+              <InviteCard key={item.id} invite={item} />
+            ))}
+          </ul>
+        </section>
       )}
 
       {team.length === 0 ? (
@@ -188,6 +320,68 @@ export function TeamClient({ team }: { team: VendorTeamMember[] }) {
           ))}
         </ul>
       )}
+
+      <section className="rounded-xl border border-line bg-white p-3">
+        {mode === "attach" ? (
+          <form action={attach} className="grid gap-2 sm:grid-cols-2">
+            <p className="text-[12px] font-semibold text-slate-900 sm:col-span-2">
+              Rattacher un collègue déjà inscrit
+            </p>
+            <label className="block">
+              <span className="text-[11px] font-medium text-slate-600">
+                {text("fournisseur/equipe-email")}
+              </span>
+              <input name="email" type="email" required className={input} />
+            </label>
+            <label className="block">
+              <span className="text-[11px] font-medium text-slate-600">{text("fournisseur/role")}</span>
+              <select name="role" defaultValue="PREPARER" className={input}>
+                {ROLES.map((role) => (
+                  <option key={role.id} value={role.id}>
+                    {text(role.key)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex flex-wrap items-center gap-3 text-[11px] sm:col-span-2">
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" name="canManageProducts" defaultChecked />
+                {text("fournisseur/droit-produits")}
+              </label>
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" name="canManageOrders" defaultChecked />
+                {text("fournisseur/droit-commandes")}
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+              <button type="submit" disabled={attaching} className={button}>
+                Rattacher
+              </button>
+              <button type="button" onClick={() => setMode("closed")} className={ghost}>
+                Annuler
+              </button>
+            </div>
+            {attachState.error && (
+              <p className="text-[11px] text-rose-700 sm:col-span-2">{attachState.error}</p>
+            )}
+            {attachState.ok && (
+              <p className="text-[11px] text-emerald-800 sm:col-span-2">{attachState.ok}</p>
+            )}
+          </form>
+        ) : (
+          <p className="text-[11px] text-muted">
+            La personne a déjà un compte NATAPHIL ?{" "}
+            <button
+              type="button"
+              onClick={() => setMode("attach")}
+              className="font-medium text-brand hover:underline"
+            >
+              Rattachez-la par son e-mail
+            </button>
+            .
+          </p>
+        )}
+      </section>
     </div>
   );
 }

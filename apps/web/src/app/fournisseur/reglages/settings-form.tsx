@@ -5,6 +5,8 @@ import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 import { saveVendorShop } from "../actions";
 import { button, input } from "../ui";
 import { PasswordCard } from "../password-card";
+import { ShopLogoField } from "../shop-photo-field";
+import { LogoutButton } from "../logout-button";
 import type { Locale } from "@mb/shared";
 
 export type ShopFields = {
@@ -51,13 +53,8 @@ export function SettingsForm({
           <span className={label}>Nom de la boutique</span>
           <input name="name" defaultValue={shop.name} maxLength={80} className={input} />
         </label>
-        <label className="block sm:col-span-2">
-          <span className={label}>Logo (adresse d&apos;image)</span>
-          <input name="logoUrl" defaultValue={shop.logoUrl} maxLength={500} className={input} />
-          <span className="mt-1 block text-[10px] text-muted">
-            Une adresse https vers une image carrée donne le meilleur rendu.
-          </span>
-        </label>
+        {/* Le logo se photographie ou se choisit : plus d'adresse à coller. */}
+        <ShopLogoField initial={shop.logoUrl} />
         <label className="block sm:col-span-2">
           <span className={label}>Description</span>
           <textarea
@@ -112,6 +109,19 @@ export function SettingsForm({
 
       <div className="rounded-xl border border-line bg-white">
         <PasswordCard locale={locale} />
+      </div>
+
+      {/* Sortie de secours : un poste partagé au comptoir ne doit pas rester
+          connecté à la boutique du voisin. */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white p-4">
+        <div>
+          <p className="text-[13px] font-semibold text-slate-900">Quitter cet appareil</p>
+          <p className="text-[10px] text-muted">
+            Ferme la session sur ce téléphone ou cet ordinateur. Les données enregistrées restent
+            intactes.
+          </p>
+        </div>
+        <LogoutButton />
       </div>
     </div>
   );

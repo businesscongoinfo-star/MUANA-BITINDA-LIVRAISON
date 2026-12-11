@@ -1,14 +1,24 @@
 import Link from "next/link";
-import { getVendorStats, listVendorOrders } from "@/lib/api";
+import { getVendorStats, listVendorOrders, listVendorTeam } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { describeApiProblem } from "@/components/admin-api-error";
 import { day, money } from "./format";
 import { StatusPill } from "./ui";
 import { VendorApplyForm } from "./vendor-dashboard";
+import { ShareShopLink } from "./share-link";
 import { loadVendor } from "./data";
 
 export const instant = false;
 export const metadata = { title: "Ma boutique" };
+
+/** Nom lisible d'un rôle d'équipe, pour la phrase d'accueil. */
+function roleLabel(role: "MANAGER" | "PREPARER" | "SUPPORT"): string {
+  return role === "MANAGER"
+    ? "responsable"
+    : role === "PREPARER"
+      ? "préparateur"
+      : "support";
+}
 
 /**
  * Pas encore de boutique : on propose de l'ouvrir.
@@ -29,6 +39,13 @@ function NoShop() {
         </p>
       </div>
       <VendorApplyForm />
+      <p className="text-[11px] text-muted">
+        Vous faites déjà partie de l’équipe d’une boutique ?{" "}
+        <Link href="/acces-boutique" className="font-medium text-brand hover:underline">
+          Saisissez votre code d’accès
+        </Link>
+        .
+      </p>
     </div>
   );
 }
@@ -40,6 +57,11 @@ export default async function VendorHome() {
 
   const { vendor } = context;
   const session = await readSession();
+  // Un membre voit d'abord *son* accès : ce qu'il peut faire, et comment
+  // joindre le propriétaire. Le propriétaire, lui, voit la boutique.
+  const team = context.isOwner
+    ? await listVendorTeam(session).catch(() => [])
+    : [];
 
   const [orders, stats] = await Promise.all([
     listVendorOrders(session).catch(async (cause) => {
@@ -74,7 +96,7 @@ export default async function VendorHome() {
       href: "/fournisseur/commandes",
     },
     {
-      label: "Produits publiés",
+      label: "Articles publiés",
       value: `${stats?.published ?? 0}`,
       hint:
         (stats?.outOfStock ?? 0) > 0
@@ -82,29 +104,48 @@ export default async function VendorHome() {
           : `${stats?.products ?? 0} au catalogue`,
       href: "/fournisseur/produits",
     },
-  ];
+    {
+      label: "Équipe",
+      value: `${team.length + (context.isOwner ? 1 : 0)}`,
+      hint: context.isOwner ? "dont vous" : "collègues",
+      href: "/fournisseur/equipe",
+    },
+  ].filter((tile) => context.isOwner || tile.href !== "/fournisseur/equipe");
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-lg font-semibold tracking-tight text-slate-900">
-            Bonjour, {vendor.contactName || vendor.name}
+            Bonjour, {context.vendorSession.email?.split("@")[0] || vendor.contactName || vendor.name}
           </h1>
           <p className="mt-0.5 text-[11px] text-muted">
-            {vendor.status === "ACTIVE"
-              ? "Votre boutique est en ligne et reçoit des commandes."
-              : vendor.status === "PENDING"
-                ? "Votre boutique attend la validation de l'équipe NATAPHIL."
-                : "Votre boutique est suspendue."}
+            {context.isOwner
+              ? vendor.status === "ACTIVE"
+                ? "Votre boutique est en ligne et reçoit des commandes."
+                : vendor.status === "PENDING"
+                  ? "Votre boutique attend la validation de l'équipe NATAPHIL."
+                  : "Votre boutique est suspendue."
+              : `Vous travaillez dans la boutique ${vendor.name}${
+                  context.member ? ` comme ${roleLabel(context.member.role)}` : ""
+                }.`}
           </p>
         </div>
-        <Link
-          href="/fournisseur/produits"
-          className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold text-white hover:bg-brand-dark"
-        >
-          + Ajouter un produit
-        </Link>
+        {context.can.products ? (
+          <Link
+            href="/fournisseur/produits"
+            className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold text-white hover:bg-brand-dark"
+          >
+            + Ajouter un article
+          </Link>
+        ) : (
+          <Link
+            href="/fournisseur/commandes"
+            className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold text-white hover:bg-brand-dark"
+          >
+            Voir les commandes
+          </Link>
+        )}
       </div>
 
       {vendor.status === "PENDING" && (
@@ -120,7 +161,38 @@ export default async function VendorHome() {
         </p>
       )}
 
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {!context.isOwner && (
+        <section className="rounded-xl border border-line bg-white p-3">
+          <h2 className="text-[13px] font-semibold text-slate-900">Mon accès</h2>
+          <p className="mt-0.5 text-[11px] text-muted">
+            {vendor.name} vous a ouvert ces droits. Le propriétaire peut les modifier à tout
+            moment depuis « Équipe ».
+          </p>
+          <ul className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+            {[
+              ["articles", context.can.products],
+              ["commandes", context.can.orders],
+              ["réglages", context.can.settings],
+            ].map(([label, allowed]) => (
+              <li
+                key={String(label)}
+                className={`rounded-full px-2 py-0.5 font-medium ${
+                  allowed
+                    ? "bg-emerald-50 text-emerald-800"
+                    : "bg-slate-100 text-slate-500 line-through"
+                }`}
+              >
+                {label}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[10px] text-muted">
+            Pour quitter la connexion, utilisez « Se déconnecter » dans le menu.
+          </p>
+        </section>
+      )}
+
+      <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {tiles.map((tile) => (
           <Link
             key={tile.label}
@@ -175,11 +247,10 @@ export default async function VendorHome() {
 
         <section className="rounded-xl border border-line bg-white p-3">
           <h2 className="text-[13px] font-semibold text-slate-900">Ma boutique</h2>
+          <div className="mt-2">
+            <ShareShopLink path={`/boutique/b/${vendor.slug}`} />
+          </div>
           <dl className="mt-2 space-y-1.5 text-[11px]">
-            <div className="flex justify-between gap-2">
-              <dt className="text-muted">Adresse publique</dt>
-              <dd className="truncate font-mono">/boutique/b/{vendor.slug}</dd>
-            </div>
             <div className="flex justify-between gap-2">
               <dt className="text-muted">Ville</dt>
               <dd>{vendor.city || "—"}</dd>

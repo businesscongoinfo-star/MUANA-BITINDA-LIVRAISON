@@ -8,6 +8,15 @@ export const instant = false;
 export const metadata = { title: "Clients — ma boutique" };
 
 /**
+ * Lien téléphonique : un numéro local saisi « 06 555 22 11 » doit être
+ * composé, pas copié à la main. Les espaces ne sont pas acceptés dans un
+ * `tel:`, on les retire.
+ */
+function phoneHref(phone: string): string {
+  return `tel:${phone.replace(/[^\d+]/g, "")}`;
+}
+
+/**
  * Clients de la boutique.
  *
  * Un client n'est pas une fiche séparée : c'est quelqu'un qui a commandé, avec
@@ -57,7 +66,29 @@ export default async function VendorClientsPage() {
           Aucun client pour le moment : ils apparaîtront ici dès la première commande.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-line bg-white">
+        <>
+        {/* Téléphone : une carte par client, sans tableau à faire défiler. */}
+        <ul className="space-y-2 md:hidden">
+          {clients.map((client) => (
+            <li key={client.key} className="rounded-xl border border-line bg-white p-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-[12px] font-semibold text-slate-900">{client.fullName}</p>
+                  <a href={phoneHref(client.phone)} className="text-[11px] font-medium text-brand hover:underline">
+                    {client.phone}
+                  </a>
+                </div>
+                <p className="shrink-0 text-[12px] font-semibold">{money(client.spentCents, client.currency)}</p>
+              </div>
+              <p className="mt-1 text-[10px] text-muted">
+                {client.city ?? "—"} · {client.orders} commande(s) · dernière le{" "}
+                {new Date(client.lastOrderAt).toLocaleDateString("fr-FR")}
+              </p>
+            </li>
+          ))}
+        </ul>
+
+        <div className="hidden overflow-x-auto rounded-xl border border-line bg-white md:block">
           <table className="w-full min-w-[560px] text-left text-[12px]">
             <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-muted">
               <tr>
@@ -74,7 +105,7 @@ export default async function VendorClientsPage() {
                   <td className="px-3 py-2">
                     <p className="font-medium text-slate-900">{client.fullName}</p>
                     <a
-                      href={`tel:${client.phone.replace(/\s/g, "")}`}
+                      href={phoneHref(client.phone)}
                       className="text-[11px] font-medium text-brand hover:underline"
                     >
                       {client.phone}
@@ -96,6 +127,7 @@ export default async function VendorClientsPage() {
             </tbody>
           </table>
         </div>
+        </>
       )}
       <p className="text-[10px] text-muted">
         Les coordonnées affichées sont celles données lors de la commande : elles

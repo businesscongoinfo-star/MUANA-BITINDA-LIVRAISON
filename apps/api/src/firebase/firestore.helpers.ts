@@ -97,6 +97,12 @@ export const COLLECTIONS = {
   /** Équipe **d'une boutique**, composée par son propriétaire. */
   shopVendorMembers: 'shop_vendor_members',
   /**
+   * Invitations d'équipe d'une boutique : un code d'accès à usage unique,
+   * remis par le propriétaire au futur membre. C'est ce code qui permet de
+   * créer son compte sans passer par l'opérateur.
+   */
+  shopVendorInvites: 'shop_vendor_invites',
+  /**
    * Questions fréquentes publiées sur le site.
    *
    * Administrables : le contenu vit en base, pas dans le code, pour qu'une

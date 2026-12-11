@@ -56,7 +56,7 @@ export default async function VendorOrderPage({
         </div>
       </div>
 
-      <OrderActions id={order.id} status={order.status} />
+      <OrderActions id={order.id} status={order.status} readOnly={!context.can.orders} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="rounded-xl border border-line bg-white lg:col-span-2">
@@ -65,7 +65,21 @@ export default async function VendorOrderPage({
           </h2>
           <ul className="divide-y divide-line">
             {order.lines.map((line) => (
-              <li key={`${order.id}-${line.name}`} className="flex items-center gap-2 px-3 py-2 text-[12px]">
+              <li key={`${order.id}-${line.name}`} className="flex items-center gap-2.5 px-3 py-2 text-[12px]">
+                {/* La photo de l'article : on prépare de vue, pas de mémoire. */}
+                {line.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={line.imageUrl}
+                    alt=""
+                    loading="lazy"
+                    className="h-11 w-11 shrink-0 rounded-lg border border-line object-cover"
+                  />
+                ) : (
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
+                    ▦
+                  </span>
+                )}
                 <span className="w-8 shrink-0 text-center text-[11px] text-muted">×{line.quantity}</span>
                 <span className="min-w-0 truncate">{line.name}</span>
                 <span className="ml-auto shrink-0 text-[11px] text-muted">

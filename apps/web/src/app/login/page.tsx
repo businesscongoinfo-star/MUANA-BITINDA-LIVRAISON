@@ -129,6 +129,15 @@ export default async function LoginPage({
                 <div className="mt-4 rounded-xl border border-line bg-background p-3 text-[11px] leading-relaxed text-muted">
                   {t.clientNote}
                 </div>
+
+                {/* Entrée de l'équipe d'une boutique : le code vient du
+                    propriétaire, pas de l'opérateur. */}
+                <p className="mt-3 text-[11px] text-muted">
+                  Vous rejoignez l’équipe d’une boutique avec un code d’accès ?{" "}
+                  <Link href="/acces-boutique" className="font-medium text-brand hover:underline">
+                    Activer mon code
+                  </Link>
+                </p>
               </>
             ) : (
               <>

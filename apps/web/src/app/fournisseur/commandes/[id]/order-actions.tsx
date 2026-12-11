@@ -14,9 +14,26 @@ import { button, ghost } from "../../ui";
  * nouvelle, puis « en préparation », puis « prête ». Le reste est grisé plutôt
  * que caché, pour que le vendeur voie où il en est.
  */
-export function OrderActions({ id, status }: { id: string; status: ShopOrderStatus }) {
+export function OrderActions({
+  id,
+  status,
+  readOnly = false,
+}: {
+  id: string;
+  status: ShopOrderStatus;
+  /** Le compte n'a pas le droit « commandes » : on n'affiche pas les boutons. */
+  readOnly?: boolean;
+}) {
   const text = useAdminText();
   const [state, save, saving] = useActionState(setVendorOrderStatus, EMPTY_ACTION_STATE);
+
+  if (readOnly) {
+    return (
+      <p className="rounded-xl border border-line bg-white px-3 py-2.5 text-[11px] text-muted">
+        Consultation seule : votre accès ne permet pas de faire avancer cette commande.
+      </p>
+    );
+  }
 
   return (
     <div className="rounded-xl border border-line bg-white px-3 py-2.5">
