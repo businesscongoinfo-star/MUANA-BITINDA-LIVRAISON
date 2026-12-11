@@ -106,6 +106,8 @@ export type WhatsappShipment = {
   status: string;
   description?: string | null;
   weightKg?: number | null;
+  /** Nature de la marchandise (« Médicaments », « Cosmétiques »…). */
+  cargoCategory?: string | null;
   quantity?: number | null;
   price?: number | null;
   currency?: string;

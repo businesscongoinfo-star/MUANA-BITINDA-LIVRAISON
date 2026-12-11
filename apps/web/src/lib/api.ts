@@ -1,4 +1,4 @@
-import type { Role } from "@mb/shared";
+import type { CargoCategory, Role } from "@mb/shared";
 
 /**
  * Adresse de base de l'API.
@@ -219,6 +219,8 @@ export type Shipment = {
   description: string | null;
   quantity: number;
   weightKg: number | null;
+  /** Nature de la marchandise (supplément de prix). */
+  cargoCategory?: CargoCategory | null;
   lengthCm: number | null;
   widthCm: number | null;
   heightCm: number | null;
@@ -1115,6 +1117,76 @@ export async function saveShippingRate(
   return parse<ShippingRate>(response);
 }
 
+/** Supplément de prix appliqué à une catégorie de marchandise. */
+export type CategoryFee = {
+  /** Majoration en pourcentage du fret (16 = +16 %). */
+  percent: number;
+  /** Supplément fixe au kilo facturable, en centimes. */
+  perKgCents: number;
+  /** `false` : la catégorie suit le tarif standard. */
+  active: boolean;
+  note: string;
+};
+
+export async function listCategoryFees(
+  session: ApiSession = NO_SESSION,
+): Promise<Record<CargoCategory, CategoryFee>> {
+  const response = await fetch(`${API_URL}/catalog/rates/categories`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<Record<CargoCategory, CategoryFee>>(response);
+}
+
+export async function saveCategoryFees(
+  input: Partial<Record<CargoCategory, Partial<CategoryFee>>>,
+  session: ApiSession = NO_SESSION,
+): Promise<Record<CargoCategory, CategoryFee>> {
+  const response = await fetch(`${API_URL}/catalog/rates/categories`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<Record<CargoCategory, CategoryFee>>(response);
+}
+
+/**
+ * Suppléments de catégorie publiés sur la vitrine.
+ *
+ * Le site les affiche à côté de l'estimation : le visiteur comprend pourquoi un
+ * carton de médicaments coûte plus cher qu'un carton de vêtements.
+ */
+export type PublicCategoryFee = {
+  code: CargoCategory;
+  percent: number;
+  perKgCents: number;
+  note: string;
+};
+
+export async function getPublicCategoryFees(): Promise<PublicCategoryFee[]> {
+  const response = await fetch(`${API_URL}/public/shipping-categories`, {
+    cache: "no-store",
+  });
+  return parse<PublicCategoryFee[]>(response);
+}
+
+/** Tarif publié d'une liaison (page publique /tarifs). */
+export type PublicShippingRate = {
+  fromCountry: string;
+  toCountry: string;
+  perKgCents: number;
+  minimumCents: number;
+  currency: string;
+  leadTime: string;
+  mode: string;
+};
+
+export async function getPublicShippingRates(): Promise<PublicShippingRate[]> {
+  const response = await fetch(`${API_URL}/public/shipping-rates`, {
+    cache: "no-store",
+  });
+  return parse<PublicShippingRate[]>(response);
+}
+
 export async function deleteShippingRate(
   id: string,
   session: ApiSession = NO_SESSION,
@@ -1937,6 +2009,10 @@ export type PublicEstimate =
       currency: string;
       leadTime: string;
       mode: string;
+      /** Catégorie appliquée (cosmétiques, médicaments…) et son supplément. */
+      category?: CargoCategory;
+      baseCents?: number;
+      categoryFeeCents?: number;
     }
   | { available: false };
 
@@ -1948,6 +2024,8 @@ export async function getPublicEstimate(input: {
   lengthCm?: number;
   widthCm?: number;
   heightCm?: number;
+  /** Catégorie de marchandise : elle change le prix (médicaments, vivres…). */
+  category?: CargoCategory | "";
 }): Promise<PublicEstimate> {
   const query = new URLSearchParams();
   if (input.from) query.set("from", input.from);
@@ -1957,6 +2035,7 @@ export async function getPublicEstimate(input: {
   if (input.lengthCm) query.set("length", String(input.lengthCm));
   if (input.widthCm) query.set("width", String(input.widthCm));
   if (input.heightCm) query.set("height", String(input.heightCm));
+  if (input.category) query.set("category", input.category);
 
   const response = await fetch(`${API_URL}/public/estimate?${query}`, {
     cache: "no-store",
@@ -2084,6 +2163,8 @@ export type DeliveryRequest = {
   description: string;
   quantity: number;
   weightKg: number | null;
+  /** Nature de la marchandise (supplément de prix). */
+  cargoCategory?: CargoCategory | null;
   pickupCity: string | null;
   pickupAddress: string | null;
   pickupRequested: boolean;

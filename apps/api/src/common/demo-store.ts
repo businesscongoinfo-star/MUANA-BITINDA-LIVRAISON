@@ -100,6 +100,8 @@ export type DemoRecord = {
   description: string | null;
   quantity: number;
   weightKg: number | null;
+  /** Nature de la marchandise : elle décide du supplément de prix. */
+  cargoCategory?: string | null;
   lengthCm: number | null;
   widthCm: number | null;
   heightCm: number | null;
@@ -453,6 +455,7 @@ export function presentShipment(shipment: DemoRecord) {
     description: shipment.description,
     quantity: shipment.quantity,
     weightKg: shipment.weightKg,
+    cargoCategory: shipment.cargoCategory ?? null,
     lengthCm: shipment.lengthCm,
     widthCm: shipment.widthCm,
     heightCm: shipment.heightCm,

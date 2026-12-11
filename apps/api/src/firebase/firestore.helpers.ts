@@ -63,6 +63,12 @@ export const COLLECTIONS = {
    */
   shippingRates: 'shipping_rates',
   /**
+   * Suppléments de prix par catégorie de marchandise (cosmétiques,
+   * médicaments, vivres…). Un seul document : la règle est globale, elle
+   * s'ajoute au tarif du corridor.
+   */
+  shippingCategoryFees: 'shipping_category_fees',
+  /**
    * Derniers fichiers envoyés par le personnel (photos de colis, pièces
    * jointes).
    *

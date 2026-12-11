@@ -1,6 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import {
+  CARGO_CATEGORIES,
+  CARGO_LABELS,
+  type CargoCategory,
+} from "@mb/shared";
 import { getPublicEstimate } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@mb/shared";
@@ -18,6 +23,7 @@ type Answer =
       currency: string;
       leadTime: string;
       mode: string;
+      categoryFeeCents: number;
     };
 
 const money = (cents: number, currency: string, locale: Locale) =>
@@ -48,16 +54,25 @@ export function ShippingEstimate({
   t,
   countries,
   from: initialFrom,
+  categories = [],
 }: {
   locale: Locale;
   t: EstimateText;
   /** Pays de départ proposés (ceux du réseau, puis les corridors). */
   countries: { code: string; name: string }[];
   from?: string;
+  /**
+   * Catégories publiées (avec supplément). Absentes : le sélecteur reste mais
+   * n'affiche que les familles sans majoration, et le prix ne bouge pas.
+   */
+  categories?: { code: CargoCategory; percent: number; perKgCents: number; note: string }[];
 }) {
   const [from, setFrom] = useState(initialFrom ?? countries[0]?.code ?? "CG");
   const [to, setTo] = useState("");
   const [weight, setWeight] = useState("");
+  // Cosmétiques, médicaments, vivres… La catégorie change le prix calculé par
+  // le serveur : c'est elle qui déclenche le supplément réglé en administration.
+  const [category, setCategory] = useState<CargoCategory | "">("");
   const [length, setLength] = useState("");
   const [width, setWidth] = useState("");
   const [height, setHeight] = useState("");
@@ -87,6 +102,7 @@ export function ShippingEstimate({
         lengthCm: Number(length) || 0,
         widthCm: Number(width) || 0,
         heightCm: Number(height) || 0,
+        category,
       });
       setAnswer(
         result.available
@@ -96,6 +112,7 @@ export function ShippingEstimate({
               currency: result.currency,
               leadTime: result.leadTime,
               mode: result.mode,
+              categoryFeeCents: result.categoryFeeCents ?? 0,
             }
           : { kind: "none" },
       );
@@ -164,6 +181,21 @@ export function ShippingEstimate({
             className={field}
           />
         </label>
+        <label className="block">
+          <span className="text-[11px] font-medium text-muted">{t.category}</span>
+          <select
+            value={category}
+            onChange={(event) => setCategory(event.target.value as CargoCategory | "")}
+            className={field}
+          >
+            <option value="">—</option>
+            {CARGO_CATEGORIES.map((code) => (
+              <option key={code} value={code}>
+                {CARGO_LABELS[code]}
+              </option>
+            ))}
+          </select>
+        </label>
         <fieldset className="sm:col-span-2 lg:col-span-2">
           <legend className="text-[11px] font-medium text-muted">
             {t.dimensions}
@@ -214,6 +246,14 @@ export function ShippingEstimate({
             <p>
               {t.mode} : <span className="font-medium text-foreground">{answer.mode}</span>
             </p>
+            {answer.categoryFeeCents > 0 && (
+              <p>
+                {t.breakdown} :{" "}
+                <span className="font-medium text-foreground">
+                  {money(answer.categoryFeeCents, answer.currency, locale)}
+                </span>
+              </p>
+            )}
           </div>
           <p className="w-full text-[11px] leading-relaxed text-muted">{t.caveat}</p>
         </div>
@@ -228,6 +268,38 @@ export function ShippingEstimate({
           {t.error}
         </p>
       )}
+
+      {/*
+        La règle de majoration est publiée telle quelle : le client voit
+        *pourquoi* un carton de médicaments coûte plus cher, au lieu de
+        découvrir l'écart sur le prix final. Aucun tarif négocié par corridor
+        n'est affiché ici — seulement le supplément par famille.
+      */}
+      <div className="mt-5 rounded-xl border border-line bg-black/[0.015] px-4 py-3">
+        <p className="text-xs font-semibold">{t.categoriesTitle}</p>
+        <p className="mt-0.5 text-[11px] text-muted">{t.categoriesIntro}</p>
+        {categories && categories.length > 0 ? (
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {categories.map((fee) => (
+              <li
+                key={fee.code}
+                className="rounded-full border border-line bg-surface px-3 py-1 text-[11px]"
+                title={fee.note || undefined}
+              >
+                <span className="font-medium">{CARGO_LABELS[fee.code]}</span>{" "}
+                <span className="text-brand-dark">
+                  +{fee.percent} %
+                  {fee.perKgCents > 0
+                    ? ` · +${money(fee.perKgCents, answer.kind === "ok" ? answer.currency : "USD", locale)} ${t.perKg}`
+                    : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-[11px] text-muted">{t.categoriesNone}</p>
+        )}
+      </div>
     </section>
   );
 }

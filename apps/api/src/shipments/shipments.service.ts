@@ -149,6 +149,11 @@ type ShipmentDoc = {
   description: string | null;
   quantity: number;
   weightKg: number | null;
+  /**
+   * Nature de la marchandise (`COSMETICS`, `MEDICINES`, `FOOD`…). Facultative
+   * sur les dossiers anciens ; elle décide du supplément de prix publié.
+   */
+  cargoCategory?: string | null;
   lengthCm: number | null;
   widthCm: number | null;
   heightCm: number | null;
@@ -618,6 +623,7 @@ export class ShipmentsService {
       description: dto.description ?? null,
       quantity: dto.quantity ?? 1,
       weightKg: dto.weightKg ?? null,
+      cargoCategory: dto.cargoCategory ?? null,
       lengthCm: dto.lengthCm ?? null,
       widthCm: dto.widthCm ?? null,
       heightCm: dto.heightCm ?? null,
@@ -743,6 +749,7 @@ export class ShipmentsService {
               status: record.status,
               description: record.description,
               weightKg: record.weightKg ?? null,
+              cargoCategory: record.cargoCategory ?? null,
               quantity: record.quantity,
               price: record.price,
               currency: record.currency,
@@ -2086,6 +2093,7 @@ export class ShipmentsService {
       description: dto.description ?? null,
       quantity: dto.quantity ?? 1,
       weightKg: dto.weightKg ?? null,
+      cargoCategory: dto.cargoCategory ?? null,
       lengthCm: dto.lengthCm ?? null,
       widthCm: dto.widthCm ?? null,
       heightCm: dto.heightCm ?? null,

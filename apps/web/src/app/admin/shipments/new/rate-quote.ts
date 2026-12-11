@@ -1,5 +1,6 @@
 "use server";
 
+import type { CargoCategory } from "@mb/shared";
 import { getPublicEstimate } from "@/lib/api";
 
 /**
@@ -15,7 +16,15 @@ import { getPublicEstimate } from "@/lib/api";
  * calculé dans le navigateur, et la grille reste l'unique source de vérité.
  */
 export type RateQuote =
-  | { available: true; totalCents: number; currency: string; leadTime: string; mode: string }
+  | {
+      available: true;
+      totalCents: number;
+      currency: string;
+      leadTime: string;
+      mode: string;
+      /** Supplément de catégorie déjà compris dans `totalCents`. */
+      categoryFeeCents: number;
+    }
   | { available: false; reason: string };
 
 export async function quoteShipment(input: {
@@ -23,6 +32,8 @@ export async function quoteShipment(input: {
   toCountry: string;
   weightKg: number;
   volumeM3: number;
+  /** Nature de la marchandise : cosmétiques, médicaments et vivres coûtent plus. */
+  category?: CargoCategory | "";
 }): Promise<RateQuote> {
   try {
     const estimate = await getPublicEstimate({
@@ -30,8 +41,14 @@ export async function quoteShipment(input: {
       to: input.toCountry,
       weightKg: input.weightKg,
       volumeM3: input.volumeM3,
+      category: input.category,
     });
-    if (estimate.available) return estimate;
+    if (estimate.available) {
+      return {
+        ...estimate,
+        categoryFeeCents: estimate.categoryFeeCents ?? 0,
+      };
+    }
     return {
       available: false,
       reason:

@@ -1,4 +1,5 @@
 import { Type } from 'class-transformer';
+import { CARGO_CATEGORIES, type CargoCategory } from '../common/cargo.js';
 import {
   IsBoolean,
   IsEmail,
@@ -230,6 +231,17 @@ export class CreateShipmentDto {
   @Min(0)
   heightCm?: number;
 
+  /**
+   * Nature de la marchandise (`COSMETICS`, `MEDICINES`, `FOOD`…).
+   *
+   * Elle ne change pas le colis lui-même, mais le **prix** : cosmétiques,
+   * médicaments et vivres portent un supplément réglé dans la grille. Un
+   * `PATCH` sans ce champ conserve la valeur déjà enregistrée.
+   */
+  @IsOptional()
+  @IsIn(CARGO_CATEGORIES)
+  cargoCategory?: CargoCategory;
+
   @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
@@ -337,6 +349,17 @@ export class UpdateShipmentDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   weightKg?: number;
+
+  /**
+   * Nature de la marchandise (`COSMETICS`, `MEDICINES`, `FOOD`…).
+   *
+   * Elle ne change pas le colis lui-même, mais le **prix** : cosmétiques,
+   * médicaments et vivres portent un supplément réglé dans la grille. Un
+   * `PATCH` sans ce champ conserve la valeur déjà enregistrée.
+   */
+  @IsOptional()
+  @IsIn(CARGO_CATEGORIES)
+  cargoCategory?: CargoCategory;
 
   @IsOptional()
   @Type(() => Number)

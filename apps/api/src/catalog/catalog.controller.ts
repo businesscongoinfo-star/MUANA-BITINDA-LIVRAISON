@@ -54,6 +54,9 @@ export class PublicCatalogController {
     @Query('length') length?: string,
     @Query('width') width?: string,
     @Query('height') height?: string,
+    // Catégorie de marchandise : cosmétiques et médicaments ne voyagent pas au
+    // prix des vêtements. Voir `ShippingRatesService.quote`.
+    @Query('category') category?: string,
   ) {
     const sides = [length, width, height].map((value) => Number(value) || 0);
     const fromBox =
@@ -66,6 +69,7 @@ export class PublicCatalogController {
       toCountry: to,
       weightKg: Number(weight) || 0,
       volumeM3: Number(volume) || fromBox,
+      category,
     });
     if (!quote.found || !quote.breakdown) return { available: false };
 
@@ -75,8 +79,37 @@ export class PublicCatalogController {
       currency: quote.currency,
       leadTime: quote.breakdown.leadTime,
       mode: quote.breakdown.mode,
+      /** Détail lisible : fret du corridor, puis supplément de catégorie. */
+      category: quote.breakdown.category,
+      baseCents: quote.breakdown.baseCents,
+      categoryFeeCents: quote.breakdown.categoryFeeCents,
       capitalised: false,
     };
+  }
+
+  /**
+   * Suppléments de prix par catégorie, publiés tels quels.
+   *
+   * Le site les affiche à côté de l'estimation : le visiteur voit *pourquoi*
+   * un carton de médicaments coûte plus cher qu'un carton de vêtements, au
+   * lieu de découvrir l'écart au guichet. Aucun prix négocié par corridor n'y
+   * figure — seulement la règle de majoration.
+   */
+  @Get('shipping-categories')
+  shippingCategories() {
+    return this.rates.publicCategoryFees();
+  }
+
+  /**
+   * Grille tarifaire publiée (corridors actifs).
+   *
+   * Le client peut préparer son envoi : prix au kilo, minimum de facturation,
+   * délai et mode, par liaison. La note interne du tarif (négociation, saison)
+   * n'est pas publiée, et un corridor désactivé n'apparaît pas.
+   */
+  @Get('shipping-rates')
+  shippingRates() {
+    return this.rates.publicRates();
   }
 
   /** Questions fréquentes publiées. */
@@ -125,6 +158,19 @@ export class CatalogAdminController {
   @Delete('rates/:id')
   rateRemove(@Param('id') id: string) {
     return this.rates.remove(id);
+  }
+
+  /** Suppléments par catégorie de marchandise (cosmétiques, médicaments…). */
+  @Get('rates/categories')
+  categoryFees() {
+    return this.rates.listCategoryFees();
+  }
+
+  @Post('rates/categories')
+  categoryFeesSave(
+    @Body() dto: Record<string, { percent?: number; perKgCents?: number; active?: boolean; note?: string }>,
+  ) {
+    return this.rates.saveCategoryFees(dto);
   }
 
   /** Estimation d'un corridor, réservée au personnel (grille détaillée). */

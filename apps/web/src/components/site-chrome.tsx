@@ -601,6 +601,11 @@ export async function SiteFooter({
                 {t.nav.shop}
               </Link>
             </li>
+            <li>
+              <Link href="/tarifs" className="text-muted hover:text-brand-dark">
+                {t.nav.rates}
+              </Link>
+            </li>
           </ul>
         </div>
 

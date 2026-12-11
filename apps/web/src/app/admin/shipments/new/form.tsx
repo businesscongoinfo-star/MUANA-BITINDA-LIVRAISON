@@ -2,7 +2,15 @@
 
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState, useState, useTransition } from "react";
-import { dialCode, getCountry, isSameParty, samePhone } from "@mb/shared";
+import {
+  CARGO_CATEGORIES,
+  CARGO_LABELS,
+  dialCode,
+  getCountry,
+  isSameParty,
+  samePhone,
+  type CargoCategory,
+} from "@mb/shared";
 import { CountrySelect } from "@/components/country-select";
 import { PhotoField } from "@/components/photo-field";
 import { flag } from "@/lib/flag";
@@ -393,6 +401,9 @@ export function ShipmentForm({
   const international = originCountry !== destinationCountry;
 
   // Prix indicatif : demandé à la grille tarifaire, pas recalculé ici.
+  // Nature de la marchandise : elle change le prix (cosmétiques, médicaments,
+  // vivres…). Le supplément est réglé dans Tarifs d'expédition, pas ici.
+  const [cargoCategory, setCargoCategory] = useState<CargoCategory | "">("");
   const [quote, setQuote] = useState<RateQuote | null>(null);
   const [quoting, startQuote] = useTransition();
 
@@ -403,6 +414,7 @@ export function ShipmentForm({
         toCountry: destinationCountry,
         weightKg: Number(weight.replace(",", ".")) || 0,
         volumeM3: Number(volume.replace(",", ".")) || 0,
+        category: cargoCategory,
       });
       setQuote(answer);
     });
@@ -842,6 +854,31 @@ export function ShipmentForm({
             />
           </div>
           <div>
+            <Label htmlFor="cargoCategory">Nature de la marchandise</Label>
+            <select
+              id="cargoCategory"
+              name="cargoCategory"
+              value={cargoCategory}
+              onChange={(event) => {
+                setCargoCategory(event.target.value as CargoCategory | "");
+                // Le prix déjà calculé ne vaut plus : le supplément change.
+                setQuote(null);
+              }}
+              className={inputClass}
+            >
+              <option value="">— Non précisée —</option>
+              {CARGO_CATEGORIES.map((code) => (
+                <option key={code} value={code}>
+                  {CARGO_LABELS[code]}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-[11px] text-muted">
+              Cosmétiques, médicaments et vivres portent un supplément publié
+              dans Tarifs d’expédition.
+            </p>
+          </div>
+          <div>
             <Label htmlFor="declaredValue">{text("shipments-new/valeur-declaree")}</Label>
             <input
               id="declaredValue"
@@ -887,6 +924,9 @@ export function ShipmentForm({
               >
                 Utiliser {estimate} {estimateCurrency}
                 {quote?.available && quote.leadTime ? ` · ${quote.leadTime}` : ""}
+                {quote?.available && quote.categoryFeeCents > 0
+                  ? ` (dont +${(quote.categoryFeeCents / 100).toFixed(2)} ${quote.currency} de catégorie)`
+                  : ""}
               </button>
             )}
             {quote?.available === false && (

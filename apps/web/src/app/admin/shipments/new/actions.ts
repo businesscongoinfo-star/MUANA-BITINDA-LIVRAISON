@@ -178,6 +178,9 @@ export async function submitShipment(
         description: text(formData.get("description")),
         quantity: number(formData.get("quantity")) ?? 1,
         weightKg: number(formData.get("weightKg")),
+        // Nature de la marchandise : elle justifie le supplément de prix
+        // appliqué par la grille, et reste lisible sur le dossier.
+        cargoCategory: text(formData.get("cargoCategory")),
         price: number(formData.get("price")),
         currency: text(formData.get("currency")) ?? "USD",
         paymentStatus: text(formData.get("paymentStatus")),
