@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { ApiError, getRecentUploads, type RecentUpload, type UploadedPhoto } from "@/lib/api";
-import { uploadPhotoResilient } from "@/lib/photo-upload";
+import { UploadError, uploadPhotoResilient } from "@/lib/photo-upload";
 import { currentIdToken } from "@/lib/auth-token";
 import { compressImage, formatSize } from "@/lib/image-compress";
 
@@ -130,10 +130,14 @@ export function PhotoField({
       onUploaded?.(uploaded);
     } catch (cause) {
       setPreview(url);
+      // `ApiError` et `UploadError` portent tous deux un message écrit pour
+      // l'agent ; on ne le remplace jamais par un texte générique.
       setError(
-        cause instanceof ApiError
+        cause instanceof ApiError || cause instanceof UploadError
           ? cause.message
-          : "Envoi de la photo impossible : vérifiez la connexion et réessayez.",
+          : cause instanceof Error && cause.message
+            ? cause.message
+            : "Envoi de la photo impossible : vérifiez la connexion et réessayez.",
       );
     } finally {
       setBusy(false);

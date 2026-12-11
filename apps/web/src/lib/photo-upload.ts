@@ -37,10 +37,20 @@ const BROWSER_FALLBACK_FOLDERS: PhotoFolder[] = [
   "customers",
 ];
 
-/** Vrai si l'échec vient d'un stockage serveur indisponible, pas du fichier. */
+/**
+ * Vrai si l'échec vient d'un stockage serveur indisponible, pas du fichier.
+ *
+ * On s'appuie sur le **statut** quand il existe (503 du serveur), et sur le
+ * message seulement en repli : un simple mot « storage » dans une phrase ne
+ * doit pas déclencher le repli direct, sinon une photo refusée pour son format
+ * partait tout de même vers le bucket.
+ */
 function storageUnavailable(cause: unknown): boolean {
+  if (typeof cause === "object" && cause !== null && "status" in cause) {
+    return Number((cause as { status: unknown }).status) === 503;
+  }
   const message = cause instanceof Error ? cause.message : String(cause);
-  return /pas encore activé|503|Service Unavailable|storage/i.test(message);
+  return /n’est pas activé|n'est pas activé|503|Service Unavailable/i.test(message);
 }
 
 /**
@@ -58,14 +68,48 @@ export async function uploadPhotoResilient(
   try {
     return await uploadPhoto(file, input, session);
   } catch (cause) {
+    // Un refus net du serveur (format, taille, droits) ne doit pas être
+    // contourné : on le laisse remonter **avec son message**.
     if (
       !BROWSER_FALLBACK_FOLDERS.includes(input.folder) ||
       !storageUnavailable(cause)
     ) {
-      throw cause;
+      throw new UploadError(explainFailure(cause));
     }
     return uploadDirect(file, input);
   }
+}
+
+/**
+ * Erreur d'envoi lisible par l'écran.
+ *
+ * Le formulaire affichait « Vérifiez la connexion et réessayez » pour *toutes*
+ * les causes : fichier trop lourd (413 renvoyé par le proxy Vercel avant même
+ * d'atteindre l'API), session expirée, bucket absent. Le type dédié porte le
+ * message à afficher et évite qu'il soit remplacé par un texte générique.
+ */
+export class UploadError extends Error {}
+
+function explainFailure(cause: unknown): string {
+  const status =
+    typeof cause === "object" && cause !== null && "status" in cause
+      ? Number((cause as { status: unknown }).status)
+      : 0;
+  const message = cause instanceof Error ? cause.message : "";
+
+  if (status === 413 || /payload too large|entity too large|trop lourd/i.test(message)) {
+    return "Photo trop lourde pour le serveur (6 Mo). Reprenez la photo : elle sera réduite automatiquement, ou choisissez-en une plus légère.";
+  }
+  if (status === 401 || status === 403 || /401|403|unauthorized|forbidden/i.test(message)) {
+    return message && !/^Erreur 40[13]$/.test(message)
+      ? message
+      : "Votre session a expiré : reconnectez-vous, puis renvoyez la photo.";
+  }
+  if (status === 502 || status === 504 || /network|fetch failed|timeout/i.test(message)) {
+    return "Le serveur ou le stockage n’a pas répondu. Vérifiez la connexion et réessayez : la photo n’a pas été perdue.";
+  }
+  // Message du serveur s'il en donne un (il nomme maintenant la cause).
+  return message || "Envoi de la photo impossible : vérifiez la connexion et réessayez.";
 }
 
 async function uploadDirect(
@@ -73,8 +117,8 @@ async function uploadDirect(
   input: { folder: PhotoFolder; entityId?: string; caption?: string },
 ): Promise<UploadedPhoto> {
   if (!isFirebaseConfigured) {
-    throw new Error(
-      "Le stockage du serveur n'est pas encore activé, et Firebase n'est pas joignable depuis ce navigateur. Demandez à l'administration d'activer Firebase Storage.",
+    throw new UploadError(
+      "Le serveur n'arrive pas à écrire dans le stockage, et Firebase n'est pas configuré dans ce navigateur : l'administration doit activer Firebase Storage.",
     );
   }
 
@@ -82,8 +126,8 @@ async function uploadDirect(
   await auth.authStateReady();
   const user = auth.currentUser;
   if (!user) {
-    throw new Error(
-      "Connectez-vous pour envoyer une photo : le stockage du serveur n'est pas encore activé.",
+    throw new UploadError(
+      "Votre session Firebase a expiré : reconnectez-vous, puis renvoyez la photo.",
     );
   }
 
@@ -93,10 +137,14 @@ async function uploadDirect(
   const token = await user.getIdToken();
   const safeName =
     file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-60) || "photo.jpg";
-  // Même arborescence que l'API (`folder/entityId/fichier`) : une photo envoyée
-  // par un chemin ou par l'autre se retrouve au même endroit.
-  const scope = input.entityId ? `${input.folder}/${input.entityId}` : input.folder;
-  const path = `${scope}/${Date.now()}-${safeName}`;
+  // Arborescence **imposée par les règles Storage** : `dossier/<uid>/...`.
+  // Le repli écrivait `shipments/<identifiant de colis>/…`, et les règles
+  // exigeaient que le deuxième segment soit l'identifiant de l'agent : toute
+  // photo de colis était donc refusée en 403, ce qui ramenait l'agent au
+  // message d'erreur alors que le stockage, lui, fonctionnait.
+  const path = `${input.folder}/${user.uid}/${
+    input.entityId ?? "draft"
+  }/${Date.now()}-${safeName}`;
 
   const response = await fetch(
     `https://firebasestorage.googleapis.com/v0/b/${bucket}/o?uploadType=media&name=${encodeURIComponent(path)}`,
@@ -109,10 +157,20 @@ async function uploadDirect(
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
-    throw new Error(
-      /403|permission/i.test(`${response.status} ${detail}`)
-        ? "Le bucket de stockage refuse l'écriture : ses règles doivent autoriser le personnel connecté (dossier « shop »)."
-        : "Envoi de la photo refusé par le stockage. Réessayez ; si cela persiste, l'administration doit activer Firebase Storage.",
+    if (response.status === 403) {
+      throw new UploadError(
+        "Le stockage Firebase refuse l'écriture : les règles du bucket doivent autoriser le personnel connecté à écrire sous son propre identifiant. Prévenez l'administration (Storage → Règles).",
+      );
+    }
+    if (response.status === 404) {
+      throw new UploadError(
+        "Le bucket Firebase est introuvable : l'administration doit vérifier son nom (console Firebase → Storage).",
+      );
+    }
+    throw new UploadError(
+      `Envoi direct au stockage refusé (${response.status}). ${
+        detail.slice(0, 160) || "Réessayez ; si cela persiste, prévenez l'administration."
+      }`,
     );
   }
 
