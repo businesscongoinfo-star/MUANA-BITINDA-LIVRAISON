@@ -1,65 +1,77 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { decodeSessionUser } from "@/lib/firebase-session";
+import { getVendorSession, listVendorOrders } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
-import { dictionary } from "@/lib/i18n";
-import { currentLocale } from "@/lib/i18n/server";
+import { ShopNav, type ShopNavGroup } from "./shop-nav";
 
 export const instant = false;
 
 /**
- * Coquille de l'espace fournisseur.
+ * Coquille du back-office de la boutique.
  *
- * Volontairement distinct de `/admin` : un fournisseur n'est pas un membre du
- * personnel, il n'a aucune permission de l'entreprise et ne doit donc pas
- * voir le menu d'administration. Seule une session vérifiée ouvre la porte —
- * le contrôle fin (possède-t-il une boutique ?) est fait par chaque page, à
- * partir de l'API.
+ * Volontairement distinct de `/admin` : un vendeur n'est pas un membre du
+ * personnel, il n'a aucune permission de l'entreprise. Ici, l'écran est celui
+ * d'un back-office de boutique — menu sombre à gauche sur ordinateur, barre
+ * repliable sur téléphone — et non la coquille du site public : une boutique se
+ * gère comme un outil de travail, pas comme une page qu'on visite.
+ *
+ * Le contrôle fin (possède-t-il une boutique ?) est fait par chaque page :
+ * sans boutique, on affiche le formulaire d'ouverture, pas un menu vide.
  */
 export default async function VendorLayout({ children }: { children: React.ReactNode }) {
   const session = await readSession();
   const user = decodeSessionUser(session.token);
-  // Un fournisseur n'est pas un membre du personnel : l'onglet « personnel »
-  // annoncerait un accès réservé à l'équipe et le laisserait dehors. Il
-  // s'inscrit comme client de la boutique (compte Firebase ordinaire), puis
-  // ouvre sa boutique depuis cet espace.
   if (!user) redirect("/login?espace=client&next=/fournisseur");
 
-  const locale = await currentLocale();
-  const t = dictionary(locale).shop;
+  let shopName = "Ma boutique";
+  let slug = "";
+  let pending = 0;
+
+  try {
+    const vendorSession = await getVendorSession(session);
+    if (vendorSession.vendor) {
+      shopName = vendorSession.vendor.name;
+      slug = `/boutique/b/${vendorSession.vendor.slug}`;
+      // Un seul appel léger : le compteur « à traiter » du menu. Les pages
+      // chargent, elles, les données dont elles ont besoin.
+      const orders = await listVendorOrders(session).catch(() => []);
+      pending = orders.filter((order) => order.status === "NEW").length;
+    }
+  } catch {
+    // API muette : le menu s'affiche quand même, les pages expliqueront l'erreur.
+  }
+
+  const groups: ShopNavGroup[] = [
+    {
+      title: "Vue d'ensemble",
+      items: [
+        { href: "/fournisseur", label: "Tableau de bord", icon: "◎" },
+        { href: "/fournisseur/commandes", label: "Commandes", icon: "▤", badge: pending },
+      ],
+    },
+    {
+      title: "Boutique",
+      items: [
+        { href: "/fournisseur/produits", label: "Produits", icon: "▦" },
+        { href: "/fournisseur/clients", label: "Clients", icon: "☺" },
+        { href: "/fournisseur/equipe", label: "Équipe", icon: "◍" },
+      ],
+    },
+    {
+      title: "Réglages",
+      items: [
+        { href: "/fournisseur/reglages", label: "Paramètres", icon: "⚙" },
+        { href: "/fournisseur/factures", label: "Factures", icon: "▥" },
+      ],
+    },
+  ];
 
   return (
-    <>
-      <SiteHeader active="boutique" />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-brand">
-              {t.vendorShop}
-            </p>
-            <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
-              Ma boutique
-            </h1>
-          </div>
-          <nav className="flex flex-wrap gap-2 text-xs">
-            <Link
-              href="/tarifs"
-              className="rounded-lg border border-line bg-surface px-3 py-1.5 font-medium hover:border-brand/40"
-            >
-              Tarifs publics
-            </Link>
-            <Link
-              href="/boutique"
-              className="rounded-lg border border-line bg-surface px-3 py-1.5 font-medium hover:border-brand/40"
-            >
-              {t.title}
-            </Link>
-          </nav>
-        </div>
-        {children}
+    <div className="min-h-screen bg-[#f4f5f7] lg:flex">
+      <ShopNav shopName={shopName} slug={slug} publicHref={slug || "/boutique"} groups={groups} />
+      <main className="min-w-0 flex-1 px-3 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6">
+        <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>
-      <SiteFooter compact />
-    </>
+    </div>
   );
 }
