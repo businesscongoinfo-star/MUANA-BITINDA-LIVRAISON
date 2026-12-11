@@ -28,7 +28,13 @@
    (magic bytes), pas son extension ni le type annoncé : un exécutable renommé
    `photo.jpg` est refusé en 400. Le nom d'objet est fabriqué par le serveur
    (`dossier/identifiant/horodatage-aléa.extension`), jamais repris du client.
-4. **Stockage.** Firebase Storage. Le bucket est cherché dans cet ordre :
+4. **Stockage.** Supabase Storage (bucket `photos`) **et** Firebase Storage.
+   Firebase est essayé d'abord ; comme le projet n'a **aucun bucket**
+   (`GET /api/status` → `storage.bucketExists: false`), l'API bascule
+   automatiquement sur Supabase, dont l'envoi passe par la clé de service
+   (jamais exposée au navigateur) et renvoie une URL publique stable. Si les
+   deux échouent, le message nomme la cause. Côté Firebase, le bucket est
+   cherché dans cet ordre :
    `FIREBASE_STORAGE_BUCKET`, puis `<projet>.firebasestorage.app`, puis
    `<projet>.appspot.com` (ancienne convention) — le premier qui existe est
    utilisé, aucune variable supplémentaire n'est donc nécessaire. L'API renvoie une URL
