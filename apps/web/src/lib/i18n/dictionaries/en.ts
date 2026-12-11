@@ -35,6 +35,7 @@ export const en: Dictionary = {
     importExport: 'Import & export',
     delivery: 'Delivery',
     shop: 'Shop',
+    rates: 'Rates',
     destinations: 'Destinations',
     about: 'About',
     help: 'Help',
@@ -664,6 +665,14 @@ export const en: Dictionary = {
       'Estimate excludes customs duties and taxes. The final price is confirmed at drop-off, after weighing.',
     none: 'No rate is published for this corridor yet: request a quote and the team will reply.',
     error: 'The calculation failed. Try again or request a quote.',
+    category: 'Type of goods',
+    categoryHint: 'Cosmetics, medicines and food carry a surcharge, already included in the price.',
+    breakdown: 'incl. category surcharge',
+    categoriesTitle: 'Surcharges by type of goods',
+    categoriesIntro:
+      'Freight is paid by the kilo, but a kilo of medicines is not handled like a kilo of clothes. These surcharges add to the lane rate.',
+    categoriesNone: 'No surcharge published: every type of goods follows the lane rate.',
+    perKg: 'per kg',
   },
   track: {
     estimatedUnknown: 'Delivery date to be confirmed by the agency.',

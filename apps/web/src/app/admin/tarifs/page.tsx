@@ -1,7 +1,9 @@
-import { listShippingRates } from "@/lib/api";
+import { listCategoryFees, listShippingRates, type CategoryFee } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { ApiErrorPanel, describeApiProblem, type AdminApiProblem } from "@/components/admin-api-error";
 import { RateGrid, type RateRow } from "./rate-grid";
+import { CategoryFeeGrid } from "./category-fee-grid";
+import type { CargoCategory } from "@mb/shared";
 
 export const instant = false;
 export const metadata = { title: "Tarifs d’expédition" };
@@ -18,10 +20,19 @@ export default async function RatesPage() {
   const session = await readSession();
 
   let rates: Awaited<ReturnType<typeof listShippingRates>> = [];
+  let fees: Record<CargoCategory, CategoryFee> | null = null;
   let problem: AdminApiProblem | null = null;
 
   try {
-    rates = await listShippingRates(session);
+    // Une seule attente pour les deux lectures : la grille et les suppléments
+    // s'affichent sur le même écran, les charger en série doublait le temps
+    // d'ouverture de la page.
+    const [rateList, feeList] = await Promise.all([
+      listShippingRates(session),
+      listCategoryFees(session).catch(() => null),
+    ]);
+    rates = rateList;
+    fees = feeList;
   } catch (cause) {
     problem = await describeApiProblem(cause);
   }
@@ -80,6 +91,21 @@ export default async function RatesPage() {
       <div className="mt-5">
         <RateGrid rates={rows} />
       </div>
+
+      {fees && (
+        <section className="mt-8">
+          <h2 className="text-base font-semibold">Prix par catégorie de marchandise</h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
+            Un kilo de cosmétiques, de médicaments ou de vivres ne coûte pas le
+            même prix à transporter. Le supplément choisi ici s’ajoute au fret
+            du corridor — et il est publié sur la page Tarifs, pour que le
+            client le voie avant de commander.
+          </p>
+          <div className="mt-4">
+            <CategoryFeeGrid fees={fees} currency={rates[0]?.currency ?? "USD"} />
+          </div>
+        </section>
+      )}
     </>
   );
 }

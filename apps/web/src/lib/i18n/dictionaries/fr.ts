@@ -45,6 +45,7 @@ export const fr = {
     importExport: 'Import-export',
     delivery: 'Livraison',
     shop: 'Boutique',
+    rates: 'Tarifs',
     destinations: 'Destinations',
     about: 'À propos',
     help: 'Aide',
@@ -683,6 +684,14 @@ export const fr = {
       'Estimation hors droits et taxes de douane. Le prix final est confirmé au dépôt, après pesée.',
     none: 'Aucun tarif n\'est encore publié pour ce corridor : demandez un devis, l\'équipe vous répond.',
     error: 'Le calcul n\'a pas abouti. Réessayez ou demandez un devis.',
+    category: 'Nature de la marchandise',
+    categoryHint: 'Les cosmétiques, médicaments et vivres ont un supplément : il est déjà compris dans le prix.',
+    breakdown: 'dont supplément de catégorie',
+    categoriesTitle: 'Suppléments par nature de marchandise',
+    categoriesIntro:
+      'Le fret se paie au kilo, mais un kilo de médicaments ne se manutentionne pas comme un kilo de vêtements. Ces majorations s’ajoutent au tarif de la liaison.',
+    categoriesNone: 'Aucune majoration publiée : toutes les marchandises suivent le tarif du corridor.',
+    perKg: 'au kilo',
   },
   track: {
     estimatedUnknown: "Date de livraison à confirmer par l’agence.",

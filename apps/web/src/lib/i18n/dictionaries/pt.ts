@@ -35,6 +35,7 @@ export const pt: Dictionary = {
     importExport: 'Importação e exportação',
     delivery: 'Entrega',
     shop: 'Loja',
+    rates: 'Tarifas',
     destinations: 'Destinos',
     about: 'Sobre nós',
     help: 'Ajuda',
@@ -667,6 +668,14 @@ export const pt: Dictionary = {
       'Simulação sem direitos e impostos aduaneiros. O preço final é confirmado no depósito, após a pesagem.',
     none: 'Ainda não há tarifa publicada para este corredor: peça uma cotação, a equipa responde.',
     error: 'O cálculo não foi concluído. Tente novamente ou peça uma cotação.',
+    category: 'Natureza da mercadoria',
+    categoryHint: 'Cosméticos, medicamentos e alimentos têm acréscimo: já está incluído no preço.',
+    breakdown: 'incl. acréscimo de categoria',
+    categoriesTitle: 'Acréscimos por natureza da mercadoria',
+    categoriesIntro:
+      'O frete paga-se ao quilo, mas um quilo de medicamentos não é manuseado como um quilo de roupa. Estes acréscimos somam-se à tarifa da ligação.',
+    categoriesNone: 'Nenhum acréscimo publicado: todas as mercadorias seguem a tarifa do corredor.',
+    perKg: 'por kg',
   },
   track: {
     estimatedUnknown: 'Data de entrega a confirmar pela agência.',

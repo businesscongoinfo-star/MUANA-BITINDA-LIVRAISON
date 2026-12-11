@@ -3,6 +3,7 @@ import { documentStore } from '../common/document-store.js';
 import { newId } from '../firebase/firestore.utils.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
+import { cargoCategory, type CargoCategory } from '../common/cargo.js';
 
 /**
  * Tarifs d'expédition, par corridor.
@@ -53,6 +54,47 @@ export type RateRecord = {
   updatedAt: string;
 };
 
+/**
+ * Supplément de prix par catégorie de marchandise.
+ *
+ * Un tarif par corridor dit ce que coûte un kilo entre deux pays ; il ne dit
+ * pas que ce kilo est un carton de cosmétiques ou une caisse de vivres. Ces
+ * suppléments s'ajoutent **par-dessus** le prix du corridor, et peuvent être
+ * exprimés en pourcentage du fret (`16` = +16 %) ou en montant fixe au kilo.
+ * Les deux se cumulent : c'est la somme qui est facturée.
+ */
+export type CategoryFee = {
+  /** Majoration en pourcentage du fret de la catégorie (0 à 200). */
+  percent: number;
+  /** Supplément fixe au kilo facturable, en centimes. */
+  perKgCents: number;
+  /** `false` : la catégorie suit le tarif standard. */
+  active: boolean;
+  /** Note interne affichée dans l'administration. */
+  note: string;
+};
+
+/**
+ * Coefficients appliqués quand la direction n'a rien réglé.
+ *
+ * Ils ne sont pas arbitraires : les cosmétiques voyagent en aérien avec un
+ * emballage renforcé (+15 %), les médicaments exigent une manutention
+ * contrôlée et des documents (+25 %), les vivres pèsent lourd et se périment
+ * (+10 %). Les autres familles suivent le tarif standard. L'administration peut
+ * tout écraser : ces valeurs ne servent qu'au premier déploiement, pour que la
+ * vitrine ne publie pas des tarifs à zéro.
+ */
+export const DEFAULT_CATEGORY_FEES: Record<CargoCategory, CategoryFee> = {
+  COSMETICS: { percent: 15, perKgCents: 0, active: true, note: 'Emballage renforcé, envoi aérien.' },
+  MEDICINES: { percent: 25, perKgCents: 0, active: true, note: 'Chaîne du froid et documents douaniers.' },
+  FOOD: { percent: 10, perKgCents: 0, active: true, note: 'Périssable : manutention accélérée.' },
+  ELECTRONICS: { percent: 8, perKgCents: 0, active: true, note: 'Valeur déclarée élevée, assurance incluse.' },
+  CLOTHING: { percent: 0, perKgCents: 0, active: false, note: 'Tarif standard.' },
+  DOCUMENTS: { percent: 0, perKgCents: 0, active: false, note: 'Tarif standard.' },
+  MACHINERY: { percent: 5, perKgCents: 0, active: true, note: 'Manutention lourde.' },
+  OTHER: { percent: 0, perKgCents: 0, active: false, note: 'Tarif standard.' },
+};
+
 export type RateQuote = {
   /** Vrai si une grille a réellement été trouvée. */
   found: boolean;
@@ -70,6 +112,12 @@ export type RateQuote = {
     leadTime: string;
     /** Corridor réellement utilisé (« CG → AE » ou « tarif général »). */
     corridor: string;
+    /** Catégorie de marchandise appliquée (et son supplément, s'il y en a un). */
+    category: CargoCategory;
+    /** Fret du corridor avant supplément de catégorie. */
+    baseCents: number;
+    /** Supplément de catégorie effectivement ajouté. */
+    categoryFeeCents: number;
   } | null;
 };
 
@@ -88,6 +136,100 @@ export class ShippingRatesService {
       this.firestore.ready,
       () => this.firestore.client,
     );
+  }
+
+  /**
+   * Suppléments par catégorie : un seul document (`categories`), éditable
+   * depuis l'administration. Absent = les valeurs par défaut ci-dessus.
+   */
+  private get categoryStore() {
+    return documentStore<{ id: string; fees: Partial<Record<CargoCategory, CategoryFee>> }>(
+      COLLECTIONS.shippingCategoryFees,
+      this.firestore.ready,
+      () => this.firestore.client,
+    );
+  }
+
+  /** Suppléments en vigueur, toutes catégories (défauts inclus). */
+  async listCategoryFees(): Promise<Record<CargoCategory, CategoryFee>> {
+    const stored = await this.categoryStore.get('categories').catch(() => null);
+    const fees = { ...DEFAULT_CATEGORY_FEES };
+    for (const [code, fee] of Object.entries(stored?.fees ?? {})) {
+      if (!fee) continue;
+      const key = cargoCategory(code);
+      fees[key] = {
+        percent: Math.min(200, Math.max(0, Number(fee.percent ?? 0))),
+        perKgCents: Math.max(0, Math.round(Number(fee.perKgCents ?? 0))),
+        active: fee.active !== false,
+        note: String(fee.note ?? '').slice(0, 200),
+      };
+    }
+    return fees;
+  }
+
+  /** Enregistre les suppléments d'une ou plusieurs catégories. */
+  async saveCategoryFees(
+    input: Partial<Record<CargoCategory, Partial<CategoryFee>>>,
+  ): Promise<Record<CargoCategory, CategoryFee>> {
+    const current = await this.listCategoryFees();
+    const fees = { ...current };
+    for (const [code, patch] of Object.entries(input)) {
+      const key = cargoCategory(code);
+      fees[key] = {
+        percent: Math.min(200, Math.max(0, Number(patch?.percent ?? fees[key].percent))),
+        perKgCents: Math.max(0, Math.round(Number(patch?.perKgCents ?? fees[key].perKgCents))),
+        active: patch?.active ?? fees[key].active,
+        note: String(patch?.note ?? fees[key].note).slice(0, 200),
+      };
+    }
+    await this.categoryStore.put('categories', { id: 'categories', fees });
+    return fees;
+  }
+
+  /**
+   * Grille publiée sur le site.
+   *
+   * Le client voit le prix au kilo et le minimum de facturation de chaque
+   * liaison : c'est ce qu'il demande au guichet (« combien pour 10 kg vers
+   * Pointe-Noire ? »). On ne publie que les corridors **actifs** et on laisse
+   * de côté la note interne, qui parle de négociation et de saison.
+   */
+  async publicRates(): Promise<
+    {
+      fromCountry: string;
+      toCountry: string;
+      perKgCents: number;
+      minimumCents: number;
+      currency: string;
+      leadTime: string;
+      mode: RateRecord['mode'];
+    }[]
+  > {
+    const rates = await this.list({ activeOnly: true });
+    return rates.map((rate) => ({
+      fromCountry: rate.fromCountry,
+      toCountry: rate.toCountry,
+      perKgCents: rate.perKgCents,
+      minimumCents: rate.minimumCents,
+      currency: rate.currency,
+      leadTime: rate.leadTime,
+      mode: rate.mode,
+    }));
+  }
+
+  /** Ce que la vitrine affiche : la règle, pas les prix négociés du corridor. */
+  async publicCategoryFees(): Promise<
+    { code: CargoCategory; percent: number; perKgCents: number; note: string }[]
+  > {
+    const fees = await this.listCategoryFees();
+    return (Object.keys(fees) as CargoCategory[])
+      .filter((code) => fees[code].active && (fees[code].percent > 0 || fees[code].perKgCents > 0))
+      .map((code) => ({
+        code,
+        percent: fees[code].percent,
+        perKgCents: fees[code].perKgCents,
+        note: fees[code].note,
+      }));
   }
 
   private normaliseCountry(value: string | null | undefined): string {
@@ -215,9 +357,14 @@ export class ShippingRatesService {
     weightKg?: number | null;
     volumeM3?: number | null;
     quantity?: number | null;
+    /** Catégorie de marchandise : elle décide du supplément appliqué. */
+    category?: string | null;
   }): Promise<RateQuote> {
     try {
-      const rates = await this.list({ activeOnly: true });
+      const [rates, fees] = await Promise.all([
+        this.list({ activeOnly: true }),
+        this.listCategoryFees(),
+      ]);
       const rate = this.pick(
         rates,
         input.fromCountry ?? '*',
@@ -240,7 +387,20 @@ export class ShippingRatesService {
       // Le volume n'est facturé que s'il est déclaré et tarifé ; sinon seul le
       // poids compte. On ne double jamais : on prend la base la plus chère.
       const base = Math.max(byWeight, rate.perM3Cents > 0 ? byVolume : 0);
-      const totalCents = Math.max(Math.round(base), rate.minimumCents);
+      const transitCents = Math.max(Math.round(base), rate.minimumCents);
+
+      // Supplément de catégorie : un pourcentage du fret, plus un montant fixe
+      // au kilo facturable. Il porte sur le fret réellement facturé (minimum de
+      // facturation compris), et non sur un prix au kilo nu : le client ne paie
+      // jamais deux fois le traitement d'un petit colis.
+      const category = cargoCategory(input.category);
+      const fee = fees[category];
+      const applicable = fee?.active ? fee : { percent: 0, perKgCents: 0 };
+      const categoryFeeCents = Math.round(
+        (transitCents * Math.min(200, Math.max(0, applicable.percent))) / 100 +
+          billableKg * Math.max(0, applicable.perKgCents),
+      );
+      const totalCents = transitCents + categoryFeeCents;
 
       return {
         found: true,
@@ -259,6 +419,9 @@ export class ShippingRatesService {
             rate.fromCountry === '*' && rate.toCountry === '*'
               ? 'tarif général'
               : `${rate.fromCountry} → ${rate.toCountry}`,
+          category,
+          baseCents: transitCents,
+          categoryFeeCents,
         },
       };
     } catch (error) {

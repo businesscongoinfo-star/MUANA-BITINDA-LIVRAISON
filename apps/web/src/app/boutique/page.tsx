@@ -4,6 +4,7 @@ import { ShopCheckout } from "@/components/shop-checkout";
 import { ShippingEstimate } from "@/components/shipping-estimate";
 import Link from "next/link";
 import {
+  getPublicCategoryFees,
   getPublicDestinations,
   getPublicOffices,
   getShopMarketplace,
@@ -37,7 +38,7 @@ export default async function ShopPage() {
   const dict = dictionary(locale);
   const t = dict.shop;
 
-  const [catalogue, offices, settings, marketplace, destinations] = await Promise.all([
+  const [catalogue, offices, settings, marketplace, destinations, categoryFees] = await Promise.all([
     // `getShopProducts` a un cache navigateur ; côté serveur il n'y en a pas,
     // d'où le repli sur une liste vide si l'API ne répond pas au chargement.
     getShopProducts().catch(() => ({ products: [], fromCache: false })),
@@ -47,6 +48,9 @@ export default async function ShopPage() {
     // Pays desservis : ils alimentent l'estimation de prix, calculée par l'API
     // depuis la grille tarifaire réglée dans l'administration.
     getPublicDestinations().catch(() => ({ source: "vide" as const, countries: [] })),
+    // Suppléments par nature de marchandise : publiés, donc visibles du client
+    // avant qu'il ne commande (voir aussi la page /tarifs).
+    getPublicCategoryFees().catch(() => []),
   ]);
 
   return (
@@ -135,6 +139,7 @@ export default async function ShopPage() {
               name: country.name,
             }))}
             from={destinations.countries[0]?.code}
+            categories={categoryFees}
           />
         )}
 

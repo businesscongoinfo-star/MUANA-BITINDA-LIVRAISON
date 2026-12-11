@@ -4,8 +4,11 @@ import { revalidatePath } from "next/cache";
 import {
   ApiError,
   deleteShippingRate,
+  saveCategoryFees,
   saveShippingRate,
+  type CategoryFee,
 } from "@/lib/api";
+import { CARGO_CATEGORIES, isCargoCategory, type CargoCategory } from "@mb/shared";
 import { readSession } from "@/lib/server-api";
 
 /**
@@ -98,4 +101,66 @@ export async function removeRate(id: string): Promise<void> {
   const session = await readSession();
   await deleteShippingRate(id, session);
   revalidatePath("/admin/tarifs");
+}
+
+/**
+ * Suppléments par catégorie de marchandise.
+ *
+ * Le pourcentage vient du formulaire (`percent-<CODE>`), le supplément fixe au
+ * kilo (`perKg-<CODE>`) et l'interrupteur (`active-<CODE>`). Une case décochée
+ * n'est **pas** envoyée par le navigateur : on lit donc les codes attendus, pas
+ * ceux reçus — sinon décocher une catégorie ne l'aurait jamais désactivée.
+ */
+export async function saveCategoryFeeAction(
+  _previous: RateState,
+  formData: FormData,
+): Promise<RateState> {
+  const patch: Partial<Record<CargoCategory, Partial<CategoryFee>>> = {};
+
+  for (const code of CARGO_CATEGORIES) {
+    if (!isCargoCategory(code)) continue;
+    const percentRaw = text(formData.get(`percent-${code}`));
+    const perKgRaw = toCents(formData.get(`perKg-${code}`));
+
+    const percent = percentRaw === undefined ? 0 : Number(percentRaw.replace(",", "."));
+    if (Number.isNaN(percent) || percent < 0 || percent > 200) {
+      return {
+        error: `Le pourcentage de la catégorie « ${code} » doit être compris entre 0 et 200.`,
+        ok: null,
+      };
+    }
+    if (Number.isNaN(perKgRaw)) {
+      return {
+        error: `Le supplément au kilo de la catégorie « ${code} » n’est pas un montant valide.`,
+        ok: null,
+      };
+    }
+
+    patch[code] = {
+      percent,
+      perKgCents: perKgRaw ?? 0,
+      active: formData.get(`active-${code}`) === "on",
+      note: text(formData.get(`note-${code}`)) ?? "",
+    };
+  }
+
+  const session = await readSession();
+
+  try {
+    await saveCategoryFees(patch, session);
+  } catch (cause) {
+    return {
+      error:
+        cause instanceof ApiError
+          ? cause.message
+          : "Enregistrement impossible : le serveur n’a pas répondu.",
+      ok: null,
+    };
+  }
+
+  revalidatePath("/admin/tarifs");
+  return {
+    error: null,
+    ok: "Suppléments enregistrés : ils s’ajoutent désormais au prix du corridor.",
+  };
 }
