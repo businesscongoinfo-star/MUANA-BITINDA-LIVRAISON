@@ -5,6 +5,8 @@ import {
   listAgencies,
   listCouriers,
   listCustomers,
+  listTeam,
+  type TeamMember,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import {
@@ -24,10 +26,13 @@ export default async function NewShipmentPage() {
   let customers: Awaited<ReturnType<typeof listCustomers>> | null = null;
   let agencies: Awaited<ReturnType<typeof listAgencies>> | null = null;
   let couriers: Awaited<ReturnType<typeof listCouriers>> | null = null;
+  let staff: TeamMember[] = [];
   let problem: AdminApiProblem | null = null;
   // Service de l'agent : son agence pré-remplit le bureau de départ, pour que
   // le colis entre dans le périmètre de ses collègues sans qu'il y pense.
   let ownAgencyId: string | null = null;
+  /** Fiche équipe de l'agent connecté : proposée d'office comme expéditeur. */
+  let ownMemberId: string | null = null;
 
   try {
     const [customerPage, agencyPage, courierList, profile] = await Promise.all([
@@ -40,6 +45,19 @@ export default async function NewShipmentPage() {
     agencies = agencyPage;
     couriers = courierList;
     ownAgencyId = profile?.agencyId ?? null;
+    ownMemberId = profile?.memberId ?? null;
+
+    // Expéditeur : les agents de l'agence connectée (actifs). On interroge
+    // l'annuaire de l'équipe — pas le carnet clients, qui n'a rien à faire
+    // dans ce bloc. Une liste vide n'est pas bloquante : la saisie libre prend
+    // le relais.
+    const members = await listTeam(
+      { active: true, ...(ownAgencyId ? { agencyId: ownAgencyId } : {}), page: 1 },
+      session,
+    ).catch(() => null);
+    staff = (members?.data ?? [])
+      .filter((member: TeamMember) => member.isActive)
+      .sort((a: TeamMember, b: TeamMember) => a.fullName.localeCompare(b.fullName, "fr"));
   } catch (cause) {
     problem = await describeApiProblem(cause);
   }
@@ -87,9 +105,11 @@ export default async function NewShipmentPage() {
       <div className="mt-5">
         <ShipmentForm
           customers={customers.data}
+          staff={staff}
           agencies={agencies.data}
           couriers={couriers}
           ownAgencyId={ownAgencyId}
+          ownMemberId={ownMemberId}
         />
       </div>
     </>
