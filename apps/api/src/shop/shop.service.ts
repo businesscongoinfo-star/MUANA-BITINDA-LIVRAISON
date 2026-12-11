@@ -108,6 +108,11 @@ export type PublicProduct = {
   imageUrl: string | null;
   images: string[];
   category: string | null;
+  /**
+   * Catégorie de marchandise : elle décide du supplément d'expédition, donc
+   * elle s'affiche sur la fiche produit (« Vivres et périssables · +10 % »).
+   */
+  cargoCategory: CargoCategory | null;
   compareAtCents: number | null;
   stock: number | null;
   /** `false` quand le stock est épuisé : le bouton commander se désactive. */
@@ -277,6 +282,7 @@ export class ShopService {
         imageUrl: item.imageUrl ?? null,
         images: Array.isArray(item.images) ? item.images : [],
         category: item.category ?? null,
+        cargoCategory: item.cargoCategory ?? null,
         compareAtCents: item.compareAtCents ?? null,
         stock: item.stock ?? null,
         available: item.stock === null || item.stock === undefined || item.stock > 0,

@@ -1,8 +1,8 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { ShopCheckout } from "@/components/shop-checkout";
 import { ShippingEstimate } from "@/components/shipping-estimate";
-import Link from "next/link";
 import {
   getPublicCategoryFees,
   getPublicDestinations,
@@ -23,15 +23,14 @@ export const metadata: Metadata = {
 export const instant = false;
 
 /**
- * Boutique.
+ * Boutique publique.
  *
- * Les articles viennent de l'API ; le panier et la commande sont côté
- * navigateur (`ShopCheckout`) parce qu'ils doivent survivre à une coupure
- * réseau : le dernier catalogue reçu reste affiché, et une commande passée
- * hors connexion part toute seule au retour du réseau.
+ * La page est une **vitrine de commerce**, pas une page institutionnelle : le
+ * catalogue occupe la largeur, les repères (délai, retrait, paiement) se lisent
+ * en une ligne, et les boutiques partenaires se présentent en cartes.
  *
- * Si l'API ne répond pas au premier chargement, la page s'affiche quand même
- * avec un catalogue vide : une boutique blanche serait pire qu'un message.
+ * L'estimation de frais de transport reste disponible mais repliée : elle aide
+ * à décider, elle ne doit pas repousser le catalogue sous la ligne de flottaison.
  */
 export default async function ShopPage() {
   const locale = await currentLocale();
@@ -53,96 +52,122 @@ export default async function ShopPage() {
     getPublicCategoryFees().catch(() => []),
   ]);
 
+  const freeFrom = settings?.freeDeliveryFromCents ?? 0;
+
   return (
     <>
       <SiteHeader active="boutique" />
-      <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
-        <p className="text-xs font-semibold uppercase tracking-wider text-brand">
-          {t.eyebrow}
-        </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-          {t.title}
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted">
-          {settings?.tagline || t.intro}
-        </p>
-
-        {settings && (
-          <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
-            <span className="rounded-full bg-brand-soft px-3 py-1 font-medium text-brand-dark">
-              {settings.preparationDelay}
-            </span>
-            <span className="rounded-full border border-line bg-surface px-3 py-1 text-muted">
-              {settings.pickupHours}
-            </span>
-            {settings.deliveryFeeCents > 0 ? (
-              <span className="rounded-full border border-line bg-surface px-3 py-1 text-muted">
-                + {(settings.deliveryFeeCents / 100).toFixed(2)} {settings.defaultCurrency}
+      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+        {/* Bandeau de la boutique : fond vert profond, texte clair, repères à
+            droite. C'est la première chose vue, elle doit dire « ici on
+            commande », pas « voici notre société ». */}
+        <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-brand-dark via-brand to-emerald-700 px-5 py-6 text-white sm:px-7 sm:py-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/75">
+                {t.eyebrow}
+              </p>
+              <h1 className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-3xl">
+                {t.title}
+              </h1>
+              <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-white/85">
+                {settings?.tagline || t.intro}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 text-[11px]">
+              {settings?.preparationDelay && (
+                <span className="rounded-full bg-white/15 px-3 py-1.5 font-medium">
+                  {settings.preparationDelay}
+                </span>
+              )}
+              <span className="rounded-full bg-white/15 px-3 py-1.5 font-medium">
+                {t.trustPickup}
               </span>
-            ) : (
-              <span className="rounded-full border border-line bg-surface px-3 py-1 text-muted">
-                {settings.pickupInfo}
+              <span className="rounded-full bg-white/15 px-3 py-1.5 font-medium">
+                {t.trustPay}
               </span>
-            )}
+              {freeFrom > 0 && (
+                <span className="rounded-full bg-white px-3 py-1.5 font-semibold text-brand-dark">
+                  {t.freeDelivery.replace(
+                    "{amount}",
+                    `${(freeFrom / 100).toLocaleString(locale === "en" ? "en-GB" : "fr-FR")} ${
+                      settings?.defaultCurrency ?? "USD"
+                    }`,
+                  )}
+                </span>
+              )}
+            </div>
           </div>
-        )}
+          {settings && !settings.enabled && (
+            <p className="mt-4 rounded-xl bg-black/20 px-3 py-2 text-[11px] text-white">
+              {settings.paymentNote}
+            </p>
+          )}
+        </section>
 
-        {settings && !settings.enabled && (
-          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-            {settings.paymentNote}
-          </p>
-        )}
-
-        {/*
-          L'appel reste visible même sans vendeur : c'est le seul chemin vers
-          `/fournisseur`, et une place de marché vide a précisément besoin de
-          ses premiers fournisseurs.
-        */}
-        <section className="mt-6 rounded-2xl border border-line bg-surface p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
+        {/* Boutiques partenaires en cartes : on entre chez un vendeur d'un clic. */}
+        <section className="mt-4 rounded-2xl border border-line bg-surface p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold">{t.vendorsTitle}</h2>
               <p className="mt-0.5 max-w-xl text-[11px] text-muted">{t.vendorsIntro}</p>
             </div>
             <Link
               href="/fournisseur"
-              className="rounded-lg border border-line px-3 py-1.5 text-[11px] font-medium hover:border-brand/40"
+              className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-dark"
             >
-              {t.becomeVendor}
+              {t.becomeSeller}
             </Link>
           </div>
           {marketplace.vendors.length > 0 ? (
-            <ul className="mt-3 flex flex-wrap gap-2">
-              {marketplace.vendors.map((vendor) => (
-                <li key={vendor.id}>
-                  <Link
-                    href={`/boutique/b/${vendor.slug}`}
-                    className="flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-xs hover:border-brand/40"
-                  >
-                    <span className="font-medium">{vendor.name}</span>
-                    {vendor.city && <span className="text-[10px] text-muted">{vendor.city}</span>}
-                  </Link>
-                </li>
-              ))}
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {marketplace.vendors.map((vendor) => {
+                const count = catalogue.products.filter(
+                  (product) => product.vendorSlug === vendor.slug,
+                ).length;
+                return (
+                  <li key={vendor.id}>
+                    <Link
+                      href={`/boutique/b/${vendor.slug}`}
+                      className="group flex items-center gap-3 rounded-xl border border-line px-3 py-2.5 transition-colors hover:border-brand/50 hover:bg-brand/5"
+                    >
+                      {vendor.logoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={vendor.logoUrl}
+                          alt=""
+                          className="h-10 w-10 rounded-xl object-cover"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand/10 text-sm font-semibold text-brand">
+                          {vendor.name.slice(0, 1).toUpperCase()}
+                        </span>
+                      )}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-medium group-hover:text-brand-dark">
+                          {vendor.name}
+                        </span>
+                        <span className="block truncate text-[11px] text-muted">
+                          {[vendor.city, t.productsCount.replace("{count}", String(count))]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </span>
+                      <span aria-hidden className="text-muted">
+                        ›
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <p className="mt-3 text-[11px] text-muted">{t.becomeVendorText}</p>
           )}
         </section>
 
-        {destinations.countries.length > 0 && (
-          <ShippingEstimate
-            locale={locale}
-            t={dict.estimate}
-            countries={destinations.countries.map((country) => ({
-              code: country.code,
-              name: country.name,
-            }))}
-            from={destinations.countries[0]?.code}
-            categories={categoryFees}
-          />
-        )}
-
+        {/* Le catalogue, cœur de la page. */}
         <ShopCheckout
           locale={locale}
           t={t}
@@ -156,6 +181,30 @@ export default async function ShopPage() {
             city: office.city,
           }))}
         />
+
+        {/* Estimation : repliée, juste après le catalogue et le panier. */}
+        {destinations.countries.length > 0 && (
+          <details className="mt-8 rounded-2xl border border-line bg-surface">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
+              Estimer le prix d&apos;un envoi
+              <span className="ml-2 text-[11px] font-normal text-muted">
+                poids, nature de la marchandise, tarif par pays
+              </span>
+            </summary>
+            <div className="border-t border-line px-4 py-4">
+              <ShippingEstimate
+                locale={locale}
+                t={dict.estimate}
+                countries={destinations.countries.map((country) => ({
+                  code: country.code,
+                  name: country.name,
+                }))}
+                from={destinations.countries[0]?.code}
+                categories={categoryFees}
+              />
+            </div>
+          </details>
+        )}
       </main>
       <SiteFooter />
     </>

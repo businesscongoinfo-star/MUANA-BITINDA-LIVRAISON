@@ -68,36 +68,80 @@ export default async function VendorShopPage({
   return (
     <>
       <SiteHeader active="boutique" />
-      <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
-        <p className="text-xs font-semibold uppercase tracking-wider text-brand">
-          <Link href="/boutique" className="hover:underline">
+      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+        <nav aria-label="Fil d'Ariane" className="mb-3 text-[11px] text-muted">
+          <Link href="/boutique" className="hover:text-brand hover:underline">
             {t.title}
           </Link>
-          {" · "}
-          {t.vendorShop}
-        </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{vendor.name}</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted">
-          {vendor.description || t.intro}
-        </p>
+          <span aria-hidden className="mx-1.5">
+            ›
+          </span>
+          <span className="text-foreground">{vendor.name}</span>
+        </nav>
 
-        <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
-          {vendor.city && (
-            <span className="rounded-full bg-brand-soft px-3 py-1 font-medium text-brand-dark">
-              {vendor.city}
-            </span>
-          )}
-          {vendor.pickupInfo && (
-            <span className="rounded-full border border-line bg-surface px-3 py-1 text-muted">
-              {vendor.pickupInfo}
-            </span>
-          )}
-          {settings && (
-            <span className="rounded-full border border-line bg-surface px-3 py-1 text-muted">
-              {settings.preparationDelay}
-            </span>
-          )}
-        </div>
+        {/* En-tête de la boutique : logo, nom, ce qu'elle vend, et où retirer.
+            Une seule bande, pour que le catalogue commence haut dans la page. */}
+        <section className="overflow-hidden rounded-2xl border border-line bg-surface">
+          <div className="relative h-20 bg-gradient-to-br from-brand-dark via-brand to-emerald-700 sm:h-24">
+            <Link
+              href="/boutique"
+              className="absolute right-3 top-3 rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur transition hover:bg-white/25"
+            >
+              Toutes les boutiques
+            </Link>
+          </div>
+          <div className="px-4 pb-4 sm:px-6 sm:pb-5">
+            {/* Logo en débord de la bannière, nom **sous** lui : posé à côté, le
+                titre passait sur le fond vert et devenait illisible. */}
+            {/* `relative z-10` : la bannière est positionnée, elle passerait
+                sinon par-dessus le logo qui déborde. */}
+            <div className="relative z-10 -mt-10 w-fit sm:-mt-12">
+              {vendor.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={vendor.logoUrl}
+                  alt={vendor.name}
+                  className="h-20 w-20 rounded-2xl border-4 border-white object-cover shadow-md"
+                />
+              ) : (
+                <span className="flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-white bg-white text-2xl font-bold text-brand shadow-md">
+                  {vendor.name.slice(0, 1).toUpperCase()}
+                </span>
+              )}
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+                {vendor.name}
+              </h1>
+              <p className="text-[11px] text-muted">
+                {[vendor.city, `${products.length} article${products.length > 1 ? "s" : ""}`]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+            <p className="mt-3 max-w-2xl text-[13px] leading-relaxed text-muted">
+              {vendor.description || t.intro}
+            </p>
+
+            <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
+              {vendor.pickupInfo && (
+                <span className="rounded-full bg-brand-soft px-3 py-1 font-medium text-brand-dark">
+                  {vendor.pickupInfo}
+                </span>
+              )}
+              {settings?.preparationDelay && (
+                <span className="rounded-full border border-line px-3 py-1 text-muted">
+                  Préparé en {settings.preparationDelay}
+                </span>
+              )}
+              {vendor.country && (
+                <span className="rounded-full border border-line px-3 py-1 text-muted">
+                  {vendor.country}
+                </span>
+              )}
+            </div>
+          </div>
+        </section>
 
         {/* Les suppléments d'expédition, là où le client décide d'acheter. */}
         {fees.length > 0 && (
