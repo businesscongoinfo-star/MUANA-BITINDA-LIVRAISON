@@ -239,6 +239,39 @@ export class FirebaseAuthService {
   }
 
   /**
+   * Fiche équipe par son identifiant (`users/<id>`), pas par compte Firebase.
+   *
+   * Sert à l'équipe d'une boutique : on y rattache une **fiche** existante, et
+   * l'écran doit pouvoir afficher son nom sans charger tout l'annuaire. Sans
+   * base, `null` est renvoyé — comme `findMember`.
+   */
+  async findMemberById(id: string): Promise<MemberRecord | null> {
+    if (!this.firestore.ready || !id) return null;
+    const doc = await this.firestore.client
+      .collection(COLLECTIONS.users)
+      .doc(id)
+      .get()
+      .catch(() => null);
+    if (!doc?.exists) return null;
+    return { id: doc.id, ...(doc.data() as Omit<MemberRecord, 'id'>) };
+  }
+
+  /** Fiche équipe par e-mail : sert à composer l'équipe d'une boutique. */
+  async findMemberByEmail(email: string): Promise<MemberRecord | null> {
+    const wanted = email.trim().toLowerCase();
+    if (!this.firestore.ready || !wanted) return null;
+    const snapshot = await this.firestore.client
+      .collection(COLLECTIONS.users)
+      .where('email', '==', wanted)
+      .limit(1)
+      .get()
+      .catch(() => null);
+    if (!snapshot || snapshot.empty) return null;
+    const doc = snapshot.docs[0];
+    return { id: doc.id, ...(doc.data() as Omit<MemberRecord, 'id'>) };
+  }
+
+  /**
    * Crée un compte Firebase (e-mail / mot de passe) et renvoie son uid.
    *
    * Passe par `FirebaseAccountsService` (API REST) et non par

@@ -3686,6 +3686,8 @@ export type AdminShopProduct = ShopProduct & {
   sku: string | null;
   images: string[];
   category: string | null;
+  /** Catégorie de marchandise qui décide du supplément d'expédition. */
+  cargoCategory?: CargoCategory | null;
   compareAtCents: number | null;
   weightGrams: number | null;
   tags: string | null;
@@ -3938,7 +3940,13 @@ export type MarketplaceSettings = {
 /** Article vu par un fournisseur (son propre catalogue). */
 export type VendorProduct = AdminShopProduct & { vendorId: string | null };
 
-/** Commande telle que la voit un fournisseur : **sans** les données client. */
+/**
+ * Commande telle que la voit un fournisseur.
+ *
+ * Elle porte le nom et le téléphone du client : sans eux, un vendeur ne peut
+ * pas préparer sereinement un retrait, et le client rappelle l'opérateur à sa
+ * place. Les autres données personnelles restent hors de cet écran.
+ */
 export type VendorOrder = {
   id: string;
   reference: string;
@@ -3950,6 +3958,53 @@ export type VendorOrder = {
   currency: string;
   city: string | null;
   pickupAgencyId: string | null;
+  note: string | null;
+  customerName: string;
+  customerPhone: string;
+};
+
+/** Fiche d'une commande boutique, ouverte par le vendeur. */
+export type VendorOrderDetail = Omit<VendorOrder, "subtotalCents"> & {
+  subtotalCents: number;
+  deliveryCents: number;
+  totalCents: number;
+  customer: {
+    fullName: string;
+    phone: string;
+    email: string | null;
+    city: string | null;
+    address: string | null;
+    country: string | null;
+  };
+};
+
+/** Client d'une boutique : quelqu'un qui a commandé chez elle. */
+export type VendorClient = {
+  key: string;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  city: string | null;
+  orders: number;
+  spentCents: number;
+  lastOrderAt: string;
+  lastReference: string;
+  currency: string;
+};
+
+/** Membre de l'équipe d'une boutique, composée par son propriétaire. */
+export type VendorTeamMember = {
+  id: string;
+  vendorId: string;
+  memberId: string;
+  role: "MANAGER" | "PREPARER" | "SUPPORT";
+  canManageProducts: boolean;
+  canManageOrders: boolean;
+  canManageSettings: boolean;
+  note: string;
+  active: boolean;
+  fullName: string | null;
+  email: string | null;
 };
 
 export type VendorSession = {
@@ -3971,6 +4026,7 @@ export type VendorSession = {
     description: string;
     email: string | null;
     pickupInfo: string;
+    logoUrl: string | null;
   } | null;
   isStaff: boolean;
   canSelfApprove: boolean;
@@ -4089,6 +4145,48 @@ export async function listVendorOrders(
     headers: authHeaders(session),
   });
   return parse<VendorOrder[]>(response);
+}
+
+export async function getVendorOrder(
+  id: string,
+  session: ApiSession = NO_SESSION,
+): Promise<VendorOrderDetail> {
+  const response = await fetch(`${API_URL}/shop/vendor/orders/${encodeURIComponent(id)}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<VendorOrderDetail>(response);
+}
+
+export async function listVendorClients(
+  session: ApiSession = NO_SESSION,
+): Promise<VendorClient[]> {
+  const response = await fetch(`${API_URL}/shop/vendor/clients`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<VendorClient[]>(response);
+}
+
+export async function listVendorTeam(
+  session: ApiSession = NO_SESSION,
+): Promise<VendorTeamMember[]> {
+  const response = await fetch(`${API_URL}/shop/vendor/team`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<VendorTeamMember[]>(response);
+}
+
+/**
+ * Adresse de la facture PDF : c'est un lien, pas un appel JSON.
+ *
+ * Elle passe par une route du site (`/fournisseur/facture/<id>`) qui ajoute le
+ * jeton de session côté serveur : dans le navigateur, un lien n'a pas d'en-tête
+ * `Authorization`, et l'API refuse alors la requête.
+ */
+export function vendorInvoiceUrl(id: string, download = false): string {
+  return `/fournisseur/facture/${encodeURIComponent(id)}${download ? "?telecharger=1" : ""}`;
 }
 
 export async function setVendorOrderStatus(

@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { FirestoreService } from '../firebase/firestore.service.js';
+import type { CargoCategory } from '../common/cargo.js';
 import { COLLECTIONS, byDateDesc, searchKey } from '../firebase/firestore.helpers.js';
 import { newId } from '../firebase/firestore.utils.js';
 import { documentStore } from '../common/document-store.js';
@@ -26,6 +27,11 @@ export type ProductRecord = {
   sku: string | null;
   /** Rayon du catalogue, libre (« Café », « Emballage »…). */
   category: string | null;
+  /**
+   * Catégorie de marchandise (`COSMETICS`, `MEDICINES`…) : elle décide du
+   * supplément d'expédition. `null` = non précisée, traitée comme `OTHER`.
+   */
+  cargoCategory: CargoCategory | null;
   /** Prix barré (promotion), en centimes. */
   compareAtCents: number | null;
   /** Poids en grammes, pour le fret. */
@@ -174,6 +180,7 @@ export class ShopService {
     const base = {
       images: [] as string[],
       category: null,
+      cargoCategory: null,
       compareAtCents: null,
       weightGrams: null,
       tags: null,
@@ -430,6 +437,7 @@ ${entries}
       images: cleanImages(dto.images),
       sku: dto.sku?.trim() || null,
       category: dto.category?.trim() || null,
+      cargoCategory: dto.cargoCategory ?? null,
       compareAtCents: dto.compareAtCents ?? null,
       weightGrams: dto.weightGrams ?? null,
       tags: dto.tags?.trim() || null,
@@ -754,15 +762,141 @@ ${entries}
           currency: order.currency,
           city: order.city,
           pickupAgencyId: order.pickupAgencyId,
+          note: order.note,
+          // Résumé du client : de quoi reconnaître la commande dans une liste
+          // (« Chantal · Pointe-Noire ») sans ouvrir chaque fiche.
+          customerName: order.fullName,
+          customerPhone: order.phone,
         };
       });
+  }
+
+  /**
+   * Clients d'une boutique, regroupés par téléphone.
+   *
+   * Un client n'est pas une fiche à part : c'est quelqu'un qui a commandé. On
+   * agrège donc l'historique — nombre de commandes, total dépensé, dernière
+   * commande — plutôt que d'inventer un carnet d'adresses séparé qui
+   * divergerait des commandes réelles.
+   */
+  async vendorClients(
+    vendorId: string,
+    currency: string,
+  ): Promise<
+    {
+      key: string;
+      fullName: string;
+      phone: string;
+      email: string | null;
+      city: string | null;
+      orders: number;
+      spentCents: number;
+      lastOrderAt: string;
+      lastReference: string;
+    }[]
+  > {
+    const items = await this.orders.list().catch(() => [] as OrderRecord[]);
+    const mine = items.filter((order) => order.lines.some((line) => line.vendorId === vendorId));
+    const byClient = new Map<
+      string,
+      {
+        key: string;
+        fullName: string;
+        phone: string;
+        email: string | null;
+        city: string | null;
+        orders: number;
+        spentCents: number;
+        lastOrderAt: Date;
+        lastReference: string;
+      }
+    >();
+
+    for (const order of mine) {
+      const key = order.phone.replace(/\D/g, '') || order.fullName.toLowerCase();
+      const spent = order.lines
+        .filter((line) => line.vendorId === vendorId)
+        .reduce((sum, line) => sum + line.lineTotalCents, 0);
+      const created =
+        order.createdAt instanceof Date ? order.createdAt : new Date(order.createdAt);
+      const current = byClient.get(key);
+      if (!current) {
+        byClient.set(key, {
+          key,
+          fullName: order.fullName,
+          phone: order.phone,
+          email: order.email,
+          city: order.city,
+          orders: 1,
+          spentCents: spent,
+          lastOrderAt: created,
+          lastReference: order.reference,
+        });
+        continue;
+      }
+      current.orders += 1;
+      current.spentCents += spent;
+      if (created > current.lastOrderAt) {
+        current.lastOrderAt = created;
+        current.lastReference = order.reference;
+        current.fullName = order.fullName;
+        current.city = order.city ?? current.city;
+        current.email = order.email ?? current.email;
+      }
+    }
+
+    return [...byClient.values()]
+      .sort((a, b) => b.lastOrderAt.getTime() - a.lastOrderAt.getTime())
+      .map((client) => ({
+        ...client,
+        currency,
+        lastOrderAt: client.lastOrderAt.toISOString(),
+      }));
+  }
+
+  /**
+   * Commande complète d'une boutique : **avec** les coordonnées du client.
+   *
+   * Décision produit : le vendeur qui prépare une commande a besoin de joindre
+   * son client — le préparer sans savoir à qui il envoie l'a déjà bloqué au
+   * guichet. Il ne voit que les commandes qui **lui appartiennent** (au moins
+   * une ligne de sa boutique) et jamais celles d'une autre boutique.
+   */
+  async vendorOrderDetail(
+    vendorId: string,
+    orderId: string,
+  ): Promise<{
+    order: OrderRecord;
+    lines: OrderLineRecord[];
+    subtotalCents: number;
+    deliveryCents: number;
+  }> {
+    const order = await this.orders.get(orderId).catch(() => null);
+    if (!order || !order.lines.some((line) => line.vendorId === vendorId)) {
+      throw new NotFoundException('Commande introuvable.');
+    }
+    const lines = order.lines.filter((line) => line.vendorId === vendorId);
+    const subtotalCents = lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
+    // Les frais de livraison restent au prorata de la part du vendeur : c'est
+    // ce qu'il facture, jamais les frais d'une autre boutique de la commande.
+    const total = order.totalCents || subtotalCents;
+    const deliveryCents = Math.max(0, total - (order.lines.reduce((sum, l) => sum + l.lineTotalCents, 0)));
+    const share = total > 0 ? subtotalCents / Math.max(1, total) : 1;
+    return {
+      order,
+      lines,
+      subtotalCents,
+      deliveryCents: Math.round(deliveryCents * Math.min(1, share)),
+    };
   }
 
   /**
    * Avancement d'une commande pour une boutique donnée.
    *
    * Le fournisseur ne peut pas toucher au statut global : il indique que sa
-   * part est prête, l'opérateur décide de la suite.
+   * part est prête, l'opérateur décide de la suite. `CONFIRMED` lui est ouvert
+   * (valider une commande reçue), pas `DELIVERED` ni `CANCELLED` — ce sont des
+   * décisions de l'opérateur.
    */
   async setVendorStatus(
     vendorId: string,
@@ -773,7 +907,7 @@ ${entries}
     if (!order || !order.lines.some((line) => line.vendorId === vendorId)) {
       throw new NotFoundException('Commande introuvable.');
     }
-    const allowed: OrderStatus[] = ['NEW', 'PREPARING', 'READY'];
+    const allowed: OrderStatus[] = ['CONFIRMED', 'PREPARING', 'READY'];
     if (!allowed.includes(status)) {
       throw new BadRequestException('Un fournisseur ne peut indiquer que : à préparer, en préparation, prête.');
     }
@@ -888,6 +1022,11 @@ export type VendorOrderView = {
   currency: string;
   city: string | null;
   pickupAgencyId: string | null;
+  /** Consigne de retrait laissée par le client, s'il y en a une. */
+  note: string | null;
+  /** Nom et téléphone : le vendeur doit pouvoir joindre qui a commandé. */
+  customerName: string;
+  customerPhone: string;
 };
 
 /** Un article du flux produits, au format attendu par Meta / Google. */
