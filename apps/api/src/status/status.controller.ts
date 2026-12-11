@@ -2,6 +2,7 @@ import { Controller, Get, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { hasServiceAccount } from '../firebase/credentials.js';
+import { FileStorageService } from '../files/file-storage.service.js';
 
 /**
  * Contrôle de configuration, public et sans secret.
@@ -14,10 +15,13 @@ import { hasServiceAccount } from '../firebase/credentials.js';
  */
 @Controller('status')
 export class StatusController {
-  constructor(private readonly firestore: FirestoreService) {}
+  constructor(
+    private readonly firestore: FirestoreService,
+    private readonly storage: FileStorageService,
+  ) {}
 
   @Get()
-  status(@Res({ passthrough: true }) response: Response) {
+  async status(@Res({ passthrough: true }) response: Response) {
     const configured = hasServiceAccount() || this.firestore.ready;
 
     // 503 quand la base n'est pas branchée : la supervision peut alerter.
@@ -33,6 +37,13 @@ export class StatusController {
         ? null
         : 'Renseigner FIREBASE_SERVICE_ACCOUNT (JSON sur une ligne) ou FIREBASE_PROJECT_ID + FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY dans Vercel, puis redéployer.',
       commit: process.env.VERCEL_GIT_COMMIT_SHA ?? null,
+      // État réel du stockage des photos : bucket trouvé, écriture autorisée.
+      // Aucun octet n'est écrit, aucun secret n'est révélé.
+      storage: await this.storage.diagnose().catch(
+        (error: unknown): { cause: string } => ({
+          cause: error instanceof Error ? error.message : String(error),
+        }),
+      ),
     };
   }
 }

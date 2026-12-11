@@ -166,7 +166,140 @@ export class FileStorageService {
       const [exists] = await bucket.exists();
       if (exists) return bucket;
     }
+
+    // Les deux noms usuels ont échoué : on demande au projet la **vraie**
+    // liste de ses buckets. Un projet créé hors de la console Firebase (ou
+    // renommé) porte un nom que deviner ne retrouve pas, et l'agent n'a aucun
+    // moyen de le connaître. Le premier bucket listé est celui du projet.
+    const listed = await this.listProjectBuckets(app);
+    if (listed.length > 0) {
+      this.logger.log(`Bucket retenu d’après le projet : ${listed[0]}`);
+      return getStorage(app).bucket(listed[0]);
+    }
     return null;
+  }
+
+  /**
+   * Buckets réellement présents dans le projet Google Cloud.
+   *
+   * Firebase Storage peut nommer son bucket autrement que
+   * `<projet>.firebasestorage.app` (projet migré, bucket créé à la main). On
+   * interroge donc l'API Cloud Storage avec le jeton du compte de service.
+   * En cas de refus (rôle IAM insuffisant), la liste est vide et l'appelant
+   * garde son message d'erreur explicite.
+   */
+  private async listProjectBuckets(
+    app: ReturnType<typeof getApps>[number],
+  ): Promise<string[]> {
+    try {
+      const project = process.env.FIREBASE_PROJECT_ID ?? app.options.projectId;
+      if (!project) return [];
+      const credential = app.options.credential;
+      if (!credential) return [];
+      const { access_token: token } = await credential.getAccessToken();
+      const response = await fetch(
+        `https://storage.googleapis.com/storage/v1/b?project=${encodeURIComponent(project)}&maxResults=20`,
+        { headers: { authorization: `Bearer ${token}` } },
+      );
+      if (!response.ok) {
+        this.logger.warn(
+          `Liste des buckets refusée (${response.status}) : ${(await response.text()).slice(0, 200)}`,
+        );
+        return [];
+      }
+      const body = (await response.json()) as { items?: { name?: string }[] };
+      return (body.items ?? [])
+        .map((item) => item.name)
+        .filter((name): name is string => Boolean(name));
+    } catch (error) {
+      this.logger.warn(
+        `Liste des buckets impossible : ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return [];
+    }
+  }
+
+  /**
+   * Diagnostic sans écriture : le bucket existe-t-il, et le compte de service
+   * a-t-il le droit d'y déposer un objet ?
+   *
+   * Pourquoi cette sonde : l'écran n'affichait qu'un refus, et le nom du
+   * bucket ne se vérifiait qu'en se connectant à l'administration. Ici on
+   * interroge Firebase pour de vrai — `getMetadata` sur le bucket renvoie 403
+   * quand le compte de service est authentifié mais sans droit, 404 quand le
+   * nom n'existe pas, et une erreur d'identifiants quand la clé est illisible.
+   * Aucun octet n'est écrit.
+   */
+  async diagnose(): Promise<{
+    configured: boolean;
+    bucket: string | null;
+    project: string | null;
+    bucketExists: boolean | null;
+    writable: boolean | null;
+    cause: string | null;
+  }> {
+    const project = process.env.FIREBASE_PROJECT_ID ?? null;
+    const bucketName = this.bucketName;
+    const app = this.ensureApp();
+    const result = {
+      configured: Boolean(bucketName && app),
+      bucket: bucketName,
+      project,
+      bucketExists: null as boolean | null,
+      writable: null as boolean | null,
+      cause: null as string | null,
+    };
+    if (!app) {
+      result.cause =
+        'Firebase Admin n’est pas initialisé : FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL et FIREBASE_PRIVATE_KEY manquent ou sont illisibles.';
+      return result;
+    }
+
+    // On essaie chaque nom possible (moderne puis historique) et on retient le
+    // premier qui répond : c'est celui que `upload()` utilisera.
+    for (const name of bucketCandidates(
+      this.override ?? process.env.FIREBASE_STORAGE_BUCKET,
+      process.env.FIREBASE_PROJECT_ID ?? app.options.projectId,
+    )) {
+      try {
+        const bucket = getStorage(app).bucket(name);
+        await bucket.getMetadata();
+        result.bucket = name;
+        result.bucketExists = true;
+        result.writable = true;
+        result.cause = null;
+        return result;
+      } catch (error) {
+        const raw = error instanceof Error ? error.message : String(error);
+        const status = (error as { code?: number }).code;
+        this.logger.warn(`Diagnostic ${name} : ${raw}`);
+        result.bucket = name;
+        if (status === 404 || /not found|does not exist/i.test(raw)) {
+          result.bucketExists = false;
+          result.cause = `Le bucket « ${name} » n’existe pas dans le projet Firebase : ouvrez la console Firebase, onglet Storage, puis « Commencer » (ou créez le bucket).`;
+          continue;
+        }
+        if (status === 403 || /forbidden|permission/i.test(raw)) {
+          result.bucketExists = true;
+          result.writable = false;
+          result.cause =
+            'Le compte de service est authentifié mais n’a pas le droit d’écrire dans le bucket : ajoutez-lui le rôle « Storage Admin » (ou « Storage Object Admin ») dans la console Google Cloud → IAM.';
+          return result;
+        }
+        if (/credential|private key|private_key|invalid_grant|unauthorized|401/i.test(raw)) {
+          result.cause =
+            'Le serveur n’a pas pu s’authentifier auprès de Firebase : la clé FIREBASE_PRIVATE_KEY est invalide ou expirée.';
+          return result;
+        }
+        result.cause = raw.slice(0, 300);
+        return result;
+      }
+    }
+    result.bucketExists = false;
+    result.cause ??= 'Aucun bucket n’a pu être trouvé pour ce projet.';
+    return result;
   }
 
   /** Le stockage est-il utilisable ? (identifiants + bucket) */
