@@ -104,3 +104,10 @@ téléphone (procédure ci-dessous).
    (création du bucket par défaut), puis réessayer. Si l'envoi dit « Stockage
    des photos non configuré », c'est le compte de service
    (`FIREBASE_SERVICE_ACCOUNT` / les trois `FIREBASE_*`) qui manque sur Vercel.
+
+## Vérification rapide en ligne
+
+`/apercu-photo` : mêmes deux boutons que le formulaire d'expédition, envoi réel
+vers `POST /api/uploads/photo` (Supabase Storage). La vignette et l'URL
+affichées prouvent que le fichier est bien arrivé ; aucune expédition n'est
+créée par cet écran.
