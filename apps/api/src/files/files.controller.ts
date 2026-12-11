@@ -7,6 +7,7 @@ import {
   Query,
   Req,
   UploadedFile,
+  Logger,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -18,7 +19,8 @@ import {
   StaffOnlyGuard,
   type AuthenticatedRequest,
 } from '../firebase/auth.guard.js';
-import { FileStorageService } from './file-storage.service.js';
+import { FileStorageService, type StoredFile } from './file-storage.service.js';
+import { SupabaseStorageService } from './supabase-storage.service.js';
 import { UploadsService } from './uploads.service.js';
 
 /** Dossiers ouverts à l'envoi de photos. */
@@ -106,18 +108,64 @@ export const MAX_PHOTO_BYTES = 6 * 1024 * 1024;
  */
 @Controller('files')
 export class FilesController {
+  private readonly logger = new Logger(FilesController.name);
   constructor(
     private readonly storage: FileStorageService,
+    private readonly supabase: SupabaseStorageService,
     private readonly uploads: UploadsService,
   ) {}
+
+  /**
+   * Enregistre une photo, en essayant les stockages dans l'ordre.
+   *
+   * Firebase d'abord — c'est lui que les règles du dépôt décrivent. Mais le
+   * projet de production n'a **aucun bucket** : Firebase Storage n'a jamais
+   * été activé, et l'agent lisait « bucket introuvable » sans pouvoir rien y
+   * faire. Supabase Storage, déjà souscrit, prend alors le relais. Si les deux
+   * échouent, le message porte la cause du **premier** (Firebase), plus
+   * parlante pour l'exploitant que « les deux ont échoué ».
+   */
+  private async storePhoto(input: {
+    buffer: Buffer;
+    contentType: string;
+    folder: string;
+    entityId: string;
+    originalName?: string | null;
+  }): Promise<StoredFile> {
+    let firebaseError: unknown = null;
+    try {
+      return await this.storage.upload(input);
+    } catch (error) {
+      firebaseError = error;
+    }
+
+    if (this.supabase.configured) {
+      try {
+        const stored = await this.supabase.upload(input);
+        this.logger.log(
+          `Photo enregistrée sur Supabase Storage (Firebase indisponible : ${
+            firebaseError instanceof Error ? firebaseError.message : String(firebaseError)
+          })`,
+        );
+        return stored;
+      } catch (error) {
+        // Les deux ont échoué : on garde le message le plus utile.
+        throw error;
+      }
+    }
+    throw firebaseError;
+  }
 
   /** Le stockage est-il branché ? (l'écran affiche alors le vrai bouton) */
   @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   @Post('status')
   status() {
     return {
-      configured: this.storage.configured,
-      bucket: this.storage.bucketName,
+      // `configured` reste vrai dès qu'**un** stockage fonctionne : c'est la
+      // question que pose l'écran (« puis-je envoyer une photo ? »). Firebase
+      // est essayé d'abord, Supabase prend le relais sinon.
+      configured: this.storage.configured || this.supabase.configured,
+      bucket: this.storage.bucketName ?? this.supabase.bucketName,
       maxBytes: MAX_PHOTO_BYTES,
       accepted: [...ALLOWED_TYPES],
     };
@@ -196,7 +244,7 @@ export class FilesController {
       );
     }
 
-    const stored = await this.storage.upload({
+    const stored = await this.storePhoto({
       buffer: file.buffer,
       contentType: detected,
       folder: dto.folder,
@@ -278,7 +326,7 @@ export class FilesController {
         'Format non accepté : envoyez une photo JPEG, PNG, WEBP ou HEIC.',
       );
     }
-    const stored = await this.storage.upload({
+    const stored = await this.storePhoto({
       buffer: file.buffer,
       contentType: detected,
       folder: 'quotes',
