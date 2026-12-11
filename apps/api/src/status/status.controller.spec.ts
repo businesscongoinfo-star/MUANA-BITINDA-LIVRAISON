@@ -1,5 +1,6 @@
 import { StatusController } from './status.controller.js';
 import type { FirestoreService } from '../firebase/firestore.service.js';
+import type { FileStorageService } from '../files/file-storage.service.js';
 
 /** Faux objet Response : on ne retient que le code HTTP posé. */
 const fakeResponse = () => {
@@ -16,6 +17,22 @@ const fakeResponse = () => {
 };
 
 const service = (ready: boolean) => ({ ready }) as unknown as FirestoreService;
+
+/**
+ * Faux service de stockage : le diagnostic ne doit jamais faire échouer la
+ * sonde, même quand Firebase est injoignable (le cas en test).
+ */
+const storage = (cause: string | null = null) =>
+  ({
+    diagnose: async () => ({
+      configured: cause === null,
+      bucket: 'muana-bitinda-livraison.firebasestorage.app',
+      project: 'muana-bitinda-livraison',
+      bucketExists: cause === null,
+      writable: cause === null,
+      cause,
+    }),
+  }) as unknown as FileStorageService;
 
 describe('StatusController', () => {
   const env = process.env;
@@ -36,9 +53,9 @@ describe('StatusController', () => {
     process.env = env;
   });
 
-  it('signale le mode démonstration en 503 quand rien n’est configuré', () => {
+  it('signale le mode démonstration en 503 quand rien n’est configuré', async () => {
     const { state, response } = fakeResponse();
-    const body = new StatusController(service(false)).status(response);
+    const body = await new StatusController(service(false), storage()).status(response);
 
     expect(state.status).toBe(503);
     expect(body.configured).toBe(false);
@@ -46,13 +63,25 @@ describe('StatusController', () => {
     expect(body.hint).toContain('FIREBASE_SERVICE_ACCOUNT');
   });
 
-  it('répond 200 quand Firestore est branché, sans divulguer la clé', () => {
+  it('répond 200 quand Firestore est branché, sans divulguer la clé', async () => {
     const { state, response } = fakeResponse();
-    const body = new StatusController(service(true)).status(response);
+    const body = await new StatusController(service(true), storage()).status(response);
 
     expect(state.status).toBe(200);
     expect(body.configured).toBe(true);
     expect(body.database).toBe('firestore');
     expect(JSON.stringify(body)).not.toContain('PRIVATE KEY');
+  });
+
+  it('expose l’état du stockage : cause nommée quand le bucket manque', async () => {
+    const { response } = fakeResponse();
+    const body = await new StatusController(
+      service(true),
+      storage('Le bucket « x » n’existe pas dans le projet Firebase'),
+    ).status(response);
+
+    const storageState = body.storage as { bucketExists: boolean | null; cause: string | null };
+    expect(storageState.bucketExists).toBe(false);
+    expect(storageState.cause).toContain('n’existe pas');
   });
 });
