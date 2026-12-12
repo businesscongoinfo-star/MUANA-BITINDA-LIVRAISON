@@ -143,9 +143,13 @@ export const pt: Dictionary = {
     continueShopping: 'Continuar as compras',
     cartSummary: 'Resumo',
     emptyCartTitle: 'O seu carrinho está vazio',
+    askVendor: 'Perguntar ao vendedor',
     keepBrowsing: 'Explorar o catálogo',
   },
   account: {
+    mySpace: 'Meu espaço',
+    shopMessages: 'Mensagens das lojas',
+    shopSpace: 'Espaço da loja',
     login: 'Entrar',
     myAccount: 'Minha conta',
     admin: 'Área administrativa',
@@ -526,6 +530,10 @@ export const pt: Dictionary = {
       threads: 'Conversas',
     },
     shortcuts: {
+      messages: 'Mensagens das lojas',
+      messagesHint: 'Escrever e receber dos vendedores',
+      shopOrders: 'Meus pedidos da loja',
+      shopOrdersHint: 'Artigos, estado, fotos',
       support: 'Escrever ao apoio',
       supportHint: 'Pergunta ou reclamação',
       request: 'Pedir uma entrega',
@@ -550,6 +558,23 @@ export const pt: Dictionary = {
       receipt: 'Recibo',
       open: 'Abrir',
       phoneRequired: 'telefone necessário',
+    },
+    shopOrders: {
+      title: 'Meus pedidos da loja',
+      intro: 'Artigos pedidos, estado e fotos — acompanhados até a retirada.',
+      spent: (amount: string) => `Total gasto: ${amount}`,
+      browse: 'Comprar',
+      empty: 'Ainda não há pedido na loja.',
+      discover: 'Ver os artigos →',
+      follow: 'Acompanhar meu pedido',
+      contact: 'Falar com a loja',
+    },
+    shopMessages: {
+      title: 'Minhas mensagens das lojas',
+      intro: 'Suas perguntas aos vendedores e as respostas deles.',
+      count: (n: number) => `${n} conversa(s)`,
+      empty:
+        'Nenhuma conversa. Abra um artigo e clique em « Falar com a loja »: a resposta do vendedor aparecerá aqui.',
     },
     requests: {
       title: 'Os meus pedidos',

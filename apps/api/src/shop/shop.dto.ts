@@ -595,3 +595,75 @@ export class ListOrdersFilterDto extends ListOrdersQueryDto {
   /** Ne garder que les commandes contenant un article de cette boutique. */
   @IsOptional() @IsString() @MaxLength(64) vendorId?: string;
 }
+
+/**
+ * Message d'un client vers une boutique.
+ *
+ * `vendorSlug` (l'adresse publique de la boutique) est la seule identité
+ * acceptée : un identifiant interne deviné ne permet pas de s'adresser à une
+ * boutique non validée. `subject?` n'est qu'une aide à la lecture du fil.
+ */
+export class StartShopConversationDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  vendorSlug?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  vendorId?: string;
+
+  /** Article dont on parle (facultatif, vérifié comme appartenant à la boutique). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  productId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  subject?: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2000)
+  message!: string;
+
+  /** Nom affiché côté boutique, quand la fiche client n'en a pas encore. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  clientName?: string;
+
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(160)
+  clientEmail?: string;
+}
+
+/** Message du client dans une conversation existante. */
+export class ClientReplyDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2000)
+  message!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  clientName?: string;
+}
+
+/** Réponse de la boutique dans une conversation. */
+export class VendorReplyDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2000)
+  message!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  authorName?: string;
+}

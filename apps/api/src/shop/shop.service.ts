@@ -1011,6 +1011,56 @@ ${entries}
     return match ?? null;
   }
 
+  /**
+   * Commandes de la boutique d'un **client connecté**.
+   *
+   * Deux clés seulement, et aucune ne vient d'un formulaire :
+   *  - l'adresse e-mail du compte (les commandes passées avec cette adresse) ;
+   *  - le téléphone de sa fiche client, quand il en a enregistré un.
+   *
+   * Une commande sans e-mail et sans téléphone ne peut donc pas être « revendiquée »
+   * par quelqu'un qui devinerait une référence : il faudrait déjà connaître le
+   * numéro de la personne.
+   */
+  async ordersForClient(input: {
+    email?: string | null;
+    phone?: string | null;
+  }): Promise<OrderRecord[]> {
+    const email = input.email?.trim().toLowerCase() || null;
+    const digits = (input.phone ?? '').replace(/\D/g, '');
+    const phone = digits.length >= 6 ? digits : null;
+    if (!email && !phone) return [];
+
+    const items = await this.orders.list().catch(() => [] as OrderRecord[]);
+    return items
+      .filter((order) => {
+        const orderEmail = (order.email ?? '').trim().toLowerCase();
+        if (email && orderEmail && orderEmail === email) return true;
+        if (phone) {
+          const orderPhone = (order.phone ?? '').replace(/\D/g, '');
+          // Le pays et le préfixe changent souvent : la comparaison porte sur
+          // les neuf derniers chiffres, jamais sur la mise en forme saisie.
+          if (orderPhone.length >= 6 && orderPhone.slice(-9) === phone.slice(-9)) {
+            return true;
+          }
+        }
+        return false;
+      })
+      .sort(byDateDesc);
+  }
+
+  /** Vignettes des articles d'une commande (photo de la ligne au moment de l'achat). */
+  async orderLinePhotos(order: OrderRecord): Promise<Map<string, string>> {
+    const catalogue = await this.products.list().catch(() => [] as ProductRecord[]);
+    const byId = new Map(catalogue.map((item) => [item.id, item]));
+    const photos = new Map<string, string>();
+    for (const line of order.lines ?? []) {
+      const photo = byId.get(line.productId)?.imageUrl;
+      if (photo) photos.set(line.productId, photo);
+    }
+    return photos;
+  }
+
   async getOrder(id: string): Promise<OrderRecord> {
     const order = await this.orders.get(id);
     if (!order) throw new NotFoundException('Commande introuvable.');

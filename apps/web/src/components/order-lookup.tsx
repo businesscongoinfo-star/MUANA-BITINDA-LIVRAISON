@@ -22,7 +22,16 @@ type Found = {
  * maintenant ») au lieu d'afficher « aucune commande ne correspond » — c'est
  * la différence entre une panne et un vrai refus.
  */
-export function OrderLookup({ t, locale }: { t: ShopText; locale: Locale }) {
+export function OrderLookup({
+  t,
+  locale,
+  reference,
+}: {
+  t: ShopText;
+  locale: Locale;
+  /** Référence pré-remplie : le lien vient d'une commande du client connecté. */
+  reference?: string;
+}) {
   const [found, setFound] = useState<Found | null>(null);
   const [state, setState] = useState<"idle" | "loading" | "notfound" | "offline">("idle");
 
@@ -58,6 +67,7 @@ export function OrderLookup({ t, locale }: { t: ShopText; locale: Locale }) {
           <input
             name="reference"
             required
+            defaultValue={reference ?? ""}
             placeholder="CMD-2026-000001"
             className="h-10 w-full rounded-xl border border-line bg-background px-3 text-xs"
           />

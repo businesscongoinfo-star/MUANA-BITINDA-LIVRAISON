@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
 import { decodeSessionUser } from "@/lib/firebase-session";
-import { getVendorSession, listVendorOrders } from "@/lib/api";
+import {
+  getVendorSession,
+  listVendorConversations,
+  listVendorOrders,
+} from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { ShopNav, type ShopNavGroup } from "./shop-nav";
 
@@ -26,6 +30,7 @@ export default async function VendorLayout({ children }: { children: React.React
   let shopName = "Ma boutique";
   let slug = "";
   let pending = 0;
+  let unreadMessages = 0;
   let logoUrl: string | null = null;
   let role: "OWNER" | "MEMBER" = "OWNER";
   let roleLabel = "Propriétaire";
@@ -55,6 +60,10 @@ export default async function VendorLayout({ children }: { children: React.React
       // chargent, elles, les données dont elles ont besoin.
       const orders = await listVendorOrders(session).catch(() => []);
       pending = orders.filter((order) => order.status === "NEW").length;
+      // Questions de clients en attente : une réponse qui dort est une vente
+      // perdue, elle mérite son compteur dans le menu.
+      const conversations = await listVendorConversations(session).catch(() => []);
+      unreadMessages = conversations.reduce((sum, row) => sum + row.unread, 0);
     }
   } catch {
     // API muette : le menu s'affiche quand même, les pages expliqueront l'erreur.
@@ -82,6 +91,13 @@ export default async function VendorLayout({ children }: { children: React.React
       items: [
         { href: "/fournisseur/produits", label: "Articles", icon: "▦", short: "Articles" },
         { href: "/fournisseur/clients", label: "Clients", icon: "☺" },
+        {
+          href: "/fournisseur/messages",
+          label: "Messages",
+          icon: "✉",
+          short: "Messages",
+          badge: unreadMessages,
+        },
         ...(role === "OWNER"
           ? [{ href: "/fournisseur/equipe", label: "Équipe", icon: "◍", short: "Équipe" }]
           : []),

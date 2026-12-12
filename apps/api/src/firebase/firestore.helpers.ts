@@ -94,6 +94,14 @@ export const COLLECTIONS = {
    * n'est pas un membre du personnel.
    */
   shopVendors: 'shop_vendors',
+  /**
+   * Conversations **client ↔ boutique**.
+   *
+   * Un document par conversation, avec ses messages : une question posée sur
+   * un article n'a de valeur que rattachée à son article et à son vendeur, et
+   * elle se lit d'un seul coup (pas d'index composite à maintenir).
+   */
+  shopConversations: 'shop_conversations',
   /** Équipe **d'une boutique**, composée par son propriétaire. */
   shopVendorMembers: 'shop_vendor_members',
   /**

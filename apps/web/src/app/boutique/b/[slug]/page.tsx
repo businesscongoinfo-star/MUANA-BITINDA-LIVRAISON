@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { ShopCheckout } from "@/components/shop-checkout";
+import { ContactShopButton } from "@/components/shop-contact";
+import { AccountEntryCard } from "@/components/shop-account-entry";
 import {
   getPublicCategoryFees,
   getPublicOffices,
@@ -142,6 +144,41 @@ export default async function VendorShopPage({
             </div>
           </div>
         </section>
+
+        <AccountEntryCard compact />
+
+        {/* Parler à la boutique : la question d'avant-achat, sur la page où
+            elle se pose. Le fil est rattaché à la boutique (pas à un article
+            précis), et arrive dans la messagerie du vendeur. */}
+        <div className="mt-3 rounded-2xl border border-line bg-surface px-4 py-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-semibold">
+                Une question avant de commander ?
+              </p>
+              <p className="text-[11px] leading-relaxed text-muted">
+                Écrivez à {vendor.name} : la réponse arrive dans votre espace
+                client, et par e-mail.
+              </p>
+            </div>
+            {/* Deux boutons côte à côte, même en 360 px : le premier ouvre la
+                question, le second mène au back-office du vendeur. */}
+            <div className="flex flex-wrap items-center gap-2">
+              <ContactShopButton
+                vendorSlug={vendor.slug}
+                vendorName={vendor.name}
+                next={`/boutique/b/${vendor.slug}`}
+                label="Écrire à la boutique"
+              />
+              <Link
+                href="/fournisseur"
+                className="rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold hover:border-brand/50"
+              >
+                Espace boutique
+              </Link>
+            </div>
+          </div>
+        </div>
 
         {/* Les suppléments d'expédition, là où le client décide d'acheter. */}
         {fees.length > 0 && (

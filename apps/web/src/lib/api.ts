@@ -4467,3 +4467,182 @@ export async function getShopStats(session: ApiSession = NO_SESSION): Promise<Sh
   });
   return parse<ShopStats>(response);
 }
+
+// ------------------------------------------ messagerie client ↔ boutique
+
+/** Auteur d'un message : le client, ou la boutique. */
+export type ShopMessageAuthor = "CLIENT" | "SHOP";
+
+export type ShopMessage = {
+  id: string;
+  author: ShopMessageAuthor;
+  authorName: string;
+  body: string;
+  createdAt: string;
+};
+
+/** Conversation entre un client et une boutique, vue **client**. */
+export type ClientConversation = {
+  id: string;
+  vendorId: string;
+  vendorName: string;
+  vendorSlug: string;
+  clientName: string;
+  clientEmail: string | null;
+  productId: string | null;
+  productName: string | null;
+  subject: string;
+  messages: ShopMessage[];
+  createdAt: string;
+  updatedAt: string;
+  lastAuthor: ShopMessageAuthor | null;
+  lastMessage: string | null;
+  lastMessageAt: string | null;
+  /** Dernier message lu par le client. */
+  clientReadId: string | null;
+  /** Messages de la boutique non lus par le client. */
+  unread: number;
+};
+
+/** Conversation vue **boutique** : nom et e-mail du client, rien de plus. */
+export type VendorConversation = Omit<ClientConversation, "clientReadId"> & {
+  vendorReadId: string | null;
+};
+
+/** Commande telle qu'un client retrouve son historique. */
+export type ClientShopOrderLine = {
+  productId: string;
+  name: string;
+  quantity: number;
+  unitPriceCents: number;
+  lineTotalCents: number;
+  vendorName: string | null;
+  /** Vignette de l'article, pour reconnaître la commande d'un coup d'œil. */
+  imageUrl: string | null;
+};
+
+export type ClientShopOrder = {
+  id: string;
+  reference: string;
+  status: ShopOrderStatus;
+  createdAt: string;
+  currency: string;
+  totalCents: number;
+  city: string | null;
+  pickupAgencyId: string | null;
+  note: string | null;
+  lines: ClientShopOrderLine[];
+};
+
+export type ClientShopOrderHistory = {
+  data: ClientShopOrder[];
+  meta: { total: number; spentCents: number; currency: string | null };
+};
+
+export async function listClientConversations(
+  session: ApiSession,
+): Promise<{ data: ClientConversation[]; unread: number }> {
+  const response = await fetch(`${API_URL}/client/shop/conversations`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<{ data: ClientConversation[]; unread: number }>(response);
+}
+
+/**
+ * Ouvre ou reprend une conversation avec une boutique.
+ *
+ * `vendorSlug` est l'adresse publique de la boutique : c'est la seule identité
+ * qu'envoie le navigateur, et l'API retrouve la boutique par elle.
+ */
+export async function startShopConversation(
+  input: {
+    vendorSlug: string;
+    productId?: string;
+    /** Nom de l'article, pour composer le sujet quand l'API n'en donne pas. */
+    productName?: string;
+    subject?: string;
+    message: string;
+    clientName?: string;
+  },
+  session: ApiSession,
+): Promise<ClientConversation> {
+  const { productName, ...payload } = input;
+  const body = {
+    ...payload,
+    subject: payload.subject ?? (productName ? `Question sur « ${productName} »` : undefined),
+  };
+  const response = await fetch(`${API_URL}/client/shop/conversations`, {
+    method: "POST",
+    ...json(body, session),
+  });
+  return parse<ClientConversation>(response);
+}
+
+export async function replyShopConversation(
+  id: string,
+  message: string,
+  session: ApiSession,
+): Promise<ClientConversation> {
+  const response = await fetch(
+    `${API_URL}/client/shop/conversations/${encodeURIComponent(id)}/messages`,
+    { method: "POST", ...json({ message }, session) },
+  );
+  return parse<ClientConversation>(response);
+}
+
+export async function markShopConversationRead(
+  id: string,
+  session: ApiSession,
+): Promise<{ unread: number }> {
+  const response = await fetch(
+    `${API_URL}/client/shop/conversations/${encodeURIComponent(id)}/read`,
+    { method: "POST", ...json({}, session) },
+  );
+  return parse<{ unread: number }>(response);
+}
+
+/** Historique des commandes du client connecté, vignettes comprises. */
+export async function listClientShopOrders(
+  session: ApiSession,
+): Promise<ClientShopOrderHistory> {
+  const response = await fetch(`${API_URL}/client/shop/orders`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<ClientShopOrderHistory>(response);
+}
+
+/** Conversations d'une boutique (côté fournisseur). */
+export async function listVendorConversations(
+  session: ApiSession = NO_SESSION,
+): Promise<VendorConversation[]> {
+  const response = await fetch(`${API_URL}/shop/vendor/messages`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<VendorConversation[]>(response);
+}
+
+export async function replyVendorConversation(
+  id: string,
+  message: string,
+  session: ApiSession = NO_SESSION,
+): Promise<VendorConversation> {
+  const response = await fetch(
+    `${API_URL}/shop/vendor/messages/${encodeURIComponent(id)}`,
+    { method: "POST", ...json({ message }, session) },
+  );
+  return parse<VendorConversation>(response);
+}
+
+export async function markVendorConversationRead(
+  id: string,
+  session: ApiSession = NO_SESSION,
+): Promise<{ unread: number }> {
+  const response = await fetch(
+    `${API_URL}/shop/vendor/messages/${encodeURIComponent(id)}/read`,
+    { method: "POST", ...json({}, session) },
+  );
+  return parse<{ unread: number }>(response);
+}

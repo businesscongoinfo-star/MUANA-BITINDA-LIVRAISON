@@ -12,6 +12,7 @@ import {
   type ShopProduct,
   type ShopSettings,
 } from "@/lib/api";
+import { ContactShopButton } from "@/components/shop-contact";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@mb/shared";
 
@@ -605,6 +606,22 @@ export function ShopCheckout({
                                   ? `+ ${t.add}`
                                   : t.add}
                           </button>
+                          {/* Poser une question au vendeur depuis la fiche :
+                              c'est le geste qui manquait (« vous l'avez en
+                              bleu ? ») et il n'exigeait aucun chemin. */}
+                          {product.vendorSlug && product.vendorName && (
+                            <div className="mt-1.5">
+                              <ContactShopButton
+                                vendorSlug={product.vendorSlug}
+                                vendorName={product.vendorName}
+                                productId={product.id}
+                                productName={product.name}
+                                label={t.askVendor}
+                                next={`/boutique/b/${product.vendorSlug}`}
+                                variant="ghost"
+                              />
+                            </div>
+                          )}
                         </div>
                       </div>
                     </li>

@@ -76,6 +76,13 @@ export type PublicVendor = {
   country: string | null;
   pickupInfo: string;
   currency: string;
+  /**
+   * Adresse de contact publiée par la boutique.
+   *
+   * Distincte de `ownerEmail` : c'est celle que le vendeur accepte de voir
+   * affichée au public, et c'est là que partent les questions des clients.
+   */
+  email?: string | null;
 };
 
 /**
@@ -701,7 +708,17 @@ export class ShopVendorService {
     const match = items.find(
       (item) => item.slug === wanted && item.status === 'ACTIVE' && item.open !== false,
     );
-    return match ? toPublicVendor(match) : null;
+    return match ? { ...toPublicVendor(match), email: match.email ?? null } : null;
+  }
+
+  /** Une boutique publique par identifiant (utilisé par la messagerie). */
+  async publicVendorById(id: string): Promise<PublicVendor | null> {
+    if (!id) return null;
+    const items = await this.vendors.list().catch(() => [] as VendorRecord[]);
+    const match = items.find(
+      (item) => item.id === id && item.status === 'ACTIVE' && item.open !== false,
+    );
+    return match ? { ...toPublicVendor(match), email: match.email ?? null } : null;
   }
 
   /** Identifiants des boutiques visibles : borne du catalogue public. */

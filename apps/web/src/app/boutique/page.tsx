@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { ShopCheckout } from "@/components/shop-checkout";
 import { ShippingEstimate } from "@/components/shipping-estimate";
+import { AccountEntryCard } from "@/components/shop-account-entry";
 import {
   getPublicCategoryFees,
   getPublicDestinations,
@@ -105,6 +106,13 @@ export default async function ShopPage() {
           )}
         </section>
 
+        {/* Trois portes, juste sous le bandeau : le client crée son compte ou
+            retrouve ses commandes, le vendeur ouvre son espace, l'équipe
+            entre dans l'administration. Sans cela, « Ouvrir ma boutique » ne
+            vivait que dans l'annuaire, plus bas, et le client n'avait aucun
+            chemin vers son historique. */}
+        <AccountEntryCard compact />
+
         {/* Boutiques partenaires en cartes : on entre chez un vendeur d'un clic. */}
         <section className="mt-4 rounded-2xl border border-line bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -154,8 +162,8 @@ export default async function ShopPage() {
                             .join(" · ")}
                         </span>
                       </span>
-                      <span aria-hidden className="text-muted">
-                        ›
+                      <span className="shrink-0 rounded-lg border border-line px-2 py-1 text-[10px] font-semibold text-brand-dark group-hover:border-brand/40 group-hover:bg-brand/5">
+                        {t.viewShop}
                       </span>
                     </Link>
                   </li>
