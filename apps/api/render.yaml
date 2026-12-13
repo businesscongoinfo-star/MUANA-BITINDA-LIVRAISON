@@ -1,0 +1,89 @@
+# Déploiement Render — API NestJS (Muana Bitinda Logistique)
+#
+# Render se connecte au dépôt GitHub `businesscongoinfo-star/MUANA-BITINDA-LIVRAISON`.
+# Créer le service : Dashboard Render → New → Blueprint → choisir ce dépôt.
+# Render détecte alors ce fichier (racine = `apps/api`) et crée le service web.
+#
+# Le fichier vit dans `apps/api/` et non à la racine du dépôt : le site web
+# (Next.js) a son propre `apps/web/render.yaml`, et deux Blueprints à la racine
+# se recouvriraient. Chacun se trouve ainsi dans le dossier de son application.
+#
+# Variables publiques de l'application : renseigner `sync: false` dans le
+# tableau de bord ; aucune valeur secrète n'est écrite dans ce fichier.
+services:
+  - type: web
+    name: muana-bitinda-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: apps/api
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # --- Firebase (obligatoire : sans ces clés, l'API démarre en mode
+      # démonstration et ne lit aucune donnée réelle) -------------------------
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_CLIENT_EMAIL
+        sync: false
+      - key: FIREBASE_PRIVATE_KEY
+        sync: false
+      - key: FIREBASE_STORAGE_BUCKET
+        sync: false
+
+      # --- Application -------------------------------------------------------
+      # Origines autorisées à appeler l'API (URL publique du site Render,
+      # séparées par des virgules). À mettre à jour après le premier
+      # déploiement du site.
+      - key: CORS_ORIGINS
+        sync: false
+      # URL publique du site : sert dans les liens des e-mails, SMS et
+      # WhatsApp. Renseigner l'adresse Render du site (ou un domaine propre).
+      - key: PUBLIC_SITE_URL
+        sync: false
+      # 0 = ne pas créer le jeu de démonstration sur une base vide.
+      - key: MB_SEED_IF_EMPTY
+        value: "1"
+      - key: MB_SEED_AGENCIES
+        value: "1"
+      - key: NODE_VERSION
+        value: "22"
+
+      # --- Notifications (facultatif ; sans configuration, tout est journalisé)
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_SECURE
+        value: "false"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_SMS_FROM
+        sync: false
+      - key: SMS_DEFAULT_COUNTRY_CODE
+        value: "242"
+      - key: NOTIFY_EMAIL
+        value: "1"
+      - key: NOTIFY_SMS
+        value: "0"
+
+      # --- Amorçage administrateur (à supprimer après usage) ------------------
+      - key: BOOTSTRAP_TOKEN
+        sync: false
+      - key: BOOTSTRAP_EMAIL
+        sync: false
+      - key: BOOTSTRAP_PASSWORD
+        sync: false
+      - key: BOOTSTRAP_NAME
+        sync: false
