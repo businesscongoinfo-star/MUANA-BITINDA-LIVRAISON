@@ -153,9 +153,13 @@ export const fr = {
     continueShopping: 'Continuer mes achats',
     cartSummary: 'Récapitulatif',
     emptyCartTitle: 'Votre panier est vide',
+    askVendor: 'Demander au vendeur',
     keepBrowsing: 'Parcourir le catalogue',
   },
   account: {
+    mySpace: 'Mon espace',
+    shopMessages: 'Messages boutiques',
+    shopSpace: 'Espace boutique',
     login: 'Connexion',
     myAccount: 'Mon compte',
     admin: 'Espace administration',
@@ -540,6 +544,10 @@ export const fr = {
       threads: 'Conversations',
     },
     shortcuts: {
+      messages: 'Messages boutiques',
+      messagesHint: 'Écrire et lire les vendeurs',
+      shopOrders: 'Mes commandes boutique',
+      shopOrdersHint: 'Articles, statut, photos',
       support: 'Écrire au support',
       supportHint: 'Question ou réclamation',
       request: 'Demander une livraison',
@@ -565,6 +573,23 @@ export const fr = {
       receipt: 'Reçu',
       open: 'Ouvrir',
       phoneRequired: 'téléphone requis',
+    },
+    shopOrders: {
+      title: 'Mes commandes boutique',
+      intro: 'Articles commandés, statut et photos — suivis jusqu’au retrait.',
+      spent: (amount: string) => `Total dépensé : ${amount}`,
+      browse: 'Commander',
+      empty: 'Aucune commande dans la boutique pour le moment.',
+      discover: 'Découvrir les articles →',
+      follow: 'Suivre ma commande',
+      contact: 'Contacter la boutique',
+    },
+    shopMessages: {
+      title: 'Mes messages boutiques',
+      intro: 'Vos questions aux vendeurs et leurs réponses.',
+      count: (n: number) => `${n} conversation(s)`,
+      empty:
+        'Aucune conversation. Ouvrez un article et cliquez sur « Écrire à la boutique » : la réponse du vendeur apparaîtra ici.',
     },
     requests: {
       title: 'Mes demandes',

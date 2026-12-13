@@ -25,6 +25,7 @@ import { ShopService } from './shop.service.js';
 import type { OrderStatus } from './shop.dto.js';
 import { buildInvoicePdf, invoiceNumber } from './shop-invoice-pdf.js';
 import { ShopVendorService } from './shop-vendor.service.js';
+import { ShopMessagesService } from './shop-messages.service.js';
 import {
   CreateProductDto,
   ListVendorsQueryDto,
@@ -32,6 +33,7 @@ import {
   UpdateProductDto,
   UpdateVendorDto,
   VendorApplicationDto,
+  VendorReplyDto,
 } from './shop.dto.js';
 
 /**
@@ -56,6 +58,7 @@ export class ShopVendorController {
     private readonly vendors: ShopVendorService,
     private readonly shop: ShopService,
     private readonly auth: FirebaseAuthService,
+    private readonly shopMessages: ShopMessagesService,
   ) {}
 
   /**
@@ -298,6 +301,39 @@ export class ShopVendorController {
   async clients(@Req() request: AuthenticatedRequest) {
     const { vendor } = await this.vendors.access(request.user!.uid);
     return this.shop.vendorClients(vendor.id, vendor.currency);
+  }
+
+  // ------------------------------------------------------------- messagerie
+
+  /**
+   * Conversations clients de la boutique.
+   *
+   * Un membre d'équipe actif les voit aussi : répondre à une question sur un
+   * article fait partie de la préparation des commandes, pas de la fiche de
+   * la boutique (réservée au propriétaire).
+   */
+  @Get('messages')
+  async messages(@Req() request: AuthenticatedRequest) {
+    return this.shopMessages.forVendor(request.user!.uid);
+  }
+
+  /** Réponse de la boutique dans une conversation. */
+  @Post('messages/:id')
+  async replyMessage(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() dto: VendorReplyDto,
+  ) {
+    return this.shopMessages.replyVendor(request.user!.uid, id, {
+      message: dto.message,
+      authorName: dto.authorName ?? request.user!.fullName ?? null,
+    });
+  }
+
+  /** Marque le fil comme lu côté boutique. */
+  @Post('messages/:id/read')
+  readMessage(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
+    return this.shopMessages.markVendorRead(request.user!.uid, id);
   }
 
   // ---------------------------------------------------------------- équipe

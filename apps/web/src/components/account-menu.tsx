@@ -131,6 +131,24 @@ export function AccountMenu({ locale = "fr" }: { locale?: Locale }) {
 
           <nav className="p-1.5">
             <Link
+              href="/compte/espace"
+              className="block rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-black/[0.04] hover:text-foreground"
+            >
+              {t.mySpace}
+            </Link>
+            <Link
+              href="/compte/espace/messages"
+              className="block rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-black/[0.04] hover:text-foreground"
+            >
+              {t.shopMessages}
+            </Link>
+            <Link
+              href="/fournisseur"
+              className="block rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-black/[0.04] hover:text-foreground"
+            >
+              {t.shopSpace}
+            </Link>
+            <Link
               href="/admin"
               className="block rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-black/[0.04] hover:text-foreground"
             >

@@ -6,9 +6,13 @@ import {
   formatDate,
   formatMoney,
   getClientMe,
+  listClientConversations,
   listClientRequests,
   listClientShipments,
+  listClientShopOrders,
   listSupportThreads,
+  type ClientConversation,
+  type ClientShopOrder,
   type ClientAccount,
   type DeliveryRequest,
   type Paginated,
@@ -18,12 +22,24 @@ import {
 import { readSession } from "@/lib/server-api";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { CancelButton, ProfileForm, RequestForm } from "./forms";
+import { ClientShopConversations } from "@/components/shop-contact";
+import { ClaimOrderForm } from "./claim-order";
 import { LogoutButton } from "./logout-button";
 import { currentLocale } from "@/lib/i18n/server";
 import { dictionary } from "@/lib/i18n";
 
 export const instant = false;
 export const metadata = { title: "Mon espace client" };
+
+/** Couleur d'un statut de commande boutique. */
+const SHOP_ORDER_STYLES: Record<string, string> = {
+  NEW: "bg-slate-100 text-slate-700 ring-slate-200",
+  CONFIRMED: "bg-blue-50 text-blue-700 ring-blue-200",
+  PREPARING: "bg-amber-50 text-amber-800 ring-amber-200",
+  READY: "bg-violet-50 text-violet-700 ring-violet-200",
+  DELIVERED: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  CANCELLED: "bg-rose-50 text-rose-700 ring-rose-200",
+};
 
 /** Couleur d'un statut de demande (aucune n'est une étape de colis). */
 const REQUEST_STYLES: Record<string, string> = {
@@ -56,15 +72,32 @@ export default async function ClientDashboard() {
   let shipments: Paginated<Shipment> | null = null;
   let requests: DeliveryRequest[] = [];
   let threads: SupportThread[] = [];
+  let shopOrders: ClientShopOrder[] = [];
+  let shopSpent = 0;
+  let shopCurrency: string | null = null;
+  let conversations: ClientConversation[] = [];
   let error: string | null = null;
 
   try {
     account = await getClientMe(session);
-    [shipments, requests, threads] = await Promise.all([
-      listClientShipments(session).catch(() => null),
-      listClientRequests(session).catch(() => []),
-      listSupportThreads(session).catch(() => []),
-    ]);
+    const [shipmentPage, requestRows, threadRows, shopHistory, shopThreads] =
+      await Promise.all([
+        listClientShipments(session).catch(() => null),
+        listClientRequests(session).catch(() => []),
+        listSupportThreads(session).catch(() => []),
+        // Commandes passées dans la boutique et conversations avec les
+        // vendeurs : le client doit retrouver les deux ici, sans changer de
+        // site. Une erreur sur l'une n'efface pas les autres.
+        listClientShopOrders(session).catch(() => null),
+        listClientConversations(session).catch(() => null),
+      ]);
+    shipments = shipmentPage;
+    requests = requestRows;
+    threads = threadRows;
+    shopOrders = shopHistory?.data ?? [];
+    shopSpent = shopHistory?.meta.spentCents ?? 0;
+    shopCurrency = shopHistory?.meta.currency ?? null;
+    conversations = shopThreads?.data ?? [];
   } catch (cause) {
     if (cause instanceof ApiError && (cause.status === 401 || cause.status === 403)) {
       redirect("/compte?next=/compte/espace");
@@ -185,8 +218,18 @@ export default async function ClientDashboard() {
         </header>
 
         {/* Raccourcis : les quatre gestes réels d'un client. */}
-        <nav className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <nav className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {[
+            {
+              href: "/compte/espace/messages",
+              title: t.shortcuts.messages,
+              hint: t.shortcuts.messagesHint,
+            },
+            {
+              href: "#commandes-boutique",
+              title: t.shortcuts.shopOrders,
+              hint: t.shortcuts.shopOrdersHint,
+            },
             {
               href: "/compte/espace/support",
               title: t.shortcuts.support,
@@ -394,6 +437,152 @@ export default async function ClientDashboard() {
               ))
             )}
           </div>
+        </section>
+
+        {/* --- Commandes boutique ------------------------------------------ */}
+        <section id="commandes-boutique" className="mt-8 scroll-mt-20">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold">{t.shopOrders.title}</h2>
+              <p className="text-[11px] text-muted">
+                {t.shopOrders.intro}
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              {shopOrders.length > 0 && shopCurrency && (
+                <span className="text-xs text-muted">
+                  {t.shopOrders.spent(formatMoney(shopSpent, shopCurrency as never))}
+                </span>
+              )}
+              <Link
+                href="/boutique"
+                className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-dark"
+              >
+                {t.shopOrders.browse}
+              </Link>
+            </div>
+          </div>
+
+          {shopOrders.length === 0 ? (
+            <div className="mt-3 rounded-xl border border-dashed border-line bg-surface p-5">
+              <p className="text-sm text-muted">
+                {t.shopOrders.empty}{" "}
+                <Link href="/boutique" className="font-medium text-brand hover:underline">
+                  {t.shopOrders.discover}
+                </Link>
+              </p>
+            </div>
+          ) : (
+            <ul className="mt-3 space-y-3">
+              {shopOrders.map((order) => (
+                <li
+                  key={order.id}
+                  className="rounded-xl border border-line bg-surface p-4"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-semibold">
+                      {order.reference}
+                    </span>
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset ${
+                        SHOP_ORDER_STYLES[order.status] ?? ""
+                      }`}
+                    >
+                      {dictionary(locale).shop.statuses[order.status] ?? order.status}
+                    </span>
+                    <span className="text-[11px] text-muted">
+                      {formatDate(order.createdAt)}
+                    </span>
+                    <span className="ml-auto text-sm font-semibold tabular-nums">
+                      {formatMoney(order.totalCents, order.currency as never)}
+                    </span>
+                  </div>
+
+                  <ul className="mt-2 space-y-1.5">
+                    {order.lines.map((line) => (
+                      <li key={line.productId} className="flex items-center gap-2">
+                        <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                          {line.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={line.imageUrl}
+                              alt=""
+                              className="h-full w-full object-cover"
+                              loading="lazy"
+                            />
+                          ) : (
+                            <span className="flex h-full w-full items-center justify-center text-[10px] font-semibold text-muted">
+                              {line.name.slice(0, 1).toUpperCase()}
+                            </span>
+                          )}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-xs">
+                          {line.name}
+                          <span className="text-muted"> ×{line.quantity}</span>
+                          {line.vendorName && (
+                            <span className="block truncate text-[10px] text-muted">
+                              {line.vendorName}
+                            </span>
+                          )}
+                        </span>
+                        <span className="shrink-0 text-[11px] tabular-nums text-muted">
+                          {formatMoney(line.lineTotalCents, order.currency as never)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="mt-2 flex flex-wrap gap-3 text-[11px]">
+                    <Link
+                      href={`/boutique/suivi?reference=${encodeURIComponent(order.reference)}`}
+                      className="font-medium text-brand hover:underline"
+                    >
+                      {t.shopOrders.follow}
+                    </Link>
+                    {order.lines[0]?.vendorName && (
+                      <Link
+                        href={`/compte/espace/messages?vendor=${encodeURIComponent(
+                          conversations.find((row) => row.vendorName === order.lines[0]?.vendorName)
+                            ?.vendorSlug ?? "",
+                        )}`}
+                        className="font-medium text-brand hover:underline"
+                      >
+                        {t.shopOrders.contact}
+                      </Link>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {/* Le rattachement reste offert même avec des commandes déjà
+              listées : une ancienne commande passée avec une autre adresse
+              n'apparaît pas d'elle-même. */}
+          <ClaimOrderForm />
+        </section>
+
+        {/* --- Conversations avec les boutiques ---------------------------- */}
+        <section className="mt-8">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold">{t.shopMessages.title}</h2>
+              <p className="text-[11px] text-muted">{t.shopMessages.intro}</p>
+            </div>
+            <span className="text-xs text-muted">
+              {t.shopMessages.count(conversations.length)}
+            </span>
+          </div>
+
+          {conversations.length === 0 ? (
+            <p className="mt-3 rounded-xl border border-dashed border-line bg-surface p-5 text-sm text-muted">
+              {t.shopMessages.empty}
+            </p>
+          ) : (
+            <div className="mt-3">
+              <ClientShopConversations conversations={conversations.slice(0, 4)} />
+            </div>
+          )}
         </section>
 
         {/* --- Formulaires ------------------------------------------------- */}

@@ -143,9 +143,13 @@ export const en: Dictionary = {
     continueShopping: 'Keep shopping',
     cartSummary: 'Summary',
     emptyCartTitle: 'Your cart is empty',
+    askVendor: 'Ask the vendor',
     keepBrowsing: 'Browse the catalogue',
   },
   account: {
+    mySpace: 'My space',
+    shopMessages: 'Shop messages',
+    shopSpace: 'Shop space',
     login: 'Sign in',
     myAccount: 'My account',
     admin: 'Admin workspace',
@@ -523,6 +527,10 @@ export const en: Dictionary = {
       threads: 'Conversations',
     },
     shortcuts: {
+      messages: 'Shop messages',
+      messagesHint: 'Write to and hear from vendors',
+      shopOrders: 'My shop orders',
+      shopOrdersHint: 'Items, status, photos',
       support: 'Write to support',
       supportHint: 'Question or complaint',
       request: 'Request a delivery',
@@ -547,6 +555,23 @@ export const en: Dictionary = {
       receipt: 'Receipt',
       open: 'Open',
       phoneRequired: 'phone required',
+    },
+    shopOrders: {
+      title: 'My shop orders',
+      intro: 'Items ordered, status and photos — followed through to pickup.',
+      spent: (amount: string) => `Total spent: ${amount}`,
+      browse: 'Order',
+      empty: 'No shop order yet.',
+      discover: 'Browse the items →',
+      follow: 'Track my order',
+      contact: 'Contact the shop',
+    },
+    shopMessages: {
+      title: 'My shop messages',
+      intro: 'Your questions to vendors and their answers.',
+      count: (n: number) => `${n} conversation(s)`,
+      empty:
+        'No conversation yet. Open an item and click “Message the shop”: the vendor’s answer will appear here.',
     },
     requests: {
       title: 'My requests',

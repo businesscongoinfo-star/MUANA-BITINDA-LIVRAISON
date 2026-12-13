@@ -7,6 +7,10 @@ import {
 import { ShopService } from './shop.service.js';
 import { ShopSettingsService } from './shop-settings.service.js';
 import { ShopVendorService } from './shop-vendor.service.js';
+import { ShopMessagesService } from './shop-messages.service.js';
+import { ClientShopController } from './client-shop.controller.js';
+import { ClientAccountsModule } from '../client-accounts/client-accounts.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import {
   ShopVendorController,
   ShopVendorInviteController,
@@ -20,6 +24,11 @@ import {
  * base n'est pas branchée, comme pour les devis et la FAQ.
  */
 @Module({
+  // `ClientAccountsModule` : l'espace client boutique s'appuie sur la fiche
+  // client (nom, e-mail, téléphone) pour retrouver les commandes et signer les
+  // messages. `NotificationsModule` fournit `MailerService`, qui prévient la
+  // boutique d'une question et le client d'une réponse.
+  imports: [ClientAccountsModule, NotificationsModule],
   controllers: [
     PublicShopController,
     ShopAdminController,
@@ -27,8 +36,9 @@ import {
     ShopVendorController,
     ShopVendorInviteController,
     ShopVendorsAdminController,
+    ClientShopController,
   ],
-  providers: [ShopService, ShopSettingsService, ShopVendorService],
-  exports: [ShopService, ShopVendorService],
+  providers: [ShopService, ShopSettingsService, ShopVendorService, ShopMessagesService],
+  exports: [ShopService, ShopVendorService, ShopMessagesService],
 })
 export class ShopModule {}

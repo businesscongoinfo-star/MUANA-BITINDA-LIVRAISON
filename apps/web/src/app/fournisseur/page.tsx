@@ -1,5 +1,10 @@
 import Link from "next/link";
-import { getVendorStats, listVendorOrders, listVendorTeam } from "@/lib/api";
+import {
+  getVendorStats,
+  listVendorConversations,
+  listVendorOrders,
+  listVendorTeam,
+} from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { describeApiProblem } from "@/components/admin-api-error";
 import { day, money } from "./format";
@@ -63,13 +68,16 @@ export default async function VendorHome() {
     ? await listVendorTeam(session).catch(() => [])
     : [];
 
-  const [orders, stats] = await Promise.all([
+  const [orders, stats, conversations] = await Promise.all([
     listVendorOrders(session).catch(async (cause) => {
       if (await describeApiProblem(cause)) return [];
       return [];
     }),
     getVendorStats(session).catch(() => null),
+    listVendorConversations(session).catch(() => []),
   ]);
+
+  const unread = conversations.reduce((sum, row) => sum + row.unread, 0);
 
   const pending = orders.filter((order) => order.status === "NEW");
   const preparing = orders.filter((order) => order.status === "PREPARING");
@@ -103,6 +111,13 @@ export default async function VendorHome() {
           ? `${stats?.outOfStock} en rupture`
           : `${stats?.products ?? 0} au catalogue`,
       href: "/fournisseur/produits",
+    },
+    {
+      label: "Messages",
+      value: String(unread),
+      hint: unread > 0 ? "question(s) de clients" : "aucun message en attente",
+      href: "/fournisseur/messages",
+      alert: unread > 0,
     },
     {
       label: "Équipe",
@@ -192,7 +207,7 @@ export default async function VendorHome() {
         </section>
       )}
 
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {tiles.map((tile) => (
           <Link
             key={tile.label}
