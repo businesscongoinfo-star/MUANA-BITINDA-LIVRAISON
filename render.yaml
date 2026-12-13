@@ -128,16 +128,6 @@ services:
         sync: false
       - key: NEXT_PUBLIC_FIREBASE_API_KEY
         sync: false
-      - key: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
-        sync: false
-      - key: NEXT_PUBLIC_FIREBASE_PROJECT_ID
-        value: "muana-bitinda-livraison"
-      - key: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
-        value: "muana-bitinda-livraison.firebasestorage.app"
-      - key: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
-        value: "562990213271"
-      - key: NEXT_PUBLIC_FIREBASE_APP_ID
-        value: "1:562990213271:web:08fa6174ed6060f59661d2"
       - key: API_PROXY_TARGET
         sync: false
       - key: SUPABASE_URL

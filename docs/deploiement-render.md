@@ -1,110 +1,164 @@
-# Déploiement sur Render
+# Render — pas à pas (plan gratuit)
 
-Vercel a bloqué l'équipe (fair use, jusqu'au 12/01/2027). Ce document décrit
-la bascule vers **Render** : le code n'a pas besoin d'être modifié, seul
-l'hébergement change.
+Objectif : remettre l'API et le site en ligne sur Render, sans rien changer
+au code. Comptez **15 minutes**, dont 10 à copier des variables.
 
-| Application | Dossier | Service Render | Plan |
+| Application | Root Directory | Nom du service | Plan |
 |---|---|---|---|
-| API NestJS | `apps/api` | `muana-bitinda-api` | free |
-| Site Next.js | `apps/web` | `muana-bitinda-web` | free |
+| API NestJS | `apps/api` | `muana-bitinda-api` | Free |
+| Site Next.js | `apps/web` | `muana-bitinda-web` | Free |
 
-Le Blueprint est `render.yaml`, **à la racine du dépôt** (Render ne lit un
-Blueprint que là). Il décrit les deux services et l'inventaire des variables ;
-aucune valeur secrète n'y figure (`sync: false` = à saisir dans le dashboard).
-
----
-
-## 1. Créer les deux services (2 minutes)
-
-1. **render.com** → se connecter **avec GitHub** (`businesscongoinfo-star`).
-2. **New → Blueprint** → choisir `MUANA-BITINDA-LIVRAISON`.
-3. Render affiche les deux services et la liste des variables à saisir.
-   Ne rien inventer : les remplir avec l'étape 2, puis **Apply**.
-4. Déployer **l'API d'abord** : le site a besoin de son adresse.
-
-> Si le Blueprint est ignoré (Render demande parfois un dépôt « Blueprint »
-> à la première connexion), créer les services à la main : **New → Web
-> Service**, dépôt, branche `main`, **Root Directory** `apps/api`, Build
-> `npm ci --include=dev && npm run build`, Start `npm run start:prod`,
-> Health Check `/health`, Node 22. Idem pour `apps/web` (Start
-> `npm run start`, Health Check `/`).
-
-> Coût : les plans gratuits suffisent, mais un service gratuit s'endort
-> après 15 min d'inactivité (première visite ~30 s). Le plan `starter`
-> (7 $/service/mois) supprime la veille.
+> Plan gratuit : le service s'endort après 15 min sans visiteur, la
+> première visite suivante prend ~30 s, puis tout redevient normal. Aucune
+> carte bancaire n'est demandée.
 
 ---
 
-## 2. Remplir les variables
+## Étape 0 — Récupérer les valeurs depuis Vercel (2 min)
 
-Render ne lit pas les variables de Vercel. Récupérer les valeurs :
-**Vercel → projet → Settings → Environment Variables → Download .env**.
+Render ne lit pas les variables de Vercel.
 
-### API — 42 variables (`render.yaml`, service `muana-bitinda-api`)
+1. **vercel.com** → projet **`muana-bitinda-livraison-api`** → *Settings* →
+   *Environment Variables* → bouton **Download .env** (`… .env.local`).
+2. Ouvrir le fichier téléchargé dans un éditeur de texte : il contient
+   toutes les valeurs, une par ligne.
+3. Faire de même pour le projet web (`muana-bitinda-livraison-web`) : on y
+   prendra `NEXT_PUBLIC_FIREBASE_API_KEY`, `SUPABASE_URL`,
+   `SUPABASE_SERVICE_ROLE_KEY`.
 
-| Groupe | Variables | Remarque |
-|---|---|---|
-| Firebase (obligatoire) | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `FIREBASE_STORAGE_BUCKET` | sans elles, l'API démarre en mode démonstration |
-| Firebase client | `NEXT_PUBLIC_FIREBASE_API_KEY` | vérification des jetons des comptes clients |
-| E-mail | `RESEND_API_KEY`, `RESEND_ACCOUNT_EMAIL`, `RESEND_FROM`, `RESEND_WEBHOOK_SECRET`, `MAIL_FROM`, `MAIL_BRAND`, `SMTP_*`, `SUPPORT_EMAIL` | facultatif : sans clé, les messages sont seulement journalisés |
-| SMS | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM` | facultatif, chaque SMS est facturé |
-| WhatsApp | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_CRON_SECRET` | facultatif |
-| Contacts | `CONTACT_EMAIL`, `CONTACT_PHONE`, `CONTACT_ADDRESS` | affichés sur le site |
-| Amorçage | `BOOTSTRAP_TOKEN`, `BOOTSTRAP_EMAIL`, `BOOTSTRAP_PASSWORD`, `BOOTSTRAP_NAME` | à supprimer après création de l'admin |
-| À ajuster | `CORS_ORIGINS`, `PUBLIC_SITE_URL` | mettre l'adresse Render du site **après** son premier déploiement |
+Garder ce fichier ouvert : c'est la seule source à copier.
 
-`FIREBASE_PRIVATE_KEY` : coller la valeur **entière** de Vercel, guillemets
-compris s'ils y sont. Les `\n` littéraux sont restaurés par le code.
+---
 
-### Site — 13 variables (`render.yaml`, service `muana-bitinda-web`)
+## Étape 1 — Créer l'API (5 min)
 
-| Variable | Valeur |
+1. **render.com** → *Get Started* → **Sign in with GitHub**
+   (compte `businesscongoinfo-star`), puis autoriser Render à voir le dépôt
+   `MUANA-BITINDA-LIVRAISON` (option *Only select repositories*).
+2. Bouton **New +** → **Web Service** → choisir le dépôt
+   `MUANA-BITINDA-LIVRAISON` → **Connect**.
+3. Remplir exactement :
+
+| Champ | Valeur |
 |---|---|
-| `NEXT_PUBLIC_API_URL` | `https://muana-bitinda-api.onrender.com/api` (adresse réelle du service API) |
-| `NEXT_PUBLIC_SITE_URL` | adresse publique du site Render |
-| `NEXT_PUBLIC_FIREBASE_API_KEY` | projet web Vercel |
-| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | `muana-bitinda-livraison.firebaseapp.com` |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | projet API Vercel (photos d'articles) |
+| Name | `muana-bitinda-api` |
+| Language / Runtime | `Node` |
+| Branch | `arena/e7ea82b9-muana-bitinda-livraison` (ou `main` plus tard) |
+| Root Directory | `apps/api` |
+| Build Command | `npm ci --include=dev && npm run build` |
+| Start Command | `npm run start:prod` |
+| Instance Type | `Free` |
+| Region | `Frankfurt (EU Central)` |
+
+4. Descendre à **Environment Variables** → *Add Environment Variable*, une
+   ligne par entrée ci-dessous. **Seules ces 6 sont obligatoires** :
+
+| Clé | Valeur à copier |
+|---|---|
+| `FIREBASE_PROJECT_ID` | ligne `FIREBASE_PROJECT_ID=` du `.env` |
+| `FIREBASE_CLIENT_EMAIL` | ligne `FIREBASE_CLIENT_EMAIL=` |
+| `FIREBASE_PRIVATE_KEY` | ligne `FIREBASE_PRIVATE_KEY=` — **la valeur entière**, avec les `\n` et les guillemets s'il y en a |
+| `FIREBASE_STORAGE_BUCKET` | ligne `FIREBASE_STORAGE_BUCKET=` |
+| `NEXT_PUBLIC_FIREBASE_API_KEY` | fichier `.env` du **projet web** |
+| `CORS_ORIGINS` | `https://muana-bitinda-web.onrender.com` (provisoire, à ajuster à l'étape 3) |
+
+5. *Create Web Service*. Le build prend 3–5 min. À la fin, noter l'adresse
+   affichée en haut : `https://muana-bitinda-api.onrender.com`.
+
+**Contrôle** : ouvrir `https://muana-bitinda-api.onrender.com/health` —
+on doit lire `{"ok":true,"database":"firestore",...}`.
+Si `"database":"demo"` : une variable Firebase est vide ou la clé privée a
+été tronquée (recommencer en recopiant la valeur entière).
+
+---
+
+## Étape 2 — Créer le site (5 min)
+
+**New +** → **Web Service** → même dépôt → puis :
+
+| Champ | Valeur |
+|---|---|
+| Name | `muana-bitinda-web` |
+| Runtime | `Node` |
+| Branch | identique à l'API |
+| Root Directory | `apps/web` |
+| Build Command | `npm ci --include=dev && npm run build` |
+| Start Command | `npm run start` |
+| Instance Type | `Free` |
+| Region | `Frankfurt (EU Central)` |
+
+Variables (4 obligatoires) :
+
+| Clé | Valeur |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | `https://muana-bitinda-api.onrender.com/api` |
+| `NEXT_PUBLIC_SITE_URL` | `https://muana-bitinda-web.onrender.com` |
+| `NEXT_PUBLIC_FIREBASE_API_KEY` | fichier `.env` du projet web |
 | `API_PROXY_TARGET` | `https://muana-bitinda-api.onrender.com` (sans `/api`) |
 
-> ⚠️ Les variables `NEXT_PUBLIC_*` sont **figées au moment du build**.
-> Après tout changement : Render → **Manual Deploy** → *Clear build cache*,
-> sinon l'ancienne valeur reste dans le bundle navigateur.
+Facultatif, pour les photos d'articles : `SUPABASE_URL` et
+`SUPABASE_SERVICE_ROLE_KEY` (valeurs du projet API Vercel).
+
+> `NEXT_PUBLIC_*` est gravé **au moment du build**. Toute correction
+> ultérieure de ces valeurs impose *Manual Deploy* → *Clear build cache*.
 
 ---
 
-## 3. Vérifier
+## Étape 3 — Autoriser le domaine dans Firebase (1 min) ⚠️
 
-```bash
-curl https://muana-bitinda-api.onrender.com/health
-# {"ok":true,"database":"firestore","uptime":...}
+Sans cette étape, **personne ne peut se connecter** (client, agent,
+fournisseur) : Firebase refuse le domaine inconnu.
 
-curl https://muana-bitinda-api.onrender.com/api/shop/marketplace
-curl -I https://muana-bitinda-web.onrender.com/boutique
+1. **console.firebase.google.com** → projet `muana-bitinda-livraison`.
+2. *Authentication* → onglet *Settings* → **Authorized domains** →
+   *Add domain* → `muana-bitinda-web.onrender.com`.
+
+Puis vérifier les deux réglages croisés :
+
+- Render, service **API** → *Environment* → `CORS_ORIGINS` =
+  `https://muana-bitinda-web.onrender.com` → *Save* (redéploiement
+  automatique).
+- Render, service **API** → `PUBLIC_SITE_URL` =
+  `https://muana-bitinda-web.onrender.com` (facultatif, sert aux liens
+  envoyés par e-mail/SMS).
+
+---
+
+## Étape 4 — Vérifier (2 min)
+
+```
+/health                                  → {"ok":true,"database":"firestore"}
+/api/shop/marketplace                    → JSON avec "vendors"
+/boutique                                → vitrine
+/acces-boutique  puis /fournisseur       → connexion boutique
+/compte/espace                           → historique + rattachement commande
+/fournisseur/messages                    → messagerie
 ```
 
-`"database":"demo"` dans `/health` = variables Firebase manquantes ou
-illisibles : l'API répond mais ne lit aucune donnée réelle.
-
-Puis dans le navigateur : `/boutique`, `/acces-boutique`,
-`/compte/espace` (historique + rattachement d'une commande),
-`/fournisseur/messages`.
+Puis, sur téléphone : ouvrir `/boutique` et se connecter (le domaine
+Firebase est maintenant autorisé).
 
 ---
 
-## 4. Ne pas oublier après la bascule
+## Ce qui reste à faire plus tard (facultatif)
 
-- **Firebase Authentication → Settings → Authorized domains** : ajouter
-  `muana-bitinda-web.onrender.com`. Sans ça, la connexion échoue pour tout
-  le monde (le domaine Render n'est pas reconnu).
-- **CORS** : mettre à jour `CORS_ORIGINS` de l'API avec l'adresse Render du
-  site, puis redéployer l'API (valeur lue à l'exécution).
-- **Cron WhatsApp** : le `crons` de `apps/api/vercel.json` n'existe pas sur
-  Render. Créer un **Cron Job** (`*/30 * * * *`) :
-  `curl -fsS -H "x-cron-secret: $WHATSAPP_CRON_SECRET" https://muana-bitinda-api.onrender.com/api/whatsapp/cron`
-- **Domaine propre** : Render → Settings → Custom Domain, puis reporter
+- **E-mails** : ajouter `RESEND_API_KEY`, `MAIL_FROM` (et
+  `RESEND_ACCOUNT_EMAIL`) côté API → les confirmations de commande partent.
+  Sans ces clés, les messages sont seulement journalisés (rien ne casse).
+- **SMS / WhatsApp** : variables `TWILIO_*` / `WHATSAPP_*`.
+- **Cron WhatsApp** (facultatif) : Render → *New +* → *Cron Job*,
+  commande `curl -fsS -H "x-cron-secret: $WHATSAPP_CRON_SECRET" https://muana-bitinda-api.onrender.com/api/whatsapp/cron`,
+  planification `*/30 * * * *`.
+- **Domaine propre** : Render → *Settings* → *Custom Domain*, puis reporter
   l'adresse dans `NEXT_PUBLIC_SITE_URL` et `CORS_ORIGINS` et redéployer.
-- Quand Vercel sera débloqué (Pro ou fin du fair use), les deux peuvent
-  coexister : seul le DNS et les liens envoyés aux clients décident du site
-  actif.
+
+## En cas de problème
+
+| Symptôme | Cause | Correction |
+|---|---|---|
+| Build échoue sur `nest: not found` | `npm ci` sans les devDependencies | Build Command doit contenir `--include=dev` |
+| `/health` répond 502 au début | service en cours de démarrage | attendre 1 min, la première fois ~40 s |
+| `"database":"demo"` | clé Firebase absente/tronquée | recopier `FIREBASE_PRIVATE_KEY` en entier |
+| Connexion impossible (« domaine non autorisé ») | étape 3 oubliée | ajouter le domaine Render dans Firebase |
+| Pages vides, données absentes | `NEXT_PUBLIC_API_URL` faux ou site pas rebuild après changement | corriger la variable puis *Manual Deploy* + *Clear build cache* |
+| Erreur CORS dans la console | `CORS_ORIGINS` ne contient pas l'adresse du site | corriger la variable de l'API |
