@@ -1,15 +1,18 @@
-# Déploiement Render — API NestJS (Muana Bitinda Logistique)
+# Blueprint Render — Muana Bitinda Logistique
 #
-# Render se connecte au dépôt GitHub `businesscongoinfo-star/MUANA-BITINDA-LIVRAISON`.
-# Créer le service : Dashboard Render → New → Blueprint → choisir ce dépôt.
-# Render détecte alors ce fichier (racine = `apps/api`) et crée le service web.
+# ⚠️ Ce fichier doit rester À LA RACINE du dépôt : Render ne détecte un
+# Blueprint que là (`render.yaml`), jamais dans un sous-dossier.
 #
-# Le fichier vit dans `apps/api/` et non à la racine du dépôt : le site web
-# (Next.js) a son propre `apps/web/render.yaml`, et deux Blueprints à la racine
-# se recouvriraient. Chacun se trouve ainsi dans le dossier de son application.
+# Utilisation : Dashboard Render → New → Blueprint → choisir le dépôt
+# `businesscongoinfo-star/MUANA-BITINDA-LIVRAISON`, branche `main`.
+# Render crée les DEUX services décrits ci-dessous.
 #
-# Aucune valeur secrète n'est écrite ici : `sync: false` signifie « à saisir
-# dans le tableau de bord » (Render les redemande à la création du service).
+# Aucune valeur secrète n'est écrite dans le dépôt : `sync: false` demande
+# la valeur à la création du service, puis la garde chiffrée côté Render.
+#
+# L'API doit être déployée AVANT le site : le site a besoin de son adresse
+# pour `NEXT_PUBLIC_API_URL` (valeur figée au build).
+
 services:
   - type: web
     name: muana-bitinda-api
@@ -18,17 +21,11 @@ services:
     region: frankfurt
     branch: main
     rootDir: apps/api
-    # `--include=dev` : le CLI NestJS et les types sont des devDependencies,
-    # or Render n'installe par défaut que les dépendances de production.
     buildCommand: npm ci --include=dev && npm run build
-    # Le build Nest compile vers `dist/` puis vérifie la clé Firebase.
     startCommand: npm run start:prod
-    # `main.ts` monte les routes sous `/api` mais exclut `/health` du préfixe.
     healthCheckPath: /health
     autoDeploy: true
     envVars:
-      # --- Firebase (obligatoire : sans ces clés, l'API démarre en mode
-      # démonstration et ne lit aucune donnée réelle) -------------------------
       - key: FIREBASE_PROJECT_ID
         sync: false
       - key: FIREBASE_CLIENT_EMAIL
@@ -37,22 +34,12 @@ services:
         sync: false
       - key: FIREBASE_STORAGE_BUCKET
         sync: false
-      # Clé publique du SDK web : l'API s'en sert pour vérifier les jetons
-      # côté anonyme (authentification des clients de la boutique).
       - key: NEXT_PUBLIC_FIREBASE_API_KEY
         sync: false
-
-      # --- Application -------------------------------------------------------
-      # Origines autorisées à appeler l'API (URL publique du site Render,
-      # séparées par des virgules). À mettre à jour après le premier
-      # déploiement du site.
       - key: CORS_ORIGINS
         sync: false
-      # URL publique du site : sert dans les liens des e-mails, SMS et
-      # WhatsApp.
       - key: PUBLIC_SITE_URL
         sync: false
-      # 1 = amorcer le jeu de démonstration sur une base vide (idempotent).
       - key: MB_SEED_IF_EMPTY
         value: "1"
       - key: MB_SEED_AGENCIES
@@ -60,9 +47,7 @@ services:
       - key: NODE_VERSION
         value: "22"
       - key: NODE_ENV
-        value: production
-
-      # --- E-mail et SMS (facultatif ; sans configuration, tout est journalisé)
+        value: "production"
       - key: RESEND_API_KEY
         sync: false
       - key: RESEND_ACCOUNT_EMAIL
@@ -99,8 +84,6 @@ services:
         value: "1"
       - key: NOTIFY_SMS
         value: "0"
-
-      # --- WhatsApp Cloud API (facultatif) -----------------------------------
       - key: WHATSAPP_TOKEN
         sync: false
       - key: WHATSAPP_PHONE_NUMBER_ID
@@ -113,16 +96,12 @@ services:
         sync: false
       - key: WHATSAPP_DEFAULT_COUNTRY_CODE
         value: "242"
-
-      # --- Coûts et contacts affichés -----------------------------------------
       - key: CONTACT_EMAIL
         sync: false
       - key: CONTACT_PHONE
         sync: false
       - key: CONTACT_ADDRESS
         sync: false
-
-      # --- Amorçage administrateur (à supprimer après usage) ------------------
       - key: BOOTSTRAP_TOKEN
         sync: false
       - key: BOOTSTRAP_EMAIL
@@ -131,3 +110,41 @@ services:
         sync: false
       - key: BOOTSTRAP_NAME
         sync: false
+  - type: web
+    name: muana-bitinda-web
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: apps/web
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
+      - key: NEXT_PUBLIC_SITE_URL
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_API_KEY
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+        value: "muana-bitinda-livraison"
+      - key: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+        value: "muana-bitinda-livraison.firebasestorage.app"
+      - key: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+        value: "562990213271"
+      - key: NEXT_PUBLIC_FIREBASE_APP_ID
+        value: "1:562990213271:web:08fa6174ed6060f59661d2"
+      - key: API_PROXY_TARGET
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: "photos"
+      - key: NODE_VERSION
+        value: "22"
