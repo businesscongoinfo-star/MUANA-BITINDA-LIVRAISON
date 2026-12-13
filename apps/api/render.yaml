@@ -23,7 +23,8 @@ services:
     buildCommand: npm ci --include=dev && npm run build
     # Le build Nest compile vers `dist/` puis vérifie la clé Firebase.
     startCommand: npm run start:prod
-    healthCheckPath: /api/health
+    # `main.ts` monte les routes sous `/api` mais exclut `/health` du préfixe.
+    healthCheckPath: /health
     autoDeploy: true
     envVars:
       # --- Firebase (obligatoire : sans ces clés, l'API démarre en mode
