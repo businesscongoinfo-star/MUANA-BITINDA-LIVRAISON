@@ -8,8 +8,8 @@
 # (Next.js) a son propre `apps/web/render.yaml`, et deux Blueprints à la racine
 # se recouvriraient. Chacun se trouve ainsi dans le dossier de son application.
 #
-# Variables publiques de l'application : renseigner `sync: false` dans le
-# tableau de bord ; aucune valeur secrète n'est écrite dans ce fichier.
+# Aucune valeur secrète n'est écrite ici : `sync: false` signifie « à saisir
+# dans le tableau de bord » (Render les redemande à la création du service).
 services:
   - type: web
     name: muana-bitinda-api
@@ -18,7 +18,10 @@ services:
     region: frankfurt
     branch: main
     rootDir: apps/api
+    # `--include=dev` : le CLI NestJS et les types sont des devDependencies,
+    # or Render n'installe par défaut que les dépendances de production.
     buildCommand: npm ci --include=dev && npm run build
+    # Le build Nest compile vers `dist/` puis vérifie la clé Firebase.
     startCommand: npm run start:prod
     healthCheckPath: /api/health
     autoDeploy: true
@@ -33,6 +36,10 @@ services:
         sync: false
       - key: FIREBASE_STORAGE_BUCKET
         sync: false
+      # Clé publique du SDK web : l'API s'en sert pour vérifier les jetons
+      # côté anonyme (authentification des clients de la boutique).
+      - key: NEXT_PUBLIC_FIREBASE_API_KEY
+        sync: false
 
       # --- Application -------------------------------------------------------
       # Origines autorisées à appeler l'API (URL publique du site Render,
@@ -41,18 +48,32 @@ services:
       - key: CORS_ORIGINS
         sync: false
       # URL publique du site : sert dans les liens des e-mails, SMS et
-      # WhatsApp. Renseigner l'adresse Render du site (ou un domaine propre).
+      # WhatsApp.
       - key: PUBLIC_SITE_URL
         sync: false
-      # 0 = ne pas créer le jeu de démonstration sur une base vide.
+      # 1 = amorcer le jeu de démonstration sur une base vide (idempotent).
       - key: MB_SEED_IF_EMPTY
         value: "1"
       - key: MB_SEED_AGENCIES
         value: "1"
       - key: NODE_VERSION
         value: "22"
+      - key: NODE_ENV
+        value: production
 
-      # --- Notifications (facultatif ; sans configuration, tout est journalisé)
+      # --- E-mail et SMS (facultatif ; sans configuration, tout est journalisé)
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_ACCOUNT_EMAIL
+        sync: false
+      - key: RESEND_FROM
+        sync: false
+      - key: RESEND_WEBHOOK_SECRET
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: MAIL_BRAND
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
@@ -63,7 +84,7 @@ services:
         sync: false
       - key: SMTP_PASS
         sync: false
-      - key: MAIL_FROM
+      - key: SUPPORT_EMAIL
         sync: false
       - key: TWILIO_ACCOUNT_SID
         sync: false
@@ -77,6 +98,28 @@ services:
         value: "1"
       - key: NOTIFY_SMS
         value: "0"
+
+      # --- WhatsApp Cloud API (facultatif) -----------------------------------
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_CRON_SECRET
+        sync: false
+      - key: WHATSAPP_DEFAULT_COUNTRY_CODE
+        value: "242"
+
+      # --- Coûts et contacts affichés -----------------------------------------
+      - key: CONTACT_EMAIL
+        sync: false
+      - key: CONTACT_PHONE
+        sync: false
+      - key: CONTACT_ADDRESS
+        sync: false
 
       # --- Amorçage administrateur (à supprimer après usage) ------------------
       - key: BOOTSTRAP_TOKEN
