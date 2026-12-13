@@ -13,6 +13,7 @@ import { ClientAccountsService } from '../client-accounts/client-accounts.servic
 import { ShopService } from './shop.service.js';
 import { ShopMessagesService } from './shop-messages.service.js';
 import {
+  ClaimShopOrderDto,
   ClientReplyDto,
   StartShopConversationDto,
 } from './shop.dto.js';
@@ -100,6 +101,32 @@ export class ClientShopController {
   // ---------------------------------------------------------------- commandes
 
   /**
+   * Rattache une commande passée **avant** la création du compte.
+   *
+   * Référence + 4 derniers chiffres du téléphone, comme le reçu. Le
+   * rattachement est définitif : une commande déjà rattachée à un autre compte
+   * n'est jamais reprise (403).
+   */
+  @Post('orders/claim')
+  async claim(
+    @Body() dto: ClaimShopOrderDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    const order = await this.shop.claimOrder(
+      request.user!.uid,
+      dto.reference,
+      dto.phone,
+    );
+    return {
+      id: order.id,
+      reference: order.reference,
+      status: order.status,
+      totalCents: order.totalCents,
+      currency: order.currency,
+    };
+  }
+
+  /**
    * Historique des commandes du client connecté.
    *
    * La vignette de chaque ligne est jointe : le client doit reconnaître ce
@@ -113,6 +140,7 @@ export class ClientShopController {
       .catch(() => null);
 
     const rows = await this.shop.ordersForClient({
+      uid: user.uid,
       email: account?.email ?? user.email ?? null,
       phone: account?.phone ?? null,
     });

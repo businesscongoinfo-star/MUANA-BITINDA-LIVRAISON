@@ -23,6 +23,7 @@ import { readSession } from "@/lib/server-api";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { CancelButton, ProfileForm, RequestForm } from "./forms";
 import { ClientShopConversations } from "@/components/shop-contact";
+import { ClaimOrderForm } from "./claim-order";
 import { LogoutButton } from "./logout-button";
 import { currentLocale } from "@/lib/i18n/server";
 import { dictionary } from "@/lib/i18n";
@@ -463,12 +464,14 @@ export default async function ClientDashboard() {
           </div>
 
           {shopOrders.length === 0 ? (
-            <p className="mt-3 rounded-xl border border-dashed border-line bg-surface p-5 text-sm text-muted">
-              {t.shopOrders.empty}{" "}
-              <Link href="/boutique" className="font-medium text-brand hover:underline">
-                {t.shopOrders.discover}
-              </Link>
-            </p>
+            <div className="mt-3 rounded-xl border border-dashed border-line bg-surface p-5">
+              <p className="text-sm text-muted">
+                {t.shopOrders.empty}{" "}
+                <Link href="/boutique" className="font-medium text-brand hover:underline">
+                  {t.shopOrders.discover}
+                </Link>
+              </p>
+            </div>
           ) : (
             <ul className="mt-3 space-y-3">
               {shopOrders.map((order) => (
@@ -552,6 +555,11 @@ export default async function ClientDashboard() {
               ))}
             </ul>
           )}
+
+          {/* Le rattachement reste offert même avec des commandes déjà
+              listées : une ancienne commande passée avec une autre adresse
+              n'apparaît pas d'elle-même. */}
+          <ClaimOrderForm />
         </section>
 
         {/* --- Conversations avec les boutiques ---------------------------- */}

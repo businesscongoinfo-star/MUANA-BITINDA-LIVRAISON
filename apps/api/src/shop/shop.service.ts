@@ -1,4 +1,10 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import type { CargoCategory } from '../common/cargo.js';
 import { COLLECTIONS, byDateDesc, searchKey } from '../firebase/firestore.helpers.js';
@@ -94,6 +100,16 @@ export type OrderRecord = {
   vendorStatus: Record<string, OrderStatus>;
   internalNote: string | null;
   clientKey: string | null;
+  /**
+   * Compte client qui a **revendiqué** cette commande.
+   *
+   * Une commande passée sans compte (le cas courant) n'a que l'e-mail et le
+   * téléphone saisis. Quand le client crée son compte ensuite, il la rattache
+   * avec sa référence et les 4 derniers chiffres de son téléphone : c'est ce
+   * `uid` qui la fait apparaître dans son historique, même s'il a commandé
+   * avec une autre adresse e-mail.
+   */
+  claimedUid?: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -644,6 +660,7 @@ ${entries}
       ),
       internalNote: null,
       clientKey: dto.clientKey?.trim() || null,
+      claimedUid: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -1023,17 +1040,24 @@ ${entries}
    * numéro de la personne.
    */
   async ordersForClient(input: {
+    uid?: string | null;
     email?: string | null;
     phone?: string | null;
   }): Promise<OrderRecord[]> {
+    const uid = input.uid?.trim() || null;
     const email = input.email?.trim().toLowerCase() || null;
     const digits = (input.phone ?? '').replace(/\D/g, '');
     const phone = digits.length >= 6 ? digits : null;
-    if (!email && !phone) return [];
+    if (!uid && !email && !phone) return [];
 
     const items = await this.orders.list().catch(() => [] as OrderRecord[]);
     return items
       .filter((order) => {
+        // Une commande revendiquée appartient à ce compte, et à lui seul.
+        if (uid && order.claimedUid === uid) return true;
+        // Une commande revendiquée par quelqu'un d'autre n'est pas la nôtre,
+        // même si l'e-mail ou le téléphone coïncident (numéro partagé).
+        if (order.claimedUid) return false;
         const orderEmail = (order.email ?? '').trim().toLowerCase();
         if (email && orderEmail && orderEmail === email) return true;
         if (phone) {
@@ -1059,6 +1083,42 @@ ${entries}
       if (photo) photos.set(line.productId, photo);
     }
     return photos;
+  }
+
+  /**
+   * Rattache une commande passée sans compte au compte du client.
+   *
+   * Deux facteurs, ceux du reçu : la référence **et** les 4 derniers chiffres
+   * du téléphone saisi à la commande. Le serveur ne dit jamais lequel des deux
+   * est faux — sinon une référence devinée suffirait à confirmer qu'une
+   * commande existe. Une commande déjà revendiquée par un autre compte n'est
+   * jamais reprise : le rattachement est définitif.
+   */
+  async claimOrder(uid: string, reference: string, phone: string): Promise<OrderRecord> {
+    const wanted = reference.trim().toUpperCase();
+    const digits = phone.replace(/\D/g, '');
+    if (!wanted || digits.length < 4) {
+      throw new NotFoundException('Commande introuvable.');
+    }
+
+    const items = await this.orders.list().catch(() => [] as OrderRecord[]);
+    const match = items.find(
+      (order) =>
+        order.reference?.toUpperCase() === wanted &&
+        order.phone.replace(/\D/g, '').endsWith(digits.slice(-4)),
+    );
+    if (!match) throw new NotFoundException('Commande introuvable.');
+    if (match.claimedUid && match.claimedUid !== uid) {
+      throw new ForbiddenException('Cette commande est déjà rattachée à un autre compte.');
+    }
+    if (match.claimedUid === uid) return match;
+
+    await this.orders.put(
+      match.id,
+      { claimedUid: uid, updatedAt: new Date() } as unknown as Record<string, unknown>,
+      { merge: true },
+    );
+    return { ...match, claimedUid: uid };
   }
 
   async getOrder(id: string): Promise<OrderRecord> {

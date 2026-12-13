@@ -642,6 +642,19 @@ export class StartShopConversationDto {
   clientEmail?: string;
 }
 
+/** Rattachement d'une commande passée sans compte (référence + téléphone). */
+export class ClaimShopOrderDto {
+  @IsString()
+  @MinLength(4)
+  @MaxLength(40)
+  reference!: string;
+
+  @IsString()
+  @MinLength(4)
+  @MaxLength(32)
+  phone!: string;
+}
+
 /** Message du client dans une conversation existante. */
 export class ClientReplyDto {
   @IsString()

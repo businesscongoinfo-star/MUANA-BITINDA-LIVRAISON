@@ -190,3 +190,59 @@ describe('historique de commandes du client', () => {
     expect(await shop.ordersForClient({ email: 'inconnu@exemple.cd' })).toHaveLength(0);
   });
 });
+
+describe('rattachement d’une ancienne commande', () => {
+  it('rattache par référence + 4 derniers chiffres, une seule fois', async () => {
+    const { shop } = build();
+    const product = await shop.createProduct({
+      name: 'Ensemble',
+      priceCents: 3000,
+      currency: 'XAF',
+      published: true,
+    });
+    const order = await shop.createOrder({
+      fullName: 'Sarah Ilunga',
+      phone: '+242 06 000 00 21',
+      lines: [{ productId: product.id, quantity: 1 }],
+    });
+
+    // Avant rattachement : ni e-mail ni téléphone de fiche ne la trouve.
+    expect(await shop.ordersForClient({ uid: 'uid-sarah', phone: null })).toHaveLength(0);
+
+    const claimed = await shop.claimOrder('uid-sarah', order.reference, '0021');
+    expect(claimed.claimedUid).toBe('uid-sarah');
+
+    // Après : elle apparaît par le seul uid, même sans e-mail connu.
+    const history = await shop.ordersForClient({ uid: 'uid-sarah' });
+    expect(history.map((row) => row.id)).toContain(order.id);
+
+    // Une commande déjà rattachée n'est pas reprise par un autre compte.
+    await expect(
+      shop.claimOrder('uid-autre', order.reference, '0021'),
+    ).rejects.toThrow(/autre compte/i);
+
+    // Le rattachement est idempotent pour son propriétaire.
+    await expect(shop.claimOrder('uid-sarah', order.reference, '0021')).resolves.toBeTruthy();
+  });
+
+  it('refuse une référence ou un téléphone qui ne correspondent pas', async () => {
+    const { shop } = build();
+    const product = await shop.createProduct({
+      name: 'Ensemble',
+      priceCents: 3000,
+      published: true,
+    });
+    const order = await shop.createOrder({
+      fullName: 'Sarah Ilunga',
+      phone: '+242 06 000 00 21',
+      lines: [{ productId: product.id, quantity: 1 }],
+    });
+
+    await expect(shop.claimOrder('uid-x', 'CMD-2026-999999', '0021')).rejects.toThrow(
+      /introuvable/i,
+    );
+    await expect(shop.claimOrder('uid-x', order.reference, '9999')).rejects.toThrow(
+      /introuvable/i,
+    );
+  });
+});

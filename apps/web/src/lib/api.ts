@@ -4613,6 +4613,23 @@ export async function listClientShopOrders(
   return parse<ClientShopOrderHistory>(response);
 }
 
+/**
+ * Rattache une commande passée avant la création du compte.
+ *
+ * Référence + 4 derniers chiffres du téléphone, comme sur le reçu : c'est le
+ * seul chemin pour retrouver une commande faite avec une autre adresse.
+ */
+export async function claimShopOrder(
+  input: { reference: string; phone: string },
+  session: ApiSession,
+): Promise<{ reference: string; status: ShopOrderStatus; totalCents: number; currency: string }> {
+  const response = await fetch(`${API_URL}/client/shop/orders/claim`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse(response);
+}
+
 /** Conversations d'une boutique (côté fournisseur). */
 export async function listVendorConversations(
   session: ApiSession = NO_SESSION,
