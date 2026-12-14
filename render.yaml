@@ -119,15 +119,21 @@ services:
     rootDir: apps/web
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run start
-    healthCheckPath: /
+    healthCheckPath: /api/health
     autoDeploy: true
     envVars:
+      # Le navigateur passe par le relais du site (/api-proxy) : aucune
+      # adresse d'API figée au build, et pas de dépendance au domaine.
       - key: NEXT_PUBLIC_API_URL
-        sync: false
+        value: /api-proxy
+      - key: API_TIMEOUT_MS
+        value: "8000"
       - key: NEXT_PUBLIC_SITE_URL
         sync: false
       - key: NEXT_PUBLIC_FIREBASE_API_KEY
         sync: false
+      # Adresse complète du service API (https://muana-bitinda-api.onrender.com),
+      # cible réelle du relais côté serveur.
       - key: API_PROXY_TARGET
         sync: false
       - key: SUPABASE_URL
