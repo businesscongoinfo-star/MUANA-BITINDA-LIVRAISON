@@ -14,26 +14,98 @@ import type { CargoCategory, Role } from "@mb/shared";
  * côté navigateur et côté serveur, seule l'origine change.
  */
 function resolveApiUrl(): string {
-  const configured =
-    process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api";
+  // Une valeur vide compte comme absente : sur un hébergeur tiers, une
+  // variable déclarée sans valeur ne doit pas produire des appels vers « / »
+  // ou vers une adresse tronquée.
+  const configured = (process.env.NEXT_PUBLIC_API_URL ?? "").trim();
 
-  // Chemin relatif (`/api-proxy`) : il ne vaut que dans le navigateur. Sur le
-  // serveur, `fetch` exige une URL absolue — on visait autrefois le relais
-  // interne, ce qui figeait l'adresse à la compilation et cassait les appels
-  // côté navigateur. On préfère une adresse absolue partout (API de
-  // production en `NEXT_PUBLIC_API_URL`), ou le relais relatif si l'appel part
-  // du navigateur.
-  if (!configured.startsWith("/")) return configured;
-  if (typeof window !== "undefined") return configured;
+  // Aucune adresse fournie : on passe par le relais du site lui-même
+  // (`/api-proxy`, voir `src/app/api-proxy/…/route.ts`). Le navigateur reste
+  // sur son propre domaine (aucun souci de CORS ni d'adresse figée au build)
+  // et le serveur Next, lui, relaie vers `API_PROXY_TARGET`, lu à
+  // l'exécution. C'est le repli qui permet au site de fonctionner même si
+  // `NEXT_PUBLIC_API_URL` a été oubliée à la création du service.
+  const value = configured.length > 0 ? configured : "/api-proxy";
 
-  const origin =
+  // Adresse absolue : utilisée telle quelle dans les deux contextes.
+  if (!value.startsWith("/")) return value;
+  // Chemin relatif : dans le navigateur, il désigne le site lui-même.
+  if (typeof window !== "undefined") return value;
+
+  // Côté serveur, `fetch` exige une URL absolue : on vise l'API derrière le
+  // relais. `API_PROXY_TARGET` est lu à l'exécution (pas au build).
+  const origin = (
     process.env.API_PROXY_TARGET ??
     process.env.NEXT_PUBLIC_SITE_URL ??
-    "http://127.0.0.1:3001";
-  return `${origin.replace(/\/$/, "")}/api`;
+    process.env.RENDER_EXTERNAL_URL ??
+    "http://127.0.0.1:3001"
+  )
+    .trim()
+    .replace(/\/+$/, "");
+  return `${origin}/api`;
 }
 
 export const API_URL = resolveApiUrl();
+
+/* --------------------------------------------------------------- réseau */
+
+/**
+ * Délai maximal d'une requête vers l'API.
+ *
+ * Sur un hébergement aux ressources modestes (Render gratuit : 512 Mo), un
+ * `fetch` sans plafond contre une API endormie ou injoignable suspend le rendu
+ * serveur de la page… jusqu'à ce que la plateforme tue la requête (502). Les
+ * pages qui n'appellent pas l'API répondaient, les autres non : c'est ce
+ * clignotement qu'on supprime ici.
+ *
+ * 8 s par défaut : au-delà, l'API est considérée comme indisponible et
+ * l'écran bascule sur son repli. Réglable par `API_TIMEOUT_MS` (borné
+ * entre 1 et 30 s).
+ */
+const API_TIMEOUT_MS = Math.min(
+  30_000,
+  Math.max(1_000, Number(process.env.API_TIMEOUT_MS) || 8_000),
+);
+
+/**
+ * `fetch` vers l'API, borné dans le temps.
+ *
+ * Même signature que `fetch` : remplacer `fetch(` par `apiFetch(` suffit.
+ * Une coupure (délai dépassé, DNS, connexion refusée) devient un `ApiError`
+ * de statut 503, comparable aux réponses d'erreur du serveur : les écrans qui
+ * testent `cause.status` ou le message continuent de fonctionner, et ceux qui
+ * retombent sur un repli (`getSiteSettings`, `getShopSettings`…) le font sans
+ * changer.
+ *
+ * Côté navigateur seulement : une requête déjà annulée par l'appelant (changement
+ * de page) n'est pas transformée en erreur, elle est relayée telle quelle.
+ */
+export async function apiFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+  // Respecte une annulation éventuelle venue de l'appelant.
+  const outer = init?.signal;
+  if (outer) {
+    if (outer.aborted) controller.abort();
+    else outer.addEventListener("abort", () => controller.abort(), { once: true });
+  }
+  try {
+    // NB : `fetch` natif ici, et non `apiFetch` (ce serait une récursion infinie).
+    return await globalThis.fetch(input, { ...init, signal: controller.signal });
+  } catch (cause) {
+    if (outer?.aborted) throw cause;
+    throw new ApiError(
+      `Le serveur ne répond pas (${API_TIMEOUT_MS / 1000} s).`,
+      503,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 
 /**
  * Session courante transportée jusqu'à l'API.
@@ -483,7 +555,7 @@ export async function getTracking(
   trackingNumber: string,
   session: ApiSession = NO_SESSION,
 ): Promise<PublicTracking | null> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/shipments/track/${encodeURIComponent(trackingNumber)}`,
     { cache: "no-store", headers: authHeaders(session) },
   );
@@ -521,7 +593,7 @@ export async function listShipments(
   if (params.page) query.set("page", String(params.page));
   query.set("pageSize", String(params.pageSize ?? 20));
 
-  const response = await fetch(`${API_URL}/shipments?${query}`, {
+  const response = await apiFetch(`${API_URL}/shipments?${query}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -532,7 +604,7 @@ export async function getShipment(
   id: string,
   session: ApiSession = NO_SESSION,
 ): Promise<Shipment | null> {
-  const response = await fetch(`${API_URL}/shipments/${id}`, {
+  const response = await apiFetch(`${API_URL}/shipments/${id}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -544,7 +616,7 @@ export async function createShipment(
   input: Record<string, unknown>,
   session: ApiSession = NO_SESSION,
 ) {
-  const response = await fetch(`${API_URL}/shipments`, {
+  const response = await apiFetch(`${API_URL}/shipments`, {
     method: "POST",
     ...json(input, session),
   });
@@ -557,7 +629,7 @@ export async function updateShipment(
   input: Record<string, unknown>,
   session: ApiSession = NO_SESSION,
 ): Promise<Shipment> {
-  const response = await fetch(`${API_URL}/shipments/${id}`, {
+  const response = await apiFetch(`${API_URL}/shipments/${id}`, {
     method: "PATCH",
     ...json(input, session),
   });
@@ -596,7 +668,7 @@ export async function getOfficeBoard(
   }
   query.set("pageSize", String(params.pageSize ?? 15));
 
-  const response = await fetch(`${API_URL}/offices/board?${query}`, {
+  const response = await apiFetch(`${API_URL}/offices/board?${query}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -605,7 +677,7 @@ export async function getOfficeBoard(
 
 /** Messages internes du bureau + compteur de nouveautés. */
 export async function getOfficeInbox(session: ApiSession = NO_SESSION) {
-  const response = await fetch(`${API_URL}/offices/inbox`, {
+  const response = await apiFetch(`${API_URL}/offices/inbox`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -618,7 +690,7 @@ export async function markInboxRead(
   ids: string[] | undefined,
   session: ApiSession = NO_SESSION,
 ) {
-  const response = await fetch(`${API_URL}/offices/inbox/read`, {
+  const response = await apiFetch(`${API_URL}/offices/inbox/read`, {
     method: "POST",
     ...json({ ids }, session),
   });
@@ -641,7 +713,7 @@ export async function receiveShipment(
   },
   session: ApiSession = NO_SESSION,
 ) {
-  const response = await fetch(`${API_URL}/shipments/${id}/receive`, {
+  const response = await apiFetch(`${API_URL}/shipments/${id}/receive`, {
     method: "POST",
     ...json(input, session),
   });
@@ -650,7 +722,7 @@ export async function receiveShipment(
 
 /** Colis disponible au retrait. */
 export async function markAvailable(id: string, session: ApiSession = NO_SESSION) {
-  const response = await fetch(`${API_URL}/shipments/${id}/available`, {
+  const response = await apiFetch(`${API_URL}/shipments/${id}/available`, {
     method: "POST",
     ...json({}, session),
   });
@@ -663,7 +735,7 @@ export async function confirmPickup(
   input: { pickedUpBy?: string; note?: string; photoUrl?: string },
   session: ApiSession = NO_SESSION,
 ) {
-  const response = await fetch(`${API_URL}/shipments/${id}/pickup`, {
+  const response = await apiFetch(`${API_URL}/shipments/${id}/pickup`, {
     method: "POST",
     ...json(input, session),
   });
@@ -676,7 +748,7 @@ export async function transferShipment(
   input: { toAgencyId: string; reference?: string; note?: string; transportMode?: string },
   session: ApiSession = NO_SESSION,
 ) {
-  const response = await fetch(`${API_URL}/shipments/${id}/transfer`, {
+  const response = await apiFetch(`${API_URL}/shipments/${id}/transfer`, {
     method: "POST",
     ...json(input, session),
   });
@@ -689,7 +761,7 @@ export async function departShipment(
   input: { reference?: string; note?: string },
   session: ApiSession = NO_SESSION,
 ) {
-  const response = await fetch(`${API_URL}/shipments/${id}/depart`, {
+  const response = await apiFetch(`${API_URL}/shipments/${id}/depart`, {
     method: "POST",
     ...json(input, session),
   });
@@ -698,7 +770,7 @@ export async function departShipment(
 
 /** Chronologie unique d'un dossier. */
 export async function getTimeline(id: string, session: ApiSession = NO_SESSION) {
-  const response = await fetch(`${API_URL}/shipments/${id}/timeline`, {
+  const response = await apiFetch(`${API_URL}/shipments/${id}/timeline`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -726,7 +798,7 @@ export async function listNotificationQueue(
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== "") query.set(key, String(value));
   }
-  const response = await fetch(`${API_URL}/notifications/queue?${query}`, {
+  const response = await apiFetch(`${API_URL}/notifications/queue?${query}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -737,7 +809,7 @@ export async function listNotificationQueue(
 
 /** Lance le worker (cron ou bouton « Traiter la file »). */
 export async function runNotificationQueue(limit = 20, session: ApiSession = NO_SESSION) {
-  const response = await fetch(`${API_URL}/notifications/queue/run`, {
+  const response = await apiFetch(`${API_URL}/notifications/queue/run`, {
     method: "POST",
     ...json({ limit }, session),
   });
@@ -752,7 +824,7 @@ export async function runNotificationQueue(limit = 20, session: ApiSession = NO_
 
 /** Relance un message en échec. */
 export async function retryNotification(id: string, session: ApiSession = NO_SESSION) {
-  const response = await fetch(`${API_URL}/notifications/queue/${id}/retry`, {
+  const response = await apiFetch(`${API_URL}/notifications/queue/${id}/retry`, {
     method: "POST",
     ...json({}, session),
   });
@@ -768,7 +840,7 @@ export async function listIncidents(
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== "") query.set(key, String(value));
   }
-  const response = await fetch(`${API_URL}/incidents?${query}`, {
+  const response = await apiFetch(`${API_URL}/incidents?${query}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -785,7 +857,7 @@ export async function createIncident(
   },
   session: ApiSession = NO_SESSION,
 ) {
-  const response = await fetch(`${API_URL}/incidents`, {
+  const response = await apiFetch(`${API_URL}/incidents`, {
     method: "POST",
     ...json(input, session),
   });
@@ -797,7 +869,7 @@ export async function updateIncident(
   input: { status?: string; resolution?: string; severity?: string },
   session: ApiSession = NO_SESSION,
 ) {
-  const response = await fetch(`${API_URL}/incidents/${id}`, {
+  const response = await apiFetch(`${API_URL}/incidents/${id}`, {
     method: "PATCH",
     ...json(input, session),
   });
@@ -806,7 +878,7 @@ export async function updateIncident(
 
 /** Conteneurs et groupages. */
 export async function listContainers(session: ApiSession = NO_SESSION) {
-  const response = await fetch(`${API_URL}/containers`, {
+  const response = await apiFetch(`${API_URL}/containers`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -817,7 +889,7 @@ export async function createContainer(
   input: Record<string, unknown>,
   session: ApiSession = NO_SESSION,
 ) {
-  const response = await fetch(`${API_URL}/containers`, {
+  const response = await apiFetch(`${API_URL}/containers`, {
     method: "POST",
     ...json(input, session),
   });
@@ -829,7 +901,7 @@ export async function updateStatus(
   body: { status: ShipmentStatus; location?: string; note?: string },
   session: ApiSession = NO_SESSION,
 ) {
-  const response = await fetch(`${API_URL}/shipments/${id}/status`, {
+  const response = await apiFetch(`${API_URL}/shipments/${id}/status`, {
     method: "PATCH",
     ...json(body, session),
   });
@@ -839,7 +911,7 @@ export async function updateStatus(
 export async function getStats(
   session: ApiSession = NO_SESSION,
 ): Promise<Stats> {
-  const response = await fetch(`${API_URL}/shipments/stats`, {
+  const response = await apiFetch(`${API_URL}/shipments/stats`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -849,7 +921,7 @@ export async function getStats(
 export async function listCouriers(
   session: ApiSession = NO_SESSION,
 ): Promise<Courier[]> {
-  const response = await fetch(`${API_URL}/shipments/couriers`, {
+  const response = await apiFetch(`${API_URL}/shipments/couriers`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -871,7 +943,7 @@ export async function listCustomers(
   if (params.page) query.set("page", String(params.page));
   query.set("pageSize", String(params.pageSize ?? 50));
 
-  const response = await fetch(`${API_URL}/customers?${query}`, {
+  const response = await apiFetch(`${API_URL}/customers?${query}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -882,7 +954,7 @@ export async function getCustomer(
   id: string,
   session: ApiSession = NO_SESSION,
 ): Promise<Customer | null> {
-  const response = await fetch(`${API_URL}/customers/${id}`, {
+  const response = await apiFetch(`${API_URL}/customers/${id}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -894,7 +966,7 @@ export async function createCustomer(
   input: Record<string, unknown>,
   session: ApiSession = NO_SESSION,
 ) {
-  const response = await fetch(`${API_URL}/customers`, {
+  const response = await apiFetch(`${API_URL}/customers`, {
     method: "POST",
     ...json(input, session),
   });
@@ -929,7 +1001,7 @@ export type DuplicateGroup = {
 export async function listCustomerDuplicates(
   session: ApiSession = NO_SESSION,
 ): Promise<DuplicateGroup[]> {
-  const response = await fetch(`${API_URL}/customers/duplicates`, {
+  const response = await apiFetch(`${API_URL}/customers/duplicates`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -941,7 +1013,7 @@ export async function mergeCustomerDuplicates(
   input: { keepId: string; mergeIds: string[] },
   session: ApiSession = NO_SESSION,
 ): Promise<{ merged: number; shipmentsMoved: number; message: string }> {
-  const response = await fetch(`${API_URL}/customers/merge`, {
+  const response = await apiFetch(`${API_URL}/customers/merge`, {
     method: "POST",
     ...json(input, session),
   });
@@ -953,7 +1025,7 @@ export async function updateCustomer(
   input: Record<string, unknown>,
   session: ApiSession = NO_SESSION,
 ): Promise<Customer> {
-  const response = await fetch(`${API_URL}/customers/${id}`, {
+  const response = await apiFetch(`${API_URL}/customers/${id}`, {
     method: "PATCH",
     ...json(input, session),
   });
@@ -973,7 +1045,7 @@ export async function deleteCustomer(
   id: string,
   session: ApiSession = NO_SESSION,
 ): Promise<void> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/customers/${encodeURIComponent(id)}`,
     {
       method: "DELETE",
@@ -1006,7 +1078,7 @@ export async function listAgencies(
   if (params.country) query.set("country", params.country);
   query.set("pageSize", String(params.pageSize ?? 50));
 
-  const response = await fetch(`${API_URL}/agencies?${query}`, {
+  const response = await apiFetch(`${API_URL}/agencies?${query}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -1034,7 +1106,7 @@ export async function createAgency(
   input: Record<string, unknown> & { admin?: AgencyAdminInput },
   session: ApiSession = NO_SESSION,
 ): Promise<Agency & { admin?: AgencyAdminResult }> {
-  const response = await fetch(`${API_URL}/agencies`, {
+  const response = await apiFetch(`${API_URL}/agencies`, {
     method: "POST",
     ...json(input, session),
   });
@@ -1055,7 +1127,7 @@ export async function updateAgency(
   },
   session: ApiSession = NO_SESSION,
 ): Promise<Agency> {
-  const response = await fetch(`${API_URL}/agencies/${encodeURIComponent(id)}`, {
+  const response = await apiFetch(`${API_URL}/agencies/${encodeURIComponent(id)}`, {
     method: "PATCH",
     ...json(input, session),
   });
@@ -1094,7 +1166,7 @@ export type ShippingRate = {
 export async function listShippingRates(
   session: ApiSession = NO_SESSION,
 ): Promise<ShippingRate[]> {
-  const response = await fetch(`${API_URL}/catalog/rates`, {
+  const response = await apiFetch(`${API_URL}/catalog/rates`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -1110,7 +1182,7 @@ export async function saveShippingRate(
   },
   session: ApiSession = NO_SESSION,
 ): Promise<ShippingRate> {
-  const response = await fetch(`${API_URL}/catalog/rates`, {
+  const response = await apiFetch(`${API_URL}/catalog/rates`, {
     method: "POST",
     ...json(input, session),
   });
@@ -1133,7 +1205,7 @@ export type CategoryFee = {
 export async function listCategoryFees(
   session: ApiSession = NO_SESSION,
 ): Promise<Record<CargoCategory, CategoryFee>> {
-  const response = await fetch(`${API_URL}/catalog/rates/categories`, {
+  const response = await apiFetch(`${API_URL}/catalog/rates/categories`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -1144,7 +1216,7 @@ export async function saveCategoryFees(
   input: Partial<Record<CargoCategory, Partial<CategoryFee>>>,
   session: ApiSession = NO_SESSION,
 ): Promise<Record<CargoCategory, CategoryFee>> {
-  const response = await fetch(`${API_URL}/catalog/rates/categories`, {
+  const response = await apiFetch(`${API_URL}/catalog/rates/categories`, {
     method: "POST",
     ...json(input, session),
   });
@@ -1174,7 +1246,7 @@ export type PublicRateCurrency = {
 };
 
 export async function getPublicRateCurrencies(): Promise<PublicRateCurrency[]> {
-  const response = await fetch(`${API_URL}/public/shipping-currencies`, {
+  const response = await apiFetch(`${API_URL}/public/shipping-currencies`, {
     cache: "no-store",
   });
   return parse<PublicRateCurrency[]>(response);
@@ -1184,7 +1256,7 @@ export async function getPublicRateCurrencies(): Promise<PublicRateCurrency[]> {
 export async function listRateCurrencies(
   session: ApiSession = NO_SESSION,
 ): Promise<PublicRateCurrency[]> {
-  const response = await fetch(`${API_URL}/catalog/rates/currencies`, {
+  const response = await apiFetch(`${API_URL}/catalog/rates/currencies`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -1195,7 +1267,7 @@ export async function saveRateCurrency(
   input: PublicRateCurrency,
   session: ApiSession = NO_SESSION,
 ): Promise<PublicRateCurrency[]> {
-  const response = await fetch(`${API_URL}/catalog/rates/currencies`, {
+  const response = await apiFetch(`${API_URL}/catalog/rates/currencies`, {
     method: "POST",
     ...json(input, session),
   });
@@ -1210,7 +1282,7 @@ export async function clearRateCurrency(
     from: input.fromCountry,
     to: input.toCountry,
   });
-  const response = await fetch(`${API_URL}/catalog/rates/currencies?${query}`, {
+  const response = await apiFetch(`${API_URL}/catalog/rates/currencies?${query}`, {
     method: "DELETE",
     headers: authHeaders(session),
   });
@@ -1218,7 +1290,7 @@ export async function clearRateCurrency(
 }
 
 export async function getPublicCategoryFees(): Promise<PublicCategoryFee[]> {
-  const response = await fetch(`${API_URL}/public/shipping-categories`, {
+  const response = await apiFetch(`${API_URL}/public/shipping-categories`, {
     cache: "no-store",
   });
   return parse<PublicCategoryFee[]>(response);
@@ -1240,7 +1312,7 @@ export type PublicShippingRate = {
 };
 
 export async function getPublicShippingRates(): Promise<PublicShippingRate[]> {
-  const response = await fetch(`${API_URL}/public/shipping-rates`, {
+  const response = await apiFetch(`${API_URL}/public/shipping-rates`, {
     cache: "no-store",
   });
   return parse<PublicShippingRate[]>(response);
@@ -1250,7 +1322,7 @@ export async function deleteShippingRate(
   id: string,
   session: ApiSession = NO_SESSION,
 ): Promise<void> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/catalog/rates/${encodeURIComponent(id)}`,
     { method: "DELETE", headers: authHeaders(session) },
   );
@@ -1279,7 +1351,7 @@ export async function nominateAgencyManager(
     accountCreated?: boolean;
   };
 }> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/agencies/${encodeURIComponent(id)}/manager`,
     { method: "POST", ...json(input, session) },
   );
@@ -1290,7 +1362,7 @@ export async function deleteAgency(
   id: string,
   session: ApiSession = NO_SESSION,
 ): Promise<void> {
-  const response = await fetch(`${API_URL}/agencies/${encodeURIComponent(id)}`, {
+  const response = await apiFetch(`${API_URL}/agencies/${encodeURIComponent(id)}`, {
     method: "DELETE",
     headers: authHeaders(session),
   });
@@ -1351,7 +1423,7 @@ export async function listColleagues(
   const query = new URLSearchParams();
   if (params.search) query.set("search", params.search);
   if (params.agencyId) query.set("agencyId", params.agencyId);
-  const response = await fetch(`${API_URL}/team/messages/colleagues?${query}`, {
+  const response = await apiFetch(`${API_URL}/team/messages/colleagues?${query}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -1363,7 +1435,7 @@ export async function listColleagues(
 export async function listInternalThreads(
   session: ApiSession,
 ): Promise<{ data: InternalThread[]; unread: number; me: string | null }> {
-  const response = await fetch(`${API_URL}/team/messages/threads`, {
+  const response = await apiFetch(`${API_URL}/team/messages/threads`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -1374,7 +1446,7 @@ export async function listInternalThreads(
 
 /** Pastille du menu : nombre de conversations avec du neuf. */
 export async function internalUnreadCount(session: ApiSession): Promise<number> {
-  const response = await fetch(`${API_URL}/team/messages/unread`, {
+  const response = await apiFetch(`${API_URL}/team/messages/unread`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -1395,7 +1467,7 @@ export async function openInternalThread(
   },
   session: ApiSession,
 ): Promise<InternalThread> {
-  const response = await fetch(`${API_URL}/team/messages/threads`, {
+  const response = await apiFetch(`${API_URL}/team/messages/threads`, {
     method: "POST",
     ...json(input, session),
   });
@@ -1407,7 +1479,7 @@ export async function replyInternalThread(
   message: string,
   session: ApiSession,
 ): Promise<InternalThread> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/team/messages/threads/${encodeURIComponent(id)}/messages`,
     { method: "POST", ...json({ message }, session) },
   );
@@ -1418,7 +1490,7 @@ export async function markInternalThreadRead(
   id: string,
   session: ApiSession,
 ): Promise<void> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/team/messages/threads/${encodeURIComponent(id)}/read`,
     { method: "PATCH", headers: authHeaders(session) },
   );
@@ -1429,7 +1501,7 @@ export async function leaveInternalThread(
   id: string,
   session: ApiSession,
 ): Promise<void> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/team/messages/threads/${encodeURIComponent(id)}`,
     { method: "DELETE", headers: authHeaders(session) },
   );
@@ -1446,7 +1518,7 @@ export async function deleteTeamMember(
   id: string,
   session: ApiSession = NO_SESSION,
 ): Promise<void> {
-  const response = await fetch(`${API_URL}/users/${encodeURIComponent(id)}`, {
+  const response = await apiFetch(`${API_URL}/users/${encodeURIComponent(id)}`, {
     method: "DELETE",
     headers: authHeaders(session),
   });
@@ -1522,7 +1594,7 @@ export type NetworkOverview = {
 export async function getNetworkOverview(
   session: ApiSession = NO_SESSION,
 ): Promise<NetworkOverview> {
-  const response = await fetch(`${API_URL}/network/overview`, {
+  const response = await apiFetch(`${API_URL}/network/overview`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -1532,7 +1604,7 @@ export async function getNetworkOverview(
 export async function listNetworkCountries(
   session: ApiSession = NO_SESSION,
 ): Promise<NetworkCountry[]> {
-  const response = await fetch(`${API_URL}/network/countries`, {
+  const response = await apiFetch(`${API_URL}/network/countries`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -1545,7 +1617,7 @@ export async function listNetworkCities(
 ): Promise<NetworkCity[]> {
   const query = new URLSearchParams();
   if (params.country) query.set("country", params.country);
-  const response = await fetch(`${API_URL}/network/cities?${query}`, {
+  const response = await apiFetch(`${API_URL}/network/cities?${query}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -1560,7 +1632,7 @@ export async function listNetworkSites(
   for (const [key, value] of Object.entries(params)) {
     if (value) query.set(key, value);
   }
-  const response = await fetch(`${API_URL}/network/sites?${query}`, {
+  const response = await apiFetch(`${API_URL}/network/sites?${query}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -1575,7 +1647,7 @@ export async function listNetworkZones(
   for (const [key, value] of Object.entries(params)) {
     if (value) query.set(key, value);
   }
-  const response = await fetch(`${API_URL}/network/zones?${query}`, {
+  const response = await apiFetch(`${API_URL}/network/zones?${query}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -1588,7 +1660,7 @@ export async function createNetworkItem(
   input: Record<string, unknown>,
   session: ApiSession = NO_SESSION,
 ) {
-  const response = await fetch(`${API_URL}/network/${kind}`, {
+  const response = await apiFetch(`${API_URL}/network/${kind}`, {
     method: "POST",
     ...json(input, session),
   });
@@ -1621,7 +1693,7 @@ export async function listTeam(
   query.set("pageSize", "100");
   if (params.page && params.page > 1) query.set("page", String(params.page));
 
-  const response = await fetch(`${API_URL}/users?${query}`, {
+  const response = await apiFetch(`${API_URL}/users?${query}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -1632,7 +1704,7 @@ export async function getTeamMember(
   id: string,
   session: ApiSession = NO_SESSION,
 ): Promise<TeamMember | null> {
-  const response = await fetch(`${API_URL}/users/${id}`, {
+  const response = await apiFetch(`${API_URL}/users/${id}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -1643,7 +1715,7 @@ export async function getTeamMember(
 export async function getTeamOverview(
   session: ApiSession = NO_SESSION,
 ): Promise<TeamOverview> {
-  const response = await fetch(`${API_URL}/users/overview`, {
+  const response = await apiFetch(`${API_URL}/users/overview`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -1684,7 +1756,7 @@ export async function getAuditLog(
   if (params.search) query.set("search", params.search);
   if (params.limit) query.set("limit", String(params.limit));
 
-  const response = await fetch(`${API_URL}/audit?${query}`, {
+  const response = await apiFetch(`${API_URL}/audit?${query}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -1707,7 +1779,7 @@ export async function getNewsletterAudience(
   session: ApiSession = NO_SESSION,
 ): Promise<{ total: number; truncated: boolean }> {
   const query = ids.length ? `?ids=${encodeURIComponent(ids.join(","))}` : "";
-  const response = await fetch(`${API_URL}/newsletter/audience${query}`, {
+  const response = await apiFetch(`${API_URL}/newsletter/audience${query}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -1719,7 +1791,7 @@ export async function previewNewsletter(
   input: { subject: string; body: string; recipientIds?: string[] },
   session: ApiSession = NO_SESSION,
 ): Promise<{ audience: number; subject: string; html: string; text: string }> {
-  const response = await fetch(`${API_URL}/newsletter/preview`, {
+  const response = await apiFetch(`${API_URL}/newsletter/preview`, {
     method: "POST",
     ...json(input, session),
   });
@@ -1738,7 +1810,7 @@ export async function sendNewsletter(
   },
   session: ApiSession = NO_SESSION,
 ): Promise<NewsletterResult> {
-  const response = await fetch(`${API_URL}/newsletter/send`, {
+  const response = await apiFetch(`${API_URL}/newsletter/send`, {
     method: "POST",
     ...json(input, session),
   });
@@ -1751,7 +1823,7 @@ export async function createTeamMember(
 ): Promise<
   TeamMember & { initialPassword?: string; accountCreated?: boolean }
 > {
-  const response = await fetch(`${API_URL}/users`, {
+  const response = await apiFetch(`${API_URL}/users`, {
     method: "POST",
     ...json(input, session),
   });
@@ -1765,7 +1837,7 @@ export async function updateTeamMember(
   input: Record<string, unknown>,
   session: ApiSession = NO_SESSION,
 ) {
-  const response = await fetch(`${API_URL}/users/${id}`, {
+  const response = await apiFetch(`${API_URL}/users/${id}`, {
     method: "PATCH",
     ...json(input, session),
   });
@@ -1837,7 +1909,7 @@ export const CURRENCY_OPTIONS: { code: Currency; label: string }[] = [
 
 /** Chiffres publics de la page d'accueil. */
 export async function getPublicStats(): Promise<PublicStats> {
-  const response = await fetch(`${API_URL}/public/stats`, {
+  const response = await apiFetch(`${API_URL}/public/stats`, {
     cache: "no-store",
   });
   return parse<PublicStats>(response);
@@ -1847,7 +1919,7 @@ export async function getPublicStats(): Promise<PublicStats> {
 export async function getPublicAgencies(
   pageSize = 8,
 ): Promise<{ data: PublicAgency[]; meta: Paginated<Agency>["meta"] }> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/public/agencies?pageSize=${pageSize}`,
     { cache: "no-store" },
   );
@@ -1858,7 +1930,7 @@ export async function getPublicAgencies(
 
 /** Dernière expédition à suivre, pour l'aperçu de la page d'accueil. */
 export async function getPublicLatest(): Promise<PublicTracking | null> {
-  const response = await fetch(`${API_URL}/public/latest`, {
+  const response = await apiFetch(`${API_URL}/public/latest`, {
     cache: "no-store",
   });
   const body = await parse<{ shipment: PublicTracking | null }>(response);
@@ -1876,7 +1948,7 @@ export async function getVerifiedTracking(
   phone: string,
 ): Promise<PublicTracking | null> {
   const query = new URLSearchParams({ tracking, phone });
-  const response = await fetch(`${API_URL}/public/client?${query}`, {
+  const response = await apiFetch(`${API_URL}/public/client?${query}`, {
     cache: "no-store",
   });
   if (response.status === 404) return null;
@@ -1889,7 +1961,7 @@ export async function getPublicReceipt(
   id: string,
   phone: string,
 ): Promise<Shipment | null> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/public/receipt/${encodeURIComponent(id)}?phone=${encodeURIComponent(phone)}`,
     { cache: "no-store" },
   );
@@ -2037,7 +2109,7 @@ export async function getPublicDestinations(): Promise<{
   source: "network" | "vide";
   countries: PublicDestination[];
 }> {
-  const response = await fetch(`${API_URL}/public/destinations`, {
+  const response = await apiFetch(`${API_URL}/public/destinations`, {
     cache: "no-store",
   });
   return parse<{ source: "network" | "vide"; countries: PublicDestination[] }>(
@@ -2047,7 +2119,7 @@ export async function getPublicDestinations(): Promise<{
 
 /** Coordonnées publiques des bureaux et agences. */
 export async function getPublicOffices(): Promise<PublicOffice[]> {
-  const response = await fetch(`${API_URL}/public/offices`, {
+  const response = await apiFetch(`${API_URL}/public/offices`, {
     cache: "no-store",
   });
   const body = await parse<{ data: PublicOffice[] }>(response);
@@ -2096,7 +2168,7 @@ export async function getPublicEstimate(input: {
   if (input.heightCm) query.set("height", String(input.heightCm));
   if (input.category) query.set("category", input.category);
 
-  const response = await fetch(`${API_URL}/public/estimate?${query}`, {
+  const response = await apiFetch(`${API_URL}/public/estimate?${query}`, {
     cache: "no-store",
   });
   return parse<PublicEstimate>(response);
@@ -2111,7 +2183,7 @@ export async function getPublicEstimate(input: {
  */
 export async function getPublicFaq(lang?: string): Promise<PublicFaqEntry[]> {
   const query = lang && lang !== "fr" ? `?lang=${encodeURIComponent(lang)}` : "";
-  const response = await fetch(`${API_URL}/public/faq${query}`, {
+  const response = await apiFetch(`${API_URL}/public/faq${query}`, {
     cache: "no-store",
   });
   return parse<PublicFaqEntry[]>(response);
@@ -2124,7 +2196,7 @@ export async function getPublicFaq(lang?: string): Promise<PublicFaqEntry[]> {
  * « demande envoyée » sans référence renvoyée par l'API.
  */
 export async function createQuote(input: QuoteInput): Promise<QuoteResult> {
-  const response = await fetch(`${API_URL}/quotes`, {
+  const response = await apiFetch(`${API_URL}/quotes`, {
     method: "POST",
     ...json(input, NO_SESSION),
   });
@@ -2139,7 +2211,7 @@ export async function listQuotes(
   total: number;
   counts: Record<QuoteStatus, number>;
 }> {
-  const response = await fetch(`${API_URL}/quotes?pageSize=200`, {
+  const response = await apiFetch(`${API_URL}/quotes?pageSize=200`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -2158,7 +2230,7 @@ export async function updateQuote(
   >,
   session: ApiSession = NO_SESSION,
 ): Promise<QuoteRecord> {
-  const response = await fetch(`${API_URL}/quotes/${id}`, {
+  const response = await apiFetch(`${API_URL}/quotes/${id}`, {
     method: "PATCH",
     ...json(input, session),
   });
@@ -2286,7 +2358,7 @@ export type RegisterInput = ClientAccountInput & {
  * (409 : e-mail déjà utilisé) est affichée telle quelle au client.
  */
 export async function registerCustomer(input: RegisterInput): Promise<ClientAccount> {
-  const response = await fetch(`${API_URL}/public/register`, {
+  const response = await apiFetch(`${API_URL}/public/register`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(input),
@@ -2297,7 +2369,7 @@ export async function registerCustomer(input: RegisterInput): Promise<ClientAcco
 
 /** Fiche du client connecté. */
 export async function getClientMe(session: ApiSession): Promise<ClientAccount> {
-  const response = await fetch(`${API_URL}/client/me`, {
+  const response = await apiFetch(`${API_URL}/client/me`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -2310,7 +2382,7 @@ export async function saveClientMe(
   input: ClientAccountInput,
   session: ApiSession,
 ): Promise<ClientAccount> {
-  const response = await fetch(`${API_URL}/client/me`, {
+  const response = await apiFetch(`${API_URL}/client/me`, {
     method: "PATCH",
     ...json(input, session),
   });
@@ -2322,7 +2394,7 @@ export async function saveClientMe(
 export async function listClientShipments(
   session: ApiSession,
 ): Promise<Paginated<Shipment>> {
-  const response = await fetch(`${API_URL}/client/shipments`, {
+  const response = await apiFetch(`${API_URL}/client/shipments`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -2333,7 +2405,7 @@ export async function listClientShipments(
 export async function listClientRequests(
   session: ApiSession,
 ): Promise<DeliveryRequest[]> {
-  const response = await fetch(`${API_URL}/client/requests`, {
+  const response = await apiFetch(`${API_URL}/client/requests`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -2346,7 +2418,7 @@ export async function createClientRequest(
   input: DeliveryRequestInput,
   session: ApiSession,
 ): Promise<DeliveryRequest> {
-  const response = await fetch(`${API_URL}/client/requests`, {
+  const response = await apiFetch(`${API_URL}/client/requests`, {
     method: "POST",
     ...json(input, session),
   });
@@ -2358,7 +2430,7 @@ export async function cancelClientRequest(
   id: string,
   session: ApiSession,
 ): Promise<DeliveryRequest> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/client/requests/${encodeURIComponent(id)}/cancel`,
     { method: "PATCH", headers: authHeaders(session) },
   );
@@ -2451,7 +2523,7 @@ export type AssistantAnswer = {
 export async function listSupportThreads(
   session: ApiSession,
 ): Promise<SupportThread[]> {
-  const response = await fetch(`${API_URL}/client/support/threads`, {
+  const response = await apiFetch(`${API_URL}/client/support/threads`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -2464,7 +2536,7 @@ export async function openSupportThread(
   input: SupportThreadInput,
   session: ApiSession,
 ): Promise<SupportThread> {
-  const response = await fetch(`${API_URL}/client/support/threads`, {
+  const response = await apiFetch(`${API_URL}/client/support/threads`, {
     method: "POST",
     ...json(input, session),
   });
@@ -2477,7 +2549,7 @@ export async function replySupportThread(
   message: string,
   session: ApiSession,
 ): Promise<SupportThread> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/client/support/threads/${encodeURIComponent(id)}/messages`,
     { method: "POST", ...json({ message }, session) },
   );
@@ -2491,7 +2563,7 @@ export async function askAssistant(
   threadId?: string,
 ): Promise<AssistantAnswer> {
   const query = threadId ? `?threadId=${encodeURIComponent(threadId)}` : "";
-  const response = await fetch(`${API_URL}/client/support/assistant${query}`, {
+  const response = await apiFetch(`${API_URL}/client/support/assistant${query}`, {
     method: "POST",
     ...json({ question }, session),
   });
@@ -2532,7 +2604,7 @@ export type PublicTicketInput = {
 export async function askPublicAssistant(
   question: string,
 ): Promise<AssistantAnswer> {
-  const response = await fetch(`${API_URL}/public/support/assistant`, {
+  const response = await apiFetch(`${API_URL}/public/support/assistant`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ question }),
@@ -2544,7 +2616,7 @@ export async function askPublicAssistant(
 export async function createPublicTicket(
   input: PublicTicketInput,
 ): Promise<PublicTicketReceipt> {
-  const response = await fetch(`${API_URL}/public/support/tickets`, {
+  const response = await apiFetch(`${API_URL}/public/support/tickets`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(input),
@@ -2583,7 +2655,7 @@ export async function listPublicTickets(
   const search = new URLSearchParams();
   if (params.status) search.set("status", params.status);
   if (params.search) search.set("search", params.search);
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/support/public-tickets?${search}`,
     { cache: "no-store", headers: authHeaders(session) },
   );
@@ -2596,7 +2668,7 @@ export async function replyPublicTicket(
   input: { message: string; status?: string; internalNote?: string },
   session: ApiSession = NO_SESSION,
 ): Promise<PublicTicket> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/support/public-tickets/${encodeURIComponent(id)}/messages`,
     { method: "POST", ...json(input, session) },
   );
@@ -2612,7 +2684,7 @@ export async function listStaffThreads(
   if (params.status) search.set("status", params.status);
   if (params.search) search.set("search", params.search);
   if (params.claim) search.set("claim", "true");
-  const response = await fetch(`${API_URL}/support/threads?${search}`, {
+  const response = await apiFetch(`${API_URL}/support/threads?${search}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -2625,7 +2697,7 @@ export async function replyStaffThread(
   input: { message: string; status?: string; internalNote?: string },
   session: ApiSession,
 ): Promise<SupportThread> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/support/threads/${encodeURIComponent(id)}/messages`,
     { method: "POST", ...json(input, session) },
   );
@@ -2642,7 +2714,7 @@ export async function listDeliveryRequests(
   if (params.search) query.set("search", params.search);
   if (params.country) query.set("country", params.country);
 
-  const response = await fetch(`${API_URL}/delivery-requests?${query}`, {
+  const response = await apiFetch(`${API_URL}/delivery-requests?${query}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -2661,7 +2733,7 @@ export async function updateDeliveryRequest(
   },
   session: ApiSession = NO_SESSION,
 ): Promise<DeliveryRequest> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/delivery-requests/${encodeURIComponent(id)}`,
     { method: "PATCH", ...json(input, session) },
   );
@@ -2728,7 +2800,7 @@ export type NotificationStatus = {
 export async function getNotificationStatus(
   session: ApiSession = NO_SESSION,
 ): Promise<NotificationStatus> {
-  const response = await fetch(`${API_URL}/notifications/status`, {
+  const response = await apiFetch(`${API_URL}/notifications/status`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -2740,7 +2812,7 @@ export async function getShipmentNotifications(
   id: string,
   session: ApiSession = NO_SESSION,
 ): Promise<NotificationEntry[]> {
-  const response = await fetch(`${API_URL}/notifications/shipments/${id}`, {
+  const response = await apiFetch(`${API_URL}/notifications/shipments/${id}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -2753,7 +2825,7 @@ export async function resendNotification(
   channel: "email" | "sms" | "both",
   session: ApiSession = NO_SESSION,
 ): Promise<NotificationReport> {
-  const response = await fetch(`${API_URL}/notifications/shipments/${id}`, {
+  const response = await apiFetch(`${API_URL}/notifications/shipments/${id}`, {
     method: "POST",
     ...json({ channel }, session),
   });
@@ -2764,7 +2836,7 @@ export async function resendNotification(
 export async function getProfile(
   session: ApiSession = NO_SESSION,
 ): Promise<Profile> {
-  const response = await fetch(`${API_URL}/auth/me`, {
+  const response = await apiFetch(`${API_URL}/auth/me`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -2776,7 +2848,7 @@ export async function updateProfile(
   input: { fullName?: string; phone?: string; avatarUrl?: string },
   session: ApiSession = NO_SESSION,
 ): Promise<Profile> {
-  const response = await fetch(`${API_URL}/auth/me`, {
+  const response = await apiFetch(`${API_URL}/auth/me`, {
     method: "PATCH",
     ...json(input, session),
   });
@@ -2788,7 +2860,7 @@ export async function changePassword(
   input: { currentPassword: string; newPassword: string },
   session: ApiSession = NO_SESSION,
 ): Promise<{ ok: boolean; message: string }> {
-  const response = await fetch(`${API_URL}/auth/me/password`, {
+  const response = await apiFetch(`${API_URL}/auth/me/password`, {
     method: "PATCH",
     ...json(input, session),
   });
@@ -2896,7 +2968,7 @@ export const FALLBACK_SITE: SiteSettings = {
  */
 export async function getSiteSettings(): Promise<SiteSettings> {
   try {
-    const response = await fetch(`${API_URL}/site`, { cache: "no-store" });
+    const response = await apiFetch(`${API_URL}/site`, { cache: "no-store" });
     if (!response.ok) return FALLBACK_SITE;
     const data = (await response.json()) as Partial<SiteSettings>;
     const contacts = (Array.isArray(data.contacts) ? data.contacts : []).filter(
@@ -2926,7 +2998,7 @@ export async function saveSiteSettings(
   input: Partial<SiteSettings>,
   session: ApiSession = NO_SESSION,
 ): Promise<SiteSettings> {
-  const response = await fetch(`${API_URL}/site`, {
+  const response = await apiFetch(`${API_URL}/site`, {
     method: "PATCH",
     ...json(input, session),
   });
@@ -2937,7 +3009,7 @@ export async function saveSiteSettings(
 export async function getSettings(
   session: ApiSession = NO_SESSION,
 ): Promise<IntegrationSettings> {
-  const response = await fetch(`${API_URL}/auth/settings`, {
+  const response = await apiFetch(`${API_URL}/auth/settings`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -2969,7 +3041,7 @@ export async function sendTestEmail(
   to: string,
   session: ApiSession = NO_SESSION,
 ): Promise<TestEmailResult> {
-  const response = await fetch(`${API_URL}/notifications/test`, {
+  const response = await apiFetch(`${API_URL}/notifications/test`, {
     method: "POST",
     cache: "no-store",
     ...json({ to }, session),
@@ -3196,7 +3268,7 @@ export async function getShipmentWhatsapp(
   shipmentId: string,
   session: ApiSession = NO_SESSION,
 ): Promise<WhatsappShipmentView> {
-  const response = await fetch(`${API_URL}/whatsapp/shipments/${shipmentId}`, {
+  const response = await apiFetch(`${API_URL}/whatsapp/shipments/${shipmentId}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -3211,7 +3283,7 @@ export async function previewWhatsapp(
   input: { shipmentId: string; event?: string; body?: string },
   session: ApiSession = NO_SESSION,
 ): Promise<WhatsappPreview> {
-  const response = await fetch(`${API_URL}/whatsapp/preview`, {
+  const response = await apiFetch(`${API_URL}/whatsapp/preview`, {
     method: "POST",
     ...json(input, session),
   });
@@ -3223,7 +3295,7 @@ export async function sendWhatsapp(
   input: { shipmentId: string; body?: string; event?: string; confirmed: true },
   session: ApiSession = NO_SESSION,
 ): Promise<{ message: WhatsappMessage; duplicate: boolean }> {
-  const response = await fetch(`${API_URL}/whatsapp/send`, {
+  const response = await apiFetch(`${API_URL}/whatsapp/send`, {
     method: "POST",
     ...json(input, session),
   });
@@ -3235,7 +3307,7 @@ export async function retryWhatsapp(
   messageId: string,
   session: ApiSession = NO_SESSION,
 ): Promise<WhatsappMessage> {
-  const response = await fetch(`${API_URL}/whatsapp/messages/${messageId}/retry`, {
+  const response = await apiFetch(`${API_URL}/whatsapp/messages/${messageId}/retry`, {
     method: "POST",
     headers: authHeaders(session),
   });
@@ -3262,7 +3334,7 @@ export async function listWhatsappMessages(
       params.set(key, String(value));
     }
   }
-  const response = await fetch(`${API_URL}/whatsapp/messages?${params}`, {
+  const response = await apiFetch(`${API_URL}/whatsapp/messages?${params}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -3275,7 +3347,7 @@ export async function listWhatsappMessages(
 export async function getWhatsappSettings(
   session: ApiSession = NO_SESSION,
 ): Promise<WhatsappSettings> {
-  const response = await fetch(`${API_URL}/whatsapp/settings`, {
+  const response = await apiFetch(`${API_URL}/whatsapp/settings`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -3300,7 +3372,7 @@ export async function updateWhatsappSettings(
   >,
   session: ApiSession = NO_SESSION,
 ): Promise<WhatsappSettings> {
-  const response = await fetch(`${API_URL}/whatsapp/settings`, {
+  const response = await apiFetch(`${API_URL}/whatsapp/settings`, {
     method: "PUT",
     ...json(input, session),
   });
@@ -3314,7 +3386,7 @@ export async function getWhatsappStats(
   const params = new URLSearchParams();
   if (query.days) params.set("days", String(query.days));
   if (query.agencyId) params.set("agencyId", query.agencyId);
-  const response = await fetch(`${API_URL}/whatsapp/stats?${params}`, {
+  const response = await apiFetch(`${API_URL}/whatsapp/stats?${params}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -3326,7 +3398,7 @@ export async function setWhatsappConsent(
   input: { customerId: string; allowed: boolean },
   session: ApiSession = NO_SESSION,
 ): Promise<{ customerId: string; whatsapp: boolean }> {
-  const response = await fetch(`${API_URL}/whatsapp/consent`, {
+  const response = await apiFetch(`${API_URL}/whatsapp/consent`, {
     method: "POST",
     ...json(input, session),
   });
@@ -3355,7 +3427,7 @@ export type StorageStatus = {
 export async function getStorageStatus(
   session: ApiSession = NO_SESSION,
 ): Promise<StorageStatus> {
-  const response = await fetch(`${API_URL}/files/status`, {
+  const response = await apiFetch(`${API_URL}/files/status`, {
     method: "POST",
     ...json({}, session),
   });
@@ -3372,7 +3444,7 @@ export async function configureStorage(
   input: { bucket: string | null; verify?: boolean },
   session: ApiSession = NO_SESSION,
 ): Promise<{ configured: boolean; bucket: string | null; message: string }> {
-  const response = await fetch(`${API_URL}/files/storage`, {
+  const response = await apiFetch(`${API_URL}/files/storage`, {
     method: "POST",
     ...json(input, session),
   });
@@ -3407,7 +3479,7 @@ export async function getRecentUploads(
   if (input.folder) params.set("folder", input.folder);
   if (input.mine === false) params.set("mine", "0");
   const query = params.toString();
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/files/recent${query ? `?${query}` : ""}`,
     { cache: "no-store", headers: authHeaders(session) },
   );
@@ -3437,7 +3509,7 @@ export async function uploadPhoto(
   if (input.entityId) form.append("entityId", input.entityId);
   if (input.caption) form.append("caption", input.caption);
 
-  const response = await fetch(`${API_URL}/files/photo`, {
+  const response = await apiFetch(`${API_URL}/files/photo`, {
     method: "POST",
     // Pas de `content-type` manuel : le navigateur ajoute la frontière multipart.
     headers: authHeaders(session),
@@ -3457,7 +3529,7 @@ export async function uploadPhoto(
 export async function uploadQuoteAttachment(file: File): Promise<UploadedPhoto> {
   const form = new FormData();
   form.append("file", file);
-  const response = await fetch(`${API_URL}/files/quote-attachment`, {
+  const response = await apiFetch(`${API_URL}/files/quote-attachment`, {
     method: "POST",
     // Pas de `content-type` manuel : le navigateur ajoute la frontière multipart.
     body: form,
@@ -3469,7 +3541,7 @@ export async function uploadQuoteAttachment(file: File): Promise<UploadedPhoto> 
 export async function getPhotoStorageStatus(
   session: ApiSession = NO_SESSION,
 ): Promise<{ configured: boolean; bucket: string | null; maxBytes: number; accepted: string[] }> {
-  const response = await fetch(`${API_URL}/files/status`, {
+  const response = await apiFetch(`${API_URL}/files/status`, {
     method: "POST",
     headers: authHeaders(session),
   });
@@ -3581,7 +3653,7 @@ export async function getShopProducts(): Promise<{
   fromCache: boolean;
 }> {
   try {
-    const response = await fetch(`${API_URL}/shop/products`, { cache: "no-store" });
+    const response = await apiFetch(`${API_URL}/shop/products`, { cache: "no-store" });
     const products = await parse<ShopProduct[]>(response);
     if (typeof window !== "undefined") {
       try {
@@ -3629,7 +3701,7 @@ export async function createShopOrder(input: ShopOrderInput): Promise<
   const payload: ShopOrderInput = { ...input, clientKey };
 
   try {
-    const response = await fetch(`${API_URL}/shop/orders`, {
+    const response = await apiFetch(`${API_URL}/shop/orders`, {
       method: "POST",
       ...json(payload, NO_SESSION),
     });
@@ -3704,7 +3776,7 @@ export async function flushPendingOrders(): Promise<{ sent: number; failed: numb
 
   for (const order of queue) {
     try {
-      const response = await fetch(`${API_URL}/shop/orders`, {
+      const response = await apiFetch(`${API_URL}/shop/orders`, {
         method: "POST",
         ...json(order, NO_SESSION),
       });
@@ -3733,7 +3805,7 @@ export async function getShopOrder(
   pickupAgencyId: string | null;
   createdAt: string;
 } | null> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/shop/orders/${encodeURIComponent(reference)}?phone=${encodeURIComponent(phone)}`,
     { cache: "no-store" },
   );
@@ -3761,7 +3833,7 @@ export type AdminShopProduct = ShopProduct & {
 export async function listShopProducts(
   session: ApiSession = NO_SESSION,
 ): Promise<AdminShopProduct[]> {
-  const response = await fetch(`${API_URL}/shop/admin/products`, {
+  const response = await apiFetch(`${API_URL}/shop/admin/products`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -3784,7 +3856,7 @@ export async function saveShopProduct(
   session: ApiSession = NO_SESSION,
 ): Promise<ShopProduct> {
   const { id, ...body } = input;
-  const response = await fetch(
+  const response = await apiFetch(
     id ? `${API_URL}/shop/admin/products/${id}` : `${API_URL}/shop/admin/products`,
     { method: id ? "PATCH" : "POST", ...json(body, session) },
   );
@@ -3795,7 +3867,7 @@ export async function deleteShopProduct(
   id: string,
   session: ApiSession = NO_SESSION,
 ): Promise<void> {
-  const response = await fetch(`${API_URL}/shop/admin/products/${id}`, {
+  const response = await apiFetch(`${API_URL}/shop/admin/products/${id}`, {
     method: "DELETE",
     headers: authHeaders(session),
   });
@@ -3809,7 +3881,7 @@ export async function listShopOrders(
   const query = new URLSearchParams();
   if (params.status) query.set("status", params.status);
   if (params.search) query.set("search", params.search);
-  const response = await fetch(`${API_URL}/shop/admin/orders?${query}`, {
+  const response = await apiFetch(`${API_URL}/shop/admin/orders?${query}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -3821,7 +3893,7 @@ export async function updateShopOrder(
   input: { status?: ShopOrderStatus; internalNote?: string },
   session: ApiSession = NO_SESSION,
 ): Promise<ShopOrderRecord> {
-  const response = await fetch(`${API_URL}/shop/admin/orders/${id}`, {
+  const response = await apiFetch(`${API_URL}/shop/admin/orders/${id}`, {
     method: "PATCH",
     ...json(input, session),
   });
@@ -3887,7 +3959,7 @@ export async function getShopSettings(): Promise<ShopSettings | null> {
   // Une vitrine doit s'afficher même si l'API est muette : les réglages
   // agrémentent la page, ils ne la conditionnent pas.
   try {
-    const response = await fetch(`${API_URL}/shop/settings`, { cache: "no-store" });
+    const response = await apiFetch(`${API_URL}/shop/settings`, { cache: "no-store" });
     return await parse<ShopSettings>(response);
   } catch {
     return null;
@@ -3897,7 +3969,7 @@ export async function getShopSettings(): Promise<ShopSettings | null> {
 export async function listShopSettings(
   session: ApiSession = NO_SESSION,
 ): Promise<ShopSettings> {
-  const response = await fetch(`${API_URL}/shop/admin/settings`, {
+  const response = await apiFetch(`${API_URL}/shop/admin/settings`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -3908,7 +3980,7 @@ export async function updateShopSettings(
   body: Partial<ShopSettings>,
   session: ApiSession = NO_SESSION,
 ): Promise<ShopSettings> {
-  const response = await fetch(`${API_URL}/shop/admin/settings`, {
+  const response = await apiFetch(`${API_URL}/shop/admin/settings`, {
     method: "PATCH",
     headers: { "content-type": "application/json", ...authHeaders(session) },
     body: JSON.stringify(body),
@@ -3920,7 +3992,7 @@ export async function updateShopSettings(
 export async function listShopStaff(
   session: ApiSession = NO_SESSION,
 ): Promise<ShopStaff[]> {
-  const response = await fetch(`${API_URL}/shop/admin/staff`, {
+  const response = await apiFetch(`${API_URL}/shop/admin/staff`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -3930,7 +4002,7 @@ export async function listShopStaff(
 export async function listShopChannels(
   session: ApiSession = NO_SESSION,
 ): Promise<ShopChannel[]> {
-  const response = await fetch(`${API_URL}/shop/admin/channels`, {
+  const response = await apiFetch(`${API_URL}/shop/admin/channels`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -3951,7 +4023,7 @@ export async function listTeamMembers(
 ): Promise<TeamMemberOption[]> {
   // `pageSize=100` : l'écran d'équipe boutique liste des personnes, pas une
   // page de journal ; au-delà, la recherche nommée reste disponible.
-  const response = await fetch(`${API_URL}/users?pageSize=100`, {
+  const response = await apiFetch(`${API_URL}/users?pageSize=100`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -4149,7 +4221,7 @@ export async function getShopMarketplace(): Promise<{
   autoApprove: boolean;
 }> {
   try {
-    const response = await fetch(`${API_URL}/shop/marketplace`, { cache: "no-store" });
+    const response = await apiFetch(`${API_URL}/shop/marketplace`, { cache: "no-store" });
     return await parse(response);
   } catch {
     // La vitrine s'affiche sans annuaire : ce n'est pas une raison de la vider.
@@ -4158,7 +4230,7 @@ export async function getShopMarketplace(): Promise<{
 }
 
 export async function getShopVendor(slug: string): Promise<PublicVendor | null> {
-  const response = await fetch(`${API_URL}/shop/marketplace/${encodeURIComponent(slug)}`, {
+  const response = await apiFetch(`${API_URL}/shop/marketplace/${encodeURIComponent(slug)}`, {
     cache: "no-store",
   });
   if (response.status === 404) return null;
@@ -4169,7 +4241,7 @@ export async function getShopVendor(slug: string): Promise<PublicVendor | null> 
 export async function getVendorSession(
   session: ApiSession = NO_SESSION,
 ): Promise<VendorSession> {
-  const response = await fetch(`${API_URL}/shop/vendor/session`, {
+  const response = await apiFetch(`${API_URL}/shop/vendor/session`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -4181,7 +4253,7 @@ export async function getVendorSession(
 export async function listVendorInvites(
   session: ApiSession = NO_SESSION,
 ): Promise<VendorInvite[]> {
-  const response = await fetch(`${API_URL}/shop/vendor/team/invites`, {
+  const response = await apiFetch(`${API_URL}/shop/vendor/team/invites`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -4199,7 +4271,7 @@ export async function createVendorInvite(
   },
   session: ApiSession = NO_SESSION,
 ): Promise<VendorInvite> {
-  const response = await fetch(`${API_URL}/shop/vendor/team/invites`, {
+  const response = await apiFetch(`${API_URL}/shop/vendor/team/invites`, {
     method: "POST",
     cache: "no-store",
     headers: authHeaders(session),
@@ -4212,7 +4284,7 @@ export async function cancelVendorInvite(
   id: string,
   session: ApiSession = NO_SESSION,
 ): Promise<{ deleted: true }> {
-  const response = await fetch(`${API_URL}/shop/vendor/team/invites/${encodeURIComponent(id)}`, {
+  const response = await apiFetch(`${API_URL}/shop/vendor/team/invites/${encodeURIComponent(id)}`, {
     method: "DELETE",
     cache: "no-store",
     headers: authHeaders(session),
@@ -4222,7 +4294,7 @@ export async function cancelVendorInvite(
 
 /** Vérifie un code d'invitation (page publique d'activation). */
 export async function lookupVendorInvite(code: string): Promise<VendorInvitePreview | null> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/shop/vendor-invites/lookup?code=${encodeURIComponent(code)}`,
     { cache: "no-store" },
   );
@@ -4237,7 +4309,7 @@ export async function activateVendorInvite(input: {
   password: string;
   fullName?: string;
 }): Promise<{ ok: true; shopName: string; slug: string; role: string }> {
-  const response = await fetch(`${API_URL}/shop/vendor-invites/activate`, {
+  const response = await apiFetch(`${API_URL}/shop/vendor-invites/activate`, {
     method: "POST",
     cache: "no-store",
     headers: { "content-type": "application/json" },
@@ -4256,7 +4328,7 @@ export async function joinVendorTeamWithCode(
   code: string,
   session: ApiSession = NO_SESSION,
 ): Promise<{ ok: true; shopName: string; slug: string; role: string }> {
-  const response = await fetch(`${API_URL}/shop/vendor-invites/join`, {
+  const response = await apiFetch(`${API_URL}/shop/vendor-invites/join`, {
     method: "POST",
     cache: "no-store",
     headers: authHeaders(session),
@@ -4278,7 +4350,7 @@ export async function createVendorShop(
   },
   session: ApiSession = NO_SESSION,
 ): Promise<VendorRecord> {
-  const response = await fetch(`${API_URL}/shop/vendor`, {
+  const response = await apiFetch(`${API_URL}/shop/vendor`, {
     method: "POST",
     ...json(input, session),
   });
@@ -4301,7 +4373,7 @@ export async function updateVendorShop(
   }>,
   session: ApiSession = NO_SESSION,
 ): Promise<VendorRecord> {
-  const response = await fetch(`${API_URL}/shop/vendor`, {
+  const response = await apiFetch(`${API_URL}/shop/vendor`, {
     method: "PATCH",
     ...json(input, session),
   });
@@ -4319,7 +4391,7 @@ export async function getVendorStats(
   salesCents: number;
   currency: string;
 }> {
-  const response = await fetch(`${API_URL}/shop/vendor/stats`, {
+  const response = await apiFetch(`${API_URL}/shop/vendor/stats`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -4329,7 +4401,7 @@ export async function getVendorStats(
 export async function listVendorProducts(
   session: ApiSession = NO_SESSION,
 ): Promise<VendorProduct[]> {
-  const response = await fetch(`${API_URL}/shop/vendor/products`, {
+  const response = await apiFetch(`${API_URL}/shop/vendor/products`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -4339,7 +4411,7 @@ export async function listVendorProducts(
 export async function listVendorOrders(
   session: ApiSession = NO_SESSION,
 ): Promise<VendorOrder[]> {
-  const response = await fetch(`${API_URL}/shop/vendor/orders`, {
+  const response = await apiFetch(`${API_URL}/shop/vendor/orders`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -4350,7 +4422,7 @@ export async function getVendorOrder(
   id: string,
   session: ApiSession = NO_SESSION,
 ): Promise<VendorOrderDetail> {
-  const response = await fetch(`${API_URL}/shop/vendor/orders/${encodeURIComponent(id)}`, {
+  const response = await apiFetch(`${API_URL}/shop/vendor/orders/${encodeURIComponent(id)}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -4360,7 +4432,7 @@ export async function getVendorOrder(
 export async function listVendorClients(
   session: ApiSession = NO_SESSION,
 ): Promise<VendorClient[]> {
-  const response = await fetch(`${API_URL}/shop/vendor/clients`, {
+  const response = await apiFetch(`${API_URL}/shop/vendor/clients`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -4370,7 +4442,7 @@ export async function listVendorClients(
 export async function listVendorTeam(
   session: ApiSession = NO_SESSION,
 ): Promise<VendorTeamMember[]> {
-  const response = await fetch(`${API_URL}/shop/vendor/team`, {
+  const response = await apiFetch(`${API_URL}/shop/vendor/team`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -4393,7 +4465,7 @@ export async function setVendorOrderStatus(
   status: ShopOrderStatus,
   session: ApiSession = NO_SESSION,
 ): Promise<{ updated: true; status: ShopOrderStatus }> {
-  const response = await fetch(`${API_URL}/shop/vendor/orders/${encodeURIComponent(id)}`, {
+  const response = await apiFetch(`${API_URL}/shop/vendor/orders/${encodeURIComponent(id)}`, {
     method: "PATCH",
     ...json({ status }, session),
   });
@@ -4408,7 +4480,7 @@ export async function listVendors(
   const query = new URLSearchParams();
   if (params.status) query.set("status", params.status);
   if (params.search) query.set("search", params.search);
-  const response = await fetch(`${API_URL}/shop/vendors?${query}`, {
+  const response = await apiFetch(`${API_URL}/shop/vendors?${query}`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -4420,7 +4492,7 @@ export async function reviewVendor(
   input: { status: VendorStatus; commissionBps?: number; note?: string },
   session: ApiSession = NO_SESSION,
 ): Promise<VendorRecord> {
-  const response = await fetch(`${API_URL}/shop/vendors/${encodeURIComponent(id)}`, {
+  const response = await apiFetch(`${API_URL}/shop/vendors/${encodeURIComponent(id)}`, {
     method: "PATCH",
     ...json(input, session),
   });
@@ -4430,7 +4502,7 @@ export async function reviewVendor(
 export async function getMarketplaceSettings(
   session: ApiSession = NO_SESSION,
 ): Promise<MarketplaceSettings> {
-  const response = await fetch(`${API_URL}/shop/vendors/settings`, {
+  const response = await apiFetch(`${API_URL}/shop/vendors/settings`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -4441,7 +4513,7 @@ export async function updateMarketplaceSettings(
   input: Partial<MarketplaceSettings>,
   session: ApiSession = NO_SESSION,
 ): Promise<MarketplaceSettings> {
-  const response = await fetch(`${API_URL}/shop/vendors/settings`, {
+  const response = await apiFetch(`${API_URL}/shop/vendors/settings`, {
     method: "PATCH",
     ...json(input, session),
   });
@@ -4461,7 +4533,7 @@ export type ShopStats = {
 };
 
 export async function getShopStats(session: ApiSession = NO_SESSION): Promise<ShopStats> {
-  const response = await fetch(`${API_URL}/shop/admin/stats`, {
+  const response = await apiFetch(`${API_URL}/shop/admin/stats`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -4542,7 +4614,7 @@ export type ClientShopOrderHistory = {
 export async function listClientConversations(
   session: ApiSession,
 ): Promise<{ data: ClientConversation[]; unread: number }> {
-  const response = await fetch(`${API_URL}/client/shop/conversations`, {
+  const response = await apiFetch(`${API_URL}/client/shop/conversations`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -4572,7 +4644,7 @@ export async function startShopConversation(
     ...payload,
     subject: payload.subject ?? (productName ? `Question sur « ${productName} »` : undefined),
   };
-  const response = await fetch(`${API_URL}/client/shop/conversations`, {
+  const response = await apiFetch(`${API_URL}/client/shop/conversations`, {
     method: "POST",
     ...json(body, session),
   });
@@ -4584,7 +4656,7 @@ export async function replyShopConversation(
   message: string,
   session: ApiSession,
 ): Promise<ClientConversation> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/client/shop/conversations/${encodeURIComponent(id)}/messages`,
     { method: "POST", ...json({ message }, session) },
   );
@@ -4595,7 +4667,7 @@ export async function markShopConversationRead(
   id: string,
   session: ApiSession,
 ): Promise<{ unread: number }> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/client/shop/conversations/${encodeURIComponent(id)}/read`,
     { method: "POST", ...json({}, session) },
   );
@@ -4606,7 +4678,7 @@ export async function markShopConversationRead(
 export async function listClientShopOrders(
   session: ApiSession,
 ): Promise<ClientShopOrderHistory> {
-  const response = await fetch(`${API_URL}/client/shop/orders`, {
+  const response = await apiFetch(`${API_URL}/client/shop/orders`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -4623,7 +4695,7 @@ export async function claimShopOrder(
   input: { reference: string; phone: string },
   session: ApiSession,
 ): Promise<{ reference: string; status: ShopOrderStatus; totalCents: number; currency: string }> {
-  const response = await fetch(`${API_URL}/client/shop/orders/claim`, {
+  const response = await apiFetch(`${API_URL}/client/shop/orders/claim`, {
     method: "POST",
     ...json(input, session),
   });
@@ -4634,7 +4706,7 @@ export async function claimShopOrder(
 export async function listVendorConversations(
   session: ApiSession = NO_SESSION,
 ): Promise<VendorConversation[]> {
-  const response = await fetch(`${API_URL}/shop/vendor/messages`, {
+  const response = await apiFetch(`${API_URL}/shop/vendor/messages`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
@@ -4646,7 +4718,7 @@ export async function replyVendorConversation(
   message: string,
   session: ApiSession = NO_SESSION,
 ): Promise<VendorConversation> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/shop/vendor/messages/${encodeURIComponent(id)}`,
     { method: "POST", ...json({ message }, session) },
   );
@@ -4657,7 +4729,7 @@ export async function markVendorConversationRead(
   id: string,
   session: ApiSession = NO_SESSION,
 ): Promise<{ unread: number }> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_URL}/shop/vendor/messages/${encodeURIComponent(id)}/read`,
     { method: "POST", ...json({}, session) },
   );

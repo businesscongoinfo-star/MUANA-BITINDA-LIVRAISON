@@ -26,7 +26,11 @@ async function bootstrap() {
   );
 
   app.useGlobalFilters(new DatabaseExceptionFilter());
-  app.setGlobalPrefix('api', { exclude: ['health'] });
+  // `/health` et `/` restent hors du préfixe : les deux servent de sonde de
+  // disponibilité (Render interroge `/` par défaut, les écrans d'administration
+  // interrogent `/health`). Avec le préfixe, `/` renvoyait 404 et l'hébergeur
+  // attendait indéfiniment avant d'abandonner le déploiement.
+  app.setGlobalPrefix('api', { exclude: ['health', '/'] });
 
   await app.listen(process.env.PORT ?? 3001);
 }

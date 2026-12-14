@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { API_URL, ApiError } from "@/lib/api";
+import { API_URL, ApiError, apiFetch } from "@/lib/api";
 
 /**
  * Aide au diagnostic, affichée dans l'espace d'administration quand l'API
@@ -46,7 +46,7 @@ export async function describeApiProblem(
     // `/health`). Viser `${API_URL}/health` interrogerait `/api/health`, qui
     // n'existe pas en local : le diagnostic annoncerait une panne inexistante.
     const healthUrl = `${API_URL.replace(/\/api$/, "")}/health`;
-    const response = await fetch(healthUrl, { cache: "no-store" });
+    const response = await apiFetch(healthUrl, { cache: "no-store" });
     problem.notes.push(
       response.ok
         ? "La sonde /api/health répond : le serveur d'API est en ligne."

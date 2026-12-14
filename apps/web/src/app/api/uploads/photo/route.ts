@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { apiFetch } from "@/lib/api";
 import type { NextRequest } from "next/server";
 
 /**
@@ -142,7 +143,7 @@ export async function POST(request: NextRequest) {
 
   let response: Response;
   try {
-    response = await fetch(
+    response = await apiFetch(
       `${settings.url}/storage/v1/object/${settings.bucket}/${path
         .split("/")
         .map(encodeURIComponent)

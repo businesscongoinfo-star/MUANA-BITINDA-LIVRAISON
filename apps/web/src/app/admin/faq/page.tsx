@@ -1,4 +1,4 @@
-import { API_URL, type PublicFaqEntry } from "@/lib/api";
+import { API_URL, apiFetch, type PublicFaqEntry } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { ApiErrorPanel, describeApiProblem, type AdminApiProblem } from "@/components/admin-api-error";
 import { FaqCreate, FaqEditor } from "./faq-editor";
@@ -26,7 +26,7 @@ export default async function AdminFaq() {
   let problem: AdminApiProblem | null = null;
 
   try {
-    const response = await fetch(`${API_URL}/catalog/faq`, {
+    const response = await apiFetch(`${API_URL}/catalog/faq`, {
       headers: session.token ? { authorization: `Bearer ${session.token}` } : {},
       cache: "no-store",
     });

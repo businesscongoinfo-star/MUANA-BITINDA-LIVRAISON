@@ -1,11 +1,9 @@
 import { Controller, Get } from '@nestjs/common';
-import { AppService } from './app.service.js';
 import { FirestoreService } from './firebase/firestore.service.js';
 
 @Controller()
 export class AppController {
   constructor(
-    private readonly appService: AppService,
     private readonly firestore: FirestoreService,
   ) {}
 
@@ -27,8 +25,16 @@ export class AppController {
     };
   }
 
+  /**
+   * Racine du service.
+   *
+   * Sert de sonde par défaut aux hébergeurs (Render interroge `/` tant qu'aucun
+   * chemin de santé n'est déclaré). Elle répond la même chose que `/health`,
+   * en 200, sans toucher à la base : une racine qui renvoie 404 fait passer un
+   * service en parfaite santé pour un service mort.
+   */
   @Get()
-  getHello(): string {
-    return this.appService.getHello();
+  getHello(): { ok: true; service: 'api'; health: string } {
+    return { ok: true, service: 'api', health: '/health' };
   }
 }

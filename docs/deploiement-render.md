@@ -3,10 +3,24 @@
 Objectif : remettre l'API et le site en ligne sur Render, sans rien changer
 au code. Comptez **15 minutes**, dont 10 à copier des variables.
 
-| Application | Root Directory | Nom du service | Plan |
-|---|---|---|---|
-| API NestJS | `apps/api` | `muana-bitinda-api` | Free |
-| Site Next.js | `apps/web` | `muana-bitinda-web` | Free |
+| Application | Root Directory | Nom du service | Health Check Path | Plan |
+|---|---|---|---|---|
+| API NestJS | `apps/api` | `muana-bitinda-api` | `/health` | Free |
+| Site Next.js | `apps/web` | `muana-bitinda-web` | `/api/health` | Free |
+
+> **Sondes de santé.** Le site expose maintenant une sonde légère
+> (`/api/health`, réponse `{"ok":true,"service":"web"}`) qui n'appelle ni la
+> base ni l'API : laisser la sonde sur `/` faisait passer une API lente pour un
+> service mort, et Render redémarrait le site en boucle (502 intermittents).
+> Côté API, `/` **et** `/health` répondent `200` depuis le correctif : une
+> racine en 404 faisait tourner le service indéfiniment sur « Application
+> loading ».
+>
+> **Délai des appels API.** Tous les appels du site vers l'API sont désormais
+> bornés (8 s par défaut, réglable par `API_TIMEOUT_MS`, max 30 s). Sans cela,
+> une API éteinte suspendait le rendu jusqu'au 502 de Render. Si la sonde de
+> l'API dort (plan gratuit : 15 min d'inactivité), la page répond quand même
+> avec ses contenus de repli.
 
 > Plan gratuit : le service s'endort après 15 min sans visiteur, la
 > première visite suivante prend ~30 s, puis tout redevient normal. Aucune
@@ -47,6 +61,7 @@ Garder ce fichier ouvert : c'est la seule source à copier.
 | Root Directory | `apps/api` |
 | Build Command | `npm ci --include=dev && npm run build` |
 | Start Command | `npm run start:prod` |
+| Health Check Path | `/health` |
 | Instance Type | `Free` |
 | Region | `Frankfurt (EU Central)` |
 
@@ -84,6 +99,7 @@ Si `"database":"demo"` : une variable Firebase est vide ou la clé privée a
 | Root Directory | `apps/web` |
 | Build Command | `npm ci --include=dev && npm run build` |
 | Start Command | `npm run start` |
+| Health Check Path | `/api/health` |
 | Instance Type | `Free` |
 | Region | `Frankfurt (EU Central)` |
 
@@ -156,6 +172,8 @@ Firebase est maintenant autorisé).
 
 | Symptôme | Cause | Correction |
 |---|---|---|
+| Service bloqué sur « Application loading » | sonde de santé sur une route en 404 | API : `/health` (ou `/`) ; site : `/api/health` |
+| Pages en 502 par intermittence | sonde sur `/` = page qui attend l'API | site : Health Check Path `/api/health` |
 | Build échoue sur `nest: not found` | `npm ci` sans les devDependencies | Build Command doit contenir `--include=dev` |
 | `/health` répond 502 au début | service en cours de démarrage | attendre 1 min, la première fois ~40 s |
 | `"database":"demo"` | clé Firebase absente/tronquée | recopier `FIREBASE_PRIVATE_KEY` en entier |

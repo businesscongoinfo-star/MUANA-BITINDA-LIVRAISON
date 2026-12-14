@@ -1,6 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
 import { FirestoreService } from './firebase/firestore.service.js';
 
 describe('AppController', () => {
@@ -10,7 +9,7 @@ describe('AppController', () => {
   beforeEach(async () => {
     const app: TestingModule = await Test.createTestingModule({
       controllers: [AppController],
-      providers: [AppService, FirestoreService],
+      providers: [FirestoreService],
     }).compile();
 
     appController = app.get<AppController>(AppController);
@@ -18,8 +17,12 @@ describe('AppController', () => {
   });
 
   describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
+    it('répond à la sonde par défaut de l’hébergeur', () => {
+      expect(appController.getHello()).toEqual({
+        ok: true,
+        service: 'api',
+        health: '/health',
+      });
     });
   });
 

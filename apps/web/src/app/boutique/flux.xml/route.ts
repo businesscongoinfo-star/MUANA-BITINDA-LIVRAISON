@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { apiFetch } from "@/lib/api";
 
 /**
  * Flux produits de la boutique, à coller dans Meta Commerce, Shopify,
@@ -12,10 +13,14 @@ import type { NextRequest } from "next/server";
  * sinon une campagne publicitaire pousse un produit qui n'est plus vendu.
  */
 export async function GET(request: NextRequest) {
-  const target =
+  const target = (
     process.env.API_PROXY_TARGET ??
     process.env.NEXT_PUBLIC_SITE_URL ??
-    "http://127.0.0.1:3001";
+    process.env.RENDER_EXTERNAL_URL ??
+    "http://127.0.0.1:3001"
+  )
+    .trim()
+    .replace(/\/+$/, "");
   // Le domaine réellement demandé : derrière un proxy, `nextUrl.origin` peut
   // refléter l'adresse interne (0.0.0.0) plutôt que le domaine public.
   const origin = request.headers.get("host")
@@ -23,7 +28,7 @@ export async function GET(request: NextRequest) {
     : request.nextUrl.origin;
 
   try {
-    const response = await fetch(`${target.replace(/\/$/, "")}/api/shop/feed`, {
+    const response = await apiFetch(`${target.replace(/\/$/, "")}/api/shop/feed`, {
       headers: { "x-forwarded-host": new URL(origin).host, "x-forwarded-proto": "https" },
       cache: "no-store",
     });

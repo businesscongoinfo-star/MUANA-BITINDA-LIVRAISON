@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { apiFetch } from "@/lib/api";
 import type { NextRequest } from "next/server";
 
 /**
@@ -10,7 +11,13 @@ import type { NextRequest } from "next/server";
  * relais transmet la requête au serveur NestJS local. Le préfixe `/api-proxy`
  * évite d'entrer en collision avec les routes internes de Next.js.
  */
-const API_ORIGIN = process.env.API_PROXY_TARGET ?? "http://127.0.0.1:3001";
+const API_ORIGIN = (
+  process.env.API_PROXY_TARGET ??
+  process.env.RENDER_EXTERNAL_URL ??
+  "http://127.0.0.1:3001"
+)
+  .trim()
+  .replace(/\/+$/, "");
 
 async function relay(request: NextRequest, path: string[] | undefined) {
   const target = new URL(`/api${path?.length ? `/${path.join("/")}` : ""}`, API_ORIGIN);
@@ -25,12 +32,15 @@ async function relay(request: NextRequest, path: string[] | undefined) {
   const body = method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer();
 
   try {
-    const response = await fetch(target, {
+    // Délai généreux ici : le relais laisse le temps à un transfert de photo,
+    // tout en évitant d'attendre indéfiniment une API éteinte.
+    const response = await apiFetch(target, {
       method,
       headers,
       body,
       redirect: "manual",
       cache: "no-store",
+      signal: AbortSignal.timeout(25_000),
     });
 
     const outHeaders = new Headers(response.headers);

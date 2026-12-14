@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { apiFetch } from "@/lib/api";
 
 // Page de données : elle lit `searchParams` et interroge l'API, donc rendue à
 // la requête (pas de pré-rendu statique).
@@ -40,7 +41,7 @@ export default async function UnsubscribePage({
       );
       url.searchParams.set("client", client);
       if (campagne) url.searchParams.set("campagne", campagne);
-      const response = await fetch(url, { cache: "no-store" });
+      const response = await apiFetch(url, { cache: "no-store" });
       status = response.ok ? "ok" : "error";
     } catch {
       status = "error";
