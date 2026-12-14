@@ -36,7 +36,6 @@ import {
   type QuoteMode,
   type PublicFaqEntry,
   type PublicOffice,
-  type SiteSettings,
 } from "@/lib/api";
 import { PHONE_DISPLAY, telHref, whatsappHref } from "@/lib/contact";
 import { currentLocale } from "@/lib/i18n/server";
@@ -401,39 +400,42 @@ function FaqList({ entries }: { entries: PublicFaqEntry[] }) {
 }
 
 export default async function Home() {
-  // Coordonnées publiées depuis Réglages : un nouveau numéro apparaît ici sans
-  // redéploiement.
-  const site: SiteSettings = await getSiteSettings();
+  // Les lectures publiques ne dépendent pas des réglages du site : on les
+  // lance **en même temps** que `getSiteSettings()`, au lieu de les attendre
+  // derrière elle. Sur une API lente, cela divise le temps de réponse de la
+  // page d'accueil par deux. Seule la FAQ attend la langue, donc les réglages.
+  const settle = <T,>(promise: Promise<T>) =>
+    promise.then(
+      (value) => ({ status: "fulfilled" as const, value }),
+      (reason) => ({ status: "rejected" as const, reason }),
+    );
+
+  const [site, destinationResult, officeResult, latestResult] =
+    await Promise.all([
+      // Coordonnées publiées depuis Réglages : un nouveau numéro apparaît ici
+      // sans redéploiement.
+      getSiteSettings(),
+      settle(getPublicDestinations()),
+      settle(getPublicOffices()),
+      settle(getPublicLatest()),
+    ]);
 
   // Langue de la vitrine : le choix du visiteur prime sur le réglage admin.
   const locale = await currentLocale(site.defaultLocale);
   const t = dictionary(locale);
 
-  let destinations: PublicDestination[] = [];
-  let offices: PublicOffice[] = [];
-  let faq: PublicFaqEntry[] = [];
-  let latest: Awaited<ReturnType<typeof getPublicLatest>> = null;
+  const destinations: PublicDestination[] =
+    destinationResult.status === "fulfilled"
+      ? destinationResult.value.countries
+      : [];
+  const offices: PublicOffice[] =
+    officeResult.status === "fulfilled" ? officeResult.value : [];
+  const latest: Awaited<ReturnType<typeof getPublicLatest>> =
+    latestResult.status === "fulfilled" ? latestResult.value : null;
 
-  const [destinationResult, officeResult, faqResult, latestResult] =
-    await Promise.allSettled([
-      getPublicDestinations(),
-      getPublicOffices(),
-      getPublicFaq(locale),
-      getPublicLatest(),
-    ]);
-
-  if (destinationResult.status === "fulfilled") {
-    destinations = destinationResult.value.countries;
-  }
-  if (officeResult.status === "fulfilled") {
-    offices = officeResult.value;
-  }
-  if (faqResult.status === "fulfilled") {
-    faq = faqResult.value;
-  }
-  if (latestResult.status === "fulfilled") {
-    latest = latestResult.value;
-  }
+  const faqResult = await settle(getPublicFaq(locale));
+  const faq: PublicFaqEntry[] =
+    faqResult.status === "fulfilled" ? faqResult.value : [];
 
   const servedCountries = destinations.filter((country) => country.served);
   /*

@@ -46,7 +46,12 @@ export function PhotoPreview() {
       form.append("file", file);
       form.append("folder", "shipments");
       form.append("entityId", "essai-apercu");
-      const response = await fetch("/api/uploads/photo", { method: "POST", body: form });
+      const response = await fetch("/api/uploads/photo", {
+        method: "POST",
+        body: form,
+        // 60 s : un envoi de photo sur mobile peut être lent, mais pas infini.
+        signal: AbortSignal.timeout(60_000),
+      });
       const body = (await response.json().catch(() => ({}))) as Result;
       if (!response.ok) {
         setState({

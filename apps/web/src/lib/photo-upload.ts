@@ -107,7 +107,11 @@ async function uploadThroughSite(
 
   let response: Response;
   try {
-    response = await fetch("/api/uploads/photo", { method: "POST", body: form });
+    response = await fetch("/api/uploads/photo", {
+      method: "POST",
+      body: form,
+      signal: AbortSignal.timeout(60_000),
+    });
   } catch {
     return null;
   }
@@ -214,6 +218,7 @@ async function uploadDirect(
       method: "POST",
       headers: { "content-type": file.type, authorization: `Bearer ${token}` },
       body: file,
+      signal: AbortSignal.timeout(90_000),
     },
   );
 

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { API_URL } from "@/lib/api";
+import { API_URL, apiFetch } from "@/lib/api";
 import type { ActionState } from "@/lib/action-state";
 import { readSession } from "@/lib/server-api";
 
@@ -42,7 +42,7 @@ async function send(
 ): Promise<ActionState> {
   const session = await readSession();
   try {
-    const response = await fetch(`${API_URL}${path}`, {
+    const response = await apiFetch(`${API_URL}${path}`, {
       method,
       headers: {
         "content-type": "application/json",

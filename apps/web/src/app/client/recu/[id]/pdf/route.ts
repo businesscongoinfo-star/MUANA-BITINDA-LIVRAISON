@@ -1,4 +1,4 @@
-import { API_URL } from "@/lib/api";
+import { API_URL, apiFetch } from "@/lib/api";
 
 /**
  * Téléchargement du reçu en PDF.
@@ -19,7 +19,7 @@ async function relay(id: string, phone: string) {
     return new Response("Numéro de téléphone requis.", { status: 400 });
   }
 
-  const upstream = await fetch(
+  const upstream = await apiFetch(
     `${API_URL}/public/receipt/${encodeURIComponent(id)}/pdf?phone=${encodeURIComponent(phone)}`,
     { cache: "no-store" },
   );

@@ -65,6 +65,7 @@ async function uploadDirectToStorage(file: File): Promise<string> {
       method: "POST",
       headers: { "content-type": file.type, authorization: `Bearer ${token}` },
       body: file,
+      signal: AbortSignal.timeout(90_000),
     },
   );
 

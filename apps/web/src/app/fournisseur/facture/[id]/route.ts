@@ -1,4 +1,4 @@
-import { API_URL } from "@/lib/api";
+import { API_URL, apiFetch } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 
 /**
@@ -21,7 +21,7 @@ export async function GET(
   }
 
   const download = new URL(request.url).searchParams.has("telecharger");
-  const upstream = await fetch(
+  const upstream = await apiFetch(
     `${API_URL}/shop/vendor/orders/${encodeURIComponent(id)}/invoice${download ? "?download=1" : ""}`,
     {
       cache: "no-store",

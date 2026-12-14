@@ -1,0 +1,146 @@
+# Blueprint Render — Muana Bitinda Logistique
+#
+# ⚠️ Ce fichier doit rester À LA RACINE du dépôt : Render ne détecte un
+# Blueprint que là (`render.yaml`), jamais dans un sous-dossier.
+#
+# Utilisation : Dashboard Render → New → Blueprint → choisir le dépôt
+# `businesscongoinfo-star/MUANA-BITINDA-LIVRAISON`, branche `main`.
+# Render crée les DEUX services décrits ci-dessous.
+#
+# Aucune valeur secrète n'est écrite dans le dépôt : `sync: false` demande
+# la valeur à la création du service, puis la garde chiffrée côté Render.
+#
+# L'API doit être déployée AVANT le site : le site a besoin de son adresse
+# pour `NEXT_PUBLIC_API_URL` (valeur figée au build).
+
+services:
+  - type: web
+    name: muana-bitinda-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: apps/api
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_CLIENT_EMAIL
+        sync: false
+      - key: FIREBASE_PRIVATE_KEY
+        sync: false
+      - key: FIREBASE_STORAGE_BUCKET
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: PUBLIC_SITE_URL
+        sync: false
+      - key: MB_SEED_IF_EMPTY
+        value: "1"
+      - key: MB_SEED_AGENCIES
+        value: "1"
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: "production"
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_ACCOUNT_EMAIL
+        sync: false
+      - key: RESEND_FROM
+        sync: false
+      - key: RESEND_WEBHOOK_SECRET
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: MAIL_BRAND
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_SECURE
+        value: "false"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SUPPORT_EMAIL
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_SMS_FROM
+        sync: false
+      - key: SMS_DEFAULT_COUNTRY_CODE
+        value: "242"
+      - key: NOTIFY_EMAIL
+        value: "1"
+      - key: NOTIFY_SMS
+        value: "0"
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_CRON_SECRET
+        sync: false
+      - key: WHATSAPP_DEFAULT_COUNTRY_CODE
+        value: "242"
+      - key: CONTACT_EMAIL
+        sync: false
+      - key: CONTACT_PHONE
+        sync: false
+      - key: CONTACT_ADDRESS
+        sync: false
+      - key: BOOTSTRAP_TOKEN
+        sync: false
+      - key: BOOTSTRAP_EMAIL
+        sync: false
+      - key: BOOTSTRAP_PASSWORD
+        sync: false
+      - key: BOOTSTRAP_NAME
+        sync: false
+  - type: web
+    name: muana-bitinda-web
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: apps/web
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # Le navigateur passe par le relais du site (/api-proxy) : aucune
+      # adresse d'API figée au build, et pas de dépendance au domaine.
+      - key: NEXT_PUBLIC_API_URL
+        value: /api-proxy
+      - key: API_TIMEOUT_MS
+        value: "8000"
+      - key: NEXT_PUBLIC_SITE_URL
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_API_KEY
+        sync: false
+      # Adresse complète du service API (https://muana-bitinda-api.onrender.com),
+      # cible réelle du relais côté serveur.
+      - key: API_PROXY_TARGET
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: "photos"
+      - key: NODE_VERSION
+        value: "22"
