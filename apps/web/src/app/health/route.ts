@@ -1,0 +1,29 @@
+import { NextResponse } from "next/server";
+
+/**
+ * Sonde de disponibilité — variante `/health`.
+ *
+ * Même réponse que `/api/health` : un seul et même état de santé, deux
+ * chemins. Les hébergeurs et les moniteurs ne s'accordent pas tous sur le
+ * même Health Check Path (`/health` est le plus courant, Render accepte
+ * l'un comme l'autre) ; servir les deux évite qu'un réglage mal recopié
+ * fasse échouer la sonde et déclenche une boucle de redémarrages sur un
+ * service qui fonctionne pourtant.
+ *
+ * Volontairement séparée des pages : elle ne lit ni la session, ni la
+ * langue, ni l'API — une sonde qui interroge des données transforme une
+ * API lente en service « mort ».
+ *
+ * Réponse : `{"ok":true,"service":"web"}`. Sert de Health Check Path sur
+ * Render (`/health` ou `/api/health`).
+ *
+ * Pas de `dynamic = "force-dynamic"` : avec `cacheComponents`, Next.js
+ * refuse ce réglage de segment ; un gestionnaire de route qui lit la
+ * requête n'est pas pré-rendu de toute façon.
+ */
+export function GET() {
+  return NextResponse.json(
+    { ok: true, service: "web" },
+    { headers: { "cache-control": "no-store" } },
+  );
+}
