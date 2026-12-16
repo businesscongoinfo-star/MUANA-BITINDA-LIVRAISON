@@ -32,14 +32,16 @@ function resolveApiUrl(): string {
   // Chemin relatif : dans le navigateur, il désigne le site lui-même.
   if (typeof window !== "undefined") return value;
 
-  // Côté serveur, `fetch` exige une URL absolue : on vise l'API derrière le
-  // relais. `API_PROXY_TARGET` est lu à l'exécution (pas au build).
-  const origin = (
-    process.env.API_PROXY_TARGET ??
-    process.env.NEXT_PUBLIC_SITE_URL ??
-    process.env.RENDER_EXTERNAL_URL ??
-    "http://127.0.0.1:3001"
-  )
+  // Côté serveur, `fetch` exige une URL absolue : on vise l'API directement.
+  // `API_PROXY_TARGET` est lu à l'exécution (pas au build).
+  //
+  // Repli sur l'API locale — et surtout PAS sur `NEXT_PUBLIC_SITE_URL` ni
+  // `RENDER_EXTERNAL_URL` : ces deux-là désignent le site lui-même, et le
+  // rendu serveur s'envoyait alors des requêtes à sa propre adresse
+  // (`/api/…` n'existe pas côté Next) — pages lentes ou bloquées au lieu
+  // d'un échec net. Sans variable, le message d'erreur est immédiat et le
+  // diagnostic (« API_PROXY_TARGET manquant ») saute aux yeux.
+  const origin = (process.env.API_PROXY_TARGET ?? "http://127.0.0.1:3001")
     .trim()
     .replace(/\/+$/, "");
   return `${origin}/api`;
