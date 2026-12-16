@@ -106,6 +106,21 @@ export async function apiFetch(
   }
 }
 
+/**
+ * Options `fetch` pour une **lecture publique** (pages du site).
+ *
+ * Deux effets, tous deux voulus :
+ *  - la réponse est gardée 2 minutes par le cache serveur de Next : la page
+ *    s'affiche instantanément à la visite suivante ;
+ *  - surtout, si l'API est endormie au moment de la régénération, Next
+ *    **resert la dernière réponse connue** au lieu de vider la section :
+ *    l'affichage des données ne dépend plus du réveil exact de l'API.
+ *
+ * Les données personnelles (espace client, administration) n'utilisent jamais
+ * ceci : elles restent en `cache: "no-store"`.
+ */
+const publicRead = { next: { revalidate: 120 } } as const;
+
 
 /**
  * Session courante transportée jusqu'à l'API.
@@ -534,12 +549,30 @@ export class ApiError extends Error {
 
 async function parse<T>(response: Response): Promise<T> {
   const text = await response.text();
-  const body = text ? JSON.parse(text) : null;
+  // Une page HTML (interstitiel de réveil Render, 404 d'un proxy) n'est pas
+  // du JSON : sans cette garde, `JSON.parse` lève une exception muette et
+  // l'écran n'affiche qu'un message d'erreur générique. On la traite comme
+  // une réponse d'erreur portant son vrai code HTTP.
+  let body: { message?: unknown } | null = null;
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      if (response.ok) {
+        throw new ApiError(
+          `Réponse illisible de l'API (statut ${response.status}).`,
+          502,
+        );
+      }
+    }
+  }
 
   if (!response.ok) {
     const message = Array.isArray(body?.message)
       ? body.message.join(" · ")
-      : (body?.message ?? `Erreur ${response.status}`);
+      : (typeof body?.message === "string"
+          ? body.message
+          : `Erreur ${response.status}`);
     throw new ApiError(message, response.status);
   }
 
@@ -1247,7 +1280,7 @@ export type PublicRateCurrency = {
 
 export async function getPublicRateCurrencies(): Promise<PublicRateCurrency[]> {
   const response = await apiFetch(`${API_URL}/public/shipping-currencies`, {
-    cache: "no-store",
+    ...publicRead,
   });
   return parse<PublicRateCurrency[]>(response);
 }
@@ -1291,7 +1324,7 @@ export async function clearRateCurrency(
 
 export async function getPublicCategoryFees(): Promise<PublicCategoryFee[]> {
   const response = await apiFetch(`${API_URL}/public/shipping-categories`, {
-    cache: "no-store",
+    ...publicRead,
   });
   return parse<PublicCategoryFee[]>(response);
 }
@@ -1313,7 +1346,7 @@ export type PublicShippingRate = {
 
 export async function getPublicShippingRates(): Promise<PublicShippingRate[]> {
   const response = await apiFetch(`${API_URL}/public/shipping-rates`, {
-    cache: "no-store",
+    ...publicRead,
   });
   return parse<PublicShippingRate[]>(response);
 }
@@ -1931,7 +1964,7 @@ export async function getPublicAgencies(
 /** Dernière expédition à suivre, pour l'aperçu de la page d'accueil. */
 export async function getPublicLatest(): Promise<PublicTracking | null> {
   const response = await apiFetch(`${API_URL}/public/latest`, {
-    cache: "no-store",
+    ...publicRead,
   });
   const body = await parse<{ shipment: PublicTracking | null }>(response);
   return body.shipment;
@@ -2110,7 +2143,7 @@ export async function getPublicDestinations(): Promise<{
   countries: PublicDestination[];
 }> {
   const response = await apiFetch(`${API_URL}/public/destinations`, {
-    cache: "no-store",
+    ...publicRead,
   });
   return parse<{ source: "network" | "vide"; countries: PublicDestination[] }>(
     response,
@@ -2120,7 +2153,7 @@ export async function getPublicDestinations(): Promise<{
 /** Coordonnées publiques des bureaux et agences. */
 export async function getPublicOffices(): Promise<PublicOffice[]> {
   const response = await apiFetch(`${API_URL}/public/offices`, {
-    cache: "no-store",
+    ...publicRead,
   });
   const body = await parse<{ data: PublicOffice[] }>(response);
   return body.data;
@@ -2184,7 +2217,7 @@ export async function getPublicEstimate(input: {
 export async function getPublicFaq(lang?: string): Promise<PublicFaqEntry[]> {
   const query = lang && lang !== "fr" ? `?lang=${encodeURIComponent(lang)}` : "";
   const response = await apiFetch(`${API_URL}/public/faq${query}`, {
-    cache: "no-store",
+    ...publicRead,
   });
   return parse<PublicFaqEntry[]>(response);
 }
@@ -2968,7 +3001,7 @@ export const FALLBACK_SITE: SiteSettings = {
  */
 export async function getSiteSettings(): Promise<SiteSettings> {
   try {
-    const response = await apiFetch(`${API_URL}/site`, { cache: "no-store" });
+    const response = await apiFetch(`${API_URL}/site`, { ...publicRead });
     if (!response.ok) return FALLBACK_SITE;
     const data = (await response.json()) as Partial<SiteSettings>;
     const contacts = (Array.isArray(data.contacts) ? data.contacts : []).filter(
@@ -3653,7 +3686,7 @@ export async function getShopProducts(): Promise<{
   fromCache: boolean;
 }> {
   try {
-    const response = await apiFetch(`${API_URL}/shop/products`, { cache: "no-store" });
+    const response = await apiFetch(`${API_URL}/shop/products`, { ...publicRead });
     const products = await parse<ShopProduct[]>(response);
     if (typeof window !== "undefined") {
       try {
@@ -3959,7 +3992,7 @@ export async function getShopSettings(): Promise<ShopSettings | null> {
   // Une vitrine doit s'afficher même si l'API est muette : les réglages
   // agrémentent la page, ils ne la conditionnent pas.
   try {
-    const response = await apiFetch(`${API_URL}/shop/settings`, { cache: "no-store" });
+    const response = await apiFetch(`${API_URL}/shop/settings`, { ...publicRead });
     return await parse<ShopSettings>(response);
   } catch {
     return null;
@@ -4221,7 +4254,7 @@ export async function getShopMarketplace(): Promise<{
   autoApprove: boolean;
 }> {
   try {
-    const response = await apiFetch(`${API_URL}/shop/marketplace`, { cache: "no-store" });
+    const response = await apiFetch(`${API_URL}/shop/marketplace`, { ...publicRead });
     return await parse(response);
   } catch {
     // La vitrine s'affiche sans annuaire : ce n'est pas une raison de la vider.
