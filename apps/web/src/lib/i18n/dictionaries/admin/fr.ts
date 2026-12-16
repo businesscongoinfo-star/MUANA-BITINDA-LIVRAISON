@@ -61,7 +61,8 @@ export const adminFr = {
     access: {
       checkingTitle: "Vérification de vos droits…",
       checkingText:
-        "Le serveur n’a pas pu confirmer votre rôle. Rechargez la page ; si le message persiste, reconnectez-vous.",
+        "Le serveur n’a pas pu confirmer votre rôle. Nouvelle tentative automatique en cours ; si le message persiste, reconnectez-vous.",
+      retry: "Réessayer",
       reconnect: "Se reconnecter",
       backToSite: "Retour au site",
       deniedTitle: "Écran réservé",
@@ -210,6 +211,7 @@ export type AdminDictionary = {
     access: {
       checkingTitle: string;
       checkingText: string;
+      retry: string;
       reconnect: string;
       backToSite: string;
       deniedTitle: string;

@@ -56,7 +56,8 @@ export const adminPt: AdminDictionary = {
     access: {
       checkingTitle: "A verificar as suas permissões…",
       checkingText:
-        "O servidor não conseguiu confirmar a sua função. Recarregue a página; se a mensagem persistir, inicie sessão novamente.",
+        "O servidor não conseguiu confirmar a sua função. A tentar novamente automaticamente; se a mensagem persistir, inicie sessão novamente.",
+      retry: "Tentar de novo",
       reconnect: "Iniciar sessão novamente",
       backToSite: "Voltar ao site",
       deniedTitle: "Ecrã reservado",

@@ -56,7 +56,8 @@ export const adminEn: AdminDictionary = {
     access: {
       checkingTitle: "Checking your access…",
       checkingText:
-        "The server could not confirm your role. Reload the page; if the message persists, sign in again.",
+        "The server could not confirm your role. Retrying automatically; if the message persists, sign in again.",
+      retry: "Try again",
       reconnect: "Sign in again",
       backToSite: "Back to the site",
       deniedTitle: "Restricted screen",
