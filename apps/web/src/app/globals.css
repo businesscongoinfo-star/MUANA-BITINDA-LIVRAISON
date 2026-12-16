@@ -13,12 +13,14 @@
   --surface: #ffffff;
   --border: #e2e8e4;
   --muted: #5c6b62;
-  /* Jaune de la vague du logo : la mise en valeur (appels à l'action
-     secondaires). */
-  --accent: #f2b70c;
+  /* Jaune express — le repère de nuit des véhicules de fret, poussé vers
+     le jaune vif : mise en valeur, titres sur fond sombre, appels à
+     l'action. */
+  --accent: #ffcc00;
   --accent-soft: #fdf3d4;
-  /* Rouge : petites touches graphiques, jamais une alerte. */
-  --accent-red: #c0392b;
+  /* Rouge express : petites touches graphiques et bandes diagonales,
+     jamais une alerte de fond (les erreurs gardent leur rouge dédié). */
+  --accent-red: #d40511;
 }
 
 @theme inline {
@@ -209,6 +211,20 @@ p {
  * Finitions « moderne et épuré »                                      *
  * ------------------------------------------------------------------ */
 
+/* Bandes diagonales express : le motif des véhicules de nuit, en bordure
+   d'en-tête et de pied de page. Jaune et rouge en diagonale sur vert
+   foncé — l'énergie DHL sans quitter la charte NATAPHIL. */
+.speed-stripes {
+  background-color: var(--brand-dark);
+  background-image: repeating-linear-gradient(
+    -60deg,
+    var(--accent) 0 9px,
+    transparent 9px 18px,
+    var(--accent-red) 18px 27px,
+    transparent 27px 36px
+  );
+}
+
 /* Texte sélectionné aux couleurs de la marque : le détail qui fait
    « conçu », pas « assemblé ». */
 ::selection {
@@ -221,11 +237,16 @@ p {
   font: inherit;
 }
 
-/* Titres par défaut légèrement serrés : le rendu contemporain vient autant
-   du tracking que de la taille. Les classes `tracking-*` restent prioritaires. */
+/* Titres en capitales, très serrés : la signature « express ». Le
+   `text-transform` ne touche pas le texte réel (SEO, copie, lecteurs
+   d'écran) ; les accents français se conservent à la conversion. Les
+   classes `tracking-*` / `font-*` posées dans les pages restent
+   prioritaires sur ces valeurs par défaut. */
 h1,
 h2 {
-  letter-spacing: -0.018em;
+  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: -0.012em;
 }
 
 /* Barre de défilement discrète, couleur de la marque, sur les navigateurs

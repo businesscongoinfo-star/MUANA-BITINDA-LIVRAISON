@@ -523,14 +523,14 @@ export default async function Home() {
               <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
                 <Link
                   href="/#devis"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-brand-dark transition hover:brightness-105"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold uppercase tracking-wide text-brand-dark transition hover:brightness-105"
                 >
                   {t.hero.quote}
                   <IconArrowRight className="size-4" />
                 </Link>
                 <Link
                   href="/suivi"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/5 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/15"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/5 px-5 py-3 text-sm font-semibold uppercase tracking-wide text-white backdrop-blur transition hover:bg-white/15"
                 >
                   {t.hero.track}
                 </Link>
