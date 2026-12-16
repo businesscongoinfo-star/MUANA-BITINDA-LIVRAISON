@@ -131,6 +131,9 @@ export async function SiteHeader({
 
   return (
     <header className="sticky top-0 z-30 border-b border-line/80 bg-surface/95 backdrop-blur-md">
+      {/* Bandeau express : jaune + rouge en diagonale sur vert. Le motif
+          des véhicules de nuit, posé en permanence en haut de page. */}
+      <div aria-hidden className="speed-stripes h-1.5 w-full" />
       {/* Sous 400 px (iPhone SE, petits Android) la barre est pleine : marges
           et écarts se resserrent pour que le bouton de menu ne soit jamais
           rogné par le bord droit. */}
@@ -405,6 +408,7 @@ export async function SiteFooter({
   if (compact) {
     return (
       <footer className="mt-auto border-t border-line bg-surface">
+        <div aria-hidden className="speed-stripes h-1.5 w-full" />
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-1.5 px-4 py-4 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>
             © {new Date().getFullYear()} NATAPHIL GLOBAL LOGISTICS —{" "}
@@ -433,6 +437,7 @@ export async function SiteFooter({
 
   return (
     <footer className="mt-auto border-t border-line bg-surface">
+      <div aria-hidden className="speed-stripes h-1.5 w-full" />
       <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <div className="flex items-center gap-2.5">
