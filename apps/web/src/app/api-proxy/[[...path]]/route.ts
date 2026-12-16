@@ -11,11 +11,13 @@ import type { NextRequest } from "next/server";
  * relais transmet la requête au serveur NestJS local. Le préfixe `/api-proxy`
  * évite d'entrer en collision avec les routes internes de Next.js.
  */
-const API_ORIGIN = (
-  process.env.API_PROXY_TARGET ??
-  process.env.RENDER_EXTERNAL_URL ??
-  "http://127.0.0.1:3001"
-)
+// `API_PROXY_TARGET` est la seule source de vérité en production (l'adresse
+// de l'API, par exemple https://muana-bitinda-livraison-3.onrender.com).
+// L'ancien repli sur `RENDER_EXTERNAL_URL` faisait le tour par le site lui-
+// même (`/api/…` n'existe pas côté Next) : au lieu d'une erreur nette, le
+// relais attendait une réponse absente. Sans variable : échec net immédiat
+// vers l'API locale, message explicite — et en local, le repli sur 3001.
+const API_ORIGIN = (process.env.API_PROXY_TARGET ?? "http://127.0.0.1:3001")
   .trim()
   .replace(/\/+$/, "");
 
@@ -56,7 +58,7 @@ async function relay(request: NextRequest, path: string[] | undefined) {
     return NextResponse.json(
       {
         statusCode: 502,
-        message: `API injoignable sur ${API_ORIGIN}. Démarrez apps/api (npm run build && node dist/main.js).`,
+        message: `API injoignable sur ${API_ORIGIN}. Vérifiez la variable API_PROXY_TARGET (en local : démarrez apps/api sur le port 3001).`,
       },
       { status: 502 },
     );
