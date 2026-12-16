@@ -48,6 +48,19 @@ export async function generateMetadata(): Promise<Metadata> {
       "expédition de colis en Afrique",
     ],
     manifest: "/manifest.webmanifest",
+    icons: {
+      icon: [
+        { url: "/brand/icon-192.png", sizes: "192x192", type: "image/png" },
+        { url: "/brand/icon-512.png", sizes: "512x512", type: "image/png" },
+      ],
+      // iOS : icône de l'écran d'accueil (« Ajouter à la page d'accueil »).
+      apple: [{ url: "/brand/icon-512.png", sizes: "512x512", type: "image/png" }],
+    },
+    appleWebApp: {
+      capable: true,
+      title: SIGLE,
+      statusBarStyle: "default",
+    },
     openGraph: {
       type: "website",
       locale: t.layout.ogLocale,

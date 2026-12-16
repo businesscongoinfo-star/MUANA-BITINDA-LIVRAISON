@@ -512,7 +512,7 @@ export default async function Home() {
                * est forcé (`block`) plutôt que laissé au hasard : sinon le
                * navigateur posait un « de » orphelin en fin de première ligne.
                */}
-              <h1 className="mt-4 text-[1.5rem] font-semibold leading-[1.2] tracking-tight sm:text-[1.75rem] lg:text-[1.65rem] xl:text-[2.3rem]">
+              <h1 className="mt-4 text-[1.6rem] font-extrabold leading-[1.12] tracking-tight sm:text-[2rem] lg:text-[2.05rem] xl:text-[2.85rem]">
                 <span className="block">{t.hero.titleTop}</span>
                 <span className="block text-accent">{t.hero.titleHighlight}</span>
               </h1>

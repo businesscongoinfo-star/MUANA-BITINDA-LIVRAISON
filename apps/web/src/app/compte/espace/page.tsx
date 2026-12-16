@@ -296,13 +296,13 @@ export default async function ClientDashboard() {
 
           {/* Cinq colonnes ne tiennent pas sous 400 px : trajet et prix sont
               masqués sur téléphone, le numéro, le statut et le reçu restent. */}
-          <div className="mt-3 overflow-hidden rounded-xl border border-line bg-surface">
+          <div className="mt-3 overflow-x-auto rounded-xl border border-line bg-surface">
             {!shipments || shipments.data.length === 0 ? (
               <p className="p-5 text-sm text-muted">
                 {t.parcels.empty}
               </p>
             ) : (
-              <table className="w-full text-sm">
+              <table className="w-full min-w-[640px] text-sm">
                 <thead className="bg-black/[0.02] text-left text-[11px] uppercase tracking-wider text-muted">
                   <tr>
                     <th className="px-4 py-2 font-medium">{t.parcels.tracking}</th>

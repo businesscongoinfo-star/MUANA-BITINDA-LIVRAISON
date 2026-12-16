@@ -10,7 +10,7 @@ import { currentIdToken } from "@/lib/auth-token";
 import { getProfile, type Profile } from "@/lib/api";
 import { IconPerson } from "./icons";
 import { dictionary } from "@/lib/i18n";
-import { LOCALE_TAGS, type Locale } from "@mb/shared";
+import type { Locale } from "@mb/shared";
 
 const MARQUE = "/brand/marque.svg";
 
