@@ -9,7 +9,7 @@ import {
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { explainMailFailure } from "@/lib/mail-failure";
-import { saveSiteSettings } from "@/lib/api";
+import { saveIntegrationsApi, saveSiteSettings } from "@/lib/api";
 import type { ActionState } from "@/lib/action-state";
 import type { SiteContact } from "@/lib/api";
 
@@ -306,4 +306,58 @@ export async function testEmail(
       ok: null,
     };
   }
+}
+
+/**
+ * Enregistre les clés d'API (SMS + services personnalisés).
+ *
+ * Réservé au super administrateur : l'API applique elle-même le garde
+ * `settings.manage`. Un champ secret **vide** conserve la valeur déjà
+ * enregistrée — l'interface affiche « déjà enregistré » à la place du jeton,
+ * jamais le jeton lui-même.
+ */
+export async function saveIntegrations(
+  _previous: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const ids = formData
+    .getAll("custom-order")
+    .filter((value): value is string => typeof value === "string" && value !== "");
+
+  const custom = ids.map((id) => ({
+    id,
+    name: text(formData.get(`custom-${id}-name`)),
+    url: text(formData.get(`custom-${id}-url`)),
+    key: text(formData.get(`custom-${id}-key`)),
+  }));
+
+  const input = {
+    sms: {
+      enabled: formData.get("smsEnabled") === "on",
+      provider: text(formData.get("smsProvider")) || undefined,
+      accountSid: text(formData.get("smsSid")) || undefined,
+      authToken: text(formData.get("smsToken")) || undefined,
+      from: text(formData.get("smsFrom")) || undefined,
+    },
+    custom,
+  };
+
+  const session = await readSession();
+  try {
+    await saveIntegrationsApi(input, session);
+  } catch (cause) {
+    return {
+      error:
+        cause instanceof ApiError
+          ? cause.message
+          : "Clés API non enregistrées pour le moment.",
+      ok: null,
+    };
+  }
+
+  revalidatePath("/admin/settings");
+  return {
+    error: null,
+    ok: "Clés API enregistrées — l'envoi SMS s'applique sans redéploiement.",
+  };
 }

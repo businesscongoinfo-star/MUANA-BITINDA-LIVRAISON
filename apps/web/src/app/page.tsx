@@ -26,12 +26,14 @@ import {
   IconWarehouse,
 } from "@/components/icons";
 import {
+  getContentOverrides,
   getPublicDestinations,
   getPublicFaq,
   getPublicLatest,
   getPublicOffices,
   getSiteSettings,
   STATUS_FLOW,
+  type PublicContent,
   type PublicDestination,
   type QuoteMode,
   type PublicFaqEntry,
@@ -410,7 +412,7 @@ export default async function Home() {
       (reason) => ({ status: "rejected" as const, reason }),
     );
 
-  const [site, destinationResult, officeResult, latestResult] =
+  const [site, destinationResult, officeResult, latestResult, contentResult] =
     await Promise.all([
       // Coordonnées publiées depuis Réglages : un nouveau numéro apparaît ici
       // sans redéploiement.
@@ -418,11 +420,32 @@ export default async function Home() {
       settle(getPublicDestinations()),
       settle(getPublicOffices()),
       settle(getPublicLatest()),
+      // Surcharges de textes saisies dans /admin/contenus (vide = défaut).
+      settle(getContentOverrides()),
     ]);
 
   // Langue de la vitrine : le choix du visiteur prime sur le réglage admin.
   const locale = await currentLocale(site.defaultLocale);
   const t = dictionary(locale);
+
+  /*
+   * Textes de l'accueil : la surcharge enregistrée depuis `/admin/contenus`
+   * remplace le dictionnaire, clé par clé. Une clé absente — ou un champ
+   * laissé vide côté admin — retombe sur le texte d'origine ; les badges
+   * imbriqués ne sont pas éditables et gardent toujours le dictionnaire.
+   */
+  const heroSource: Record<string, string> =
+    contentResult.status === "fulfilled"
+      ? (contentResult.value[locale as keyof PublicContent] ?? {})
+      : {};
+  const heroPatched: Partial<Omit<typeof t.hero, "badges">> = {};
+  for (const [key, value] of Object.entries(heroSource)) {
+    if (key.startsWith("hero.") && !key.slice("hero.".length).includes(".")) {
+      heroPatched[key.slice("hero.".length) as keyof Omit<typeof t.hero, "badges">] =
+        value;
+    }
+  }
+  const hero = { ...t.hero, ...heroPatched };
 
   const destinations: PublicDestination[] =
     destinationResult.status === "fulfilled"
@@ -504,7 +527,7 @@ export default async function Home() {
             <div className="rise">
               <p className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
                 <span className="size-1.5 rounded-full bg-accent-red" aria-hidden />
-                {t.hero.eyebrow}
+                {hero.eyebrow}
               </p>
               {/*
                * Titre sur deux lignes pleines : la première nomme le métier,
@@ -513,11 +536,11 @@ export default async function Home() {
                * navigateur posait un « de » orphelin en fin de première ligne.
                */}
               <h1 className="mt-4 text-[1.6rem] font-extrabold leading-[1.12] tracking-tight sm:text-[2rem] lg:text-[2.05rem] xl:text-[2.85rem]">
-                <span className="block">{t.hero.titleTop}</span>
-                <span className="block text-accent">{t.hero.titleHighlight}</span>
+                <span className="block">{hero.titleTop}</span>
+                <span className="block text-accent">{hero.titleHighlight}</span>
               </h1>
               <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/80 sm:text-[15px]">
-                {t.hero.text}
+                {hero.text}
               </p>
 
               <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
@@ -525,14 +548,14 @@ export default async function Home() {
                   href="/#devis"
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold uppercase tracking-wide text-brand-dark transition hover:brightness-105"
                 >
-                  {t.hero.quote}
+                  {hero.quote}
                   <IconArrowRight className="size-4" />
                 </Link>
                 <Link
                   href="/suivi"
                   className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/5 px-5 py-3 text-sm font-semibold uppercase tracking-wide text-white backdrop-blur transition hover:bg-white/15"
                 >
-                  {t.hero.track}
+                  {hero.track}
                 </Link>
               </div>
 

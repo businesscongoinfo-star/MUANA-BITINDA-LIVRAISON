@@ -1,10 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { IntegrationsService } from '../site/integrations.service.js';
 
 /**
  * Envoi de SMS.
  *
- * Transport : **Twilio** (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`,
- * `TWILIO_SMS_FROM`). Sans configuration, le message est seulement journalisé
+ * Transport : **Twilio**, configuré **depuis l'écran Réglages**
+ * (`meta/integrations` — voir `IntegrationsService`) ou, en repli, par les
+ * variables `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM`.
+ * Sans aucun des deux, le message est seulement journalisé
  * (`[sms:dry-run]`) : l'enregistrement d'un colis reste possible en local.
  *
  * Les numéros sont normalisés en E.164. Un numéro saisi en local
@@ -15,12 +18,32 @@ import { Injectable, Logger } from '@nestjs/common';
 export class SmsService {
   private readonly logger = new Logger('SmsService');
 
+  constructor(private readonly integrations: IntegrationsService) {}
+
+  /**
+   * Transport disponible (variables d'environnement uniquement) — l'état
+   * complet, y compris les clés saisies dans Réglages, vient de `status()`.
+   */
   get configured(): boolean {
     return Boolean(
       process.env.TWILIO_ACCOUNT_SID &&
         process.env.TWILIO_AUTH_TOKEN &&
         process.env.TWILIO_SMS_FROM,
     );
+  }
+
+  /** État pour l'écran Réglages : activation, fournisseur, transport prêt. */
+  async status(): Promise<{
+    enabled: boolean;
+    provider: string | null;
+    configured: boolean;
+  }> {
+    const state = await this.integrations.readStatus();
+    return {
+      enabled: state.sms.enabled,
+      provider: state.sms.provider,
+      configured: state.sms.configured,
+    };
   }
 
   /** Numéro au format international (`+242061234567`), ou `null` si invalide. */
@@ -49,23 +72,26 @@ export class SmsService {
     to: string,
     body: string,
   ): Promise<{ status: 'sent' | 'skipped' | 'failed'; provider: string; error?: string }> {
+    // Clés saisies dans Réglages d'abord, variables d'environnement ensuite.
+    const credentials = await this.integrations.smsCredentials();
+
     const number = this.normalize(to);
     if (!number) {
       return {
         status: 'failed',
-        provider: process.env.TWILIO_ACCOUNT_SID ? 'twilio' : 'aucun',
+        provider: credentials ? 'twilio' : 'aucun',
         error: 'Numéro de téléphone inexploitable.',
       };
     }
 
-    if (!this.configured) {
+    if (!credentials) {
       this.logger.log(`[sms:dry-run] → ${number} · ${body}`);
       return { status: 'skipped', provider: 'aucun' };
     }
 
     try {
-      const sid = process.env.TWILIO_ACCOUNT_SID!;
-      const token = process.env.TWILIO_AUTH_TOKEN!;
+      const sid = credentials.accountSid;
+      const token = credentials.authToken;
       const response = await fetch(
         `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
         {
@@ -76,22 +102,32 @@ export class SmsService {
           },
           body: new URLSearchParams({
             To: number,
-            From: process.env.TWILIO_SMS_FROM!,
+            From: credentials.from,
             Body: body,
           }),
         },
       );
 
       if (!response.ok) {
-        const detail = await response.text();
-        throw new Error(`Twilio ${response.status} : ${detail.slice(0, 200)}`);
+        const payload = (await response.json().catch(() => null)) as {
+          message?: string;
+        } | null;
+        const detail = payload?.message ?? `Twilio a répondu ${response.status}.`;
+        this.logger.warn(`SMS vers ${number} refusé : ${detail}`);
+        return {
+          status: 'failed',
+          provider: 'twilio',
+          error: payload?.message ?? `Twilio a répondu ${response.status}.`,
+        };
       }
 
       return { status: 'sent', provider: 'twilio' };
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      this.logger.warn(`SMS vers ${number} refusé : ${detail}`);
-      return { status: 'failed', provider: 'twilio', error: detail };
+      return {
+        status: 'failed',
+        provider: 'twilio',
+        error: error instanceof Error ? error.message : 'Réseau indisponible.',
+      };
     }
   }
 }

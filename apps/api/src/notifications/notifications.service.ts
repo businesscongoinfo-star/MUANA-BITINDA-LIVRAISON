@@ -94,9 +94,15 @@ export class NotificationsService {
     return process.env.NOTIFY_EMAIL !== '0';
   }
 
-  /** Un SMS part-il par défaut ? (`NOTIFY_SMS`, désactivé par défaut) */
-  private get smsEnabled(): boolean {
-    return process.env.NOTIFY_SMS === '1';
+  /**
+   * Un SMS part-il par défaut ?
+   *
+   * Case cochée dans Réglages (`meta/integrations`) d'abord ; à défaut,
+   * `NOTIFY_SMS` fait foi — comportement identique aux déploiements qui n'ont
+   * jamais touché aux réglages.
+   */
+  private async smsEnabled(): Promise<boolean> {
+    return this.sms.status().then((state) => state.enabled);
   }
 
   /**
@@ -158,7 +164,7 @@ export class NotificationsService {
       });
     }
 
-    if (this.smsEnabled) {
+    if (await this.smsEnabled()) {
       const body = statusSms(shipment, recipient, label);
       const result = await this.sms.send(recipient.phone, body);
       report.sms = {
@@ -200,7 +206,7 @@ export class NotificationsService {
       (force === 'email' || force === 'both' || (!force && this.emailEnabled)) &&
       Boolean(emailTarget.email);
     const wantsSms =
-      force === 'sms' || force === 'both' || (!force && this.smsEnabled);
+      force === 'sms' || force === 'both' || (!force && (await this.smsEnabled()));
 
     if (wantsEmail && emailTarget.email) {
       const attachReceipt = Boolean(receipt);
@@ -262,7 +268,7 @@ export class NotificationsService {
     if (!report.email && !report.sms) {
       this.logger.log(
         `Aucune notification envoyée pour ${shipment.trackingNumber} ` +
-          `(e-mail ${recipient.email ? 'présent' : 'absent'}, SMS ${this.smsEnabled ? 'activé' : 'désactivé'}).`,
+          `(e-mail ${recipient.email ? 'présent' : 'absent'}, SMS ${(await this.smsEnabled()) ? 'activé' : 'désactivé'}).`,
       );
     }
 

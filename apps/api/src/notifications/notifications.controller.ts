@@ -47,7 +47,10 @@ export class NotificationsController {
 
   @Get('status')
   @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
-  status() {
+  async status() {
+    // État SMS complet : case cochée dans Réglages + transport (clés saisies
+    // dans l'interface ou variables d'environnement).
+    const sms = await this.sms.status();
     return {
       email: {
         configured: this.mailer.configured,
@@ -61,9 +64,9 @@ export class NotificationsController {
         enabledByDefault: process.env.NOTIFY_EMAIL !== '0',
       },
       sms: {
-        configured: this.sms.configured,
-        provider: this.sms.configured ? 'twilio' : null,
-        enabledByDefault: process.env.NOTIFY_SMS === '1',
+        configured: sms.configured,
+        provider: sms.provider,
+        enabledByDefault: sms.enabled,
       },
     };
   }
