@@ -15,6 +15,7 @@ import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
 import { Role } from '../common/enums.js';
 import { UsersService } from '../users/users.service.js';
+import { IntegrationsService } from '../site/integrations.service.js';
 import { ALL_PERMISSIONS, effectivePermissions } from '../common/permissions.js';
 import {
   ChangePasswordDto,
@@ -37,6 +38,7 @@ export class AuthController {
     private readonly accounts: FirebaseAccountsService,
     private readonly firestore: FirestoreService,
     private readonly users: UsersService,
+    private readonly integrations: IntegrationsService,
   ) {}
 
   @Get('me')
@@ -183,8 +185,11 @@ export class AuthController {
    */
   @Get('settings')
   @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
-  settings(@Req() request: AuthenticatedRequest) {
+  async settings(@Req() request: AuthenticatedRequest) {
     const member = request.user!;
+    // État SMS : case cochée et transport saisi dans Réglages (Firestore),
+    // variables d'environnement en repli.
+    const smsState = await this.integrations.readStatus();
 
     return {
       database: this.firestore.ready ? 'firestore' : 'demo',
@@ -215,8 +220,8 @@ export class AuthController {
         defaultEnabled: process.env.NOTIFY_EMAIL !== '0',
       },
       sms: {
-        enabled: process.env.NOTIFY_SMS === '1',
-        provider: process.env.TWILIO_ACCOUNT_SID ? 'twilio' : null,
+        enabled: smsState.sms.enabled,
+        provider: smsState.sms.provider,
       },
       site: process.env.PUBLIC_SITE_URL ?? null,
       account: {

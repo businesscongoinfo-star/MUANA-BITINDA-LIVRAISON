@@ -236,6 +236,13 @@ const LINKS = [
     roles: GOVERNANCE_ROLES,
   },
   {
+    href: "/admin/contenus",
+    section: "site",
+    label: "contents" as const,
+    icon: IconGrid,
+    roles: ["SUPER_ADMIN", "ADMIN"],
+  },
+  {
     href: "/admin/settings",
     section: "administration",
     label: "settings" as const,
@@ -261,15 +268,18 @@ const DENIED: Record<
   MANAGER: [
     { pattern: /^\/admin\/whatsapp/, screen: "whatsapp" as const },
     { pattern: /^\/admin\/settings/, screen: "settings" as const },
+    { pattern: /^\/admin\/contenus/, screen: "contents" as const },
   ],
   AGENT: [
     { pattern: /^\/admin\/whatsapp/, screen: "whatsapp" as const },
+    { pattern: /^\/admin\/contenus/, screen: "contents" as const },
     { pattern: /^\/admin\/agencies/, screen: "agencies" as const },
     { pattern: /^\/admin\/team/, screen: "team" as const },
     { pattern: /^\/admin\/newsletter/, screen: "newsletter" as const },
     { pattern: /^\/admin\/history/, screen: "history" as const },
   ],
   COURIER: [
+    { pattern: /^\/admin\/contenus/, screen: "contents" as const },
     { pattern: /^\/admin\/delivery-requests/, screen: "deliveryRequests" as const },
     { pattern: /^\/admin\/agencies/, screen: "agencies" as const },
     { pattern: /^\/admin\/team/, screen: "team" as const },

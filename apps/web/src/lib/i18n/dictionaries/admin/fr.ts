@@ -40,6 +40,7 @@ export const adminFr = {
       network: "Réseau",
       rates: "Tarifs d’expédition",
       settings: "Réglages",
+      contents: "Contenus du site",
     },
     newShipment: "+ Nouvelle expédition",
     shortcuts: "Raccourcis",
@@ -51,6 +52,7 @@ export const adminFr = {
     deniedScreens: {
       whatsapp: "WhatsApp",
       settings: "Réglages",
+      contents: "Contenus du site",
       agencies: "Agences",
       team: "Équipe",
       newsletter: "Newsletter",

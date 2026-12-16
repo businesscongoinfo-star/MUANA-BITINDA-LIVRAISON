@@ -3040,6 +3040,100 @@ export async function saveSiteSettings(
   return parse<SiteSettings>(response);
 }
 
+/* ————————————————————— Intégrations (clés API) ————————————————————— */
+
+/**
+ * État des clés d'API gérées depuis Réglages — **sans secret** : l'API
+ * renvoie des booléens (`accountSidSet`, `keySet`) à la place des valeurs.
+ * Réservé à `settings.manage` (super administrateur).
+ */
+export type IntegrationsStatus = {
+  sms: {
+    enabled: boolean;
+    provider: string | null;
+    /** Un transport existe (clés saisies ou variables d'environnement). */
+    configured: boolean;
+    from: string | null;
+    accountSidSet: boolean;
+    authTokenSet: boolean;
+  };
+  custom: { id: string; name: string; url: string; keySet: boolean }[];
+};
+
+export async function getIntegrations(
+  session: ApiSession,
+): Promise<IntegrationsStatus> {
+  const response = await apiFetch(`${API_URL}/site/integrations`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<IntegrationsStatus>(response);
+}
+
+/**
+ * Enregistre les clés (SMS + services personnalisés).
+ *
+ * Un champ secret vide conserve la valeur déjà enregistrée côté API : la
+ * forme peut donc afficher « déjà enregistré » sans ressaisir le jeton.
+ */
+export async function saveIntegrationsApi(
+  input: {
+    sms: {
+      enabled: boolean;
+      provider?: string;
+      accountSid?: string;
+      authToken?: string;
+      from?: string;
+    };
+    custom: { id?: string; name: string; url: string; key?: string }[];
+  },
+  session: ApiSession,
+): Promise<IntegrationsStatus> {
+  const response = await apiFetch(`${API_URL}/site/integrations`, {
+    method: "PATCH",
+    ...json(input, session),
+  });
+  return parse<IntegrationsStatus>(response);
+}
+
+/* ————————————————————— Contenus publics ————————————————————— */
+
+/**
+ * Surcharges de contenus de l'accueil, par langue (`hero.titleTop`…).
+ *
+ * Lecture ouverte : l'accueil en a besoin pour un visiteur anonyme. Une clé
+ * absente — ou une valeur vide en écriture — signifie « texte par défaut du
+ * dictionary ».
+ */
+export type PublicContent = Partial<
+  Record<"fr" | "en" | "pt", Record<string, string>>
+>;
+
+export async function getContentOverrides(): Promise<PublicContent> {
+  try {
+    const response = await apiFetch(`${API_URL}/site/content`, {
+      ...publicRead,
+    });
+    if (!response.ok) return {};
+    const data: unknown = await response.json();
+    return data && typeof data === "object" ? (data as PublicContent) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Enregistre les contenus édités (administrateur). */
+export async function saveContentApi(
+  input: PublicContent,
+  session: ApiSession,
+): Promise<PublicContent> {
+  const response = await apiFetch(`${API_URL}/site/content`, {
+    method: "PATCH",
+    ...json(input, session),
+  });
+  return parse<PublicContent>(response);
+}
+
 /** État des intégrations (e-mail, SMS, base) — sans secret. */
 export async function getSettings(
   session: ApiSession = NO_SESSION,

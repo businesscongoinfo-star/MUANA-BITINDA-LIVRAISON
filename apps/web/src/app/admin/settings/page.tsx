@@ -6,16 +6,19 @@ import {
   type AdminApiProblem,
 } from "@/components/admin-api-error";
 import {
+  getIntegrations,
   getProfile,
   getSettings,
   getSiteSettings,
   type IntegrationSettings,
+  type IntegrationsStatus,
   type Profile,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { SettingsForms, TestEmailPanel } from "./forms";
 import { StorageCard } from "./storage-card";
 import { SiteForm } from "./site-form";
+import { IntegrationsForm } from "./integrations-form";
 import { adminText, type AdminTranslator } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
 
@@ -27,21 +30,29 @@ export default async function SettingsPage() {
 
   let profile: Profile | null = null;
   let settings: IntegrationSettings | null = null;
+  let integrations: IntegrationsStatus | null = null;
   let problem: AdminApiProblem | null = null;
 
   // Chaque appel est isolé : une panne de `/auth/settings` ne doit pas rendre
   // toute la page inaccessible (profil, mot de passe et photo restent utiles).
-  const [profileResult, settingsResult, site] = await Promise.all([
-    getProfile(session).then(
-      (value) => ({ ok: true as const, value }),
-      (reason: unknown) => ({ ok: false as const, reason }),
-    ),
-    getSettings(session).then(
-      (value) => ({ ok: true as const, value }),
-      (reason: unknown) => ({ ok: false as const, reason }),
-    ),
-    getSiteSettings(),
-  ]);
+  // `getIntegrations` répond 403 aux rôles sans `settings.manage` : le résultat
+  // est simplement ignoré, le formulaire n'est pas affiché.
+  const [profileResult, settingsResult, integrationsResult, site] =
+    await Promise.all([
+      getProfile(session).then(
+        (value) => ({ ok: true as const, value }),
+        (reason: unknown) => ({ ok: false as const, reason }),
+      ),
+      getSettings(session).then(
+        (value) => ({ ok: true as const, value }),
+        (reason: unknown) => ({ ok: false as const, reason }),
+      ),
+      getIntegrations(session).then(
+        (value) => ({ ok: true as const, value }),
+        () => ({ ok: false as const }),
+      ),
+      getSiteSettings(),
+    ]);
 
   if (profileResult.ok) profile = profileResult.value;
   if (settingsResult.ok) {
@@ -49,6 +60,7 @@ export default async function SettingsPage() {
   } else {
     problem = await describeApiProblem(settingsResult.reason);
   }
+  if (integrationsResult.ok) integrations = integrationsResult.value;
 
   if (!profile && !profileResult.ok) {
     problem = problem ?? (await describeApiProblem(profileResult.reason));
@@ -84,6 +96,13 @@ export default async function SettingsPage() {
               {profile.role === "ADMIN" && <StorageCard />}
               <AccountCard text={text} profile={profile} settings={settings} />
             </>
+          ) : null}
+          {/* Clés d'API (SMS, services externes) : réservées au super
+              administrateur et à l'administrateur général — les deux rôles
+              qui détiennent `settings.manage` côté API. */}
+          {integrations &&
+          (profile.role === "SUPER_ADMIN" || profile.role === "ADMIN") ? (
+            <IntegrationsForm status={integrations} />
           ) : null}
         </div>
       ) : (

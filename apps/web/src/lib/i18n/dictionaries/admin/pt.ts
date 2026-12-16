@@ -35,6 +35,7 @@ export const adminPt: AdminDictionary = {
       network: "Rede",
       rates: "Tarifas de envio",
       settings: "Configurações",
+      contents: "Conteúdos do site",
     },
     newShipment: "+ Nova expedição",
     shortcuts: "Atalhos",
@@ -46,6 +47,7 @@ export const adminPt: AdminDictionary = {
     deniedScreens: {
       whatsapp: "WhatsApp",
       settings: "Configurações",
+      contents: "Conteúdos do site",
       agencies: "Agências",
       team: "Equipa",
       newsletter: "Newsletter",

@@ -35,6 +35,7 @@ export const adminEn: AdminDictionary = {
       network: "Network",
       rates: "Shipping rates",
       settings: "Settings",
+      contents: "Site content",
     },
     newShipment: "+ New shipment",
     shortcuts: "Shortcuts",
@@ -46,6 +47,7 @@ export const adminEn: AdminDictionary = {
     deniedScreens: {
       whatsapp: "WhatsApp",
       settings: "Settings",
+      contents: "Site content",
       agencies: "Agencies",
       team: "Staff",
       newsletter: "Newsletter",
