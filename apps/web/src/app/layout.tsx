@@ -6,6 +6,9 @@ import { ServiceWorkerRegistrar } from "@/components/service-worker";
 import { LaunchScreen } from "@/components/launch-screen";
 import { currentDictionary } from "@/lib/i18n/server";
 import { siteUrl } from "@/lib/site-url";
+// Typographie de la charte (variable, 200–800) : importée avant les styles
+// pour que `--font-sans` trouve sa famille dès la première feuille.
+import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
 
 const SITE = "NATAPHIL GLOBAL LOGISTICS";

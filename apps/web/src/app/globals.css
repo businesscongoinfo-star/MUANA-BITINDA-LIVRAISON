@@ -34,8 +34,11 @@
   --color-line: var(--border);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+  /* Plus Jakarta Sans (variable, 200–800) : géométrique, arrondie, très
+     lisible en français et en portugais — la typo de la charte « moderne et
+     épuré ». Le système reste en repli si la police ne se charge pas. */
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui,
+    -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
     "Liberation Mono", monospace;
 }
@@ -53,6 +56,10 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  /* Rendu net sur écrans haute densité — le geste standard d'une charte
+     contemporaine, la différence se voit surtout sur les titres gras. */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   /* Évite le débordement horizontal sur téléphone. */
   overflow-x: hidden;
 }
@@ -183,11 +190,64 @@ p {
   html {
     scroll-behavior: auto;
   }
+  /* Transitions aussi : le système demande moins de mouvement, on écoute
+     pour les fondus et les états hover comme pour les keyframes. */
+  :where(*, *::before, *::after) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @media print {
   body {
     background: #fff;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Finitions « moderne et épuré »                                      *
+ * ------------------------------------------------------------------ */
+
+/* Texte sélectionné aux couleurs de la marque : le détail qui fait
+   « conçu », pas « assemblé ». */
+::selection {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+/* Champs de formulaire : même typo, même interligne que la page. */
+:where(input, select, textarea) {
+  font: inherit;
+}
+
+/* Titres par défaut légèrement serrés : le rendu contemporain vient autant
+   du tracking que de la taille. Les classes `tracking-*` restent prioritaires. */
+h1,
+h2 {
+  letter-spacing: -0.018em;
+}
+
+/* Barre de défilement discrète, couleur de la marque, sur les navigateurs
+   qui la personnalisent (WebKit/Blink). */
+@media (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--muted) 40%, transparent);
+    border: 3px solid var(--background);
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--muted) 65%, transparent);
   }
 }
 
