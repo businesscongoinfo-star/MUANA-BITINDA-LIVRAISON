@@ -576,3 +576,22 @@ h2 {
     break-inside: avoid;
   }
 }
+
+/* ————————————————————————————— Mobile —————————————————————————————
+   Android et iPhone : Safari zoome automatiquement sur un champ plus
+   petit que 16 px au focus — la page « saute » et le formulaire sort
+   de l'écran. On force donc 16 px sur les petits écrans, quel que soit
+   le corps de texte posé par les pages (le tap reste net de part et
+   d'autre grâce à la règle suivante, qui supprime le halo bleu iOS). */
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+a,
+button {
+  -webkit-tap-highlight-color: transparent;
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import type { QuoteMode } from "@/lib/api";
+import Link from "next/link";
 
 /**
  * Événement émis par les cartes de service pour qualifier la demande de devis.
@@ -20,7 +21,7 @@ export function ServiceQuoteLink({
   label,
 }: QuotePreset & { label: string }) {
   return (
-    <a
+    <Link
       href="/#devis"
       onClick={() => {
         // L'événement part avant le défilement : le formulaire est déjà réglé
@@ -48,6 +49,6 @@ export function ServiceQuoteLink({
       >
         <path d="M4 12h15M13 6l6 6-6 6" />
       </svg>
-    </a>
+    </Link>
   );
 }
