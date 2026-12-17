@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import { CARGO_CATEGORIES, type CargoCategory } from '../common/cargo.js';
 import {
+  IsArray,
   IsBoolean,
   IsEmail,
   ValidateNested,
@@ -61,6 +62,23 @@ export class ShipmentPartyDto {
   @IsString()
   @MaxLength(80)
   city?: string;
+}
+
+/**
+ * Ligne de frais supplémentaire (taxes, manutention, kilos supplémentaires…).
+ *
+ * `price` reçu par l'API reste le **prix de base** : le total enregistré est
+ * calculé côté serveur (`base + somme des lignes`), jamais ressaisi.
+ */
+export class ShipmentExtraDto {
+  @IsString()
+  @MaxLength(120)
+  label!: string;
+
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  amount!: number;
 }
 
 export class CreateShipmentDto {
@@ -254,6 +272,13 @@ export class CreateShipmentDto {
   @Min(0)
   price?: number;
 
+  /** Frais en plus du prix de base (taxes, kilos, manutention…). */
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ShipmentExtraDto)
+  extras?: ShipmentExtraDto[];
+
   @IsOptional()
   @IsEnum(Currency)
   currency?: Currency;
@@ -372,6 +397,13 @@ export class UpdateShipmentDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   price?: number;
+
+  /** Lignes de frais : si fournies, le total est recalculé avec le prix de base. */
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ShipmentExtraDto)
+  extras?: ShipmentExtraDto[];
 
   @IsOptional()
   @IsEnum(Currency)

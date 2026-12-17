@@ -138,6 +138,9 @@ type ShipmentEvent = {
   createdById?: string | null;
 };
 
+/** Ligne de frais additionnel (taxes, manutention, kilos supplémentaires…). */
+type ShipmentExtra = { label: string; amount: number };
+
 type ShipmentDoc = {
   trackingNumber: string;
   status: ShipmentStatus;
@@ -162,6 +165,8 @@ type ShipmentDoc = {
   currency: string;
   paymentStatus: string;
   paymentMethod: string | null;
+  /** Détail des frais additionnels ; `price` en est toujours le TOTAL. */
+  extras?: ShipmentExtra[] | null;
   notes: string | null;
   senderId: string;
   recipientId: string;
@@ -394,6 +399,55 @@ export function scopeShipments<T extends ScopeFields>(
  * Vérifie qu'une expédition appartient au périmètre de l'appelant.
  * Lève 404 (et non 403) pour ne pas confirmer l'existence d'un colis d'autrui.
  */
+/** Arrondi monétaire à deux décimales (jamais de 0.30000000000000004). */
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/**
+ * Total d'un colis : prix de base **plus** la somme des frais.
+ *
+ * Sans frais, le prix reçu s'applique tel quel (comportement antérieur : les
+ * anciens colis n'ont pas d'`extras` et gardent leur montant).
+ */
+function totalPrice(
+  base: number | null | undefined,
+  extras?: ShipmentExtra[] | null,
+): number | null {
+  if (base === null || base === undefined) return null;
+  if (!extras || extras.length === 0) return round2(base);
+  const sum = extras.reduce((total, line) => total + (line.amount ?? 0), 0);
+  return round2(base + sum);
+}
+
+/** Date quelconque (Date, horodatage Firestore) → `Date`. */
+function toDate(value: unknown): Date {
+  if (value instanceof Date) return value;
+  if (value && typeof (value as { toDate?: unknown }).toDate === 'function') {
+    return (value as { toDate: () => Date }).toDate();
+  }
+  return new Date(String(value));
+}
+
+function startOfDay(iso: string): Date {
+  const date = new Date(`${iso}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? new Date(0) : date;
+}
+
+function endOfDay(iso: string): Date {
+  const date = new Date(`${iso}T23:59:59.999`);
+  return Number.isNaN(date.getTime()) ? new Date(8640000000000000) : date;
+}
+
+function isoDate(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function isoMonth(date: Date): string {
+  return isoDate(date).slice(0, 7);
+}
+
 export function assertShipmentInScope(
   shipment: ScopeFields & { id: string },
   actor?: ShipmentActor | null,
@@ -628,9 +682,12 @@ export class ShipmentsService {
       widthCm: dto.widthCm ?? null,
       heightCm: dto.heightCm ?? null,
       declaredValue: dto.declaredValue ?? null,
-      price: dto.price ?? null,
+      // `price` reçu = prix de base quand des frais sont fournis : le total
+      // est calculé ici (jamais ressaisi ni additionné deux fois).
+      price: totalPrice(dto.price, dto.extras),
       currency: dto.currency ?? 'USD',
       paymentStatus: dto.paymentStatus ?? 'UNPAID',
+      extras: dto.extras && dto.extras.length > 0 ? dto.extras : null,
       paymentMethod: dto.paymentMethod ?? null,
       notes: dto.notes ?? null,
       senderId: sender.id,
@@ -1041,6 +1098,17 @@ export class ShipmentsService {
       updatedAt: new Date(),
     };
 
+    // Frais additionnels : `price` accompagne alors le prix de base, le total
+    // est recalculé. Sans `dto.extras`, le prix envoyé s'applique tel quel
+    // (mêmes règles que la création).
+    if (dto.extras !== undefined) {
+      const extras = dto.extras.filter(
+        (line) => line.label && (line.amount ?? 0) > 0,
+      );
+      patch.extras = extras.length > 0 ? extras : null;
+      if (dto.price !== undefined) patch.price = totalPrice(dto.price, extras);
+    }
+
     // Changement de bureau de destination ou d'itinéraire : la visibilité est
     // recalculée et **tracée**. Un dossier ne doit jamais changer de mains en
     // silence (point 13 : « changer la destination avec traçabilité »).
@@ -1232,6 +1300,165 @@ export class ShipmentsService {
       agencies: agencies.length,
       byStatus,
       byCountry: this.countByCountry(scoped),
+    };
+  }
+
+  /**
+   * Synthèse financière : encaissements, impayés, séries journalières et
+   * mensuelles, ventilation par agence et historique détaillé.
+   *
+   * - **Portée** : mêmes règles que le tableau de bord — un agent ne lit pas
+   *   le chiffre d'affaires des autres bureaux.
+   * - **Devise** : montants agrégés dans UNE devise choisie (`currency`,
+   *   USD par défaut) ; les autres sont listées à part (`otherCurrencies`)
+   *   plutôt qu'additionnées.
+   * - **Période** : `from`/`to` en `YYYY-MM-DD` (jours inclus).
+   * - **Agence** : `agencyId` filtre sur l'agence d'**origine** — celle qui
+   *   enregistre le colis et encaisse.
+   * - Les colis annulés sont exclus des agrégats.
+   */
+  async finance(
+    query: { from?: string; to?: string; agencyId?: string; currency?: string },
+    actor?: ShipmentActor | null,
+  ) {
+    const currency = (query.currency ?? 'USD').toUpperCase();
+    const from = query.from ? startOfDay(query.from) : null;
+    const to = query.to ? endOfDay(query.to) : null;
+
+    if (isDemoMode()) {
+      return {
+        range: { from: query.from ?? null, to: query.to ?? null },
+        currency,
+        totals: {
+          parcels: 0,
+          paid: 0,
+          unpaid: 0,
+          partiallyPaid: 0,
+          revenue: 0,
+          outstanding: 0,
+          otherCurrencies: [] as { currency: string; parcels: number }[],
+        },
+        daily: [] as { key: string; parcels: number; paid: number; revenue: number }[],
+        monthly: [] as { key: string; parcels: number; paid: number; revenue: number }[],
+        agencies: [] as {
+          agencyId: string;
+          name: string;
+          parcels: number;
+          paid: number;
+          revenue: number;
+        }[],
+        rows: [] as Record<string, unknown>[],
+      };
+    }
+
+    const db = this.db;
+    const [shipments, agencies] = await Promise.all([
+      readAll<ShipmentDoc>(db, COLLECTIONS.shipments),
+      readAll<AgencyLite>(db, COLLECTIONS.agencies),
+    ]);
+
+    const scoped = scopeShipments(shipments, {
+      ...(actor ?? { role: null }),
+      agencyType: await this.agencyTypeFor(actor),
+    });
+
+    const inWindow = scoped.filter((shipment) => {
+      if (shipment.status === ShipmentStatus.CANCELLED) return false;
+      const created = toDate(shipment.createdAt);
+      if (from && created < from) return false;
+      if (to && created > to) return false;
+      if (query.agencyId && shipment.originAgencyId !== query.agencyId) {
+        return false;
+      }
+      return true;
+    });
+
+    const isPaid = (shipment: ShipmentDoc) => shipment.paymentStatus === 'PAID';
+    const inCurrency = inWindow.filter(
+      (shipment) => (shipment.currency || 'USD').toUpperCase() === currency,
+    );
+    const sum = (rows: ShipmentDoc[], predicate: (row: ShipmentDoc) => boolean) =>
+      round2(
+        rows.filter(predicate).reduce((total, row) => total + (row.price ?? 0), 0),
+      );
+
+    const otherCurrencies = [
+      ...inWindow.reduce((map, shipment) => {
+        const code = (shipment.currency || 'USD').toUpperCase();
+        if (code !== currency) map.set(code, (map.get(code) ?? 0) + 1);
+        return map;
+      }, new Map<string, number>()),
+    ].map(([code, parcels]) => ({ currency: code, parcels }));
+
+    type Bucket = { key: string; parcels: number; paid: number; revenue: number };
+    const bucket = (keyOf: (shipment: ShipmentDoc) => string): Bucket[] => {
+      const map = new Map<string, Bucket>();
+      for (const shipment of inCurrency) {
+        const key = keyOf(shipment);
+        const row = map.get(key) ?? { key, parcels: 0, paid: 0, revenue: 0 };
+        row.parcels += 1;
+        if (isPaid(shipment)) {
+          row.paid += 1;
+          row.revenue = round2(row.revenue + (shipment.price ?? 0));
+        }
+        map.set(key, row);
+      }
+      return [...map.values()];
+    };
+
+    const daily = bucket((shipment) => isoDate(toDate(shipment.createdAt))).sort(
+      (a, b) => a.key.localeCompare(b.key),
+    );
+    const monthly = bucket((shipment) => isoMonth(toDate(shipment.createdAt))).sort(
+      (a, b) => a.key.localeCompare(b.key),
+    );
+
+    const agencyNames = new Map(agencies.map((agency) => [agency.id, agency.name]));
+    const byAgency = bucket((shipment) => shipment.originAgencyId ?? '—')
+      .map((row) => ({
+        agencyId: row.key,
+        name:
+          row.key === '—'
+            ? 'Agence inconnue'
+            : (agencyNames.get(row.key) ?? 'Agence supprimée'),
+        parcels: row.parcels,
+        paid: row.paid,
+        revenue: row.revenue,
+      }))
+      .sort((a, b) => b.revenue - a.revenue);
+
+    const rows = inWindow.slice(0, 200).map((shipment) => ({
+      id: shipment.id,
+      trackingNumber: shipment.trackingNumber,
+      createdAt: toDate(shipment.createdAt).toISOString(),
+      agency:
+        (shipment.originAgencyId && agencyNames.get(shipment.originAgencyId)) ||
+        shipment.originAgencyName ||
+        '—',
+      price: shipment.price,
+      currency: shipment.currency,
+      paymentStatus: shipment.paymentStatus,
+      status: shipment.status,
+    }));
+
+    return {
+      range: { from: query.from ?? null, to: query.to ?? null },
+      currency,
+      totals: {
+        parcels: inWindow.length,
+        paid: inCurrency.filter(isPaid).length,
+        unpaid: inCurrency.filter((row) => row.paymentStatus === 'UNPAID').length,
+        partiallyPaid: inCurrency.filter(
+          (row) => row.paymentStatus === 'PARTIALLY_PAID',
+        ).length,
+        revenue: sum(inCurrency, isPaid),
+        outstanding: sum(inCurrency, (row) => !isPaid(row)),
+        otherCurrencies,
+      },
+      daily,
+      monthly,
+      agencies: byAgency,
+      rows,
     };
   }
 

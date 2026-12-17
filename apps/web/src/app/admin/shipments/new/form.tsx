@@ -378,6 +378,19 @@ export function ShipmentForm({
   const [recipientPhone, setRecipientPhone] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [price, setPrice] = useState("");
+  // Frais additionnels (taxes, manutention, kilos…) : le prix saisi reste la
+  // BASE, le total affiché et envoyé au serveur vaut base + somme des lignes.
+  const [extras, setExtras] = useState<
+    { id: string; label: string; amount: string }[]
+  >([]);
+  const [extraSeq, setExtraSeq] = useState(0);
+  const [currency, setCurrency] = useState("USD");
+  const extrasTotal = extras.reduce(
+    (sum, line) => sum + (Number(line.amount.replace(",", ".")) || 0),
+    0,
+  );
+  const totalToCollect =
+    (Number(price.replace(",", ".")) || 0) + extrasTotal;
   const [weight, setWeight] = useState("");
   // Volume saisi (m³) : la grille facture la base la plus chère entre le poids
   // réel et le poids volumétrique, il lui faut donc les deux.
@@ -896,7 +909,7 @@ export function ShipmentForm({
         <h2 className="text-sm font-semibold">4. Paiement</h2>
         <div className="mt-3 grid gap-4 sm:grid-cols-4">
           <div>
-            <Label htmlFor="price">Prix</Label>
+            <Label htmlFor="price">Prix de base</Label>
             <input
               id="price"
               name="price"
@@ -937,7 +950,13 @@ export function ShipmentForm({
           </div>
           <div>
             <Label htmlFor="currency">Devise</Label>
-            <select id="currency" name="currency" className={inputClass}>
+            <select
+              id="currency"
+              name="currency"
+              value={currency}
+              onChange={(event) => setCurrency(event.target.value)}
+              className={inputClass}
+            >
               {CURRENCY_OPTIONS.map((option) => (
                 <option key={option.code} value={option.code}>
                   {option.label}
@@ -973,6 +992,99 @@ export function ShipmentForm({
             </select>
           </div>
         </div>
+
+        {/* ————— Frais additionnels : calcul automatique du total ————— */}
+        <div className="mt-4 rounded-xl border border-line bg-background/60 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+              Frais supplémentaires (taxes, manutention, kilos…)
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                const id = `x${extraSeq}`;
+                setExtraSeq((value) => value + 1);
+                setExtras((current) => [
+                  ...current,
+                  { id, label: "", amount: "" },
+                ]);
+              }}
+              className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-foreground transition hover:border-brand hover:text-brand-dark"
+            >
+              + Ajouter un frais
+            </button>
+          </div>
+
+          {extras.length > 0 && (
+            <ul className="mt-3 space-y-2">
+              {extras.map((line) => (
+                <li
+                  key={line.id}
+                  className="grid gap-2 sm:grid-cols-[1fr_10rem_auto]"
+                >
+                  <input
+                    name={`extras-${line.id}-label`}
+                    value={line.label}
+                    onChange={(event) =>
+                      setExtras((current) =>
+                        current.map((item) =>
+                          item.id === line.id
+                            ? { ...item, label: event.target.value }
+                            : item,
+                        ),
+                      )
+                    }
+                    placeholder="Libellé (taxe aérienne, manutention…)"
+                    aria-label="Libellé du frais"
+                    className={inputClass}
+                  />
+                  <input
+                    name={`extras-${line.id}-amount`}
+                    value={line.amount}
+                    onChange={(event) =>
+                      setExtras((current) =>
+                        current.map((item) =>
+                          item.id === line.id
+                            ? { ...item, amount: event.target.value }
+                            : item,
+                        ),
+                      )
+                    }
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="Montant"
+                    aria-label="Montant du frais"
+                    className={inputClass}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExtras((current) =>
+                        current.filter((item) => item.id !== line.id),
+                      )
+                    }
+                    aria-label="Retirer ce frais"
+                    className="h-10 rounded-lg border border-line px-3 text-xs text-muted transition hover:border-accent-red hover:text-accent-red"
+                  >
+                    Retirer
+                  </button>
+                  <input type="hidden" name="extras-order" value={line.id} />
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <p className="mt-3 flex items-center justify-between border-t border-line pt-2.5 text-sm">
+            <span className="text-muted">
+              Prix de base + frais = total à encaisser
+            </span>
+            <span className="font-semibold text-brand-dark">
+              {totalToCollect.toFixed(2)} {currency}
+            </span>
+          </p>
+        </div>
+
         <div className="mt-4">
           <Label htmlFor="notes">Notes internes</Label>
           <textarea
