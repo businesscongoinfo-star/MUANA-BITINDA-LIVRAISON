@@ -85,9 +85,14 @@ const API_TIMEOUT_MS = Math.min(
 export async function apiFetch(
   input: RequestInfo | URL,
   init?: RequestInit,
+  /** Délai propre à l'appel (ms). Les lectures lourdes (synthèse financière
+   * qui lit toute la collection) montent leur plafond sans modifier le
+   * défaut de 8 s des pages courantes. */
+  timeoutMs?: number,
 ): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+  const delay = Math.min(30_000, Math.max(1_000, timeoutMs || API_TIMEOUT_MS));
+  const timer = setTimeout(() => controller.abort(), delay);
   // Respecte une annulation éventuelle venue de l'appelant.
   const outer = init?.signal;
   if (outer) {
@@ -100,7 +105,7 @@ export async function apiFetch(
   } catch (cause) {
     if (outer?.aborted) throw cause;
     throw new ApiError(
-      `Le serveur ne répond pas (${API_TIMEOUT_MS / 1000} s).`,
+      `Le serveur ne répond pas (${delay / 1000} s).`,
       503,
     );
   } finally {
@@ -3188,10 +3193,16 @@ export async function getFinance(
   if (params.to) query.set("to", params.to);
   if (params.agencyId) query.set("agencyId", params.agencyId);
   if (params.currency) query.set("currency", params.currency);
-  const response = await apiFetch(`${API_URL}/shipments/finance?${query}`, {
-    cache: "no-store",
-    headers: authHeaders(session),
-  });
+  const response = await apiFetch(
+    `${API_URL}/shipments/finance?${query}`,
+    {
+      cache: "no-store",
+      headers: authHeaders(session),
+    },
+    // Lecture complète de la collection : plusieurs secondes sur Render
+    // gratuit, le défaut de 8 s coupait la page avant la réponse.
+    30_000,
+  );
   return parse<FinanceSummary>(response);
 }
 
