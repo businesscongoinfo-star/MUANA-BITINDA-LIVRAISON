@@ -886,7 +886,7 @@ export function ShipmentForm({
               disabled={quoting}
               className="mt-1 block text-[11px] font-medium text-brand hover:text-brand-dark disabled:opacity-60"
             >
-              {quoting ? "Calcul…" : "Prix de la grille"}
+              {quoting ? text("shipments-new/calcul") : text("shipments-new/prix-grille")}
             </button>
             {estimate && (
               <button

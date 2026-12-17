@@ -1094,4 +1094,6 @@ export const screensFr: Record<string, string> = {
   "fournisseur/proprietaire": "Propriétaire",
   "fournisseur/role-responsable": "responsable",
   "fournisseur/role-preparation": "préparation",
+  "shipments-new/calcul": "Calcul…",
+  "shipments-new/prix-grille": "Prix de la grille",
 };

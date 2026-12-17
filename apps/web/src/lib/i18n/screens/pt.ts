@@ -1092,4 +1092,6 @@ export const screensPt: Record<string, string> = {
   "fournisseur/proprietaire": "Proprietário",
   "fournisseur/role-responsable": "responsável",
   "fournisseur/role-preparation": "preparação",
+  "shipments-new/calcul": "Cálculo…",
+  "shipments-new/prix-grille": "Preço da grade",
 };
