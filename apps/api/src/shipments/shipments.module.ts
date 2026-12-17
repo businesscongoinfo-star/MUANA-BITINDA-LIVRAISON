@@ -3,6 +3,8 @@ import { ShipmentsController } from './shipments.controller.js';
 import { ShipmentsService } from './shipments.service.js';
 import { AutoStatusService } from './auto-status.service.js';
 import { TransitController } from './transit.controller.js';
+import { FinanceController } from './finance.controller.js';
+import { FinanceService } from './finance.service.js';
 import { TransitService } from './transit.service.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { WhatsappModule } from '../whatsapp/whatsapp.module.js';
@@ -14,8 +16,8 @@ import { WhatsappModule } from '../whatsapp/whatsapp.module.js';
     forwardRef(() => NotificationsModule),
     forwardRef(() => WhatsappModule),
   ],
-  controllers: [ShipmentsController, TransitController],
-  providers: [ShipmentsService, TransitService, AutoStatusService],
-  exports: [ShipmentsService, TransitService, AutoStatusService],
+  controllers: [ShipmentsController, TransitController, FinanceController],
+  providers: [ShipmentsService, TransitService, AutoStatusService, FinanceService],
+  exports: [ShipmentsService, TransitService, AutoStatusService, FinanceService],
 })
 export class ShipmentsModule {}
