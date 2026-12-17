@@ -2,8 +2,6 @@ import {
   formatDate,
   formatMoney,
   listQuotes,
-  QUOTE_MODE_LABELS,
-  QUOTE_STATUS_LABELS,
   type QuoteRecord,
   type QuoteStatus,
   type Currency,
@@ -18,8 +16,31 @@ import { QuoteDecisionForm } from "./decision-form";
 import { adminText } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
 
+const STATUS_KEYS: Record<string, string> = {
+  NEW: "quotes/statut-nouvelle",
+  IN_PROGRESS: "quotes/statut-en-cours",
+  QUOTED: "quotes/statut-devis-envoye",
+  WON: "quotes/statut-gagnee",
+  LOST: "quotes/statut-perdue",
+  CANCELLED: "quotes/statut-annulee",
+};
+
+const MODE_KEYS: Record<string, string> = {
+  AIR: "tarifs/aerien",
+  SEA: "shipments-new/maritime",
+  ROAD: "shipments-new/routier",
+  RAIL: "shipments-new/ferroviaire",
+  GROUPAGE: "tarifs/groupage",
+  CONTAINER: "tarifs/conteneur-complet",
+  LOCAL: "tarifs/livraison-locale",
+  A_CONFIRMER: "tarifs/a-confirmer",
+};
+
 export const instant = false;
-export const metadata = { title: "Demandes de devis" };
+export async function generateMetadata() {
+  const text = adminText(await currentLocale());
+  return { title: text("quotes/titre") };
+}
 
 const STATUS_STYLES: Record<QuoteStatus, string> = {
   NEW: "bg-amber-50 text-amber-800 ring-amber-200",
@@ -70,7 +91,7 @@ export default async function AdminQuotes({
   if (!quotes) {
     return (
       <>
-        <h1 className="text-lg font-semibold">Demandes de devis</h1>
+        <h1 className="text-lg font-semibold">{text("quotes/titre")}</h1>
         {problem && <ApiErrorPanel problem={problem} />}
       </>
     );
@@ -82,7 +103,7 @@ export default async function AdminQuotes({
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold">Demandes de devis</h1>
+          <h1 className="text-lg font-semibold">{text("quotes/titre")}</h1>
           <p className="mt-1 text-xs text-muted">
             {total} demande{total > 1 ? "s" : ""} reçue{total > 1 ? "s" : ""} depuis
             le site. Chaque demande a reçu une référence DEV-… et une
@@ -98,7 +119,7 @@ export default async function AdminQuotes({
           >
             Toutes ({total})
           </a>
-          {(Object.keys(QUOTE_STATUS_LABELS) as QuoteStatus[]).map((item) => (
+          {(Object.keys(STATUS_KEYS) as QuoteStatus[]).map((item) => (
             <a
               key={item}
               href={`/admin/quotes?status=${item}`}
@@ -108,7 +129,7 @@ export default async function AdminQuotes({
                   : "bg-surface text-muted ring-line hover:ring-brand/40"
               }`}
             >
-              {QUOTE_STATUS_LABELS[item]} ({counts[item] ?? 0})
+              {text(STATUS_KEYS[item])} ({counts[item] ?? 0})
             </a>
           ))}
         </div>
@@ -142,7 +163,7 @@ export default async function AdminQuotes({
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ${STATUS_STYLES[quote.status]}`}
                     >
-                      {QUOTE_STATUS_LABELS[quote.status]}
+                      {text(STATUS_KEYS[quote.status])}
                     </span>
                   </div>
                   <p className="mt-1 text-sm font-semibold">{quote.fullName}</p>
@@ -162,19 +183,19 @@ export default async function AdminQuotes({
 
               <dl className="mt-3 grid gap-x-6 gap-y-1.5 text-[11px] sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                  <dt className="text-muted">Trajet</dt>
+                  <dt className="text-muted">{text("quotes/trajet")}</dt>
                   <dd className="font-medium">
                     {quote.originCity} → {quote.destinationCity}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-muted">Marchandise</dt>
+                  <dt className="text-muted">{text("quotes/marchandise")}</dt>
                   <dd className="font-medium">{quote.goodsType}</dd>
                 </div>
                 <div>
                   <dt className="text-muted">{text("quotes/mode-demande")}</dt>
                   <dd className="font-medium">
-                    {QUOTE_MODE_LABELS[quote.mode] ?? quote.mode}
+                    {MODE_KEYS[quote.mode] ? text(MODE_KEYS[quote.mode]) : quote.mode}
                   </dd>
                 </div>
                 <div>
@@ -196,7 +217,7 @@ export default async function AdminQuotes({
                   </div>
                 )}
                 <div>
-                  <dt className="text-muted">Responsable</dt>
+                  <dt className="text-muted">{text("quotes/responsable")}</dt>
                   <dd className="font-medium">
                     {quote.assignedTo || text("quotes/non-assignee")}
                   </dd>
@@ -207,9 +228,7 @@ export default async function AdminQuotes({
                     <a
                       href={`tel:${quote.phone.replace(/[^\d+]/g, "")}`}
                       className="font-medium text-brand hover:underline"
-                    >
-                      Appeler
-                    </a>
+                    >{text("quotes/appeler")}</a>
                     {" · "}
                     <a
                       href={`mailto:${quote.email}?subject=${encodeURIComponent(

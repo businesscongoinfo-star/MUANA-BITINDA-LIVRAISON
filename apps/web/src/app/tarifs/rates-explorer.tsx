@@ -1,16 +1,21 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useDictionary } from "@/lib/i18n/client";
+import type { Dictionary } from "@/lib/i18n";
 import { CARGO_LABELS, getCountry } from "@mb/shared";
 import type { PublicCategoryFee, PublicShippingRate } from "@/lib/api";
 import { currencyName } from "@/lib/currencies";
 
-const MODE_LABELS: Record<string, string> = {
-  AIR: "Aérien",
-  SEA: "Maritime",
-  ROAD: "Routier",
-  RAIL: "Ferroviaire",
-  MIXED: "Mixte",
+const modeLabel = (mode: string, est: Dictionary["estimate"]) => {
+  const map: Record<string, string> = {
+    AIR: est.modeAir,
+    SEA: est.modeSea,
+    ROAD: est.modeRoad,
+    RAIL: est.modeRail,
+    MIXED: est.modeMixed,
+  };
+  return map[mode] ?? mode;
 };
 
 const money = (cents: number, currency: string) =>
@@ -20,8 +25,8 @@ const money = (cents: number, currency: string) =>
     maximumFractionDigits: currency === "XAF" || currency === "XOF" || currency === "CDF" ? 0 : 2,
   }).format(cents / 100);
 
-const countryLabel = (code: string) =>
-  code === "*" ? "Tous les pays" : (getCountry(code)?.name ?? code);
+const countryLabel = (code: string): string | null =>
+  code === "*" ? null : (getCountry(code)?.name ?? code);
 
 /**
  * Grille tarifaire publique, par corridor.
@@ -39,6 +44,7 @@ export function RatesExplorer({
   rates: PublicShippingRate[];
   categories: PublicCategoryFee[];
 }) {
+  const { t } = useDictionary();
   const [destination, setDestination] = useState("*");
   const [currency, setCurrency] = useState("*");
 
@@ -54,7 +60,7 @@ export function RatesExplorer({
     for (const rate of rates) {
       if (rate.toCountry !== "*") codes.add(rate.toCountry);
     }
-    return [...codes].sort((a, b) => countryLabel(a).localeCompare(countryLabel(b), "fr"));
+    return [...codes].sort((a, b) => (countryLabel(a) ?? a).localeCompare(countryLabel(b) ?? b, "fr"));
   }, [rates]);
 
   const visible = useMemo(
@@ -78,10 +84,7 @@ export function RatesExplorer({
 
   if (rates.length === 0) {
     return (
-      <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-        Aucun tarif n’est encore publié : demandez un devis, l’équipe vous
-        répond sous 24 h.
-      </p>
+      <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{t.estimate.none24}</p>
     );
   }
 
@@ -91,29 +94,25 @@ export function RatesExplorer({
           question du client ; les séparer dans deux écrans l'obligeait à
           chercher sa ligne dans un tableau de trente corridors. */}
       <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-3 sm:p-4">
-        <label className="min-w-0 flex-1 text-[11px] font-medium text-muted">
-          Je livre vers
-          <select
+        <label className="min-w-0 flex-1 text-[11px] font-medium text-muted">{t.estimate.shipTo}<select
             value={destination}
             onChange={(event) => setDestination(event.target.value)}
             className="mt-1 h-10 w-full rounded-xl border border-line bg-surface px-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
           >
-            <option value="*">Tous les pays</option>
+            <option value="*">{t.estimate.allCountries}</option>
             {countries.map((code) => (
               <option key={code} value={code}>
-                {countryLabel(code)}
+                {countryLabel(code) ?? code}
               </option>
             ))}
           </select>
         </label>
-        <label className="min-w-0 flex-1 text-[11px] font-medium text-muted">
-          Devise
-          <select
+        <label className="min-w-0 flex-1 text-[11px] font-medium text-muted">{t.estimate.currency}<select
             value={currency}
             onChange={(event) => setCurrency(event.target.value)}
             className="mt-1 h-10 w-full rounded-xl border border-line bg-surface px-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
           >
-            <option value="*">Toutes les devises</option>
+            <option value="*">{t.estimate.allCurrencies}</option>
             {currencies.map((code) => (
               <option key={code} value={code}>
                 {currencyName(code)}
@@ -129,26 +128,24 @@ export function RatesExplorer({
               setCurrency("*");
             }}
             className="h-10 rounded-xl border border-line px-3 text-xs font-medium text-muted hover:border-brand/50 hover:text-brand-dark"
-          >
-            Tout voir
-          </button>
+          >{t.estimate.showAll}</button>
         )}
       </div>
 
       {entry && (
         <p className="text-xs text-muted">
           <span className="font-semibold text-foreground">{visible.length}</span>{" "}
-          {visible.length > 1 ? "liaisons publiées" : "liaison publiée"} · à partir de{" "}
+          {visible.length > 1 ? t.estimate.lanesPublished : t.estimate.lanePublished} · {t.estimate.fromPrefix}{" "}
           <span className="font-semibold text-brand-dark">
             {money(
               Math.max(entry.perKgCents * (entry.minimumKg || 1), entry.minimumCents),
               entry.currency,
             )}
           </span>{" "}
-          pour {entry.minimumKg || 1} kg
+          {t.estimate.pourKg} {entry.minimumKg || 1} kg
           {entry.toCountry === "*"
-            ? " vers toutes les destinations"
-            : ` vers ${countryLabel(entry.toCountry)}`}
+            ? t.estimate.versToutes
+            : ` ${t.estimate.vers} ${countryLabel(entry.toCountry) ?? ""}`}
           {entry.leadTime ? ` · ${entry.leadTime}` : ""}
         </p>
       )}
@@ -160,12 +157,12 @@ export function RatesExplorer({
         <table className="w-full text-sm">
           <thead className="bg-black/[0.03] text-[11px] uppercase tracking-wide text-muted">
             <tr>
-              <th className="px-4 py-2.5 text-left font-semibold">Liaison</th>
-              <th className="px-4 py-2.5 text-right font-semibold">Au kilo</th>
-              <th className="px-4 py-2.5 text-right font-semibold">Min. facturé</th>
-              <th className="px-4 py-2.5 text-right font-semibold">Au m³</th>
-              <th className="px-4 py-2.5 text-left font-semibold">Délai</th>
-              <th className="px-4 py-2.5 text-left font-semibold">Devise</th>
+              <th className="px-4 py-2.5 text-left font-semibold">{t.estimate.lane}</th>
+              <th className="px-4 py-2.5 text-right font-semibold">{t.estimate.perKgHead}</th>
+              <th className="px-4 py-2.5 text-right font-semibold">{t.estimate.minBilled}</th>
+              <th className="px-4 py-2.5 text-right font-semibold">{t.estimate.perM3}</th>
+              <th className="px-4 py-2.5 text-left font-semibold">{t.estimate.delay}</th>
+              <th className="px-4 py-2.5 text-left font-semibold">{t.estimate.currency}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -173,14 +170,14 @@ export function RatesExplorer({
               <tr key={`${rate.fromCountry}-${rate.toCountry}-${rate.mode}`}>
                 <td className="px-4 py-3">
                   <p className="font-medium">
-                    {countryLabel(rate.fromCountry)}{" "}
+                    {countryLabel(rate.fromCountry) ?? t.estimate.allCountries}{" "}
                     <span aria-hidden className="text-muted">
                       →
                     </span>{" "}
-                    {countryLabel(rate.toCountry)}
+                    {countryLabel(rate.toCountry) ?? t.estimate.allCountries}
                   </p>
                   <p className="text-[11px] text-muted">
-                    {MODE_LABELS[rate.mode] ?? rate.mode}
+                    {modeLabel(rate.mode, t.estimate)}
                   </p>
                 </td>
                 <td className="px-4 py-3 text-right font-semibold tabular-nums">
@@ -189,7 +186,7 @@ export function RatesExplorer({
                 <td className="px-4 py-3 text-right tabular-nums">
                   {rate.minimumCents > 0 ? money(rate.minimumCents, rate.currency) : "—"}
                   <span className="block text-[11px] font-normal text-muted">
-                    dès {rate.minimumKg || 1} kg
+                    {t.estimate.fromKg} {rate.minimumKg || 1} kg
                   </span>
                 </td>
                 <td className="px-4 py-3 text-right tabular-nums">
@@ -206,7 +203,7 @@ export function RatesExplorer({
             {visible.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted">
-                  Aucune liaison publiée dans cette devise.{" "}
+                  {t.estimate.nonePublishedInCurrency}{" "}
                   <button
                     type="button"
                     onClick={() => {
@@ -214,9 +211,7 @@ export function RatesExplorer({
                       setCurrency("*");
                     }}
                     className="font-medium text-brand hover:underline"
-                  >
-                    Tout voir
-                  </button>
+                  >{t.estimate.showAll}</button>
                 </td>
               </tr>
             )}
@@ -233,10 +228,10 @@ export function RatesExplorer({
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-sm font-medium">
-                  {countryLabel(rate.fromCountry)} → {countryLabel(rate.toCountry)}
+                  {countryLabel(rate.fromCountry) ?? t.estimate.allCountries} → {countryLabel(rate.toCountry) ?? t.estimate.allCountries}
                 </p>
                 <p className="text-[11px] text-muted">
-                  {MODE_LABELS[rate.mode] ?? rate.mode}
+                  {modeLabel(rate.mode, t.estimate)}
                   {rate.leadTime ? ` · ${rate.leadTime}` : ""}
                 </p>
               </div>
@@ -271,19 +266,14 @@ export function RatesExplorer({
           </li>
         ))}
         {visible.length === 0 && (
-          <li className="rounded-2xl border border-line bg-surface p-4 text-center text-sm text-muted">
-            Aucune liaison dans cette devise.
-          </li>
+          <li className="rounded-2xl border border-line bg-surface p-4 text-center text-sm text-muted">{t.estimate.noLaneInCurrency}</li>
         )}
       </ul>
 
       {categories.length > 0 && (
         <section className="rounded-2xl border border-line bg-surface p-4">
-          <h2 className="text-sm font-semibold">Supplément selon la marchandise</h2>
-          <p className="mt-1 text-[11px] leading-relaxed text-muted">
-            Il s’ajoute au prix de la liaison et il est déjà compris dans
-            l’estimation. Une catégorie sans montant suit le tarif standard.
-          </p>
+          <h2 className="text-sm font-semibold">{t.estimate.supplementTitle}</h2>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted">{t.estimate.supplementHint}</p>
           <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {categories.map((fee) => (
               <li

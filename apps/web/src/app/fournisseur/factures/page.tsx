@@ -1,12 +1,17 @@
 import Link from "next/link";
 import { listVendorOrders, vendorInvoiceUrl } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 import { loadVendor } from "../data";
 import { day, money } from "../format";
 import { PageHeader, StatusPill } from "../ui";
 
 export const instant = false;
-export const metadata = { title: "Factures — ma boutique" };
+export async function generateMetadata() {
+  const text = adminText(await currentLocale());
+  return { title: text("fournisseur/factures-meta") };
+}
 
 /**
  * Factures de la boutique.
@@ -16,12 +21,11 @@ export const metadata = { title: "Factures — ma boutique" };
  * télécharge ce dont on a besoin, sans ouvrir chaque commande.
  */
 export default async function VendorInvoicesPage() {
+  const text = adminText(await currentLocale());
   const context = await loadVendor();
   if (!context) {
     return (
-      <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">
-        Ouvrez d&apos;abord votre boutique depuis le tableau de bord.
-      </p>
+      <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">{text("fournisseur/factures-guard")}</p>
     );
   }
 
@@ -33,29 +37,27 @@ export default async function VendorInvoicesPage() {
   return (
     <div className="space-y-3">
       <PageHeader
-        title="Factures"
-        description="Un justificatif PDF par commande, à imprimer ou archiver."
+        title={text("fournisseur/factures-titre")}
+        description={text("fournisseur/factures-desc")}
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-line bg-white p-3">
-          <p className="text-[10px] uppercase tracking-wide text-muted">Factures</p>
+          <p className="text-[10px] uppercase tracking-wide text-muted">{text("fournisseur/factures-titre")}</p>
           <p className="text-lg font-semibold text-slate-900">{orders.length}</p>
         </div>
         <div className="rounded-xl border border-line bg-white p-3">
-          <p className="text-[10px] uppercase tracking-wide text-muted">Montant facturé</p>
+          <p className="text-[10px] uppercase tracking-wide text-muted">{text("fournisseur/montant-facture")}</p>
           <p className="text-lg font-semibold text-slate-900">{money(total, currency)}</p>
         </div>
         <div className="rounded-xl border border-line bg-white p-3">
-          <p className="text-[10px] uppercase tracking-wide text-muted">Émises par</p>
+          <p className="text-[10px] uppercase tracking-wide text-muted">{text("fournisseur/emises-par")}</p>
           <p className="truncate text-[13px] font-semibold text-slate-900">{context.vendor.name}</p>
         </div>
       </div>
 
       {orders.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line bg-white px-4 py-10 text-center text-[11px] text-muted">
-          Aucune facture pour le moment : elles apparaissent avec la première commande.
-        </p>
+        <p className="rounded-xl border border-dashed border-line bg-white px-4 py-10 text-center text-[11px] text-muted">{text("fournisseur/aucune-facture")}</p>
       ) : (
         <ul className="rounded-xl border border-line bg-white">
           {orders.map((order) => (
@@ -77,21 +79,15 @@ export default async function VendorInvoicesPage() {
                 target="_blank"
                 rel="noreferrer"
                 className="rounded-lg border border-line px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40"
-              >
-                Voir
-              </a>
+              >{text("fournisseur/voir")}</a>
               <a
                 href={vendorInvoiceUrl(order.id, true)}
                 className="rounded-lg bg-brand px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-dark"
-              >
-                Télécharger
-              </a>
+              >{text("fournisseur/facture-telecharger")}</a>
               <Link
                 href={`/fournisseur/commandes/${order.id}`}
                 className="text-[11px] font-medium text-brand hover:underline"
-              >
-                Commande →
-              </Link>
+              >{text("fournisseur/commande-lien")}</Link>
             </li>
           ))}
         </ul>

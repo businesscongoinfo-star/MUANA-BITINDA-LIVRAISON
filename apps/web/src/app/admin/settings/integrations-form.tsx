@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import type { IntegrationsStatus } from "@/lib/api";
 import { saveIntegrations, type SettingsState } from "./actions";
 
@@ -27,6 +28,7 @@ const labelClass = "text-xs font-medium text-muted";
  * alors la valeur enregistrée.
  */
 export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(saveIntegrations, initial);
 
   // Liste affichée : les lignes existantes plus celles ajoutées localement.
@@ -48,12 +50,8 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
 
   return (
     <section className="rounded-xl border border-line bg-surface p-5">
-      <h2 className="text-sm font-semibold">Clés API</h2>
-      <p className="mt-1 text-xs text-muted">
-        SMS et services externes : renseignés ici, ils prennent effet
-        immédiatement — aucun redéploiement, aucun passage par les variables
-        d&apos;environnement. Réservé au super administrateur.
-      </p>
+      <h2 className="text-sm font-semibold">{text("integrations/titre")}</h2>
+      <p className="mt-1 text-xs text-muted">{text("integrations/aide")}</p>
 
       <form action={action} className="mt-4 space-y-5">
         {/* ————————————————— SMS ————————————————— */}
@@ -61,12 +59,12 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-                Envoi de SMS
+                {text("integrations/sms-titre")}
               </p>
               <p className="mt-0.5 text-[11px] text-muted">
                 {status.sms.configured
-                  ? `Transport prêt${status.sms.provider ? ` · ${status.sms.provider}` : ""}.`
-                  : "Aucun transport : les SMS sont journalisés sans partir."}
+                  ? `${text("integrations/transport-pret")}${status.sms.provider ? ` · ${status.sms.provider}` : ""}.`
+                  : text("integrations/aucun-transport")}
               </p>
             </div>
             <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
@@ -76,14 +74,14 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
                 defaultChecked={status.sms.enabled}
                 className="size-4 rounded border-line accent-[var(--brand)]"
               />
-              Activer l&apos;envoi
+              {text("integrations/activer")}
             </label>
           </div>
 
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="smsProvider" className={labelClass}>
-                Fournisseur
+                {text("integrations/fournisseur")}
               </label>
               <select
                 id="smsProvider"
@@ -92,12 +90,12 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
                 className={inputClass}
               >
                 <option value="twilio">Twilio</option>
-                <option value="bulk">BulkSMS / autre (format Twilio)</option>
+                <option value="bulk">{text("integrations/option-bulk")}</option>
               </select>
             </div>
             <div>
               <label htmlFor="smsFrom" className={labelClass}>
-                Numéro d&apos;expéditeur
+                {text("integrations/expediteur")}
               </label>
               <input
                 id="smsFrom"
@@ -109,21 +107,23 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
             </div>
             <div>
               <label htmlFor="smsSid" className={labelClass}>
-                Identifiant (Account SID)
+                {text("integrations/identifiant")}
               </label>
               <input
                 id="smsSid"
                 name="smsSid"
                 autoComplete="off"
                 placeholder={
-                  status.sms.accountSidSet ? "Déjà enregistré — laisser vide" : "AC…"
+                  status.sms.accountSidSet
+                    ? text("integrations/deja-enregistre")
+                    : "AC…"
                 }
                 className={inputClass}
               />
             </div>
             <div>
               <label htmlFor="smsToken" className={labelClass}>
-                Clé secrète (Auth token)
+                {text("integrations/cle-secrete")}
               </label>
               <input
                 id="smsToken"
@@ -131,15 +131,16 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
                 type="password"
                 autoComplete="new-password"
                 placeholder={
-                  status.sms.authTokenSet ? "Déjà enregistrée — laisser vide" : "••••••••"
+                  status.sms.authTokenSet
+                    ? text("integrations/deja-enregistree")
+                    : "••••••••"
                 }
                 className={inputClass}
               />
             </div>
           </div>
           <p className="mt-2 text-[11px] text-muted">
-            Les identifiants sont stockés côté serveur et jamais renvoyés au
-            navigateur. Chaque SMS reste facturé par le fournisseur.
+            {text("integrations/sms-note")}
           </p>
         </div>
 
@@ -148,11 +149,10 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-                Autres services API
+                {text("integrations/autres-titre")}
               </p>
               <p className="mt-0.5 text-[11px] text-muted">
-                Nom, URL et clé d&apos;un service à brancher (webhook, paiement,
-                géolocalisation…).
+                {text("integrations/autres-aide")}
               </p>
             </div>
             <button
@@ -160,12 +160,14 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
               onClick={addRow}
               className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-foreground transition hover:border-brand hover:text-brand-dark"
             >
-              + Ajouter un service
+              {text("integrations/ajouter")}
             </button>
           </div>
 
           {rows.length === 0 ? (
-            <p className="mt-3 text-[11px] text-muted">Aucun service enregistré.</p>
+            <p className="mt-3 text-[11px] text-muted">
+              {text("integrations/aucun-service")}
+            </p>
           ) : (
             <ul className="mt-3 space-y-3">
               {rows.map((row) => (
@@ -176,8 +178,8 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
                   <input
                     name={`custom-${row.id}-name`}
                     defaultValue={row.name}
-                    placeholder="Nom du service"
-                    aria-label="Nom du service"
+                    placeholder={text("integrations/nom-service")}
+                    aria-label={text("integrations/nom-service")}
                     className={inputClass}
                   />
                   <input
@@ -191,17 +193,21 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
                     name={`custom-${row.id}-key`}
                     type="password"
                     autoComplete="new-password"
-                    placeholder={row.keySet ? "Clé déjà enregistrée" : "Clé secrète"}
-                    aria-label="Clé du service"
+                    placeholder={
+                      row.keySet
+                        ? text("integrations/cle-deja")
+                        : text("integrations/cle-service")
+                    }
+                    aria-label={text("integrations/cle-service")}
                     className={inputClass}
                   />
                   <button
                     type="button"
                     onClick={() => removeRow(row.id)}
-                    aria-label={`Retirer ${row.name || "ce service"}`}
+                    aria-label={`${text("integrations/retirer")} ${row.name || ""}`}
                     className="h-10 rounded-lg border border-line px-3 text-xs text-muted transition hover:border-accent-red hover:text-accent-red"
                   >
-                    Retirer
+                    {text("integrations/retirer")}
                   </button>
                   {/* Identifiant transmis au serveur pour la ligne. */}
                   <input type="hidden" name="custom-order" value={row.id} />
@@ -217,7 +223,9 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
             disabled={pending}
             className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
           >
-            {pending ? "Enregistrement…" : "Enregistrer les clés"}
+            {pending
+              ? text("integrations/enregistrement")
+              : text("integrations/enregistrer-cles")}
           </button>
           {state.error && (
             <p className="text-xs font-medium text-accent-red" role="alert">

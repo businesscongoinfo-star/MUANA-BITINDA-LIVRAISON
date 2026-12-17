@@ -33,11 +33,12 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  const dict = dictionary(await currentLocale()).shop;
   const vendor = await getShopVendor(slug).catch(() => null);
-  if (!vendor) return { title: "Boutique" };
+  if (!vendor) return { title: dict.metaFallback };
   return {
     title: vendor.name,
-    description: vendor.description || `Articles de ${vendor.name}.`,
+    description: vendor.description || dict.metaArticles.replace("{name}", vendor.name),
   };
 }
 
@@ -71,7 +72,7 @@ export default async function VendorShopPage({
     <>
       <SiteHeader active="boutique" />
       <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-        <nav aria-label="Fil d'Ariane" className="mb-3 text-[11px] text-muted">
+        <nav aria-label={t.breadcrumb} className="mb-3 text-[11px] text-muted">
           <Link href="/boutique" className="hover:text-brand hover:underline">
             {t.title}
           </Link>
@@ -88,9 +89,7 @@ export default async function VendorShopPage({
             <Link
               href="/boutique"
               className="absolute right-3 top-3 rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur transition hover:bg-white/25"
-            >
-              Toutes les boutiques
-            </Link>
+            >{t.allShops}</Link>
           </div>
           <div className="px-4 pb-4 sm:px-6 sm:pb-5">
             {/* Logo en débord de la bannière, nom **sous** lui : posé à côté, le
@@ -116,7 +115,7 @@ export default async function VendorShopPage({
                 {vendor.name}
               </h1>
               <p className="text-[11px] text-muted">
-                {[vendor.city, `${products.length} article${products.length > 1 ? "s" : ""}`]
+                {[vendor.city, `${products.length} ${products.length > 1 ? t.articleMany : t.articleOne}`]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
@@ -133,7 +132,7 @@ export default async function VendorShopPage({
               )}
               {settings?.preparationDelay && (
                 <span className="rounded-full border border-line px-3 py-1 text-muted">
-                  Préparé en {settings.preparationDelay}
+                  {t.preparedIn} {settings.preparationDelay}
                 </span>
               )}
               {vendor.country && (
@@ -153,12 +152,9 @@ export default async function VendorShopPage({
         <div className="mt-3 rounded-2xl border border-line bg-surface px-4 py-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-semibold">
-                Une question avant de commander ?
-              </p>
+              <p className="text-[13px] font-semibold">{t.askBeforeOrder}</p>
               <p className="text-[11px] leading-relaxed text-muted">
-                Écrivez à {vendor.name} : la réponse arrive dans votre espace
-                client, et par e-mail.
+                {t.writeIntro} {vendor.name} {t.writeOutro}
               </p>
             </div>
             {/* Deux boutons côte à côte, même en 360 px : le premier ouvre la
@@ -168,14 +164,12 @@ export default async function VendorShopPage({
                 vendorSlug={vendor.slug}
                 vendorName={vendor.name}
                 next={`/boutique/b/${vendor.slug}`}
-                label="Écrire à la boutique"
+                label={t.contactShop}
               />
               <Link
                 href="/fournisseur"
                 className="rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold hover:border-brand/50"
-              >
-                Espace boutique
-              </Link>
+              >{t.merchantSpace}</Link>
             </div>
           </div>
         </div>
@@ -184,18 +178,10 @@ export default async function VendorShopPage({
         {fees.length > 0 && (
           <section className="mt-5 rounded-2xl border border-line bg-surface p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-sm font-semibold">
-                Frais d&apos;expédition selon la marchandise
-              </h2>
-              <Link href="/tarifs" className="text-[11px] font-medium text-brand hover:underline">
-                Grille complète →
-              </Link>
+              <h2 className="text-sm font-semibold">{t.freightTitle}</h2>
+              <Link href="/tarifs" className="text-[11px] font-medium text-brand hover:underline">{t.ratesGridLink}</Link>
             </div>
-            <p className="mt-1 text-[11px] text-muted">
-              Le transport se calcule au poids, puis un supplément s&apos;ajoute selon
-              la nature du produit. Ces tarifs sont publics et s&apos;appliquent à
-              toute commande.
-            </p>
+            <p className="mt-1 text-[11px] text-muted">{t.freightIntro}</p>
             <ul className="mt-3 flex flex-wrap gap-2 text-[11px]">
               {fees.map((fee) => (
                 <li

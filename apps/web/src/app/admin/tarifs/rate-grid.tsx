@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
+
 import { useActionState, useState, useTransition } from "react";
 import { getCountry } from "@mb/shared";
 import { CountrySelect } from "@/components/country-select";
@@ -25,8 +27,8 @@ const input =
 const label = "block text-[11px] font-medium text-muted";
 
 /** Nom lisible d'un pays de corridor ; `*` reste « tous les pays ». */
-function countryLabel(code: string): string {
-  if (!code || code === "*") return "Tous les pays";
+function countryLabel(code: string, text: (key: string) => string): string {
+  if (!code || code === "*") return text("tarifs/tous-les-pays");
   const country = getCountry(code);
   return country ? `${country.name} (${code})` : code;
 }
@@ -46,6 +48,7 @@ function toMajor(cents: number): string {
  * applique la grille, et l'estimation publique en découle.
  */
 export function RateGrid({ rates }: { rates: RateRow[] }) {
+  const text = useAdminText();
   const [state, formAction, saving] = useActionState<RateState, FormData>(saveRate, {
     error: null,
     ok: null,
@@ -67,71 +70,55 @@ export function RateGrid({ rates }: { rates: RateRow[] }) {
         action={formAction}
         className="grid gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-3 lg:grid-cols-4"
       >
-        <p className="text-sm font-semibold sm:col-span-3 lg:col-span-4">
-          Ajouter ou modifier un corridor
-        </p>
+        <p className="text-sm font-semibold sm:col-span-3 lg:col-span-4">{text("tarifs/ajouter-corridor")}</p>
 
         <div className="min-w-0">
-          <span className={label}>Pays de départ</span>
+          <span className={label}>{text("tarifs/pays-depart")}</span>
           <CountrySelect
             name="fromCountry"
             value={fromCountry}
             onChange={setFromCountry}
-            label="Pays de départ"
-            placeholder="Tous les pays"
+            label={text("tarifs/pays-depart")}
+            placeholder={text("tarifs/tous-les-pays")}
             allowAny
-            anyLabel="Tous les pays"
+            anyLabel={text("tarifs/tous-les-pays")}
             compact
             required
           />
         </div>
         <div className="min-w-0">
-          <span className={label}>Pays d’arrivée</span>
+          <span className={label}>{text("tarifs/pays-arrivee")}</span>
           <CountrySelect
             name="toCountry"
             value={toCountry}
             onChange={setToCountry}
-            label="Pays d’arrivée"
-            placeholder="Tous les pays"
+            label={text("tarifs/pays-arrivee")}
+            placeholder={text("tarifs/tous-les-pays")}
             allowAny
-            anyLabel="Tous les pays"
+            anyLabel={text("tarifs/tous-les-pays")}
             compact
             required
           />
         </div>
-        <label className={label}>
-          Prix au kilo
-          <input name="perKgCents" inputMode="decimal" placeholder="15,00" className={input} />
+        <label className={label}>{text("tarifs/prix-kilo")}<input name="perKgCents" inputMode="decimal" placeholder="15,00" className={input} />
         </label>
-        <label className={label}>
-          Prix au m³ (facultatif)
-          <input name="perM3Cents" inputMode="decimal" placeholder="450,00" className={input} />
+        <label className={label}>{text("tarifs/prix-m3")}<input name="perM3Cents" inputMode="decimal" placeholder="450,00" className={input} />
         </label>
-        <label className={label}>
-          Minimum facturé (kilos)
-          <input name="minimumKg" inputMode="decimal" defaultValue="1" className={input} />
+        <label className={label}>{text("tarifs/min-kilos")}<input name="minimumKg" inputMode="decimal" defaultValue="1" className={input} />
         </label>
-        <label className={label}>
-          Minimum facturé (montant)
-          <input name="minimumCents" inputMode="decimal" placeholder="25,00" className={input} />
+        <label className={label}>{text("tarifs/min-montant")}<input name="minimumCents" inputMode="decimal" placeholder="25,00" className={input} />
         </label>
-        <label className={label}>
-          Délai indicatif
-          <input name="leadTime" placeholder="3 à 5 jours" className={input} />
+        <label className={label}>{text("tarifs/delai-indicatif")}<input name="leadTime" placeholder={text("tarifs/ex-3-5-jours")} className={input} />
         </label>
-        <label className={label}>
-          Mode
-          <select name="mode" defaultValue="MIXED" className={input}>
-            <option value="AIR">Aérien</option>
-            <option value="SEA">Maritime</option>
-            <option value="ROAD">Routier</option>
-            <option value="RAIL">Ferroviaire</option>
-            <option value="MIXED">Mixte</option>
+        <label className={label}>{text("shipments-new/mode")}<select name="mode" defaultValue="MIXED" className={input}>
+            <option value="AIR">{text("tarifs/aerien")}</option>
+            <option value="SEA">{text("shipments-new/maritime")}</option>
+            <option value="ROAD">{text("shipments-new/routier")}</option>
+            <option value="RAIL">{text("shipments-new/ferroviaire")}</option>
+            <option value="MIXED">{text("tarifs/mixte")}</option>
           </select>
         </label>
-        <label className={label}>
-          Devise
-          <select name="currency" defaultValue="USD" className={input}>
+        <label className={label}>{text("finance/devise")}<select name="currency" defaultValue="USD" className={input}>
             {["USD", "EUR", "CDF", "XAF", "XOF"].map((code) => (
               <option key={code} value={code}>
                 {code}
@@ -146,7 +133,7 @@ export function RateGrid({ rates }: { rates: RateRow[] }) {
             disabled={saving}
             className="h-9 rounded-lg bg-brand px-3 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
           >
-            {saving ? "Enregistrement…" : "Enregistrer le tarif"}
+            {saving ? text("tarifs/saving") : text("tarifs/btn-enregistrer")}
           </button>
         </div>
 
@@ -166,30 +153,26 @@ export function RateGrid({ rates }: { rates: RateRow[] }) {
         <table className="w-full text-left text-xs">
           <thead className="bg-background text-[11px] uppercase tracking-wide text-muted">
             <tr>
-              <th className="px-3 py-2">Corridor</th>
-              <th className="px-3 py-2">Au kilo</th>
-              <th className="px-3 py-2">Au m³</th>
-              <th className="px-3 py-2">Minimum</th>
-              <th className="px-3 py-2">Délai</th>
+              <th className="px-3 py-2">{text("tarifs/corridor")}</th>
+              <th className="px-3 py-2">{text("tarifs/au-kilo")}</th>
+              <th className="px-3 py-2">{text("tarifs/au-m3")}</th>
+              <th className="px-3 py-2">{text("tarifs/minimum")}</th>
+              <th className="px-3 py-2">{text("finance/delai")}</th>
               <th className="px-3 py-2" />
             </tr>
           </thead>
           <tbody>
             {rates.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-muted">
-                  Aucun tarif : les colis restent au prix saisi à la main.
-                </td>
+                <td colSpan={6} className="px-3 py-6 text-center text-muted">{text("tarifs/aucun-tarif")}</td>
               </tr>
             )}
             {rates.map((rate) => (
               <tr key={rate.id} className="border-t border-line">
                 <td className="px-3 py-2 font-medium">
-                  {countryLabel(rate.fromCountry)} → {countryLabel(rate.toCountry)}
+                  {countryLabel(rate.fromCountry, text)} → {countryLabel(rate.toCountry, text)}
                   {!rate.active && (
-                    <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
-                      inactif
-                    </span>
+                    <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">{text("tarifs/inactif")}</span>
                   )}
                 </td>
                 <td className="px-3 py-2 tabular-nums">
@@ -215,6 +198,7 @@ export function RateGrid({ rates }: { rates: RateRow[] }) {
 }
 
 function RemoveRate({ id }: { id: string }) {
+  const text = useAdminText();
   const [pending, start] = useTransition();
   return (
     <button
@@ -222,8 +206,6 @@ function RemoveRate({ id }: { id: string }) {
       disabled={pending}
       onClick={() => start(() => void removeRate(id))}
       className="text-[11px] text-muted underline-offset-2 hover:text-red-700 hover:underline disabled:opacity-50"
-    >
-      Retirer
-    </button>
+    >{text("integrations/retirer")}</button>
   );
 }

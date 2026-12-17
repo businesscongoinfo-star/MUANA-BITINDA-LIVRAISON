@@ -426,7 +426,11 @@ function toDate(value: unknown): Date {
   if (value && typeof (value as { toDate?: unknown }).toDate === 'function') {
     return (value as { toDate: () => Date }).toDate();
   }
-  return new Date(String(value));
+  const date = new Date(new Date(String(value)));
+  // Date illisible (doc legacy sans createdAt, valeur corrompue) : époque
+  // plutôt qu'Invalid Date — `.toISOString()` lèverait un RangeError et
+  // casserait toute la synthèse financière (500).
+  return Number.isNaN(date.getTime()) ? new Date(0) : date;
 }
 
 function startOfDay(iso: string): Date {

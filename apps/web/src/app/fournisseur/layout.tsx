@@ -5,6 +5,8 @@ import {
   listVendorConversations,
   listVendorOrders,
 } from "@/lib/api";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 import { readSession } from "@/lib/server-api";
 import { ShopNav, type ShopNavGroup } from "./shop-nav";
 
@@ -23,17 +25,18 @@ export const instant = false;
  * sans boutique, on affiche le formulaire d'ouverture, pas un menu vide.
  */
 export default async function VendorLayout({ children }: { children: React.ReactNode }) {
+  const text = adminText(await currentLocale());
   const session = await readSession();
   const user = decodeSessionUser(session.token);
   if (!user) redirect("/login?espace=client&next=/fournisseur");
 
-  let shopName = "Ma boutique";
+  let shopName = text("fournisseur/ma-boutique");
   let slug = "";
   let pending = 0;
   let unreadMessages = 0;
   let logoUrl: string | null = null;
   let role: "OWNER" | "MEMBER" = "OWNER";
-  let roleLabel = "Propriétaire";
+  let roleLabel = text("fournisseur/proprietaire");
   let accountEmail: string | null = user.email ?? null;
 
   try {
@@ -46,16 +49,16 @@ export default async function VendorLayout({ children }: { children: React.React
       role = vendorSession.role === "MEMBER" ? "MEMBER" : "OWNER";
       roleLabel =
         role === "OWNER"
-          ? "Propriétaire"
+          ? text("fournisseur/proprietaire")
           : vendorSession.member
-            ? `Équipe · ${
+            ? `${text("fournisseur/nav-equipe")} · ${
                 vendorSession.member.role === "MANAGER"
-                  ? "responsable"
+                  ? text("fournisseur/role-responsable")
                   : vendorSession.member.role === "PREPARER"
-                    ? "préparation"
-                    : "support"
+                    ? text("fournisseur/role-preparation")
+                    : text("fournisseur/role-support")
               }`
-            : "Équipe";
+            : text("fournisseur/nav-equipe");
       // Un seul appel léger : le compteur « à traiter » du menu. Les pages
       // chargent, elles, les données dont elles ont besoin.
       const orders = await listVendorOrders(session).catch(() => []);
@@ -74,40 +77,40 @@ export default async function VendorLayout({ children }: { children: React.React
   // montrer une porte close.
   const groups: ShopNavGroup[] = [
     {
-      title: "Vue d'ensemble",
+      title: text("fournisseur/nav-vue-ensemble"),
       items: [
-        { href: "/fournisseur", label: "Tableau de bord", icon: "◎", short: "Accueil" },
+        { href: "/fournisseur", label: text("fournisseur/nav-dashboard"), icon: "◎", short: text("fournisseur/nav-accueil") },
         {
           href: "/fournisseur/commandes",
-          label: "Commandes",
+          label: text("fournisseur/nav-commandes"),
           icon: "▤",
-          short: "Cmd",
+          short: text("fournisseur/nav-cmd-court"),
           badge: pending,
         },
       ],
     },
     {
-      title: "Boutique",
+      title: text("fournisseur/nav-boutique"),
       items: [
-        { href: "/fournisseur/produits", label: "Articles", icon: "▦", short: "Articles" },
-        { href: "/fournisseur/clients", label: "Clients", icon: "☺" },
+        { href: "/fournisseur/produits", label: text("fournisseur/nav-articles"), icon: "▦", short: text("fournisseur/nav-articles") },
+        { href: "/fournisseur/clients", label: text("fournisseur/nav-clients"), icon: "☺" },
         {
           href: "/fournisseur/messages",
-          label: "Messages",
+          label: text("fournisseur/nav-messages"),
           icon: "✉",
-          short: "Messages",
+          short: text("fournisseur/nav-messages"),
           badge: unreadMessages,
         },
         ...(role === "OWNER"
-          ? [{ href: "/fournisseur/equipe", label: "Équipe", icon: "◍", short: "Équipe" }]
+          ? [{ href: "/fournisseur/equipe", label: text("fournisseur/nav-equipe"), icon: "◍", short: text("fournisseur/nav-equipe") }]
           : []),
       ],
     },
     {
-      title: "Réglages",
+      title: text("fournisseur/nav-reglages"),
       items: [
-        { href: "/fournisseur/reglages", label: "Paramètres", icon: "⚙", short: "Réglages" },
-        { href: "/fournisseur/factures", label: "Factures", icon: "▥" },
+        { href: "/fournisseur/reglages", label: text("fournisseur/nav-parametres"), icon: "⚙", short: text("fournisseur/nav-reglages") },
+        { href: "/fournisseur/factures", label: text("fournisseur/factures-titre"), icon: "▥" },
       ],
     },
   ];

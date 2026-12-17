@@ -5,6 +5,8 @@ import {
   type CategoryFee,
   type PublicRateCurrency,
 } from "@/lib/api";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 import { readSession } from "@/lib/server-api";
 import { ApiErrorPanel, describeApiProblem, type AdminApiProblem } from "@/components/admin-api-error";
 import { RateGrid, type RateRow } from "./rate-grid";
@@ -13,7 +15,10 @@ import { CurrencyGrid } from "./currency-grid";
 import type { CargoCategory } from "@mb/shared";
 
 export const instant = false;
-export const metadata = { title: "Tarifs d’expédition" };
+export async function generateMetadata() {
+  const text = adminText(await currentLocale());
+  return { title: text("tarifs/titre") };
+}
 
 /**
  * Grille tarifaire, par corridor.
@@ -25,6 +30,7 @@ export const metadata = { title: "Tarifs d’expédition" };
  */
 export default async function RatesPage() {
   const session = await readSession();
+  const text = adminText(await currentLocale());
 
   let rates: Awaited<ReturnType<typeof listShippingRates>> = [];
   let fees: Record<CargoCategory, CategoryFee> | null = null;
@@ -65,34 +71,18 @@ export default async function RatesPage() {
   return (
     <>
       <div>
-        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-          Tarifs d’expédition
-        </h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted">
-          Le prix d’un envoi, par liaison. La grille remplace la saisie à la
-          main au guichet : deux agents n’annoncent plus deux prix différents
-          pour le même carton.
-        </p>
+        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{text("tarifs/titre")}</h1>
+        <p className="mt-1 max-w-2xl text-sm text-muted">{text("tarifs/intro")}</p>
       </div>
 
       <div className="mt-4 rounded-xl border border-line bg-surface p-4 text-[12px] leading-relaxed text-muted">
-        <p className="font-semibold text-foreground">Comment le prix est calculé</p>
+        <p className="font-semibold text-foreground">{text("tarifs/comment-calcule")}</p>
         <ul className="mt-2 list-disc space-y-1 pl-4">
-          <li>
-            La <strong>correspondance la plus précise</strong> l’emporte :
-            <code className="mx-1">CG → CD</code> passe avant{" "}
-            <code className="mx-1">CG → *</code>, lui-même avant le tarif
-            général <code className="mx-1">* → *</code>.
+          <li>{text("tarifs/prevaut-la")} <strong>{text("tarifs/prevaut-forte")}</strong> {text("tarifs/prevaut-emporte")}<code className="mx-1">CG → CD</code> {text("tarifs/prevaut-passe")}{" "}
+            <code className="mx-1">CG → *</code>{text("tarifs/prevaut-generale")} <code className="mx-1">* → *</code>.
           </li>
-          <li>
-            Le poids facturé est le plus grand du <strong>poids réel</strong> et
-            du <strong>poids volumétrique</strong> (1 m³ ≈ 167 kg), avec le
-            minimum de kilos du corridor.
-          </li>
-          <li>
-            Le <strong>minimum de facturation</strong> s’applique toujours : un
-            petit colis coûte le prix du traitement.
-          </li>
+          <li>{text("tarifs/poids-debut")} <strong>{text("tarifs/poids-reel")}</strong> {text("tarifs/poids-et")} <strong>{text("tarifs/poids-volum")}</strong> {text("tarifs/poids-suite")}</li>
+          <li>{text("tarifs/minfact-debut")} <strong>{text("tarifs/minfact-forte")}</strong> {text("tarifs/minfact-suite")}</li>
         </ul>
       </div>
 
@@ -104,13 +94,8 @@ export default async function RatesPage() {
 
       {fees && (
         <section className="mt-8">
-          <h2 className="text-base font-semibold">Prix par catégorie de marchandise</h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted">
-            Un kilo de cosmétiques, de médicaments ou de vivres ne coûte pas le
-            même prix à transporter. Le supplément choisi ici s’ajoute au fret
-            du corridor — et il est publié sur la page Tarifs, pour que le
-            client le voie avant de commander.
-          </p>
+          <h2 className="text-base font-semibold">{text("tarifs/categorie-titre")}</h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted">{text("tarifs/categorie-aide")}</p>
           <div className="mt-4">
             <CategoryFeeGrid fees={fees} currency={rates[0]?.currency ?? "USD"} />
           </div>
@@ -118,13 +103,8 @@ export default async function RatesPage() {
       )}
 
       <section className="mt-8">
-        <h2 className="text-base font-semibold">Devise affichée par pays</h2>
-        <p className="mt-1 max-w-2xl text-sm text-muted">
-          Chaque tarif est enregistré dans sa devise. Choisissez ici celle que
-          la page Tarifs publie pour un pays d’arrivée : un prix en francs CFA
-          pour Pointe-Noire, en dollars pour Dubaï. Sans choix, le tarif garde
-          la sienne.
-        </p>
+        <h2 className="text-base font-semibold">{text("tarifs/devise-pays-titre")}</h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted">{text("tarifs/devise-pays-aide")}</p>
         <div className="mt-4">
           <CurrencyGrid rows={currencies} />
         </div>

@@ -68,6 +68,7 @@ function SenderFields({
   phone: string;
   onPhone: (value: string) => void;
 }) {
+  const text = useAdminText();
   const [search, setSearch] = useState("");
 
   const needle = search.trim().toLowerCase();
@@ -84,14 +85,12 @@ function SenderFields({
   return (
     <div className="mt-4 rounded-lg border border-line/70 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
-          Expéditeur (agent du bureau)
-        </h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{text("shipments-new/expediteur-titre")}</h3>
         <div className="flex gap-1 rounded-lg bg-black/[0.04] p-0.5">
           {(
             [
-              ["staff", "Agent de l’agence"],
-              ["new", "Saisie libre"],
+              ["staff", text("shipments-new/agent-de-l-agence")],
+              ["new", text("shipments-new/saisie-libre")],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -113,18 +112,18 @@ function SenderFields({
       {mode === "staff" ? (
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <div>
-            <Label htmlFor="senderSearch">Rechercher un agent</Label>
+            <Label htmlFor="senderSearch">{text("shipments-new/rechercher-agent")}</Label>
             <input
               id="senderSearch"
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Nom ou téléphone de l’agent"
+              placeholder={text("shipments-new/nom-ou-telephone-agent")}
               className={inputClass}
             />
           </div>
           <div>
-            <Label htmlFor="senderMemberId">Agent expéditeur</Label>
+            <Label htmlFor="senderMemberId">{text("shipments-new/agent-expediteur")}</Label>
             {/* `senderId` n'est pas envoyé : c'est un membre du personnel, pas
                 une fiche client. L'API reçoit ses coordonnées et crée (ou
                 retrouve) la fiche expéditeur correspondante. */}
@@ -134,7 +133,7 @@ function SenderFields({
               onChange={(event) => onMember(event.target.value)}
               className={inputClass}
             >
-              {visible.length === 0 && <option value="">Aucun agent trouvé</option>}
+              {visible.length === 0 && <option value="">{text("shipments-new/aucun-agent")}</option>}
               {visible.map((member) => (
                 <option key={member.id} value={member.id}>
                   {member.fullName}
@@ -145,17 +144,13 @@ function SenderFields({
             </select>
           </div>
           {selected && !selected.phone && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900 sm:col-span-2">
-              Cet agent n’a pas de téléphone sur sa fiche : le colis ne peut pas
-              être enregistré avec lui. Complétez sa fiche dans Personnel, ou
-              passez en «&nbsp;Saisie libre&nbsp;».
-            </p>
+            <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900 sm:col-span-2">{text("shipments-new/aide-tel-agent")}</p>
           )}
           {selected && (
             <p className="text-[11px] text-muted sm:col-span-2">
               {[selected.agency?.name, selected.agency?.city]
                 .filter(Boolean)
-                .join(" · ") || "Aucune agence rattachée"}
+                .join(" · ") || text("shipments-new/aucune-agence")}
               {selected.phone ? ` · ${selected.phone}` : ""}
             </p>
           )}
@@ -167,7 +162,7 @@ function SenderFields({
       ) : (
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <div>
-            <Label htmlFor="senderFullName">Nom complet</Label>
+            <Label htmlFor="senderFullName">{text("shipments-new/nom-complet")}</Label>
             <input
               id="senderFullName"
               name="senderFullName"
@@ -179,7 +174,7 @@ function SenderFields({
             />
           </div>
           <div>
-            <Label htmlFor="senderPhone">Téléphone</Label>
+            <Label htmlFor="senderPhone">{text("shipments-new/telephone")}</Label>
             <input
               id="senderPhone"
               name="senderPhone"
@@ -192,7 +187,7 @@ function SenderFields({
             />
           </div>
           <div className="sm:col-span-2">
-            <Label htmlFor="senderEmail">E-mail (optionnel)</Label>
+            <Label htmlFor="senderEmail">{text("shipments-new/email-optionnel")}</Label>
             <input
               id="senderEmail"
               name="senderEmail"
@@ -228,6 +223,7 @@ function RecipientFields({
   phone: string;
   onPhone: (value: string) => void;
 }) {
+  const text = useAdminText();
   // Numéro déjà au carnet — avec le même nom ou non. On compare les numéros
   // seuls (`samePhone`) : `isSameParty` exige aussi le même nom, ce qui ne
   // signalait jamais un numéro connu saisi sous un autre nom.
@@ -237,23 +233,17 @@ function RecipientFields({
 
   return (
     <div className="mt-4 rounded-lg border border-line/70 p-3">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
-        Destinataire (client)
-      </h3>
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{text("shipments-new/destinataire-titre")}</h3>
 
       {phone.trim() !== "" && matching.length > 0 && (
         <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
-          <p>
-            Ce numéro appartient déjà à <strong>{matching.map((c) => c.fullName).join(", ")}</strong>.
-            La fiche sera réutilisée si le nom est identique, sinon une fiche
-            distincte est créée pour ne pas mélanger deux clients.
-          </p>
+          <p>{text("shipments-new/numero-existant")}<strong>{matching.map((c) => c.fullName).join(", ")}</strong>{text("shipments-new/aide-fiche-reutilisee")}</p>
         </div>
       )}
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div>
-          <Label htmlFor="recipientFullName">Nom complet</Label>
+          <Label htmlFor="recipientFullName">{text("shipments-new/nom-complet")}</Label>
           <input
             id="recipientFullName"
             name="recipientFullName"
@@ -265,7 +255,7 @@ function RecipientFields({
           />
         </div>
         <div>
-          <Label htmlFor="recipientPhone">Téléphone</Label>
+          <Label htmlFor="recipientPhone">{text("shipments-new/telephone")}</Label>
           <input
             id="recipientPhone"
             name="recipientPhone"
@@ -278,7 +268,7 @@ function RecipientFields({
           />
         </div>
         <div>
-          <Label htmlFor="recipientEmail">E-mail (optionnel)</Label>
+          <Label htmlFor="recipientEmail">{text("shipments-new/email-optionnel")}</Label>
           <input
             id="recipientEmail"
             name="recipientEmail"
@@ -288,7 +278,7 @@ function RecipientFields({
           />
         </div>
         <div>
-          <Label htmlFor="recipientCity">Ville (optionnel)</Label>
+          <Label htmlFor="recipientCity">{text("shipments-new/ville-optionnel")}</Label>
           <input
             id="recipientCity"
             name="recipientCity"
@@ -297,19 +287,15 @@ function RecipientFields({
           />
         </div>
         <div className="sm:col-span-2">
-          <Label htmlFor="recipientAddress">Adresse (optionnel)</Label>
+          <Label htmlFor="recipientAddress">{text("shipments-new/adresse-optionnel")}</Label>
           <input
             id="recipientAddress"
             name="recipientAddress"
-            placeholder="Quartier, rue, numéro"
+            placeholder={text("shipments-new/quartier-rue")}
             className={inputClass}
           />
         </div>
-        <p className="text-[11px] text-muted sm:col-span-2">
-          Une fiche client est créée automatiquement. Si le numéro existe déjà,
-          la fiche existante est réutilisée et complétée (sans écraser ses
-          informations).
-        </p>
+        <p className="text-[11px] text-muted sm:col-span-2">{text("shipments-new/aide-fiche-client")}</p>
       </div>
     </div>
   );
@@ -450,12 +436,8 @@ export function ShipmentForm({
       )}
 
       <section className="rounded-xl border border-line bg-surface p-5">
-        <h2 className="text-sm font-semibold">1. Parties</h2>
-        <p className="mt-1 text-xs text-muted">
-          L&apos;expéditeur est un agent du bureau (ou un nom saisi librement) ;
-          le destinataire est le client. Ses coordonnées sont enregistrées sur
-          la fiche client à l&apos;enregistrement du colis.
-        </p>
+        <h2 className="text-sm font-semibold">{text("shipments-new/parties-titre")}</h2>
+        <p className="mt-1 text-xs text-muted">{text("shipments-new/aide-expediteur-destinataire")}</p>
 
         <SenderFields
           staff={staff}
@@ -478,9 +460,7 @@ export function ShipmentForm({
         />
 
         <div className="mt-4 rounded-lg border border-line/70 bg-black/[0.015] p-3">
-          <Label htmlFor="ownerEmail">
-            E-mail du propriétaire du colis (reçoit le reçu)
-          </Label>
+          <Label htmlFor="ownerEmail">{text("shipments-new/email-proprietaire")}</Label>
           <input
             id="ownerEmail"
             name="ownerEmail"
@@ -490,28 +470,20 @@ export function ShipmentForm({
             placeholder="client@exemple.com"
             className={inputClass}
           />
-          <p className="mt-1 text-[11px] text-muted">
-            Le reçu de dépôt (PDF) part à cette adresse. Laissez vide pour
-            utiliser l&apos;e-mail du destinataire, ou celui de
-            l&apos;expéditeur s&apos;il est renseigné.
-          </p>
+          <p className="mt-1 text-[11px] text-muted">{text("shipments-new/aide-email-recu")}</p>
         </div>
 
         {isSameParty(
           { fullName: senderName, phone: senderPhone },
           { fullName: recipientName, phone: recipientPhone },
         ) && (
-            <p className="mt-2 text-xs text-rose-700">
-              Même nom et même numéro : l&apos;expéditeur et le destinataire
-              seraient la même personne. Si le numéro est partagé (famille,
-              bureau), indiquez le nom de l&apos;autre personne.
-            </p>
+            <p className="mt-2 text-xs text-rose-700">{text("shipments-new/aide-meme-personne")}</p>
           )}
       </section>
 
       <section className="rounded-xl border border-line bg-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">2. Trajet international</h2>
+          <h2 className="text-sm font-semibold">{text("shipments-new/trajet-titre")}</h2>
           <span
             className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
               international
@@ -547,7 +519,7 @@ export function ShipmentForm({
             />
           </div>
           <div>
-            <Label htmlFor="destinationCountry">Pays d&apos;arrivée</Label>
+            <Label htmlFor="destinationCountry">{text("shipments-new/pays-arrivee")}</Label>
             <CountrySelect
               name="destinationCountry"
               value={destinationCountry}
@@ -586,9 +558,7 @@ export function ShipmentForm({
             </div>
           </div>
           <div>
-            <Label htmlFor="destinationCity">
-              Ville / dépôt d&apos;arrivée
-            </Label>
+            <Label htmlFor="destinationCity">{text("shipments-new/ville-depot")}</Label>
             <input
               id="destinationCity"
               name="destinationCity"
@@ -613,7 +583,7 @@ export function ShipmentForm({
             </div>
           </div>
           <div>
-            <Label htmlFor="originAgencyId">Agence de départ (votre service)</Label>
+            <Label htmlFor="originAgencyId">{text("shipments-new/agence-depart")}</Label>
             <select
               id="originAgencyId"
               name="originAgencyId"
@@ -645,15 +615,10 @@ export function ShipmentForm({
                   </option>
                 ))}
             </select>
-            <p className="mt-1 text-[11px] text-muted">
-              Le colis est automatiquement rattaché à ce bureau : seuls les
-              agents de ce service (et le bureau d&apos;arrivée) le voient.
-            </p>
+            <p className="mt-1 text-[11px] text-muted">{text("shipments-new/aide-bureau-attache")}</p>
           </div>
           <div>
-            <Label htmlFor="destinationAgencyId">
-              Bureau de destination (obligatoire)
-            </Label>
+            <Label htmlFor="destinationAgencyId">{text("shipments-new/bureau-destination")}</Label>
             <select
               id="destinationAgencyId"
               name="destinationAgencyId"
@@ -669,7 +634,7 @@ export function ShipmentForm({
               }}
               className={inputClass}
             >
-              <option value="">— Choisir le bureau d&apos;arrivée —</option>
+              <option value="">{text("shipments-new/choisir-bureau")}</option>
               {openAgencies
                 .filter((agency) => agency.country === destinationCountry)
                 .map((agency) => (
@@ -683,7 +648,7 @@ export function ShipmentForm({
             </p>
           </div>
           <div>
-            <Label htmlFor="itinerary">Bureaux de transit (facultatif)</Label>
+            <Label htmlFor="itinerary">{text("shipments-new/bureaux-transit")}</Label>
             <select
               id="itinerary"
               name="itinerary"
@@ -703,43 +668,40 @@ export function ShipmentForm({
                   </option>
                 ))}
             </select>
-            <p className="mt-1 text-[11px] text-muted">
-              Maintenez Ctrl (Cmd) pour choisir plusieurs étapes, dans l&apos;ordre
-              du trajet.
-            </p>
+            <p className="mt-1 text-[11px] text-muted">{text("shipments-new/aide-transit-ordre")}</p>
           </div>
           <div>
-            <Label htmlFor="transportMode">Mode de transport</Label>
+            <Label htmlFor="transportMode">{text("shipments-new/mode-transport")}</Label>
             <select
               id="transportMode"
               name="transportMode"
               className={inputClass}
               defaultValue="SEA"
             >
-              <option value="SEA">Maritime</option>
+              <option value="SEA">{text("shipments-new/maritime")}</option>
               <option value="AIR">{text("shipments-new/aerien")}</option>
-              <option value="ROAD">Routier</option>
-              <option value="RAIL">Ferroviaire</option>
+              <option value="ROAD">{text("shipments-new/routier")}</option>
+              <option value="RAIL">{text("shipments-new/ferroviaire")}</option>
             </select>
           </div>
           <div>
-            <Label htmlFor="serviceLevel">Niveau de service</Label>
+            <Label htmlFor="serviceLevel">{text("shipments-new/niveau-service")}</Label>
             <select
               id="serviceLevel"
               name="serviceLevel"
               className={inputClass}
               defaultValue="STANDARD"
             >
-              <option value="STANDARD">Standard</option>
-              <option value="EXPRESS">Express</option>
+              <option value="STANDARD">{text("shipments-new/standard")}</option>
+              <option value="EXPRESS">{text("shipments-new/express")}</option>
             </select>
           </div>
           <div>
-            <Label htmlFor="supplier">Fournisseur</Label>
+            <Label htmlFor="supplier">{text("shipments-new/fournisseur")}</Label>
             <input
               id="supplier"
               name="supplier"
-              placeholder="Atelier / usine d'achat"
+              placeholder={text("shipments-new/atelier-usine")}
               className={inputClass}
             />
           </div>
@@ -748,12 +710,12 @@ export function ShipmentForm({
             <input
               id="clientRef"
               name="clientRef"
-              placeholder="N° de commande"
+              placeholder={text("shipments-new/n-commande")}
               className={inputClass}
             />
           </div>
           <div>
-            <Label htmlFor="volumeM3">Volume (m³)</Label>
+            <Label htmlFor="volumeM3">{text("shipments-new/volume")}</Label>
             <input
               id="volumeM3"
               name="volumeM3"
@@ -800,13 +762,13 @@ export function ShipmentForm({
               value={priority}
               onChange={(event) => setPriority(event.target.value)}
             >
-              <option value="STANDARD">Standard</option>
-              <option value="EXPRESS">Express</option>
+              <option value="STANDARD">{text("shipments-new/standard")}</option>
+              <option value="EXPRESS">{text("shipments-new/express")}</option>
               <option value="SAME_DAY">{text("shipments-new/jour-meme")}</option>
             </select>
           </div>
           <div>
-            <Label htmlFor="courierId">Livreur (optionnel)</Label>
+            <Label htmlFor="courierId">{text("shipments-new/livreur-optionnel")}</Label>
             <select id="courierId" name="courierId" className={inputClass}>
               <option value="">{text("shipments-new/non-affecte")}</option>
               {couriers.map((courier) => (
@@ -829,10 +791,10 @@ export function ShipmentForm({
       </section>
 
       <section className="rounded-xl border border-line bg-surface p-5">
-        <h2 className="text-sm font-semibold">3. Colis</h2>
+        <h2 className="text-sm font-semibold">{text("shipments-new/colis-titre")}</h2>
         <div className="mt-3 grid gap-4 sm:grid-cols-3">
           <div className="sm:col-span-3">
-            <Label htmlFor="description">Contenu</Label>
+            <Label htmlFor="description">{text("shipments-new/contenu")}</Label>
             <input
               id="description"
               name="description"
@@ -853,7 +815,7 @@ export function ShipmentForm({
             />
           </div>
           <div>
-            <Label htmlFor="weightKg">Poids (kg)</Label>
+            <Label htmlFor="weightKg">{text("shipments-new/poids")}</Label>
             <input
               id="weightKg"
               name="weightKg"
@@ -867,7 +829,7 @@ export function ShipmentForm({
             />
           </div>
           <div>
-            <Label htmlFor="cargoCategory">Nature de la marchandise</Label>
+            <Label htmlFor="cargoCategory">{text("shipments-new/nature-marchandise")}</Label>
             <select
               id="cargoCategory"
               name="cargoCategory"
@@ -879,17 +841,14 @@ export function ShipmentForm({
               }}
               className={inputClass}
             >
-              <option value="">— Non précisée —</option>
+              <option value="">{text("shipments-new/non-precisee")}</option>
               {CARGO_CATEGORIES.map((code) => (
                 <option key={code} value={code}>
                   {CARGO_LABELS[code]}
                 </option>
               ))}
             </select>
-            <p className="mt-1 text-[11px] text-muted">
-              Cosmétiques, médicaments et vivres portent un supplément publié
-              dans Tarifs d’expédition.
-            </p>
+            <p className="mt-1 text-[11px] text-muted">{text("shipments-new/aide-supplement")}</p>
           </div>
           <div>
             <Label htmlFor="declaredValue">{text("shipments-new/valeur-declaree")}</Label>
@@ -906,10 +865,10 @@ export function ShipmentForm({
       </section>
 
       <section className="rounded-xl border border-line bg-surface p-5">
-        <h2 className="text-sm font-semibold">4. Paiement</h2>
+        <h2 className="text-sm font-semibold">{text("shipments-new/paiement-titre")}</h2>
         <div className="mt-3 grid gap-4 sm:grid-cols-4">
           <div>
-            <Label htmlFor="price">Prix de base</Label>
+            <Label htmlFor="price">{text("shipments-new/prix-base")}</Label>
             <input
               id="price"
               name="price"
@@ -927,7 +886,7 @@ export function ShipmentForm({
               disabled={quoting}
               className="mt-1 block text-[11px] font-medium text-brand hover:text-brand-dark disabled:opacity-60"
             >
-              {quoting ? "Calcul…" : "Prix de la grille"}
+              {quoting ? text("shipments-new/calcul") : text("shipments-new/prix-grille")}
             </button>
             {estimate && (
               <button
@@ -935,10 +894,12 @@ export function ShipmentForm({
                 onClick={() => setPrice(estimate)}
                 className="text-[11px] text-muted underline hover:text-brand-dark"
               >
-                Utiliser {estimate} {estimateCurrency}
+                {text("shipments-new/utiliser")} {estimate} {estimateCurrency}
                 {quote?.available && quote.leadTime ? ` · ${quote.leadTime}` : ""}
                 {quote?.available && quote.categoryFeeCents > 0
-                  ? ` (dont +${(quote.categoryFeeCents / 100).toFixed(2)} ${quote.currency} de catégorie)`
+                  ? text("shipments-new/dont-categorie")
+                      .replace("{amount}", (quote.categoryFeeCents / 100).toFixed(2))
+                      .replace("{currency}", quote.currency)
                   : ""}
               </button>
             )}
@@ -949,7 +910,7 @@ export function ShipmentForm({
             )}
           </div>
           <div>
-            <Label htmlFor="currency">Devise</Label>
+            <Label htmlFor="currency">{text("shipments-new/devise")}</Label>
             <select
               id="currency"
               name="currency"
@@ -965,7 +926,7 @@ export function ShipmentForm({
             </select>
           </div>
           <div>
-            <Label htmlFor="paymentStatus">Statut</Label>
+            <Label htmlFor="paymentStatus">{text("shipments-new/statut")}</Label>
             <select
               id="paymentStatus"
               name="paymentStatus"
@@ -978,7 +939,7 @@ export function ShipmentForm({
             </select>
           </div>
           <div>
-            <Label htmlFor="paymentMethod">Moyen</Label>
+            <Label htmlFor="paymentMethod">{text("shipments-new/moyen")}</Label>
             <select
               id="paymentMethod"
               name="paymentMethod"
@@ -986,9 +947,9 @@ export function ShipmentForm({
             >
               <option value="">—</option>
               <option value="CASH">{text("shipments-new/especes")}</option>
-              <option value="MOBILE_MONEY">Mobile money</option>
-              <option value="BANK_TRANSFER">Virement</option>
-              <option value="CARD">Carte</option>
+              <option value="MOBILE_MONEY">{text("shipments-new/mobile-money")}</option>
+              <option value="BANK_TRANSFER">{text("shipments-new/virement")}</option>
+              <option value="CARD">{text("shipments-new/carte")}</option>
             </select>
           </div>
         </div>
@@ -997,7 +958,7 @@ export function ShipmentForm({
         <div className="mt-4 rounded-xl border border-line bg-background/60 p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-              Frais supplémentaires (taxes, manutention, kilos…)
+              {text("shipments-new/frais-titre")}
             </p>
             <button
               type="button"
@@ -1011,7 +972,7 @@ export function ShipmentForm({
               }}
               className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-foreground transition hover:border-brand hover:text-brand-dark"
             >
-              + Ajouter un frais
+              {text("shipments-new/ajouter-frais")}
             </button>
           </div>
 
@@ -1034,8 +995,8 @@ export function ShipmentForm({
                         ),
                       )
                     }
-                    placeholder="Libellé (taxe aérienne, manutention…)"
-                    aria-label="Libellé du frais"
+                    placeholder={text("shipments-new/frais-libelle")}
+                    aria-label={text("shipments-new/libelle-frais")}
                     className={inputClass}
                   />
                   <input
@@ -1053,8 +1014,8 @@ export function ShipmentForm({
                     type="number"
                     step="0.01"
                     min="0"
-                    placeholder="Montant"
-                    aria-label="Montant du frais"
+                    placeholder={text("shipments-new/montant")}
+                    aria-label={text("shipments-new/montant-frais")}
                     className={inputClass}
                   />
                   <button
@@ -1064,10 +1025,10 @@ export function ShipmentForm({
                         current.filter((item) => item.id !== line.id),
                       )
                     }
-                    aria-label="Retirer ce frais"
+                    aria-label={text("shipments-new/retirer")}
                     className="h-10 rounded-lg border border-line px-3 text-xs text-muted transition hover:border-accent-red hover:text-accent-red"
                   >
-                    Retirer
+                    {text("shipments-new/retirer")}
                   </button>
                   <input type="hidden" name="extras-order" value={line.id} />
                 </li>
@@ -1077,7 +1038,7 @@ export function ShipmentForm({
 
           <p className="mt-3 flex items-center justify-between border-t border-line pt-2.5 text-sm">
             <span className="text-muted">
-              Prix de base + frais = total à encaisser
+              {text("shipments-new/total-libelle")}
             </span>
             <span className="font-semibold text-brand-dark">
               {totalToCollect.toFixed(2)} {currency}
@@ -1086,7 +1047,7 @@ export function ShipmentForm({
         </div>
 
         <div className="mt-4">
-          <Label htmlFor="notes">Notes internes</Label>
+          <Label htmlFor="notes">{text("shipments-new/notes-internes")}</Label>
           <textarea
             id="notes"
             name="notes"
@@ -1104,13 +1065,8 @@ export function ShipmentForm({
           className="mt-0.5 size-4 rounded border-line accent-[var(--brand)]"
         />
         <span className="text-xs leading-relaxed">
-          <span className="block text-sm font-medium">
-            Prévenir le client à l&apos;enregistrement
-          </span>
-          <span className="text-muted">
-            Un e-mail avec le numéro de suivi et le reçu PDF part au
-            propriétaire du colis (ou au destinataire). SMS si activé.
-          </span>
+          <span className="block text-sm font-medium">{text("shipments-new/prevenir-client")}</span>
+          <span className="text-muted">{text("shipments-new/aide-email-suivi")}</span>
         </span>
       </label>
 

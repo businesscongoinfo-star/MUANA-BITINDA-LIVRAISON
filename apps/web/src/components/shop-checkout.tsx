@@ -902,9 +902,7 @@ export function ShopCheckout({
             type="button"
             onClick={() => setStep("cart")}
             className="w-full rounded-xl border border-line px-4 py-2 text-[11px] font-medium text-muted hover:border-brand/40"
-          >
-            ← Modifier le panier
-          </button>
+          >{t.backToCart}</button>
         </form>
       </aside>
     </div>
