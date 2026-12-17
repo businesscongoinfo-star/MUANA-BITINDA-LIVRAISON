@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
+
 import { useActionState } from "react";
 import {
   CARGO_CATEGORIES,
@@ -38,6 +40,7 @@ export function CategoryFeeGrid({
   fees: Record<CargoCategory, CategoryFee>;
   currency: string;
 }) {
+  const text = useAdminText();
   const [state, formAction, saving] = useActionState<RateState, FormData>(
     saveCategoryFeeAction,
     { error: null, ok: null },
@@ -51,11 +54,11 @@ export function CategoryFeeGrid({
         <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-black/[0.03] text-[11px] uppercase tracking-wide text-muted">
             <tr>
-              <th className="px-3 py-2 text-left font-semibold">Catégorie</th>
-              <th className="px-3 py-2 text-left font-semibold">Majoration</th>
-              <th className="px-3 py-2 text-left font-semibold">Fixe au kilo</th>
-              <th className="px-3 py-2 text-left font-semibold">Appliquée</th>
-              <th className="px-3 py-2 text-left font-semibold">Note interne</th>
+              <th className="px-3 py-2 text-left font-semibold">{text("tarifs/categorie")}</th>
+              <th className="px-3 py-2 text-left font-semibold">{text("tarifs/majoration")}</th>
+              <th className="px-3 py-2 text-left font-semibold">{text("tarifs/fixe-kilo")}</th>
+              <th className="px-3 py-2 text-left font-semibold">{text("tarifs/appliquee")}</th>
+              <th className="px-3 py-2 text-left font-semibold">{text("boutique/note-interne")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -119,7 +122,7 @@ export function CategoryFeeGrid({
                     <input
                       name={`note-${code}`}
                       defaultValue={fee.note}
-                      placeholder="Pourquoi cette majoration"
+                      placeholder={text("tarifs/pourquoi-majoration")}
                       className={input}
                       aria-label={`Note pour ${CARGO_LABELS[code]}`}
                     />
@@ -148,12 +151,9 @@ export function CategoryFeeGrid({
           disabled={saving}
           className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-50"
         >
-          {saving ? "Enregistrement…" : "Enregistrer les suppléments"}
+          {saving ? text("tarifs/saving") : text("tarifs/btn-enregistrer-supplements")}
         </button>
-        <p className="text-[11px] text-muted">
-          Le supplément s’ajoute au fret du corridor, puis le total est publié
-          sur la page Boutique.
-        </p>
+        <p className="text-[11px] text-muted">{text("tarifs/supplement-note")}</p>
       </div>
     </form>
   );

@@ -12,11 +12,13 @@ import { currentLocale } from "@/lib/i18n/server";
 import { dictionary } from "@/lib/i18n";
 import { getCountry } from "@mb/shared";
 
-export const metadata: Metadata = {
-  title: "Tarifs d’expédition",
-  description:
-    "Prix au kilo par liaison, suppléments par nature de marchandise et estimation immédiate : tout ce que coûte un envoi, publié avant le dépôt.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const dict = dictionary(await currentLocale());
+  return {
+    title: dict.estimate.metaTitle,
+    description: dict.estimate.metaDesc,
+  };
+}
 
 export const instant = false;
 
@@ -79,17 +81,9 @@ export default async function PublicRatesPage() {
     <>
       <SiteHeader active="tarifs" />
       <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
-        <p className="text-xs font-semibold uppercase tracking-wider text-brand">
-          Tarifs
-        </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-          Ce que coûte un envoi, publié à l’avance
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted">
-          Prix au kilo, au mètre cube et minimum de facturation par liaison,
-          supplément selon la nature de la marchandise, et la devise de chaque
-          pays d’arrivée. Le prix final est confirmé au dépôt, après pesée.
-        </p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-brand">{t.ratesH1}</p>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{t.ratesEyebrow}</h1>
+        <p className="mt-2 max-w-2xl text-sm text-muted">{t.ratesLead}</p>
 
         {/* Le calculateur d'abord : c'est la question du client (« 10 kg vers
             Pointe-Noire, ça coûte combien ? »). La grille complète, filtrable
@@ -108,15 +102,10 @@ export default async function PublicRatesPage() {
 
         <section className="mt-8">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-base font-semibold">Prix par liaison</h2>
-            <p className="text-[11px] text-muted">
-              Montants dans la devise publiée de chaque corridor.
-            </p>
+            <h2 className="text-base font-semibold">{t.ratesLanesTitle}</h2>
+            <p className="text-[11px] text-muted">{t.ratesLanesHint}</p>
           </div>
-          <p className="mt-1 max-w-2xl text-sm text-muted">
-            La liaison la plus précise s’applique : un tarif dédié au pays
-            l’emporte sur un tarif continental, lui-même sur le tarif général.
-          </p>
+          <p className="mt-1 max-w-2xl text-sm text-muted">{t.ratesLanesExplain}</p>
 
           <div className="mt-3">
             <RatesExplorer rates={rates} categories={categories} />
@@ -124,14 +113,10 @@ export default async function PublicRatesPage() {
         </section>
 
         <p className="mt-8 text-xs text-muted">
-          Une question sur un envoi précis ?{" "}
-          <Link href="/#devis" className="font-medium text-brand hover:underline">
-            Demandez un devis
-          </Link>{" "}
-          ou{" "}
-          <Link href="/boutique" className="font-medium text-brand hover:underline">
-            passez commande dans la boutique
-          </Link>
+          {t.questionPrecise}{" "}
+          <Link href="/#devis" className="font-medium text-brand hover:underline">{t.askQuote}</Link>{" "}
+          {t.ou}{" "}
+          <Link href="/boutique" className="font-medium text-brand hover:underline">{t.shopCta}</Link>
           .
         </p>
       </main>

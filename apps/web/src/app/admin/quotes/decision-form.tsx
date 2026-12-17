@@ -5,7 +5,6 @@ import { useActionState, useState } from "react";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 import {
   CURRENCY_OPTIONS,
-  QUOTE_STATUS_LABELS,
   type QuoteRecord,
   type QuoteStatus,
 } from "@/lib/api";
@@ -14,7 +13,16 @@ import { saveQuoteDecision } from "./actions";
 const inputClass =
   "mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
 
-const STATUSES = Object.keys(QUOTE_STATUS_LABELS) as QuoteStatus[];
+const STATUS_KEYS: Record<string, string> = {
+  NEW: "quotes/statut-nouvelle",
+  IN_PROGRESS: "quotes/statut-en-cours",
+  QUOTED: "quotes/statut-devis-envoye",
+  WON: "quotes/statut-gagnee",
+  LOST: "quotes/statut-perdue",
+  CANCELLED: "quotes/statut-annulee",
+};
+
+const STATUSES = Object.keys(STATUS_KEYS) as QuoteStatus[];
 
 /**
  * Décision commerciale sur une demande de devis.
@@ -58,7 +66,7 @@ export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
           >
             {STATUSES.map((item) => (
               <option key={item} value={item}>
-                {QUOTE_STATUS_LABELS[item]}
+                {text(STATUS_KEYS[item])}
               </option>
             ))}
           </select>
@@ -78,7 +86,7 @@ export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
               />
             </label>
             <label className="text-[11px] font-medium text-muted">
-              Devise
+              {text("finance/devise")}
               <select
                 name="currency"
                 defaultValue={quote.currency ?? "XAF"}
@@ -106,7 +114,7 @@ export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
       </label>
 
       <label className="mt-2 block text-[11px] font-medium text-muted">
-        Note interne (jamais visible par le client)
+        {text("quotes/note-interne-client")}
         <textarea
           name="internalNote"
           rows={2}
