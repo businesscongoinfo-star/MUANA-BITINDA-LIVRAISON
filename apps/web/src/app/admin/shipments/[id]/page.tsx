@@ -278,6 +278,13 @@ export default async function ShipmentDetail({
                 label="Prix"
                 value={formatMoney(shipment.price, shipment.currency)}
               />
+              {shipment.extras?.map((line) => (
+                <Row
+                  key={line.label}
+                  label={`dont ${line.label}`}
+                  value={formatMoney(line.amount, shipment.currency)}
+                />
+              ))}
               <Row
                 label={text("shipments-[id]/livraison-prevue")}
                 value={formatDate(shipment.expectedAt)}

@@ -117,6 +117,11 @@ export default async function ReceiptPage({
             <Row label={t.price}>
               {formatMoney(shipment.price, shipment.currency)}
             </Row>
+            {shipment.extras?.map((line) => (
+              <Row key={line.label} label={`dont ${line.label}`}>
+                {formatMoney(line.amount, shipment.currency)}
+              </Row>
+            ))}
             <Row label={t.paymentStatus}>
               {dictionary(locale).payment[shipment.paymentStatus as PaymentStatus]}
             </Row>

@@ -50,6 +50,22 @@ export class ShipmentsController {
     return this.shipments.stats(actorOf(request));
   }
 
+  /**
+   * Synthèse financière (journalier, mensuel, par agence, historique) —
+   * réservée à `finance.manage`.
+   *
+   * Déclarée avant `GET :id` : Nest résout les routes dans l'ordre, sinon
+   * « finance » serait lu comme un identifiant de colis.
+   */
+  @Get('finance')
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('finance.manage'))
+  finance(
+    @Query() query: { from?: string; to?: string; agencyId?: string; currency?: string },
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.shipments.finance(query, actorOf(request));
+  }
+
   /** Livreurs disponibles dans le service de l'appelant — session requise. */
   @Get('couriers')
   @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)

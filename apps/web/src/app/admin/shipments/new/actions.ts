@@ -14,6 +14,27 @@ function text(value: FormDataEntryValue | null): string | undefined {
   return trimmed === "" ? undefined : trimmed;
 }
 
+/**
+ * Lignes de frais additionnels du formulaire.
+ *
+ * Le prix saisi reste la **base** : le serveur additionne lui-même
+ * (`base + somme`) pour stocker le total — jamais de double saisie.
+ */
+function parseExtras(
+  formData: FormData,
+): { label: string; amount: number }[] | undefined {
+  const ids = formData
+    .getAll("extras-order")
+    .filter((value): value is string => typeof value === "string" && value !== "");
+  const lines = ids
+    .map((id) => ({
+      label: text(formData.get(`extras-${id}-label`)) ?? "",
+      amount: number(formData.get(`extras-${id}-amount`)) ?? 0,
+    }))
+    .filter((line) => line.label !== "" && line.amount > 0);
+  return lines.length > 0 ? lines : undefined;
+}
+
 function number(value: FormDataEntryValue | null): number | undefined {
   const raw = text(value);
   if (raw === undefined) return undefined;
@@ -181,7 +202,10 @@ export async function submitShipment(
         // Nature de la marchandise : elle justifie le supplément de prix
         // appliqué par la grille, et reste lisible sur le dossier.
         cargoCategory: text(formData.get("cargoCategory")),
+        // Prix de base : si des frais sont présents, le serveur calcule le
+        // total (base + somme) avant d'enregistrer.
         price: number(formData.get("price")),
+        extras: parseExtras(formData),
         currency: text(formData.get("currency")) ?? "USD",
         paymentStatus: text(formData.get("paymentStatus")),
         paymentMethod: text(formData.get("paymentMethod")),

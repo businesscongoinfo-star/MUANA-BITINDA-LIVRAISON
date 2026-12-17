@@ -314,9 +314,12 @@ export type Shipment = {
   widthCm: number | null;
   heightCm: number | null;
   declaredValue: number | null;
+  /** TOTAL du colis (prix de base + frais additionnels éventuels). */
   price: number | null;
   currency: Currency;
   paymentStatus: PaymentStatus;
+  /** Détail des frais inclus dans `price` (« dont taxe… »). */
+  extras?: { label: string; amount: number }[];
   notes: string | null;
   createdAt: string;
   updatedAt?: string;
@@ -3132,6 +3135,64 @@ export async function saveContentApi(
     ...json(input, session),
   });
   return parse<PublicContent>(response);
+}
+
+/* ————————————————————— Gestion financière ————————————————————— */
+
+/**
+ * Synthèse financière d'un périmètre (période + agence d'origine + devise).
+ *
+ * Les montants d'une seule devise sont additionnés : les autres devises
+ * reviennent dans `totals.otherCurrencies` avec leur nombre de colis.
+ * `rows` est l'historique détaillé (200 derniers colis du périmètre).
+ */
+export type FinanceSummary = {
+  range: { from: string | null; to: string | null };
+  currency: string;
+  totals: {
+    parcels: number;
+    paid: number;
+    unpaid: number;
+    partiallyPaid: number;
+    revenue: number;
+    outstanding: number;
+    otherCurrencies: { currency: string; parcels: number }[];
+  };
+  daily: { key: string; parcels: number; paid: number; revenue: number }[];
+  monthly: { key: string; parcels: number; paid: number; revenue: number }[];
+  agencies: {
+    agencyId: string;
+    name: string;
+    parcels: number;
+    paid: number;
+    revenue: number;
+  }[];
+  rows: {
+    id: string;
+    trackingNumber: string;
+    createdAt: string;
+    agency: string;
+    price: number | null;
+    currency: string;
+    paymentStatus: string;
+    status: string;
+  }[];
+};
+
+export async function getFinance(
+  params: { from?: string; to?: string; agencyId?: string; currency?: string },
+  session: ApiSession,
+): Promise<FinanceSummary> {
+  const query = new URLSearchParams();
+  if (params.from) query.set("from", params.from);
+  if (params.to) query.set("to", params.to);
+  if (params.agencyId) query.set("agencyId", params.agencyId);
+  if (params.currency) query.set("currency", params.currency);
+  const response = await apiFetch(`${API_URL}/shipments/finance?${query}`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<FinanceSummary>(response);
 }
 
 /** État des intégrations (e-mail, SMS, base) — sans secret. */
