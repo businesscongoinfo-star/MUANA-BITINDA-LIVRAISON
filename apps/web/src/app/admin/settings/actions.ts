@@ -8,6 +8,8 @@ import {
   updateProfile,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 import { explainMailFailure } from "@/lib/mail-failure";
 import { saveIntegrationsApi, saveSiteSettings } from "@/lib/api";
 import type { ActionState } from "@/lib/action-state";
@@ -343,6 +345,7 @@ export async function saveIntegrations(
   };
 
   const session = await readSession();
+  const tr = adminText(await currentLocale());
   try {
     await saveIntegrationsApi(input, session);
   } catch (cause) {
@@ -350,7 +353,7 @@ export async function saveIntegrations(
       error:
         cause instanceof ApiError
           ? cause.message
-          : "Clés API non enregistrées pour le moment.",
+          : tr("integrations/msg-erreur"),
       ok: null,
     };
   }
@@ -358,6 +361,6 @@ export async function saveIntegrations(
   revalidatePath("/admin/settings");
   return {
     error: null,
-    ok: "Clés API enregistrées — l'envoi SMS s'applique sans redéploiement.",
+    ok: tr("integrations/msg-ok"),
   };
 }

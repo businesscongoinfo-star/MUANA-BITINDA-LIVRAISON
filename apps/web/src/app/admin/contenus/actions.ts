@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { ApiError, saveContentApi } from "@/lib/api";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 import { readSession } from "@/lib/server-api";
 import type { ActionState } from "@/lib/action-state";
 import { CONTENT_KEYS, type ContentLocale } from "./content-keys";
@@ -32,8 +34,9 @@ export async function saveContent(
   formData: FormData,
 ): Promise<ContentState> {
   const locale = text(formData.get("locale"));
+  const tr = adminText(await currentLocale());
   if (!LOCALES.includes(locale)) {
-    return { error: "Langue inconnue.", ok: null };
+    return { error: tr("contenus/msg-langue-inconnue"), ok: null };
   }
 
   const reset = formData.get("reset") === "1";
@@ -50,7 +53,7 @@ export async function saveContent(
       error:
         cause instanceof ApiError
           ? cause.message
-          : "Contenus non enregistrés pour le moment.",
+          : tr("contenus/msg-erreur"),
       ok: null,
     };
   }
@@ -62,7 +65,7 @@ export async function saveContent(
   return {
     error: null,
     ok: reset
-      ? "Textes d'origine restaurés pour cette langue."
-      : "Contenus enregistrés — visibles sur l'accueil sans redéploiement.",
+      ? tr("contenus/msg-restaure")
+      : tr("contenus/msg-enregistre"),
   };
 }

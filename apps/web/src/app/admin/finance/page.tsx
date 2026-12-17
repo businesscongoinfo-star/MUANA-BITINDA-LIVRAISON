@@ -9,6 +9,8 @@ import {
   type Profile,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import { adminText, type AdminTranslator } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 
 /** Rôles qui ouvrent la gestion financière (`finance.manage`). */
 const EDIT_ROLES = new Set([
@@ -28,11 +30,11 @@ type SearchParams = {
 
 /** Périodes prêtes à l'emploi : un clic, pas de calcul à la main. */
 const PERIODS = [
-  { id: "today", label: "Aujourd'hui" },
-  { id: "7", label: "7 jours" },
-  { id: "30", label: "30 jours" },
-  { id: "year", label: "Cette année" },
-  { id: "all", label: "Tout" },
+  { id: "today", labelKey: "finance/periode-ajd" },
+  { id: "7", labelKey: "finance/periode-7" },
+  { id: "30", labelKey: "finance/periode-30" },
+  { id: "year", labelKey: "finance/periode-annee" },
+  { id: "all", labelKey: "finance/periode-tout" },
 ] as const;
 
 const iso = (date: Date): string => {
@@ -83,7 +85,13 @@ function filterHref(params: SearchParams, patch: Partial<SearchParams>): string 
   return search ? `/admin/finance?${search}` : "/admin/finance";
 }
 
-function PaymentBadge({ status }: { status: string }) {
+function PaymentBadge({
+  status,
+  text,
+}: {
+  status: string;
+  text: AdminTranslator;
+}) {
   const style =
     status === "PAID"
       ? "bg-brand-soft text-brand-dark"
@@ -94,12 +102,12 @@ function PaymentBadge({ status }: { status: string }) {
           : "bg-red-50 text-accent-red";
   const label =
     status === "PAID"
-      ? "Payé"
+      ? text("finance/badge-paye")
       : status === "PARTIALLY_PAID"
-        ? "Partiel"
+        ? text("finance/badge-partiel")
         : status === "REFUNDED"
-          ? "Remboursé"
-          : "Impayé";
+          ? text("finance/badge-rembourse")
+          : text("finance/badge-impaye");
   return (
     <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${style}`}>
       {label}
@@ -130,25 +138,26 @@ export default async function FinancePage({
     // Sans profil : panneau d'accès explicite, jamais d'erreur brute.
   }
   const allowed = Boolean(profile && EDIT_ROLES.has(profile.role));
+  const text = adminText(await currentLocale());
 
   if (!allowed) {
     return (
       <div className="max-w-lg">
         <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-          Gestion financière
+          {text("finance/titre")}
         </h1>
         <div className="mt-5 rounded-xl border border-line bg-surface p-5">
-          <p className="text-sm font-semibold">Accès réservé</p>
+          <p className="text-sm font-semibold">
+            {text("finance/acces-reserve")}
+          </p>
           <p className="mt-1 text-xs text-muted">
-            Le chiffre d&apos;affaires et les encaissements sont réservés aux
-            rôles de direction financière (super administrateur, administrateur,
-            responsable financier).
+            {text("finance/acces-texte")}
           </p>
           <Link
             href="/admin"
             className="mt-4 inline-flex rounded-lg border border-line px-4 py-2 text-xs font-semibold text-foreground transition hover:border-brand hover:text-brand-dark"
           >
-            Retour au tableau de bord
+            {text("commun/retour")}
           </Link>
         </div>
       </div>
@@ -186,28 +195,36 @@ export default async function FinancePage({
   const kpis = finance
     ? [
         {
-          label: "Encaissé",
+          label: text("finance/kpi-encaisse"),
           value: money(finance.totals.revenue),
-          hint: `${finance.totals.paid} colis payé${finance.totals.paid > 1 ? "s" : ""}`,
+          hint: `${finance.totals.paid} ${
+            finance.totals.paid > 1
+              ? text("finance/colis-paye-s")
+              : text("finance/colis-paye")
+          }`,
         },
         {
-          label: "À encaisser",
+          label: text("finance/kpi-a-encaisser"),
           value: money(finance.totals.outstanding),
-          hint: `${finance.totals.unpaid} impayé${finance.totals.unpaid > 1 ? "s" : ""}${
+          hint: `${finance.totals.unpaid} ${
+            finance.totals.unpaid > 1
+              ? text("finance/impaye-s")
+              : text("finance/impaye")
+          }${
             finance.totals.partiallyPaid > 0
-              ? ` · ${finance.totals.partiallyPaid} partiel`
+              ? ` · ${finance.totals.partiallyPaid} ${text("finance/partiel")}`
               : ""
           }`,
         },
         {
-          label: "Colis du périmètre",
+          label: text("finance/kpi-colis"),
           value: String(finance.totals.parcels),
-          hint: `${rate}% payés`,
+          hint: `${rate}% ${text("finance/pct-pays")}`,
         },
         {
-          label: "Taux de paiement",
+          label: text("finance/kpi-taux"),
           value: `${rate}%`,
-          hint: "part des colis réglés",
+          hint: text("finance/taux-hint"),
         },
       ]
     : [];
@@ -216,18 +233,16 @@ export default async function FinancePage({
     <div className="space-y-5">
       <div>
         <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-          Gestion financière
+          {text("finance/titre")}
         </h1>
         <p className="mt-1 text-sm text-muted">
-          Encaissements et impayés, par jour, par mois et par agence
-          d&apos;origine — avec l&apos;historique détaillé.
+          {text("finance/sous-titre")}
         </p>
       </div>
 
       {!finance && (
         <p className="rounded-xl border border-line bg-surface p-4 text-sm text-muted">
-          La synthèse financière est indisponible pour le moment (l&apos;API ne
-          répond pas). Réessayez dans un instant.
+          {text("finance/indisponible")}
         </p>
       )}
 
@@ -256,7 +271,7 @@ export default async function FinancePage({
                         : "border border-line text-muted hover:border-brand hover:text-brand-dark"
                     }`}
                   >
-                    {period.label}
+                    {text(period.labelKey)}
                   </Link>
                 );
               })}
@@ -268,7 +283,7 @@ export default async function FinancePage({
               className="mt-3 flex flex-wrap items-end gap-3"
             >
               <label className="text-xs font-medium text-muted">
-                Du
+                {text("finance/du")}
                 <input
                   type="date"
                   name="from"
@@ -277,7 +292,7 @@ export default async function FinancePage({
                 />
               </label>
               <label className="text-xs font-medium text-muted">
-                Au
+                {text("finance/au")}
                 <input
                   type="date"
                   name="to"
@@ -286,7 +301,7 @@ export default async function FinancePage({
                 />
               </label>
               <label className="text-xs font-medium text-muted">
-                Agence
+                {text("finance/agence")}
                 <select
                   name="agency"
                   defaultValue={params.agency ?? ""}
@@ -301,7 +316,7 @@ export default async function FinancePage({
                 </select>
               </label>
               <label className="text-xs font-medium text-muted">
-                Devise
+                {text("finance/devise")}
                 <select
                   name="currency"
                   defaultValue={currency}
@@ -321,26 +336,26 @@ export default async function FinancePage({
                 type="submit"
                 className="h-9 rounded-lg bg-brand px-4 text-xs font-semibold text-white transition hover:bg-brand-dark"
               >
-                Appliquer
+                {text("finance/appliquer")}
               </button>
             </form>
 
             <p className="mt-2 text-[11px] text-muted">
-              Périmètre :{" "}
+              {text("finance/perimetre")}{" "}
               {finance.range.from && finance.range.to
-                ? `du ${finance.range.from} au ${finance.range.to}`
-                : "toutes les dates"}
+                ? `${text("finance/du").toLowerCase()} ${finance.range.from} ${text("finance/au").toLowerCase()} ${finance.range.to}`
+                : text("finance/toutes-les-dates")}
               {" · "}
               {params.agency
-                ? `agence d'origine ${
+                ? `${text("finance/agence")} ${
                     agencies.find((agency) => agency.id === params.agency)
-                      ?.name ?? "sélectionnée"
+                      ?.name ?? ""
                   }`
-                : "toutes les agences"}
+                : text("finance/toutes-agences")}
               {" · "}
-              montants en {finance.currency}
+              {text("finance/montants-en")} {finance.currency}
               {finance.totals.otherCurrencies.length > 0
-                ? ` · à part : ${finance.totals.otherCurrencies
+                ? ` ${text("finance/a-part")} ${finance.totals.otherCurrencies
                     .map((item) => `${item.parcels} ${item.currency}`)
                     .join(", ")}`
                 : ""}
@@ -368,23 +383,27 @@ export default async function FinancePage({
           <div className="grid gap-5 lg:grid-cols-2">
             {/* ————————————————— Journalier ————————————————— */}
             <section className="rounded-xl border border-line bg-surface p-5">
-              <h2 className="text-sm font-semibold">Journalier</h2>
+              <h2 className="text-sm font-semibold">
+                {text("finance/journalier")}
+              </h2>
               <p className="mt-0.5 text-[11px] text-muted">
-                Encaissements par jour (colis réglés).
+                {text("finance/journalier-texte")}
               </p>
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[420px] text-sm">
                   <thead>
                     <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-muted">
-                      <th className="py-2 pr-3 font-semibold">Jour</th>
-                      <th className="py-2 pr-3 text-right font-semibold">
-                        Colis
+                      <th className="py-2 pr-3 font-semibold">
+                        {text("finance/th-jour")}
                       </th>
                       <th className="py-2 pr-3 text-right font-semibold">
-                        Payés
+                        {text("finance/th-colis")}
+                      </th>
+                      <th className="py-2 pr-3 text-right font-semibold">
+                        {text("finance/th-payes")}
                       </th>
                       <th className="py-2 text-right font-semibold">
-                        Encaissé
+                        {text("finance/th-encaisse")}
                       </th>
                     </tr>
                   </thead>
@@ -395,7 +414,7 @@ export default async function FinancePage({
                           colSpan={4}
                           className="py-4 text-center text-xs text-muted"
                         >
-                          Aucun colis sur la période.
+                          {text("finance/aucun-colis")}
                         </td>
                       </tr>
                     ) : (
@@ -428,23 +447,27 @@ export default async function FinancePage({
 
             {/* ————————————————— Par agence ————————————————— */}
             <section className="rounded-xl border border-line bg-surface p-5">
-              <h2 className="text-sm font-semibold">Par agence</h2>
+              <h2 className="text-sm font-semibold">
+                {text("finance/par-agence")}
+              </h2>
               <p className="mt-0.5 text-[11px] text-muted">
-                Agence d&apos;origine — celle qui enregistre et encaisse.
+                {text("finance/par-agence-texte")}
               </p>
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[420px] text-sm">
                   <thead>
                     <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-muted">
-                      <th className="py-2 pr-3 font-semibold">Agence</th>
-                      <th className="py-2 pr-3 text-right font-semibold">
-                        Colis
+                      <th className="py-2 pr-3 font-semibold">
+                        {text("finance/th-agence")}
                       </th>
                       <th className="py-2 pr-3 text-right font-semibold">
-                        Payés
+                        {text("finance/th-colis")}
+                      </th>
+                      <th className="py-2 pr-3 text-right font-semibold">
+                        {text("finance/th-payes")}
                       </th>
                       <th className="py-2 text-right font-semibold">
-                        Encaissé
+                        {text("finance/th-encaisse")}
                       </th>
                     </tr>
                   </thead>
@@ -455,7 +478,7 @@ export default async function FinancePage({
                           colSpan={4}
                           className="py-4 text-center text-xs text-muted"
                         >
-                          Aucune agence sur la période.
+                          {text("finance/aucune-agence")}
                         </td>
                       </tr>
                     ) : (
@@ -488,20 +511,24 @@ export default async function FinancePage({
           {/* ————————————————— Mensuel ————————————————— */}
           {finance.monthly.length > 0 && (
             <section className="rounded-xl border border-line bg-surface p-5">
-              <h2 className="text-sm font-semibold">Mensuel</h2>
+              <h2 className="text-sm font-semibold">
+                {text("finance/mensuel")}
+              </h2>
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[420px] text-sm">
                   <thead>
                     <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-muted">
-                      <th className="py-2 pr-3 font-semibold">Mois</th>
-                      <th className="py-2 pr-3 text-right font-semibold">
-                        Colis
+                      <th className="py-2 pr-3 font-semibold">
+                        {text("finance/th-mois")}
                       </th>
                       <th className="py-2 pr-3 text-right font-semibold">
-                        Payés
+                        {text("finance/th-colis")}
+                      </th>
+                      <th className="py-2 pr-3 text-right font-semibold">
+                        {text("finance/th-payes")}
                       </th>
                       <th className="py-2 text-right font-semibold">
-                        Encaissé
+                        {text("finance/th-encaisse")}
                       </th>
                     </tr>
                   </thead>
@@ -531,21 +558,31 @@ export default async function FinancePage({
 
           {/* ————————————————— Historique ————————————————— */}
           <section className="rounded-xl border border-line bg-surface p-5">
-            <h2 className="text-sm font-semibold">Historique</h2>
+            <h2 className="text-sm font-semibold">
+              {text("finance/historique")}
+            </h2>
             <p className="mt-0.5 text-[11px] text-muted">
-              {finance.rows.length} derniers colis du périmètre.
+              {finance.rows.length} {text("finance/derniers-colis")}
             </p>
             <div className="mt-3 overflow-x-auto">
               <table className="w-full min-w-[640px] text-sm">
                 <thead>
                   <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-muted">
-                    <th className="py-2 pr-3 font-semibold">Suivi</th>
-                    <th className="py-2 pr-3 font-semibold">Date</th>
-                    <th className="py-2 pr-3 font-semibold">Agence</th>
-                    <th className="py-2 pr-3 text-right font-semibold">
-                      Montant
+                    <th className="py-2 pr-3 font-semibold">
+                      {text("finance/th-suivi")}
                     </th>
-                    <th className="py-2 text-right font-semibold">État</th>
+                    <th className="py-2 pr-3 font-semibold">
+                      {text("finance/th-date")}
+                    </th>
+                    <th className="py-2 pr-3 font-semibold">
+                      {text("finance/th-agence")}
+                    </th>
+                    <th className="py-2 pr-3 text-right font-semibold">
+                      {text("finance/th-montant")}
+                    </th>
+                    <th className="py-2 text-right font-semibold">
+                      {text("finance/th-etat")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -555,7 +592,7 @@ export default async function FinancePage({
                         colSpan={5}
                         className="py-4 text-center text-xs text-muted"
                       >
-                        Aucun colis sur la période.
+                        {text("finance/aucun-colis")}
                       </td>
                     </tr>
                   ) : (
@@ -580,7 +617,10 @@ export default async function FinancePage({
                           {row.price === null ? "—" : money(row.price)}
                         </td>
                         <td className="py-2 text-right">
-                          <PaymentBadge status={row.paymentStatus} />
+                          <PaymentBadge
+                            status={row.paymentStatus}
+                            text={text}
+                          />
                         </td>
                       </tr>
                     ))

@@ -1,11 +1,11 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import type { PublicContent } from "@/lib/api";
 import { saveContent, type ContentState } from "./actions";
 import {
   CONTENT_KEYS,
-  CONTENT_LABELS,
   CONTENT_LOCALES,
   CONTENT_LOCALE_LABELS,
   CONTENT_MULTILINE,
@@ -38,6 +38,7 @@ export function ContenusForm({
   defaults: Record<ContentLocale, Record<string, string>>;
   initialLocale: ContentLocale;
 }) {
+  const text = useAdminText();
   const [locale, setLocale] = useState<ContentLocale>(initialLocale);
   const [state, action, pending] = useActionState(saveContent, initial);
 
@@ -47,14 +48,15 @@ export function ContenusForm({
     <section className="rounded-xl border border-line bg-surface p-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold">Textes de l&apos;accueil</h2>
+          <h2 className="text-sm font-semibold">
+            {text("contenus/textes-accueil")}
+          </h2>
           <p className="mt-1 text-xs text-muted">
-            Modifiables sans redéploiement. Un champ vide publie le texte
-            d&apos;origine de la langue.
+            {text("contenus/textes-aide")}
           </p>
         </div>
         <label className="text-xs font-medium text-muted">
-          Langue
+          {text("contenus/langue")}
           <select
             value={locale}
             onChange={(event) => setLocale(event.target.value as ContentLocale)}
@@ -84,10 +86,10 @@ export function ContenusForm({
                 htmlFor={`field-${key}`}
                 className="text-xs font-medium text-muted"
               >
-                {CONTENT_LABELS[key]}
+                {text(`contenus/champ-${key}`)}
                 {value ? (
                   <span className="ml-1 font-normal text-brand-dark">
-                    · personnalisé
+                    {text("contenus/personnalise")}
                   </span>
                 ) : null}
               </label>
@@ -119,7 +121,9 @@ export function ContenusForm({
             disabled={pending}
             className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
           >
-            {pending ? "Enregistrement…" : "Enregistrer"}
+            {pending
+              ? text("integrations/enregistrement")
+              : text("contenus/enregistrer")}
           </button>
           <button
             type="submit"
@@ -128,7 +132,7 @@ export function ContenusForm({
             disabled={pending}
             className="rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-muted transition hover:border-accent-red hover:text-accent-red disabled:opacity-60"
           >
-            Réinitialiser cette langue
+            {text("contenus/reinitialiser")}
           </button>
           {state.error && (
             <p className="text-xs font-medium text-accent-red" role="alert">
@@ -144,9 +148,7 @@ export function ContenusForm({
       </form>
 
       <p className="mt-4 border-t border-line pt-3 text-[11px] leading-relaxed text-muted">
-        Les autres contenus publics se gèrent déjà chez eux : FAQ du site,
-        tarifs, boutiques, agences et réseau. Cette page couvre les textes de
-        la vitrine qui vivaient jusqu&apos;ici dans le code.
+        {text("contenus/footnote")}
       </p>
     </section>
   );
