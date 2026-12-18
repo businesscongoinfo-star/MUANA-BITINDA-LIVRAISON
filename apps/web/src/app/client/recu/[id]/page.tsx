@@ -80,16 +80,24 @@ export default async function ReceiptPage({
 
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
           <Block title={t.sender}>
-            <p className="text-sm font-medium">{shipment.sender.fullName}</p>
-            <p className="text-xs text-muted">{shipment.sender.phone}</p>
-            {shipment.sender.city && (
+            <p className="text-sm font-medium">
+              {shipment.sender?.fullName ?? "—"}
+            </p>
+            <p className="text-xs text-muted">
+              {shipment.sender?.phone ?? "—"}
+            </p>
+            {shipment.sender?.city && (
               <p className="text-xs text-muted">{shipment.sender.city}</p>
             )}
           </Block>
           <Block title={t.recipient}>
-            <p className="text-sm font-medium">{shipment.recipient.fullName}</p>
-            <p className="text-xs text-muted">{shipment.recipient.phone}</p>
-            {shipment.recipient.city && (
+            <p className="text-sm font-medium">
+              {shipment.recipient?.fullName ?? "—"}
+            </p>
+            <p className="text-xs text-muted">
+              {shipment.recipient?.phone ?? "—"}
+            </p>
+            {shipment.recipient?.city && (
               <p className="text-xs text-muted">{shipment.recipient.city}</p>
             )}
           </Block>

@@ -111,8 +111,8 @@ export default async function CustomerDetail({
     );
   }
 
-  const sent = (shipments?.data ?? []).filter((s) => s.sender.id === id);
-  const received = (shipments?.data ?? []).filter((s) => s.recipient.id === id);
+  const sent = (shipments?.data ?? []).filter((s) => s.sender?.id === id);
+  const received = (shipments?.data ?? []).filter((s) => s.recipient?.id === id);
 
   const locale = await currentLocale();
   const dossier = buildDossier(

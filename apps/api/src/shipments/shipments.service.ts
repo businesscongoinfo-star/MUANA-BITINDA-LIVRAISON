@@ -141,6 +141,17 @@ type ShipmentEvent = {
 /** Ligne de frais additionnel (taxes, manutention, kilos supplémentaires…). */
 type ShipmentExtra = { label: string; amount: number };
 
+/** Écriture de caisse manuelle telle qu'elle est stockée. */
+type FinanceEntryRecord = {
+  id: string;
+  type: string;
+  amount: number;
+  currency: string;
+  date: string;
+  note?: string | null;
+  agencyId?: string | null;
+};
+
 type ShipmentDoc = {
   trackingNumber: string;
   status: ShipmentStatus;
@@ -165,6 +176,10 @@ type ShipmentDoc = {
   currency: string;
   paymentStatus: string;
   paymentMethod: string | null;
+  /** Cumul des encaissements manuels (page Finance). */
+  paidAmount?: number | null;
+  paidAt?: unknown;
+  paidBy?: string | null;
   /** Détail des frais additionnels ; `price` en est toujours le TOTAL. */
   extras?: ShipmentExtra[] | null;
   notes: string | null;
@@ -1341,7 +1356,20 @@ export class ShipmentsService {
           revenue: 0,
           outstanding: 0,
           otherCurrencies: [] as { currency: string; parcels: number }[],
+          manualRevenue: 0,
+          expenses: 0,
+          entryCount: 0,
         },
+        entries: [] as {
+          id: string;
+          type: string;
+          amount: number;
+          currency: string;
+          date: string;
+          note: string | null;
+          agencyId: string | null;
+          agency: string | null;
+        }[],
         daily: [] as { key: string; parcels: number; paid: number; revenue: number }[],
         monthly: [] as { key: string; parcels: number; paid: number; revenue: number }[],
         agencies: [] as {
@@ -1356,9 +1384,10 @@ export class ShipmentsService {
     }
 
     const db = this.db;
-    const [shipments, agencies] = await Promise.all([
+    const [shipments, agencies, entries] = await Promise.all([
       readAll<ShipmentDoc>(db, COLLECTIONS.shipments),
       readAll<AgencyLite>(db, COLLECTIONS.agencies),
+      readAll<FinanceEntryRecord>(db, COLLECTIONS.financeEntries),
     ]);
 
     const scoped = scopeShipments(shipments, {
@@ -1385,6 +1414,31 @@ export class ShipmentsService {
       round2(
         rows.filter(predicate).reduce((total, row) => total + (row.price ?? 0), 0),
       );
+
+    // Écritures de caisse manuelles dans le périmètre (devise + dates +
+    // agence). Sans filtre agence, toutes les écritures comptent.
+    const fromStr = query.from ?? '0000-01-01';
+    const toStr = query.to ?? '9999-12-31';
+    const scopedEntries = entries.filter((entry) => {
+      if ((entry.currency || '').toUpperCase() !== currency) return false;
+      if ((entry.date ?? '') < fromStr || (entry.date ?? '') > toStr) {
+        return false;
+      }
+      if (query.agencyId && (entry.agencyId ?? '') !== query.agencyId) {
+        return false;
+      }
+      return true;
+    });
+    const manualRevenue = round2(
+      scopedEntries
+        .filter((entry) => entry.type === 'RECETTE')
+        .reduce((total, entry) => total + Number(entry.amount ?? 0), 0),
+    );
+    const expenses = round2(
+      scopedEntries
+        .filter((entry) => entry.type === 'DEPENSE')
+        .reduce((total, entry) => total + Number(entry.amount ?? 0), 0),
+    );
 
     const otherCurrencies = [
       ...inWindow.reduce((map, shipment) => {
@@ -1445,6 +1499,26 @@ export class ShipmentsService {
       status: shipment.status,
     }));
 
+    const entryRows = [...scopedEntries]
+      .sort(
+        (a, b) =>
+          (b.date ?? '').localeCompare(a.date ?? '') ||
+          String(b.id).localeCompare(String(a.id)),
+      )
+      .slice(0, 100)
+      .map((entry) => ({
+        id: entry.id,
+        type: entry.type,
+        amount: Number(entry.amount ?? 0),
+        currency: (entry.currency || '').toUpperCase(),
+        date: entry.date ?? '',
+        note: entry.note ?? null,
+        agencyId: entry.agencyId ?? null,
+        agency: entry.agencyId
+          ? (agencyNames.get(entry.agencyId) ?? null)
+          : null,
+      }));
+
     return {
       range: { from: query.from ?? null, to: query.to ?? null },
       currency,
@@ -1458,11 +1532,15 @@ export class ShipmentsService {
         revenue: sum(inCurrency, isPaid),
         outstanding: sum(inCurrency, (row) => !isPaid(row)),
         otherCurrencies,
+        manualRevenue,
+        expenses,
+        entryCount: scopedEntries.length,
       },
       daily,
       monthly,
       agencies: byAgency,
       rows,
+      entries: entryRows,
     };
   }
 

@@ -153,6 +153,11 @@ export const COLLECTIONS = {
   users: 'users',
   customers: 'customers',
   shipments: 'shipments',
+  /**
+   * Écritures de caisse saisies manuellement par la finance (encaissements
+   * hors ligne, frais payés) — indépendantes d'un colis.
+   */
+  financeEntries: 'finance_entries',
   trackingCounters: 'tracking_counters',
   notifications: 'notifications',
   meta: 'meta',

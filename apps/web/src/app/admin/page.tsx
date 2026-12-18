@@ -308,9 +308,11 @@ export default async function AdminDashboard() {
                       </p>
                     </td>
                     <td className="px-3 py-3">
-                      <p className="text-sm">{shipment.recipient.fullName}</p>
+                      <p className="text-sm">
+                        {shipment.recipient?.fullName ?? "—"}
+                      </p>
                       <p className="text-xs text-muted">
-                        {shipment.recipient.phone}
+                        {shipment.recipient?.phone ?? "—"}
                       </p>
                     </td>
                     <td className="px-3 py-3">

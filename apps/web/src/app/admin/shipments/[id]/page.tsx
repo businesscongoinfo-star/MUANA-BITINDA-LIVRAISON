@@ -213,15 +213,15 @@ export default async function ShipmentDetail({
             shipmentId={shipment.id}
             messages={whatsapp.messages}
             channels={whatsapp.channels}
-            recipientPhone={shipment.recipient.phone}
+            recipientPhone={shipment.recipient?.phone ?? ""}
             canSend={canSend}
           />
 
           <NotifyPanel
             shipmentId={shipment.id}
             history={notifications}
-            recipientEmail={shipment.recipient.email ?? null}
-            recipientPhone={shipment.recipient.phone}
+            recipientEmail={shipment.recipient?.email ?? null}
+            recipientPhone={shipment.recipient?.phone ?? ""}
             ownerEmail={shipment.ownerEmail ?? null}
             notifyEmail={shipment.notifyEmail ?? null}
           />
@@ -381,23 +381,35 @@ export default async function ShipmentDetail({
             <div className="mt-3 space-y-3 text-sm">
               <div>
                 <p className="text-xs text-muted">{text("shipments-[id]/expediteur")}</p>
-                <Link
-                  href={`/admin/customers/${shipment.sender.id}`}
-                  className="font-medium text-brand hover:underline"
-                >
-                  {shipment.sender.fullName}
-                </Link>
-                <p className="text-xs text-muted">{shipment.sender.phone}</p>
+                {shipment.sender ? (
+                  <Link
+                    href={`/admin/customers/${shipment.sender.id}`}
+                    className="font-medium text-brand hover:underline"
+                  >
+                    {shipment.sender.fullName}
+                  </Link>
+                ) : (
+                  <span className="font-medium">—</span>
+                )}
+                <p className="text-xs text-muted">
+                  {shipment.sender?.phone ?? "—"}
+                </p>
               </div>
               <div className="border-t border-line pt-2">
                 <p className="text-xs text-muted">Destinataire</p>
-                <Link
-                  href={`/admin/customers/${shipment.recipient.id}`}
-                  className="font-medium text-brand hover:underline"
-                >
-                  {shipment.recipient.fullName}
-                </Link>
-                <p className="text-xs text-muted">{shipment.recipient.phone}</p>
+                {shipment.recipient ? (
+                  <Link
+                    href={`/admin/customers/${shipment.recipient.id}`}
+                    className="font-medium text-brand hover:underline"
+                  >
+                    {shipment.recipient.fullName}
+                  </Link>
+                ) : (
+                  <span className="font-medium">—</span>
+                )}
+                <p className="text-xs text-muted">
+                  {shipment.recipient?.phone ?? "—"}
+                </p>
               </div>
             </div>
           </section>

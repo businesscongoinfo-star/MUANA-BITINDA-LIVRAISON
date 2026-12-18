@@ -11,14 +11,9 @@ import {
 import { readSession } from "@/lib/server-api";
 import { adminText, type AdminTranslator } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
+import { FINANCE_ROLES as EDIT_ROLES } from "./access";
+import { EntryForm, EntriesList, PaymentForm } from "./manual-forms";
 
-/** Rôles qui ouvrent la gestion financière (`finance.manage`). */
-const EDIT_ROLES = new Set([
-  "SUPER_ADMIN",
-  "ADMIN",
-  "COUNTRY_ADMIN",
-  "FINANCE_MANAGER",
-]);
 
 type SearchParams = {
   period?: string;
@@ -196,11 +191,15 @@ export default async function FinancePage({
     ? [
         {
           label: text("finance/kpi-encaisse"),
-          value: money(finance.totals.revenue),
+          value: money(finance.totals.revenue + finance.totals.manualRevenue),
           hint: `${finance.totals.paid} ${
             finance.totals.paid > 1
               ? text("finance/colis-paye-s")
               : text("finance/colis-paye")
+          }${
+            finance.totals.manualRevenue > 0
+              ? ` · ${text("finance/manuel")} ${money(finance.totals.manualRevenue)}`
+              : ""
           }`,
         },
         {
@@ -228,6 +227,13 @@ export default async function FinancePage({
         },
       ]
     : [];
+  if (finance && finance.totals.entryCount > 0) {
+    kpis.push({
+      label: text("finance/kpi-depenses"),
+      value: money(finance.totals.expenses),
+      hint: text("finance/kpi-depenses-hint"),
+    });
+  }
 
   return (
     <div className="space-y-5">
@@ -379,6 +385,31 @@ export default async function FinancePage({
               </div>
             ))}
           </div>
+
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className="rounded-xl border border-line bg-surface p-5">
+              <h2 className="text-sm font-semibold">
+                {text("finance/saisie-titre")}
+              </h2>
+              <p className="mt-1 text-[11px] text-muted">
+                {text("finance/saisie-texte")}
+              </p>
+              <EntryForm agencies={agencies} currency={currency} />
+            </section>
+            <section className="rounded-xl border border-line bg-surface p-5">
+              <h2 className="text-sm font-semibold">
+                {text("finance/encaisser-titre")}
+              </h2>
+              <p className="mt-1 text-[11px] text-muted">
+                {text("finance/encaisser-texte")}
+              </p>
+              <PaymentForm />
+            </section>
+          </div>
+
+          {finance.entries.length > 0 && (
+            <EntriesList entries={finance.entries} />
+          )}
 
           <div className="grid gap-5 lg:grid-cols-2">
             {/* ————————————————— Journalier ————————————————— */}

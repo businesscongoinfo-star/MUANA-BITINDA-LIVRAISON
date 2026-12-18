@@ -332,20 +332,22 @@ export type Shipment = {
   pickedUpAt?: string | null;
   deliveredAt: string | null;
   cancelledAt?: string | null;
+  // `null` quand la fiche client a été supprimée depuis la création du colis :
+  // l'écran affiche le reste du talon plutôt que de tomber en panne.
   sender: {
     id: string;
     fullName: string;
     phone: string;
     city: string | null;
     email?: string | null;
-  };
+  } | null;
   recipient: {
     id: string;
     fullName: string;
     phone: string;
     city: string | null;
     email?: string | null;
-  };
+  } | null;
   originAgency: { id: string; code: string; name: string; city: string } | null;
   destinationAgency: {
     id: string;
@@ -647,10 +649,16 @@ export async function getShipment(
   id: string,
   session: ApiSession = NO_SESSION,
 ): Promise<Shipment | null> {
-  const response = await apiFetch(`${API_URL}/shipments/${id}`, {
-    cache: "no-store",
-    headers: authHeaders(session),
-  });
+  const response = await apiFetch(
+    `${API_URL}/shipments/${id}`,
+    {
+      cache: "no-store",
+      headers: authHeaders(session),
+    },
+    // Détail complet (colis + clients + agences + agents) : sur Render gratuit
+    // au réveil, le défaut de 8 s coupait la fiche avant la réponse.
+    20_000,
+  );
   if (response.status === 404) return null;
   return parse<Shipment>(response);
 }
@@ -3142,6 +3150,18 @@ export async function saveContentApi(
   return parse<PublicContent>(response);
 }
 
+/** Écriture de caisse manuelle (recette ou dépense) de la page Finance. */
+export type FinanceEntry = {
+  id: string;
+  type: "RECETTE" | "DEPENSE";
+  amount: number;
+  currency: string;
+  date: string;
+  note: string | null;
+  agencyId: string | null;
+  agency: string | null;
+};
+
 /* ————————————————————— Gestion financière ————————————————————— */
 
 /**
@@ -3162,6 +3182,12 @@ export type FinanceSummary = {
     revenue: number;
     outstanding: number;
     otherCurrencies: { currency: string; parcels: number }[];
+    /** Somme des écritures RECETTE de la période. */
+    manualRevenue: number;
+    /** Somme des écritures DEPENSE de la période. */
+    expenses: number;
+    /** Nombre d'écritures manuelles dans le périmètre. */
+    entryCount: number;
   };
   daily: { key: string; parcels: number; paid: number; revenue: number }[];
   monthly: { key: string; parcels: number; paid: number; revenue: number }[];
@@ -3182,6 +3208,8 @@ export type FinanceSummary = {
     paymentStatus: string;
     status: string;
   }[];
+  /** Écritures de caisse saisies manuellement (max100, triées du plus récent). */
+  entries: FinanceEntry[];
 };
 
 export async function getFinance(
@@ -3204,6 +3232,64 @@ export async function getFinance(
     30_000,
   );
   return parse<FinanceSummary>(response);
+}
+
+/** Crée une écriture de caisse manuelle (recette ou dépense). */
+export async function createFinanceEntryApi(
+  input: {
+    type: "RECETTE" | "DEPENSE";
+    amount: number;
+    currency: string;
+    date: string;
+    note?: string;
+    agencyId?: string;
+  },
+  session: ApiSession,
+): Promise<FinanceEntry> {
+  const response = await apiFetch(`${API_URL}/finance/entries`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<FinanceEntry>(response);
+}
+
+/** Supprime une écriture de caisse (saisie erronée). */
+export async function deleteFinanceEntryApi(
+  id: string,
+  session: ApiSession,
+): Promise<{ id: string }> {
+  const response = await apiFetch(
+    `${API_URL}/finance/entries/${encodeURIComponent(id)}`,
+    { method: "DELETE", ...json({}, session) },
+  );
+  return parse<{ id: string }>(response);
+}
+
+/**
+ * Encaissement manuel d'un colis (numéro de suivi + montant reçu).
+ * Renvoie le nouveau statut de paiement (`PAID` / `PARTIALLY_PAID`).
+ */
+export async function recordPaymentApi(
+  input: { trackingNumber: string; amount?: number },
+  session: ApiSession,
+): Promise<{
+  trackingNumber: string;
+  price: number;
+  currency: string;
+  paidAmount: number;
+  paymentStatus: string;
+}> {
+  const response = await apiFetch(`${API_URL}/finance/payment`, {
+    method: "POST",
+    ...json(input, session),
+  });
+  return parse<{
+    trackingNumber: string;
+    price: number;
+    currency: string;
+    paidAmount: number;
+    paymentStatus: string;
+  }>(response);
 }
 
 /** État des intégrations (e-mail, SMS, base) — sans secret. */
