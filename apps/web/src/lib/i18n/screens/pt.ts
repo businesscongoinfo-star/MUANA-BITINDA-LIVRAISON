@@ -519,6 +519,8 @@ export const screensPt: Record<string, string> = {
   "messages/votre-message-ph": "Sua mensagem…",
   "agencies/le-pays-situe": "O país localiza o depósito; o responsável, por sua vez, gerencia a agência, a equipe e os volumes que passam por ela.",
   "agencies/removed": "“{name}” foi removida da rede.",
+  "shipments-new/mode": "Modo",
+  "finance/delai": "Prazo",
   "settings/reglages": "Configurações",
   "settings/reglages-indisponibles-pour-le-moment": "Configurações indisponíveis por agora.",
   "settings/role": "Função",
