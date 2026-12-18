@@ -5,11 +5,12 @@ import type { NextRequest } from "next/server";
 /**
  * Relais local vers l'API NestJS.
  *
- * En production, `NEXT_PUBLIC_API_URL` pointe vers le déploiement Vercel de
- * l'API. Dans la prévisualisation Arena, le navigateur ne peut pas joindre
- * `localhost` : `API_URL` est donc un chemin relatif (`/api-proxy/api`) et ce
- * relais transmet la requête au serveur NestJS local. Le préfixe `/api-proxy`
- * évite d'entrer en collision avec les routes internes de Next.js.
+ * Le navigateur appelle toujours ce relais (chemin relatif `/api-proxy`) :
+ * ni CORS ni adresse d'API figée au build. Le préfixe `/api-proxy` évite
+ * d'entrer en collision avec les routes internes de Next.js. `API_URL`
+ * ignorait naguère le relais au profit de `NEXT_PUBLIC_API_URL` (URL Vercel
+ * figée au build) — tant que ce déploiement reste en pause, le rendu serveur
+ * échouait : `resolveApiUrl` ne lit plus que ce relais et `API_PROXY_TARGET`.
  */
 // `API_PROXY_TARGET` est la seule source de vérité en production (l'adresse
 // de l'API, par exemple https://muana-bitinda-livraison-3.onrender.com).
