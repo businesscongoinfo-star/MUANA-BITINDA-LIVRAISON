@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { nominateAgencyManagerAction as nominateAgencyManager, type ManageState } from "./manage-actions";
 
 type Member = { id: string; fullName: string; email: string };
@@ -30,6 +31,7 @@ export function AgencyManagerNomination({
   manager: { id: string; fullName: string; email: string | null } | null;
   candidates: Member[];
 }) {
+  const text = useAdminText();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"existing" | "new">("existing");
   const [state, formAction, pending] = useActionState<ManageState, FormData>(
@@ -63,9 +65,7 @@ export function AgencyManagerNomination({
           <button
             type="submit"
             className="text-muted underline-offset-2 hover:text-red-700 hover:underline"
-          >
-            Retirer la fonction
-          </button>
+          >{text("agencies/retirer-fonction")}</button>
         </form>
         {state.error && <p className="w-full text-red-700">{state.error}</p>}
         {state.ok && <p className="w-full text-emerald-700">{state.ok}</p>}
@@ -99,9 +99,7 @@ export function AgencyManagerNomination({
           type="button"
           onClick={() => setOpen(false)}
           className="text-[11px] text-muted hover:text-foreground"
-        >
-          Fermer
-        </button>
+        >{text("faq/fermer")}</button>
       </div>
 
       <div className="mt-2 flex overflow-hidden rounded-lg border border-line text-[11px] font-medium">
@@ -111,9 +109,7 @@ export function AgencyManagerNomination({
           className={`px-3 py-1.5 ${
             mode === "existing" ? "bg-brand text-white" : "bg-surface"
           }`}
-        >
-          Agent déjà enregistré
-        </button>
+        >{text("agencies/agent-deja")}</button>
         <button
           type="button"
           onClick={() => setMode("new")}
@@ -132,17 +128,14 @@ export function AgencyManagerNomination({
           <label className="block text-[11px] font-medium text-muted">
             Membre de l’équipe
             {candidates.length === 0 ? (
-              <p className="mt-1 text-amber-800">
-                Aucun agent disponible sans affectation : utilisez « Nouvelle
-                personne ».
-              </p>
+              <p className="mt-1 text-amber-800">{text("agencies/aucun-agent")}</p>
             ) : (
               <select
                 name="userId"
                 required
                 className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2 text-sm"
               >
-                <option value="">Choisir…</option>
+                <option value="">{text("agencies/choisir-point")}</option>
                 {candidates.map((member) => (
                   <option key={member.id} value={member.id}>
                     {member.fullName} — {member.email}
@@ -153,33 +146,25 @@ export function AgencyManagerNomination({
           </label>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
-            <label className="block text-[11px] font-medium text-muted">
-              Nom complet
-              <input
+            <label className="block text-[11px] font-medium text-muted">{text("agencies/nom-complet")}<input
                 name="fullName"
                 required
                 className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2 text-sm"
               />
             </label>
-            <label className="block text-[11px] font-medium text-muted">
-              Adresse e-mail
-              <input
+            <label className="block text-[11px] font-medium text-muted">{text("agencies/adresse-e-mail")}<input
                 name="email"
                 type="email"
                 required
                 className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2 text-sm"
               />
             </label>
-            <label className="block text-[11px] font-medium text-muted">
-              Téléphone (facultatif)
-              <input
+            <label className="block text-[11px] font-medium text-muted">{text("agencies/telephone-facultatif")}<input
                 name="phone"
                 className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2 text-sm"
               />
             </label>
-            <label className="block text-[11px] font-medium text-muted">
-              Mot de passe initial (sinon généré)
-              <input
+            <label className="block text-[11px] font-medium text-muted">{text("agencies/mot-de-passe-sinon")}<input
                 name="password"
                 type="text"
                 className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2 text-sm"

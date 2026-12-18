@@ -28,23 +28,23 @@ export const instant = false;
  * même dossier central : un colis peut être à la fois « arrivé » et « à
  * livrer ». Les compteurs viennent de l'API, jamais d'un calcul d'écran.
  */
-const BUCKETS: { value: OfficeBucket | ""; label: string }[] = [
-  { value: "", label: "Tout ce que voit mon bureau" },
-  { value: "INCOMING", label: "Expéditions entrantes" },
-  { value: "PREPARING", label: "En préparation" },
-  { value: "IN_TRANSIT", label: "En transit" },
-  { value: "ARRIVED", label: "Arrivées" },
-  { value: "TO_RECEIVE", label: "À réceptionner" },
-  { value: "READY_FOR_PICKUP", label: "Disponibles au retrait" },
-  { value: "TO_DELIVER", label: "À livrer" },
-  { value: "DELIVERED", label: "Livrées" },
-  { value: "INCIDENTS", label: "Incidents / réclamations" },
+const BUCKETS: { value: OfficeBucket | ""; labelKey: string }[] = [
+  { value: "", labelKey: "incoming/bucket-tout" },
+  { value: "INCOMING", labelKey: "incoming/expeditions-entrantes" },
+  { value: "PREPARING", labelKey: "incoming/bucket-preparation" },
+  { value: "IN_TRANSIT", labelKey: "incoming/bucket-transit" },
+  { value: "ARRIVED", labelKey: "incoming/bucket-arrivees" },
+  { value: "TO_RECEIVE", labelKey: "incoming/bucket-receptionner" },
+  { value: "READY_FOR_PICKUP", labelKey: "incoming/bucket-retrait" },
+  { value: "TO_DELIVER", labelKey: "incoming/bucket-livrer" },
+  { value: "DELIVERED", labelKey: "incoming/bucket-livrees" },
+  { value: "INCIDENTS", labelKey: "incoming/bucket-incidents" },
 ];
 
 const first = (value: string | string[] | undefined): string | undefined =>
   Array.isArray(value) ? value[0] : value;
 
-function Row({
+async function Row({
   shipment,
   couriers,
   agencies,
@@ -55,6 +55,7 @@ function Row({
   agencies: { id: string; code: string; name: string; city: string }[];
   agencyId: string | null;
 }) {
+  const text = adminText(await currentLocale());
   const stop = (shipment.stops ?? []).find((item) => item.agencyId === agencyId);
   const received = stop?.status === "RECEIVED";
   const canReceive = Boolean(stop) && !received && stop?.status !== "CLOSED";
@@ -79,18 +80,16 @@ function Row({
             {shipment.transportMode && (
               <span className="rounded bg-black/[0.04] px-1.5 py-0.5 text-[10px]">
                 {shipment.transportMode === "AIR"
-                  ? "Aérien"
+                  ? text("incoming/aerien")
                   : shipment.transportMode === "SEA"
-                    ? "Maritime"
+                    ? text("incoming/maritime")
                     : shipment.transportMode === "ROAD"
-                      ? "Routier"
-                      : "Ferroviaire"}
+                      ? text("incoming/routier")
+                      : text("incoming/ferroviaire")}
               </span>
             )}
             {shipment.overdue && (
-              <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700">
-                ETA dépassée
-              </span>
+              <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700">{text("incoming/eta-depasse")}</span>
             )}
           </p>
           <p className="mt-1 text-xs text-muted">
@@ -105,13 +104,13 @@ function Row({
           <span className="text-[10px] uppercase tracking-wide text-muted">
             {stop
               ? stop.status === "ANNOUNCED"
-                ? "Transmis (non reçu)"
+                ? text("incoming/transmis-non-recu")
                 : stop.status === "RECEIVED"
-                  ? "Reçu physiquement"
+                  ? text("incoming/recu-physique")
                   : stop.status === "DEPARTED"
-                    ? "Parti"
+                    ? text("incoming/parti")
                     : stop.status
-              : "Hors étape"}
+              : text("incoming/hors-etape")}
           </span>
         </div>
       </div>
@@ -123,7 +122,10 @@ function Row({
               key={bucket}
               className="rounded-full bg-black/[0.04] px-2 py-0.5 text-[10px] text-muted"
             >
-              {BUCKETS.find((item) => item.value === bucket)?.label ?? bucket}
+              {(() => {
+                const found = BUCKETS.find((item) => item.value === bucket);
+                return found ? text(found.labelKey) : bucket;
+              })()}
             </span>
           ))}
         </div>
@@ -132,9 +134,7 @@ function Row({
       <div className="mt-3 border-t border-line pt-3">
         {canReceive ? (
           <details>
-            <summary className="cursor-pointer text-xs font-semibold text-brand-dark">
-              Réceptionner ce colis (scan / pesée)
-            </summary>
+            <summary className="cursor-pointer text-xs font-semibold text-brand-dark">{text("incoming/receptionner-colis")}</summary>
             <ReceiveForm
               id={shipment.id}
               trackingNumber={shipment.trackingNumber}
@@ -150,9 +150,7 @@ function Row({
         ) : null}
 
         <details className="mt-3">
-          <summary className="cursor-pointer text-xs text-muted">
-            Transmettre à un autre bureau
-          </summary>
+          <summary className="cursor-pointer text-xs text-muted">{text("incoming/transmettre-bureau")}</summary>
           <TransferForm id={shipment.id} agencies={agencies} />
         </details>
       </div>
@@ -225,8 +223,10 @@ export default async function IncomingPage({
   } catch (cause) {
     error =
       cause instanceof ApiError
-        ? `L'API a répondu ${cause.status} : ${cause.message}`
-        : "Impossible de joindre l'API.";
+        ? text("incoming/api-repondu")
+            .replace("{status}", String(cause.status))
+            .replace("{message}", cause.message)
+        : text("incoming/impossible-api");
   }
 
   const counts = (board?.counts ?? {}) as Record<string, number>;
@@ -239,8 +239,7 @@ export default async function IncomingPage({
             {text("incoming/expeditions-entrantes")}
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Dossiers transmis à votre bureau. Un colis n&apos;est « reçu »
-            qu&apos;après confirmation physique sur place.
+            {text("incoming/dossiers-transmis")}
           </p>
         </div>
         {inbox && (
@@ -277,7 +276,7 @@ export default async function IncomingPage({
                   : "border-line bg-surface text-muted hover:text-ink"
               }`}
             >
-              {item.label}
+              {text(item.labelKey)}
               <span className="ml-1 rounded bg-black/[0.05] px-1 text-[10px]">
                 {count}
               </span>
@@ -290,7 +289,7 @@ export default async function IncomingPage({
         <input
           name="search"
           defaultValue={search}
-          placeholder="N° suivi, client, description"
+          placeholder={text("incoming/recherche-ph")}
           className="h-9 rounded-lg border border-line bg-surface px-2 text-sm sm:col-span-2"
         />
         <input
@@ -303,7 +302,7 @@ export default async function IncomingPage({
         <input
           name="destinationCountry"
           defaultValue={destinationCountry}
-          placeholder="Pays destinataire (CG)"
+          placeholder={text("incoming/pays-dest-ph")}
           maxLength={2}
           className="h-9 rounded-lg border border-line bg-surface px-2 text-sm uppercase"
         />
@@ -312,11 +311,11 @@ export default async function IncomingPage({
           defaultValue={transportMode}
           className="h-9 rounded-lg border border-line bg-surface px-2 text-sm"
         >
-          <option value="">Tout transport</option>
-          <option value="SEA">Maritime</option>
+          <option value="">{text("incoming/tout-transport")}</option>
+          <option value="SEA">{text("incoming/maritime")}</option>
           <option value="AIR">{text("incoming/aerien")}</option>
-          <option value="ROAD">Routier</option>
-          <option value="RAIL">Ferroviaire</option>
+          <option value="ROAD">{text("incoming/routier")}</option>
+          <option value="RAIL">{text("incoming/ferroviaire")}</option>
         </select>
         <input
           type="date"
@@ -390,9 +389,7 @@ export default async function IncomingPage({
                     page: board.meta.page + 1,
                   },
                 }}
-              >
-                Suivant
-              </Link>
+              >{text("incoming/suivant")}</Link>
             )}
           </div>
         </div>

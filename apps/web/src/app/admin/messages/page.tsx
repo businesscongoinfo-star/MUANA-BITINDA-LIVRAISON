@@ -16,7 +16,10 @@ import { adminText } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
-export const metadata = { title: "Messages de l'équipe" };
+export async function generateMetadata() {
+  const t = adminText(await currentLocale());
+  return { title: t("messages/titre") };
+}
 
 /**
  * Messagerie interne.
@@ -60,9 +63,7 @@ export default async function AdminMessages({
   if (!body) {
     return (
       <>
-        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-          Messages de l&apos;équipe
-        </h1>
+        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{text("messages/titre")}</h1>
         <p className="mt-1 text-sm text-muted">
           {text("messages/conversations-internes-entre-collegues")}
         </p>
@@ -77,27 +78,26 @@ export default async function AdminMessages({
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-            Messages de l&apos;équipe
-          </h1>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{text("messages/titre")}</h1>
           <p className="mt-1 text-sm text-muted">
-            {body.data.length} conversation{body.data.length > 1 ? "s" : ""}
-            {unread > 0 ? ` · ${unread} message${unread > 1 ? "s" : ""} non lu${unread > 1 ? "s" : ""}` : " · tout est lu"}
+            {body.data.length}{" "}
+            {text(
+              body.data.length > 1
+                ? "messages/conversations"
+                : "messages/conversation",
+            )}
+            {unread > 0
+              ? ` · ${unread} ${text(unread > 1 ? "messages/messages" : "messages/message")} ${text(unread > 1 ? "messages/non-lus" : "messages/non-lu")}`
+              : ` · ${text("messages/tout-est-lu")}`}
           </p>
         </div>
         <Link
           href="/admin/team"
           className="rounded-xl border border-line px-3 py-2 text-xs font-medium hover:border-brand"
-        >
-          Annuaire de l&apos;équipe
-        </Link>
+        >{text("messages/annuaire")}</Link>
       </div>
 
-      <p className="mt-3 rounded-xl border border-dashed border-line p-3 text-xs leading-relaxed text-muted">
-        Écrivez ici plutôt que par WhatsApp : la conversation reste liée au
-        dossier, le collègue suivant la retrouve, et un membre qui quitte
-        l&apos;entreprise n&apos;emporte pas l&apos;historique avec son téléphone.
-      </p>
+      <p className="mt-3 rounded-xl border border-dashed border-line p-3 text-xs leading-relaxed text-muted">{text("messages/ecrivez-ici")}</p>
 
       <TeamMessenger
         initialThreads={body.data}

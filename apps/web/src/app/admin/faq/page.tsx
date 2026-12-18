@@ -6,7 +6,10 @@ import { adminText } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
-export const metadata = { title: "Questions fréquentes" };
+export async function generateMetadata() {
+  const t = adminText(await currentLocale());
+  return { title: t("faq/titre") };
+}
 
 /**
  * Édition de la FAQ publique.
@@ -36,7 +39,7 @@ export default async function AdminFaq() {
         message:
           response.status === 403
             ? text("faq/votre-role-ne-permet-pas-de-modifier-les-conte")
-            : `L'API a répondu ${response.status}.`,
+            : text("faq/api-repondu").replace("{status}", String(response.status)),
         notes: [],
       };
     } else {
@@ -63,18 +66,14 @@ export default async function AdminFaq() {
       <div>
         <h1 className="text-lg font-semibold">{text("faq/questions-frequentes")}</h1>
         <p className="mt-1 text-xs text-muted">
-          Ces {entries.length} questions alimentent la page d&apos;accueil et la
-          page d&apos;aide. Une question retirée disparaît du site sans être
-          effacée : vous pouvez la republier.
+          {text("faq/ces-questions").replace("{n}", String(entries.length))}
         </p>
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-3">
           {stored.length > 0 && (
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-              Questions publiées depuis l&apos;administration
-            </p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{text("faq/publiees")}</p>
           )}
           {stored.map((entry) => (
             <FaqEditor key={entry.id} entry={entry} />
@@ -82,9 +81,7 @@ export default async function AdminFaq() {
 
           {seeded.length > 0 && (
             <>
-              <p className="pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
-                Questions de démarrage (modifiables, non encore enregistrées)
-              </p>
+              <p className="pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{text("faq/demarrage")}</p>
               {seeded.map((entry) => (
                 <FaqEditor key={entry.id} entry={entry} />
               ))}
@@ -97,18 +94,9 @@ export default async function AdminFaq() {
           <div className="mt-3 rounded-2xl border border-line bg-surface p-4 text-[11px] leading-relaxed text-muted">
             <p className="font-semibold text-foreground">{text("faq/bon-a-savoir")}</p>
             <ul className="mt-1.5 space-y-1">
-              <li>
-                Les réponses sont du texte simple : aucun HTML n&apos;est
-                interprété sur le site.
-              </li>
-              <li>
-                L&apos;ordre d&apos;affichage est un nombre : 1 apparaît en
-                premier.
-              </li>
-              <li>
-                Modifier une question de démarrage crée votre version ; la
-                question d&apos;origine n&apos;est plus utilisée.
-              </li>
+              <li>{text("faq/reponses-texte")}</li>
+              <li>{text("faq/ordre")}</li>
+              <li>{text("faq/modifier-demarrage")}</li>
             </ul>
           </div>
         </div>

@@ -141,6 +141,7 @@ export function QuickAction({
   id: string;
   kind: "available" | "pickup";
 }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(
     kind === "available" ? availableAction : pickupAction,
     initial,
@@ -152,7 +153,7 @@ export function QuickAction({
       {kind === "pickup" && (
         <input
           name="pickedUpBy"
-          placeholder="Nom de la personne qui retire"
+          placeholder={text("incoming/nom-retire")}
           className={inputClass}
         />
       )}
@@ -168,8 +169,8 @@ export function QuickAction({
         {pending
           ? "…"
           : kind === "pickup"
-            ? "Confirmer le retrait"
-            : "Marquer disponible au retrait"}
+            ? text("incoming/confirmer-retrait")
+            : text("incoming/marquer-disponible")}
       </button>
       <Feedback state={state} />
     </form>
@@ -184,13 +185,14 @@ export function TransferForm({
   id: string;
   agencies: { id: string; code: string; name: string; city: string }[];
 }) {
+  const text = useAdminText();
   const [state, action, pending] = useActionState(transferAction, initial);
 
   return (
     <form action={action} className="mt-2 space-y-2">
       <input type="hidden" name="shipmentId" value={id} />
       <select name="toAgencyId" className={inputClass} defaultValue="">
-        <option value="">— Bureau suivant —</option>
+        <option value="">{text("incoming/bureau-suivant")}</option>
         {agencies.map((agency) => (
           <option key={agency.id} value={agency.id}>
             {agency.code} — {agency.city}

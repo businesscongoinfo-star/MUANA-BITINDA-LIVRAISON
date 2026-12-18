@@ -58,7 +58,7 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
           onClick={() => setOpen((value) => !value)}
           className="rounded-lg border border-line px-2.5 py-1 text-[11px] font-medium hover:border-brand"
         >
-          {open ? "Fermer" : "Modifier"}
+          {open ? text("faq/fermer") : text("faq/modifier")}
         </button>
 
         <form action={toggle}>
@@ -70,11 +70,11 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
             title={
               stored
                 ? undefined
-                : "Enregistrez d'abord la question pour pouvoir la retirer"
+                : text("faq/enregistrez-dabord")
             }
             className="rounded-lg border border-line px-2.5 py-1 text-[11px] font-medium hover:border-brand disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {entry.isActive ? "Retirer du site" : "Republier"}
+            {entry.isActive ? text("faq/retirer-du-site") : text("faq/republier")}
           </button>
         </form>
 
@@ -163,7 +163,7 @@ export function FaqCreate() {
     <form action={action} className="rounded-2xl border border-line bg-surface p-4">
       <p className="text-sm font-semibold">{text("faq/ajouter-une-question")}</p>
       <p className="mt-0.5 text-[11px] text-muted">
-        Elle apparaîtra immédiatement sur la page d&apos;accueil et la page d&apos;aide.
+        {text("faq/elle-apparaitra")}
       </p>
 
       {state.error && (
@@ -200,7 +200,7 @@ export function FaqCreate() {
         disabled={pending}
         className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
       >
-        {pending ? "Ajout…" : "Ajouter la question"}
+        {pending ? text("faq/ajout-encours") : text("faq/ajouter-la-question")}
       </button>
     </form>
   );

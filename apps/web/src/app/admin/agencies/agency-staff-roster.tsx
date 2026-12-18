@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import {
   assignAgencyStaffAction as assignStaff,
   type ManageState,
@@ -38,6 +39,7 @@ export function AgencyStaffRoster({
   }[];
   candidates: Member[];
 }) {
+  const text = useAdminText();
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState<ManageState, FormData>(
     assignStaff,
@@ -54,15 +56,19 @@ export function AgencyStaffRoster({
         </span>
         <span className="text-muted">
           {active.length === 0
-            ? "— personne ne peut enregistrer de colis dans ce dépôt"
+            ? text("agencies/personne-ne-peut")
             : active.length === 1
-              ? "agent actif"
-              : "agents actifs"}
+              ? text("agencies/agent-actif")
+              : text("agencies/agents-actifs")}
         </span>
         {staff.length > active.length && (
           <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-slate-600">
-            {staff.length - active.length} désactivé
-            {staff.length - active.length > 1 ? "s" : ""}
+            {staff.length - active.length}{" "}
+            {text(
+              staff.length - active.length > 1
+                ? "agencies/desactives"
+                : "agencies/desactive",
+            )}
           </span>
         )}
         <button
@@ -70,7 +76,7 @@ export function AgencyStaffRoster({
           onClick={() => setOpen((value) => !value)}
           className="ml-auto font-medium text-brand hover:underline"
         >
-          {open ? "Fermer" : "Affecter un agent"}
+          {open ? text("faq/fermer") : text("agencies/affecter-agent")}
         </button>
       </div>
 
@@ -91,7 +97,7 @@ export function AgencyStaffRoster({
                 <button
                   type="submit"
                   disabled={pending}
-                  title={`Retirer ${member.fullName} de ${agencyName} (la fiche reste dans l'équipe)`}
+                  title={text("agencies/retirer-agent").replace("{name}", member.fullName).replace("{agency}", agencyName)}
                   className="text-muted hover:text-red-700 disabled:opacity-50"
                 >
                   ×
@@ -110,19 +116,17 @@ export function AgencyStaffRoster({
               Aucun membre sans affectation. Les agents déjà rattachés à un
               autre dépôt ne sont pas proposés : les déplacer viderait le dépôt
               d&apos;origine. Pour en créer un, utilisez{" "}
-              <span className="font-medium">Équipe</span>.
+              <span className="font-medium">{text("agencies/equipe")}</span>.
             </p>
           ) : (
             <>
-              <label className="block text-[11px] font-medium text-muted">
-                Agent à rattacher
-                <select
+              <label className="block text-[11px] font-medium text-muted">{text("agencies/agent-a-rattacher")}<select
                   name="userId"
                   required
                   defaultValue=""
                   className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2 text-xs outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
                 >
-                  <option value="">— Choisir un membre —</option>
+                  <option value="">{text("agencies/choisir-membre")}</option>
                   {candidates.map((member) => (
                     <option key={member.id} value={member.id}>
                       {member.fullName} · {member.email}
@@ -130,16 +134,13 @@ export function AgencyStaffRoster({
                   ))}
                 </select>
               </label>
-              <p className="text-[11px] text-muted">
-                Il conserve son rôle et ses permissions ; il voit désormais les
-                colis enregistrés dans ce dépôt.
-              </p>
+              <p className="text-[11px] text-muted">{text("agencies/il-conserve")}</p>
               <button
                 type="submit"
                 disabled={pending}
                 className="rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-dark disabled:opacity-60"
               >
-                {pending ? "Affectation…" : "Rattacher à ce dépôt"}
+                {pending ? text("agencies/affectation-encours") : text("agencies/rattacher-depot")}
               </button>
             </>
           )}

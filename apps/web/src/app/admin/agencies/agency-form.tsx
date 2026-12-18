@@ -21,10 +21,7 @@ export function AgencyForm() {
       className="rounded-xl border border-line bg-surface p-5"
     >
       <h2 className="text-sm font-semibold">{text("agencies/ajouter-une-agence")}</h2>
-      <p className="mt-1 text-xs text-muted">
-        Le pays situe le dépôt ; le responsable, lui, gère l&apos;agence, son
-        équipe et les colis qui y passent.
-      </p>
+      <p className="mt-1 text-xs text-muted">{text("agencies/le-pays-situe")}</p>
 
       {state.error && (
         <p className="mt-3 whitespace-pre-line rounded-lg bg-rose-50 p-2 text-xs text-rose-800">
@@ -48,9 +45,7 @@ export function AgencyForm() {
             className={`${inputClass} uppercase`}
           />
         </label>
-        <label className="text-xs font-medium text-muted">
-          Ville *
-          <input
+        <label className="text-xs font-medium text-muted">{text("agencies/ville-etoile")}<input
             name="city"
             required
             placeholder="Goma"
@@ -58,38 +53,31 @@ export function AgencyForm() {
           />
         </label>
         <div className="text-xs font-medium text-muted sm:col-span-2">
-          <span>Pays *</span>
+          <span>{text("agencies/pays-etoile")}</span>
           <CountrySelect
             name="country"
             value={country}
             onChange={setCountry}
-            label="Pays de l'agence"
-            placeholder="Choisir le pays"
+            label={text("agencies/pays-agence")}
+            placeholder={text("agencies/choisir-pays")}
             required
           />
           <p className="mt-1 text-[11px] font-normal text-muted">
             {country
-              ? `Agence au ${getCountry(country)?.name ?? country}. Le responsable ` +
-                `sera rattaché à ce pays.`
+              ? text("agencies/agence-au").replace("{country}", getCountry(country)?.name ?? country)
               : text("agencies/sans-pays-l-agence-ne-peut-pas-etre-situee-sur")}
           </p>
         </div>
-        <label className="text-xs font-medium text-muted sm:col-span-2">
-          Nom *
-          <input
+        <label className="text-xs font-medium text-muted sm:col-span-2">{text("agencies/nom-etoile")}<input
             name="name"
             required
-            placeholder="Agence Goma"
+            placeholder={text("agencies/agence-goma")}
             className={inputClass}
           />
         </label>
-        <label className="text-xs font-medium text-muted">
-          Téléphone de l&apos;agence
-          <input name="phone" className={inputClass} />
+        <label className="text-xs font-medium text-muted">{text("agencies/telephone-agence")}<input name="phone" className={inputClass} />
         </label>
-        <label className="text-xs font-medium text-muted">
-          Adresse
-          <input name="address" className={inputClass} />
+        <label className="text-xs font-medium text-muted">{text("agencies/adresse")}<input name="address" className={inputClass} />
         </label>
       </div>
 
@@ -110,11 +98,9 @@ export function AgencyForm() {
         </p>
 
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
-          <label className="text-xs font-medium text-muted">
-            Nom complet
-            <input
+          <label className="text-xs font-medium text-muted">{text("agencies/nom-complet")}<input
               name="adminName"
-              placeholder="Nom du responsable"
+              placeholder={text("agencies/nom-responsable")}
               className={inputClass}
             />
           </label>
@@ -131,9 +117,7 @@ export function AgencyForm() {
             {text("agencies/telephone")}
             <input name="adminPhone" className={inputClass} />
           </label>
-          <label className="text-xs font-medium text-muted">
-            Mot de passe initial
-            <input
+          <label className="text-xs font-medium text-muted">{text("agencies/mot-de-passe-initial")}<input
               name="adminPassword"
               type="text"
               minLength={8}

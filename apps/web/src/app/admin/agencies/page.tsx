@@ -122,15 +122,14 @@ export default async function AdminAgencies({
       {removed && (
         <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
           <p className="font-semibold">
-            « {removed} » a été supprimée du réseau.
+            {text("agencies/removed").replace("{name}", removed)}
           </p>
           <p className="mt-1 text-[13px] leading-relaxed">
-            Les colis qui la citent gardent son nom sur le suivi et les reçus.
-            La suppression est enregistrée dans l&apos;
+            {text("agencies/colis-citent")}
             <Link href="/admin/history" className="font-medium underline">
-              historique
+              {text("agencies/historique")}
             </Link>{" "}
-            avec le nom de son auteur.
+            {text("agencies/avec-le-nom")}
           </p>
         </div>
       )}

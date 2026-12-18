@@ -27,9 +27,9 @@ import { currentIdToken } from "@/lib/auth-token";
  */
 
 const KIND_LABELS: Record<InternalThread["kind"], string> = {
-  MESSAGE: "Message",
-  SHIPMENT: "Dossier colis",
-  URGENT: "Urgent",
+  MESSAGE: "messages/kind-message",
+  SHIPMENT: "messages/kind-shipment",
+  URGENT: "messages/kind-urgent",
 };
 
 export function TeamMessenger({
@@ -162,8 +162,10 @@ export function TeamMessenger({
                   {thread.messages.at(-1)?.body ?? ""}
                 </span>
                 <span className="mt-1 flex items-center gap-1.5 text-[10px] text-muted">
-                  {thread.direct ? "Direct" : `${thread.participants.length} membres`}
-                  {thread.kind !== "MESSAGE" && ` · ${KIND_LABELS[thread.kind]}`}
+                  {thread.direct
+                    ? text("messages/direct")
+                    : `${thread.participants.length} ${text(thread.participants.length > 1 ? "messages/membres" : "messages/membre")}`}
+                  {thread.kind !== "MESSAGE" && ` · ${text(KIND_LABELS[thread.kind])}`}
                   {thread.trackingNumber && ` · ${thread.trackingNumber}`}
                 </span>
               </button>
@@ -297,9 +299,7 @@ function Composer({
           type="button"
           onClick={onCancel}
           className="text-[11px] text-muted hover:text-foreground"
-        >
-          Annuler
-        </button>
+        >{text("messages/annuler")}</button>
       </div>
 
       <input
@@ -369,7 +369,7 @@ function Composer({
         onChange={(event) => setMessage(event.target.value)}
         rows={4}
         maxLength={4000}
-        placeholder="Votre message…"
+        placeholder={text("messages/votre-message-ph")}
         className="mt-2 w-full rounded-lg border border-line px-2.5 py-2 text-sm outline-none focus:border-brand"
       />
 
