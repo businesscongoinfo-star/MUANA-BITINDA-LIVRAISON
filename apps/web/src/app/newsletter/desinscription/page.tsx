@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { apiFetch } from "@/lib/api";
+import { API_URL, apiFetch } from "@/lib/api";
 
 // Page de données : elle lit `searchParams` et interroge l'API, donc rendue à
 // la requête (pas de pré-rendu statique).
@@ -36,9 +36,10 @@ export default async function UnsubscribePage({
 
   if (client) {
     try {
-      const url = new URL(
-        `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api"}/newsletter/desinscription`,
-      );
+      // `API_URL` (résolu par `resolveApiUrl`) : sur le serveur c'est
+      // `API_PROXY_TARGET/api`, jamais l'URL Vercel figée au build — un lien
+      // de désinscription ne doit pas dépendre d'une adresse morte.
+      const url = new URL(`${API_URL}/newsletter/desinscription`);
       url.searchParams.set("client", client);
       if (campagne) url.searchParams.set("campagne", campagne);
       const response = await apiFetch(url, { cache: "no-store" });
