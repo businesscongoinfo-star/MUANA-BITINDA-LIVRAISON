@@ -3,6 +3,11 @@ import { notFound } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { getShipment } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import {
+  ApiErrorPanel,
+  describeApiProblem,
+  type AdminApiProblem,
+} from "@/components/admin-api-error";
 import { LabelToolbar, parseLabelFormat } from "../format";
 
 export const instant = false;
@@ -34,8 +39,32 @@ export default async function LabelPage({
   const query = await searchParams;
   const format = parseLabelFormat(query.format);
 
-  const shipment = await getShipment(id, session);
-  if (!shipment) notFound();
+  // Une panne d'API (réveil Render, timeout) n'est pas une « expédition
+  // introuvable » : on affiche le panneau de problème avec son bouton
+  // réessayer, comme sur la fiche du colis — sans tomber sur l'écran d'erreur.
+  let shipment: LabelShipment = null;
+  let problem: AdminApiProblem | null = null;
+  try {
+    shipment = await getShipment(id, session);
+  } catch (cause) {
+    problem = await describeApiProblem(cause);
+  }
+  if (!shipment) {
+    if (!problem) notFound();
+    return (
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
+        <div className="mb-4">
+          <Link
+            href="/admin/shipments"
+            className="text-sm text-muted hover:text-foreground"
+          >
+            ← Retour aux expéditions
+          </Link>
+        </div>
+        <ApiErrorPanel problem={problem} />
+      </main>
+    );
+  }
 
   // Un talon par carton, borné : une saisie erronée de « 900 » ne doit pas
   // lancer 900 pages à l'imprimante.
@@ -136,12 +165,12 @@ function Label({
       <div className="mt-3 grid grid-cols-2 gap-3 text-[11px] leading-snug">
         <div>
           <p className="text-[9px] uppercase tracking-wider text-black/60">De</p>
-          <p className="font-semibold">{shipment.sender.fullName}</p>
+          <p className="font-semibold">{shipment.sender?.fullName ?? "—"}</p>
           <p>{shipment.originAgency?.name ?? shipment.originCity ?? shipment.originCountry}</p>
         </div>
         <div>
           <p className="text-[9px] uppercase tracking-wider text-black/60">À</p>
-          <p className="font-semibold">{shipment.recipient.fullName}</p>
+          <p className="font-semibold">{shipment.recipient?.fullName ?? "—"}</p>
           <p>{shipment.destinationAgency?.name ?? shipment.destinationCity ?? shipment.destinationCountry}</p>
         </div>
       </div>
@@ -158,7 +187,7 @@ function Label({
       {/* Téléphone du destinataire : indispensable pour appeler à l'arrivée.
           Le talon ne quitte pas les mains de l'équipe. */}
       <p className="mt-2 border-t border-black/20 pt-2 text-[10px]">
-        Tél. destinataire : <span className="font-semibold">{shipment.recipient.phone}</span>
+        Tél. destinataire : <span className="font-semibold">{shipment.recipient?.phone ?? "—"}</span>
       </p>
 
       <footer className="mt-2 text-[9px] uppercase tracking-wide text-black/50">

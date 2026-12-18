@@ -332,20 +332,22 @@ export type Shipment = {
   pickedUpAt?: string | null;
   deliveredAt: string | null;
   cancelledAt?: string | null;
+  // `null` quand la fiche client a été supprimée depuis la création du colis :
+  // l'écran affiche le reste du talon plutôt que de tomber en panne.
   sender: {
     id: string;
     fullName: string;
     phone: string;
     city: string | null;
     email?: string | null;
-  };
+  } | null;
   recipient: {
     id: string;
     fullName: string;
     phone: string;
     city: string | null;
     email?: string | null;
-  };
+  } | null;
   originAgency: { id: string; code: string; name: string; city: string } | null;
   destinationAgency: {
     id: string;
@@ -647,10 +649,16 @@ export async function getShipment(
   id: string,
   session: ApiSession = NO_SESSION,
 ): Promise<Shipment | null> {
-  const response = await apiFetch(`${API_URL}/shipments/${id}`, {
-    cache: "no-store",
-    headers: authHeaders(session),
-  });
+  const response = await apiFetch(
+    `${API_URL}/shipments/${id}`,
+    {
+      cache: "no-store",
+      headers: authHeaders(session),
+    },
+    // Détail complet (colis + clients + agences + agents) : sur Render gratuit
+    // au réveil, le défaut de 8 s coupait la fiche avant la réponse.
+    20_000,
+  );
   if (response.status === 404) return null;
   return parse<Shipment>(response);
 }

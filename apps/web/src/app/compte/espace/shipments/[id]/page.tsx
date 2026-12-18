@@ -176,9 +176,12 @@ export default async function ClientShipmentDetail({
               />
               <Row
                 label={t.clientSpace.shipment.recipient}
-                value={recipient.fullName}
+                value={recipient?.fullName ?? "—"}
               />
-              <Row label={t.clientSpace.shipment.phone} value={recipient.phone} />
+              <Row
+                label={t.clientSpace.shipment.phone}
+                value={recipient?.phone ?? "—"}
+              />
             </dl>
           </div>
         </section>

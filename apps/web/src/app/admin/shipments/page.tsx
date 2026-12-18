@@ -239,12 +239,12 @@ export default async function AdminShipments({
                           {route(shipment)}
                         </td>
                         <td className="hidden px-3 py-3 text-xs lg:table-cell">
-                          {shipment.sender.fullName}
+                          {shipment.sender?.fullName ?? "—"}
                         </td>
                         <td className="px-3 py-3 text-xs">
-                          <p>{shipment.recipient.fullName}</p>
+                          <p>{shipment.recipient?.fullName ?? "—"}</p>
                           <p className="text-muted">
-                            {shipment.recipient.phone}
+                            {shipment.recipient?.phone ?? "—"}
                           </p>
                         </td>
                         <td className="px-3 py-3">
@@ -287,7 +287,7 @@ export default async function AdminShipments({
                       <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-2.5 text-[11px] text-muted">
                         <span className="truncate">{route(shipment)}</span>
                         <span className="shrink-0">
-                          {shipment.recipient.fullName}
+                          {shipment.recipient?.fullName ?? "—"}
                         </span>
                         <span className="shrink-0 font-medium text-foreground">
                           {formatMoney(shipment.price, shipment.currency)}
