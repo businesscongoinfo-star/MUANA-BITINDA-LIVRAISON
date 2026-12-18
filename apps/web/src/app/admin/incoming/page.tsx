@@ -341,7 +341,7 @@ export default async function IncomingPage({
 
       {board && board.data.length === 0 && (
         <p className="rounded-xl border border-dashed border-line bg-surface p-6 text-center text-sm text-muted">
-          {text("incoming/aucun-dossier-dans-cette-rubrique-pour-votre-b")}tre bureau.
+          {text("incoming/aucun-dossier-dans-cette-rubrique-pour-votre-b")}
         </p>
       )}
 

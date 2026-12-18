@@ -111,7 +111,7 @@ export function PublicTicketReply({ ticket }: { ticket: PublicTicket }) {
           />
         </label>
         <label className="text-[11px] font-medium text-muted">
-          {text("support/statut-du-ticket")}t du ticket
+          {text("support/statut-du-ticket")}
           <select
             value={status}
             onChange={(event) =>

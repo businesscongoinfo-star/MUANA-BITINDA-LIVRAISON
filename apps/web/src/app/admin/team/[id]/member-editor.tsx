@@ -146,7 +146,7 @@ export function MemberEditor({
               {active ? "Compte actif" : "Compte suspendu"}
             </span>
             <span className="block text-[11px] text-muted">
-              {text("team-[id]/un-compte-suspendu-ne-peut-plus-se-connecter-n")}evoir de colis.
+              {text("team-[id]/un-compte-suspendu-ne-peut-plus-se-connecter-n")}
             </span>
           </span>
           <input

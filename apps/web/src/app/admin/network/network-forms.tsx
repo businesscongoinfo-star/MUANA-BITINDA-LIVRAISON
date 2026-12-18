@@ -64,7 +64,7 @@ export function CountryForm({ countries }: { countries: NetworkCountry[] }) {
     <form action={action} className="rounded-xl border border-line bg-surface p-4">
       <h2 className="text-sm font-semibold">{text("network/ouvrir-un-pays")}</h2>
       <p className="mt-1 text-[11px] text-muted">
-        {text("network/un-pays-ouvert-peut-recevoir-des-sites-des-zon")}es colis.
+        {text("network/un-pays-ouvert-peut-recevoir-des-sites-des-zon")}
       </p>
       <Message state={state} />
 
@@ -269,7 +269,7 @@ export function ZoneForm({
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <label className="text-xs font-medium text-muted sm:col-span-2">
-          {text("network/nom-de-la-zone")}e la zone *
+          {text("network/nom-de-la-zone")}
           <input
             name="name"
             required

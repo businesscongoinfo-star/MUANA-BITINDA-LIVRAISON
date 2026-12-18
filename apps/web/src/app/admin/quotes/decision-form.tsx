@@ -104,7 +104,7 @@ export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
       </div>
 
       <label className="mt-2 block text-[11px] font-medium text-muted">
-        {text("quotes/responsable-du-dossier")}u dossier
+        {text("quotes/responsable-du-dossier")}
         <input
           name="assignedTo"
           defaultValue={quote.assignedTo ?? ""}

@@ -85,7 +85,7 @@ export function ShipmentEditForm({ shipment }: { shipment: Shipment }) {
 
             <div className="sm:col-span-2">
               <label htmlFor="description" className="text-xs font-medium text-muted">
-                {text("shipments/[id]/description-du-colis")}cription du colis
+                {text("shipments/[id]/description-du-colis")}
               </label>
               <input
                 id="description"

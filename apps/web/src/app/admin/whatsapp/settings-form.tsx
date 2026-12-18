@@ -201,7 +201,7 @@ export function WhatsappSettingsForm({
           </p>
         </div>
         <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-700">
-          {text("whatsapp/le-jeton-et-le-secret-ne-sont")}ret ne sont <strong>jamais</strong> affichés ni
+          {text("whatsapp/le-jeton-et-le-secret-ne-sont")} <strong>jamais</strong> affichés ni
           modifiables depuis cet écran : ils vivent dans les variables
           d’environnement du serveur. Configurés ici : identifiant du numéro
           expéditeur, compte Business, modèle approuvé.

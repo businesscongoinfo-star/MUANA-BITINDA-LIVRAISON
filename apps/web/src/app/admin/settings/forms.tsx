@@ -89,14 +89,14 @@ export function SettingsForms({ profile }: { profile: Profile }) {
   const [uploading, setUploading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const displayName = profile.fullName ?? profile.email ?? "Compte";
+  const displayName = profile.fullName ?? profile.email ?? text("settings/compte");
 
   return (
     <>
       <section className="rounded-xl border border-line bg-surface p-5">
-        <h2 className="text-sm font-semibold">Profil</h2>
+        <h2 className="text-sm font-semibold">{text("settings/profil")}</h2>
         <p className="mt-1 text-xs text-muted">
-          Le nom apparaît dans l&apos;équipe et sur les reçus remis aux clients.
+          {text("settings/le-nom-apparait-dans-l-equipe-et-sur-les-rec")}
         </p>
 
         <form action={saveProfileAction} className="mt-4 space-y-4">
@@ -106,7 +106,7 @@ export function SettingsForms({ profile }: { profile: Profile }) {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={avatar}
-                  alt={`Photo de ${displayName}`}
+                  alt={text("settings/photo-de").replace("{name}", displayName)}
                   className="size-16 rounded-full border border-line object-cover"
                 />
               ) : (
@@ -123,21 +123,18 @@ export function SettingsForms({ profile }: { profile: Profile }) {
                   disabled={uploading}
                   className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium transition-colors hover:border-brand hover:text-brand-dark disabled:opacity-50"
                 >
-                  {uploading ? text("settings/preparation") : "Changer la photo"}
+                  {uploading ? text("settings/preparation") : text("settings/changer-la-photo")}
                 </button>
                 {avatar && (
                   <button
                     type="button"
                     onClick={() => setAvatar("")}
                     className="rounded-lg px-2 py-1.5 text-xs font-medium text-muted transition-colors hover:text-rose-700"
-                  >
-                    Retirer
-                  </button>
+                  >{text("settings/retirer")}</button>
                 )}
               </div>
               <p className="text-[11px] text-muted">
-                JPEG ou PNG, recadrée en carré. Rien ne quitte le navigateur
-                avant l&apos;enregistrement.
+                {text("settings/jpeg-ou-png-recadree-en-carre-rien-ne-quitte")}
               </p>
               {avatarError && (
                 <p className="text-[11px] text-rose-700">{avatarError}</p>
@@ -178,9 +175,7 @@ export function SettingsForms({ profile }: { profile: Profile }) {
               <label
                 htmlFor="fullName"
                 className="text-xs font-medium text-muted"
-              >
-                Nom complet
-              </label>
+              >{text("settings/nom-complet")}</label>
               <input
                 id="fullName"
                 name="fullName"
@@ -212,13 +207,13 @@ export function SettingsForms({ profile }: { profile: Profile }) {
             disabled={savingProfile}
             className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-50"
           >
-            {savingProfile ? "Enregistrement…" : "Enregistrer le profil"}
+            {savingProfile ? text("settings/enregistrement") : text("settings/enregistrer-le-profil")}
           </button>
         </form>
       </section>
 
       <section className="rounded-xl border border-line bg-surface p-5">
-        <h2 className="text-sm font-semibold">Mot de passe</h2>
+        <h2 className="text-sm font-semibold">{text("settings/mot-de-passe")}</h2>
         <p className="mt-1 text-xs text-muted">
           {text("settings/votre-mot-de-passe-actuel-est-demande-une-sess")}
         </p>
@@ -229,9 +224,7 @@ export function SettingsForms({ profile }: { profile: Profile }) {
               <label
                 htmlFor="currentPassword"
                 className="text-xs font-medium text-muted"
-              >
-                Mot de passe actuel
-              </label>
+              >{text("settings/mot-de-passe-actuel")}</label>
               <input
                 id="currentPassword"
                 name="currentPassword"
@@ -245,9 +238,7 @@ export function SettingsForms({ profile }: { profile: Profile }) {
               <label
                 htmlFor="newPassword"
                 className="text-xs font-medium text-muted"
-              >
-                Nouveau mot de passe
-              </label>
+              >{text("settings/nouveau-mot-de-passe")}</label>
               <input
                 id="newPassword"
                 name="newPassword"
@@ -262,9 +253,7 @@ export function SettingsForms({ profile }: { profile: Profile }) {
               <label
                 htmlFor="confirmPassword"
                 className="text-xs font-medium text-muted"
-              >
-                Confirmer
-              </label>
+              >{text("settings/confirmer")}</label>
               <input
                 id="confirmPassword"
                 name="confirmPassword"
@@ -325,7 +314,7 @@ export function TestEmailPanel({
           required
           defaultValue={defaultTo}
           placeholder="vous@exemple.com"
-          aria-label="Adresse de test"
+          aria-label={text("settings/adresse-de-test")}
           className="h-10 flex-1 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
         />
         <button
@@ -333,7 +322,7 @@ export function TestEmailPanel({
           disabled={pending || !enabled}
           className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {pending ? "Envoi…" : "Envoyer un test"}
+          {pending ? text("settings/envoi-encours") : text("settings/envoyer-un-test")}
         </button>
       </form>
 
