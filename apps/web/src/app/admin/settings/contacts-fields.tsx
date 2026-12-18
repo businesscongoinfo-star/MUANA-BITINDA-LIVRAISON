@@ -76,9 +76,7 @@ export function ContactsFields({ contacts }: { contacts: SiteContact[] }) {
                 onClick={() => remove(row.key)}
                 disabled={rows.length === 1}
                 className="rounded-md border border-line px-2 py-1 text-[11px] font-medium text-muted transition hover:border-rose-300 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Retirer
-              </button>
+              >{text("settings/retirer")}</button>
             </div>
 
             <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -103,9 +101,7 @@ export function ContactsFields({ contacts }: { contacts: SiteContact[] }) {
                 <label
                   htmlFor={`contact-${row.key}-location`}
                   className="text-xs font-medium text-muted"
-                >
-                  Ville ou pays (facultatif)
-                </label>
+                >{text("settings/ville-ou-pays-facultatif")}</label>
                 <input
                   id={`contact-${row.key}-location`}
                   name={`contact-${row.key}-location`}
@@ -137,7 +133,7 @@ export function ContactsFields({ contacts }: { contacts: SiteContact[] }) {
                   htmlFor={`contact-${row.key}-whatsapp`}
                   className="text-xs font-medium text-muted"
                 >
-                  WhatsApp (vide = le téléphone)
+                  {text("settings/whatsapp-vide-le-telephone")}
                 </label>
                 <input
                   id={`contact-${row.key}-whatsapp`}
@@ -154,7 +150,7 @@ export function ContactsFields({ contacts }: { contacts: SiteContact[] }) {
                   htmlFor={`contact-${row.key}-hours`}
                   className="text-xs font-medium text-muted"
                 >
-                  Horaires du bureau (facultatif, sinon ceux du siège)
+                  {text("settings/horaires-du-bureau-facultatif-sinon-ceux-du")}
                 </label>
                 <input
                   id={`contact-${row.key}-hours`}

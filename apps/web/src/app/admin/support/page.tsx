@@ -79,7 +79,7 @@ export default async function AdminSupport({
           {text("support/support-et-reclamations")}
         </h1>
         <p className="mt-1 text-sm text-muted">
-          {text("support/conversations-ouvertes-par-les-clients-depuis")}eur espace.
+          {text("support/conversations-ouvertes-par-les-clients-depuis")}
         </p>
         {problem && <ApiErrorPanel problem={problem} />}
       </>

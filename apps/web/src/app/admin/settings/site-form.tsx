@@ -32,7 +32,7 @@ export function SiteForm({ site }: { site: SiteSettings }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label htmlFor="brandName" className="text-xs font-medium text-muted">
-              {text("settings/nom-de-la-marque")}om de la marque
+              {text("settings/nom-de-la-marque")}
             </label>
             <input
               id="brandName"
@@ -43,9 +43,7 @@ export function SiteForm({ site }: { site: SiteSettings }) {
           </div>
 
           <div className="sm:col-span-2">
-            <label htmlFor="tagline" className="text-xs font-medium text-muted">
-              Accroche (une phrase)
-            </label>
+            <label htmlFor="tagline" className="text-xs font-medium text-muted">{text("settings/accroche-une-phrase")}</label>
             <input
               id="tagline"
               name="tagline"
@@ -55,9 +53,7 @@ export function SiteForm({ site }: { site: SiteSettings }) {
           </div>
 
           <div>
-            <label htmlFor="email" className="text-xs font-medium text-muted">
-              E-mail public
-            </label>
+            <label htmlFor="email" className="text-xs font-medium text-muted">{text("settings/e-mail-public")}</label>
             <input
               id="email"
               name="email"
@@ -70,7 +66,7 @@ export function SiteForm({ site }: { site: SiteSettings }) {
 
           <div>
             <label htmlFor="supportEmail" className="text-xs font-medium text-muted">
-              {text("settings/e-mail-du-support")}mail du support
+              {text("settings/e-mail-du-support")}
             </label>
             <input
               id="supportEmail"
@@ -86,9 +82,7 @@ export function SiteForm({ site }: { site: SiteSettings }) {
           </div>
 
           <div className="sm:col-span-2">
-            <label htmlFor="address" className="text-xs font-medium text-muted">
-              Adresse
-            </label>
+            <label htmlFor="address" className="text-xs font-medium text-muted">{text("settings/adresse")}</label>
             <input
               id="address"
               name="address"
@@ -98,9 +92,7 @@ export function SiteForm({ site }: { site: SiteSettings }) {
           </div>
 
           <div>
-            <label htmlFor="city" className="text-xs font-medium text-muted">
-              Ville
-            </label>
+            <label htmlFor="city" className="text-xs font-medium text-muted">{text("settings/ville")}</label>
             <input
               id="city"
               name="city"
@@ -110,9 +102,7 @@ export function SiteForm({ site }: { site: SiteSettings }) {
           </div>
 
           <div>
-            <label htmlFor="country" className="text-xs font-medium text-muted">
-              Pays
-            </label>
+            <label htmlFor="country" className="text-xs font-medium text-muted">{text("settings/pays")}</label>
             <input
               id="country"
               name="country"
@@ -122,9 +112,7 @@ export function SiteForm({ site }: { site: SiteSettings }) {
           </div>
 
           <div className="sm:col-span-2">
-            <label htmlFor="hours" className="text-xs font-medium text-muted">
-              Horaires
-            </label>
+            <label htmlFor="hours" className="text-xs font-medium text-muted">{text("settings/horaires")}</label>
             <input
               id="hours"
               name="hours"
@@ -178,12 +166,10 @@ export function SiteForm({ site }: { site: SiteSettings }) {
             ce réglage, qui ne décide que de la langue d'arrivée. */}
         <fieldset className="rounded-xl border border-line bg-black/[0.015] p-3">
           <legend className="px-1 text-xs font-semibold">
-            {text("settings/langue-du-site-public")}u site public
+            {text("settings/langue-du-site-public")}
           </legend>
           <p className="text-[11px] leading-relaxed text-muted">
-            Langue affichée aux visiteurs qui n&apos;en ont pas encore choisi
-            une. Le sélecteur de l&apos;en-tête reste prioritaire, et la
-            préférence d&apos;un visiteur est mémorisée sur son appareil.
+            {text("settings/langue-affichee-aux-visiteurs-qui-n-en-ont-p")}
           </p>
           <div className="mt-2 grid gap-1.5 sm:grid-cols-3">
             {(
@@ -231,7 +217,7 @@ export function SiteForm({ site }: { site: SiteSettings }) {
           disabled={pending}
           className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
         >
-          {pending ? "Enregistrement…" : "Enregistrer les informations"}
+          {pending ? text("settings/enregistrement") : text("settings/enregistrer-les-informations")}
         </button>
       </form>
     </section>

@@ -159,7 +159,7 @@ export default async function WhatsappAdminPage({
 
         {messages.length === 0 ? (
           <p className="mt-3 rounded-lg border border-dashed border-line px-3 py-6 text-center text-sm text-muted">
-            {text("whatsapp/aucun-message-pour-ce-filtre")}ur ce filtre.
+            {text("whatsapp/aucun-message-pour-ce-filtre")}
           </p>
         ) : (
           <div className="mt-3 overflow-x-auto">

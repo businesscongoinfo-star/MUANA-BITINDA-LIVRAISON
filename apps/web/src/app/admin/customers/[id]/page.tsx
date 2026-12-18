@@ -162,7 +162,7 @@ export default async function CustomerDetail({
           href={`/client?tel=${encodeURIComponent(customer.phone)}`}
           className="rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold hover:border-brand"
         >
-          {text("customers-[id]/voir-son-espace-client")}ce client ↗
+          {text("customers-[id]/voir-son-espace-client")}
         </Link>
       </div>
 

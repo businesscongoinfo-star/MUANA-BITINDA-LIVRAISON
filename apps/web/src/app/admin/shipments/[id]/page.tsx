@@ -146,7 +146,7 @@ export default async function ShipmentDetail({
             href={`/suivi?numero=${shipment.trackingNumber}`}
             className="rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold transition-colors hover:border-brand"
           >
-            {text("shipments/[id]/voir-le-suivi-public")}vi public ↗
+            {text("shipments/[id]/voir-le-suivi-public")}
           </Link>
         </div>
       </div>

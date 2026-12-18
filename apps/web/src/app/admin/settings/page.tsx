@@ -73,7 +73,7 @@ export default async function SettingsPage() {
           {text("settings/reglages")}
         </h1>
         <p className="mt-1 text-sm text-muted">
-          Votre profil, votre mot de passe et l&apos;état des notifications.
+          {text("settings/votre-profil-votre-mot-de-passe-et-l-etat-de")}
         </p>
       </div>
 
@@ -151,14 +151,14 @@ function SiteSettingsReadOnly({
 }) {
   const rows: [string, string | null | undefined][] = [
     [text("settings/nom-affiche"), site?.brandName],
-    ["Accroche", site?.tagline],
-    ["E-mail", site?.email],
-    ["Adresse", site?.address],
-    ["Ville", site?.city],
-    ["Pays", site?.country],
-    ["Horaires", site?.hours],
+    [text("settings/accroche"), site?.tagline],
+    [text("settings/e-mail"), site?.email],
+    [text("settings/adresse"), site?.address],
+    [text("settings/ville"), site?.city],
+    [text("settings/pays"), site?.country],
+    [text("settings/horaires"), site?.hours],
     [
-      "Langue du site public",
+      text("settings/langue-du-site-public"),
       LOCALE_LABELS[
         (site?.defaultLocale && site.defaultLocale in LOCALE_LABELS
           ? site.defaultLocale
@@ -220,13 +220,12 @@ function IntegrationsCard({
         {text("settings/notifications-et-base-de-donnees")}
       </h2>
       <p className="mt-1 text-xs text-muted">
-        Ces réglages se pilotent depuis les variables d&apos;environnement du
-        serveur : la page se contente de vérifier qu&apos;elles sont actives.
+        {text("settings/ces-reglages-se-pilotent-depuis-les-variable")}
       </p>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <StatusRow
-          title="E-mails transactionnels"
+          title={text("settings/emails-transactionnels")}
           active={settings.email.configured}
           detail={
             settings.email.configured
@@ -244,7 +243,7 @@ function IntegrationsCard({
         {settings.email.sandbox && (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900 sm:col-span-2">
             <p className="font-semibold">
-              {text("settings/les-messages-ne-partent-pas-encore-chez-les-cl")}hez les clients
+              {text("settings/les-messages-ne-partent-pas-encore-chez-les-cl")}
             </p>
             <p className="mt-1">
               L’expéditeur actuel ({settings.email.from}) est l’adresse de test
@@ -263,12 +262,11 @@ function IntegrationsCard({
                 >
                   resend.com/domains
                 </a>
-                , ajoutez <strong>muana-bitinda.com</strong> puis recopiez les
-                enregistrements DNS (SPF, DKIM) chez votre hébergeur.
+                , ajoutez <strong>muana-bitinda.com</strong>{" "}
+                {text("settings/puis-recopiez-les-enregistrements-dns-spf-dk")}
               </li>
               <li>
-                Attendez l’état « Verified » (quelques minutes à quelques
-                heures).
+                {text("settings/attendez-letat-verified-quelques-minutes-a-q")}
               </li>
               <li>
                 Dans Vercel → API → Settings → Environment Variables, passez{" "}
@@ -302,7 +300,7 @@ function IntegrationsCard({
           }
         />
         <StatusRow
-          title="Site public"
+          title={text("settings/site-public")}
           active={Boolean(settings.site)}
           detail={settings.site ?? text("settings/url-publique-non-definie")}
           note={text("settings/utilisee-dans-les-e-mails-suivi-et-recu")}
@@ -359,11 +357,11 @@ function AccountCard({
 }) {
   return (
     <section className="rounded-xl border border-line bg-surface p-5">
-      <h2 className="text-sm font-semibold">Compte</h2>
+      <h2 className="text-sm font-semibold">{text("settings/compte")}</h2>
       <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
         <div>
           <dt className="text-[11px] uppercase tracking-wide text-muted">
-            Adresse de connexion
+            {text("settings/adresse-de-connexion")}
           </dt>
           <dd className="mt-0.5">{profile.email ?? "—"}</dd>
         </div>
@@ -375,24 +373,23 @@ function AccountCard({
         </div>
         <div>
           <dt className="text-[11px] uppercase tracking-wide text-muted">
-            Authentification
+            {text("settings/authentification")}
           </dt>
           <dd className="mt-0.5">Firebase ({settings.account.provider})</dd>
         </div>
         <div>
           <dt className="text-[11px] uppercase tracking-wide text-muted">
-            Pays de travail
+            {text("settings/pays-de-travail")}
           </dt>
           <dd className="mt-0.5">
             {profile.countries.length > 0
               ? profile.countries.join(", ")
-              : "Tous"}
+              : text("settings/tous")}
           </dd>
         </div>
       </dl>
       <p className="mt-3 text-[11px] text-muted">
-        L&apos;adresse e-mail et le rôle se modifient depuis la fiche équipe,
-        par un administrateur.
+        {text("settings/l-adresse-e-mail-et-le-role-se-modifient-dep")}
       </p>
     </section>
   );

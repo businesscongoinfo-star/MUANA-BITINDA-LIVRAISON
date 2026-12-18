@@ -63,9 +63,7 @@ export function AgencyManager({ agency }: { agency: Agency }) {
           </p>
         )}
 
-        <label className="block text-[11px] font-medium text-muted">
-          Nom de l&apos;agence
-          <input
+        <label className="block text-[11px] font-medium text-muted">{text("agencies/nom-agence")}<input
             name="name"
             defaultValue={agency.name}
             minLength={2}
@@ -75,13 +73,9 @@ export function AgencyManager({ agency }: { agency: Agency }) {
         </label>
 
         <div className="grid gap-2 sm:grid-cols-2">
-          <label className="block text-[11px] font-medium text-muted">
-            Ville
-            <input name="city" defaultValue={agency.city} className={inputClass} />
+          <label className="block text-[11px] font-medium text-muted">{text("agencies/ville")}<input name="city" defaultValue={agency.city} className={inputClass} />
           </label>
-          <label className="block text-[11px] font-medium text-muted">
-            Code pays
-            <input
+          <label className="block text-[11px] font-medium text-muted">{text("agencies/code-pays")}<input
               name="country"
               defaultValue={agency.country}
               maxLength={2}
@@ -90,9 +84,7 @@ export function AgencyManager({ agency }: { agency: Agency }) {
           </label>
         </div>
 
-        <label className="block text-[11px] font-medium text-muted">
-          Adresse
-          <input
+        <label className="block text-[11px] font-medium text-muted">{text("agencies/adresse")}<input
             name="address"
             defaultValue={agency.address ?? ""}
             className={inputClass}
@@ -137,10 +129,7 @@ export function AgencyManager({ agency }: { agency: Agency }) {
           className="mt-3 rounded-lg border border-dashed border-rose-200 bg-rose-50/40 p-2.5"
         >
           <input type="hidden" name="id" value={agency.id} />
-          <p className="text-[11px] leading-relaxed text-rose-800">
-            Fermer l&apos;agence : plus aucun colis ne peut y être enregistré.
-            Les expéditions déjà passées par elle restent lisibles.
-          </p>
+          <p className="text-[11px] leading-relaxed text-rose-800">{text("agencies/fermer-texte")}</p>
           {closeState.error && (
             <p className="mt-1 text-[11px] text-rose-800">{closeState.error}</p>
           )}
@@ -153,7 +142,7 @@ export function AgencyManager({ agency }: { agency: Agency }) {
             onClick={(event) => {
               if (
                 !window.confirm(
-                  `Fermer définitivement « ${agency.name} » ? Les colis déjà traités restent consultables.`,
+                  text("agencies/fermer-confirm").replace("{name}", agency.name),
                 )
               ) {
                 event.preventDefault();
@@ -161,7 +150,7 @@ export function AgencyManager({ agency }: { agency: Agency }) {
             }}
             className="mt-2 rounded-lg border border-rose-300 px-2.5 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
           >
-            {closing ? "Fermeture…" : "Fermer l'agence"}
+            {closing ? text("agencies/fermeture-encours") : text("agencies/fermer-agence")}
           </button>
         </form>
       )}
@@ -176,10 +165,8 @@ export function AgencyManager({ agency }: { agency: Agency }) {
             confirmation s'affiche en bannière en haut de la liste. */}
         <input type="hidden" name="name" value={agency.name} />
         <p className="text-[11px] leading-relaxed text-rose-900">
-          <span className="font-semibold">Supprimer l&apos;agence.</span> Elle
-          quitte le réseau et disparaît de cette liste. Les colis déjà traités
-          gardent son nom sur le suivi et les reçus, et la suppression est
-          enregistrée dans l&apos;historique avec votre nom.
+          <span className="font-semibold">{text("agencies/supprimer-titre")}</span>{" "}
+          {text("agencies/supprimer-suite")}
         </p>
         {deleteState.error && (
           <p className="mt-1 text-[11px] text-rose-800">{deleteState.error}</p>
@@ -189,17 +176,14 @@ export function AgencyManager({ agency }: { agency: Agency }) {
         )}
         {/* Une agence créée par erreur se supprime ; un bureau qui ferme se
             ferme. Le rappel évite le clic réflexe sur le bouton rouge. */}
-        <p className="mt-1 text-[10px] leading-relaxed text-rose-700/80">
-          Pour un bureau qui cesse son activité, préférez « Fermer » : la fiche,
-          son responsable et l&apos;historique restent visibles.
-        </p>
+        <p className="mt-1 text-[10px] leading-relaxed text-rose-700/80">{text("agencies/pour-bureau")}</p>
         <button
           type="submit"
           disabled={deleting}
           onClick={(event) => {
             if (
               !window.confirm(
-                `Supprimer « ${agency.name} » ? La fiche disparaît pour de bon. Les colis passés par elle gardent son nom, et la suppression est tracée dans l'historique.`,
+                text("agencies/supprimer-confirm").replace("{name}", agency.name),
               )
             ) {
               event.preventDefault();
@@ -207,7 +191,7 @@ export function AgencyManager({ agency }: { agency: Agency }) {
           }}
           className="mt-2 rounded-lg bg-rose-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
         >
-          {deleting ? "Suppression…" : "Supprimer l'agence"}
+          {deleting ? text("agencies/suppression-encours") : text("agencies/supprimer-agence")}
         </button>
       </form>
 
@@ -220,10 +204,7 @@ export function AgencyManager({ agency }: { agency: Agency }) {
           className="mt-3 rounded-lg border border-dashed border-emerald-200 bg-emerald-50/40 p-2.5"
         >
           <input type="hidden" name="id" value={agency.id} />
-          <p className="text-[11px] leading-relaxed text-emerald-900">
-            Agence fermée : elle reste visible ici (les colis qui y sont passés
-            la citent) mais n&apos;accepte plus de nouveaux envois.
-          </p>
+          <p className="text-[11px] leading-relaxed text-emerald-900">{text("agencies/fermee-texte")}</p>
           {reopenState.error && (
             <p className="mt-1 text-[11px] text-rose-800">{reopenState.error}</p>
           )}

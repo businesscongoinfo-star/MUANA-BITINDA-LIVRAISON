@@ -174,14 +174,14 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
             href={`/admin/messages?to=${member.id}`}
             className="rounded-lg border border-line px-3 py-2 text-xs font-semibold hover:border-brand"
           >
-            {text("team-[id]/envoyer-un-message")}er un message
+            {text("team-[id]/envoyer-un-message")}
           </Link>
         </div>
       </section>
 
       <section className="rounded-xl border border-dashed border-rose-200 bg-rose-50/40 p-5">
         <h2 className="text-sm font-semibold text-rose-900">
-          {text("team-[id]/supprimer-ce-membre")}r ce membre
+          {text("team-[id]/supprimer-ce-membre")}
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-rose-800">
           La fiche disparaît de la liste de l&apos;équipe. Si la personne a

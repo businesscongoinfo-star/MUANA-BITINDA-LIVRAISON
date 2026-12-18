@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ApiError, configureStorage, getStorageStatus } from "@/lib/api";
 import { currentIdToken } from "@/lib/auth-token";
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 
 type Status = {
   configured: boolean;
@@ -27,6 +28,7 @@ type Status = {
  * distingue une panne qu'on peut réparer d'une attente de mise en ligne.
  */
 export function StorageCard() {
+  const text = useAdminText();
   const [status, setStatus] = useState<Status | null>(null);
   const [bucket, setBucket] = useState("");
   const [busy, setBusy] = useState(false);
@@ -48,7 +50,7 @@ export function StorageCard() {
     try {
       const token = await currentIdToken();
       if (!token) {
-        setError("Session expirée : reconnectez-vous.");
+        setError(text("settings/session-expiree-reconnectez-vous"));
         return;
       }
       const result = await configureStorage(
@@ -61,7 +63,7 @@ export function StorageCard() {
       setError(
         cause instanceof ApiError
           ? cause.message
-          : "Enregistrement impossible : vérifiez la connexion.",
+          : text("settings/enregistrement-impossible-verifiez-la-connexion"),
       );
     } finally {
       setBusy(false);
@@ -70,11 +72,9 @@ export function StorageCard() {
 
   return (
     <section className="rounded-xl border border-line bg-surface p-5">
-      <h2 className="text-sm font-semibold">Photos et pièces jointes</h2>
+      <h2 className="text-sm font-semibold">{text("settings/photos-et-pieces-jointes")}</h2>
       <p className="mt-1 text-xs leading-relaxed text-muted">
-        Les photos de colis et les pièces jointes sont stockées dans Firebase
-        Storage. Tant que ce stockage n’est pas activé, l’envoi est refusé et le
-        dossier enregistre seulement ce que l’agent saisit à la main.
+        {text("settings/les-photos-de-colis-et-les-pieces-jointes-son")}
       </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -83,7 +83,7 @@ export function StorageCard() {
           onClick={() => void refresh()}
           className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium hover:border-brand/40"
         >
-          Vérifier l’état
+          {text("settings/verifier-letat")}
         </button>
         {status && (
           <span
@@ -119,7 +119,7 @@ export function StorageCard() {
           onClick={() => void save()}
           className="h-10 rounded-lg bg-brand px-3 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
         >
-          {busy ? "Vérification…" : "Tester et enregistrer"}
+          {busy ? text("settings/verification") : text("settings/tester-et-enregistrer")}
         </button>
         <button
           type="button"
@@ -127,15 +127,15 @@ export function StorageCard() {
           onClick={() => void save(true)}
           className="h-10 rounded-lg border border-line px-3 text-xs font-medium hover:border-brand/40 disabled:opacity-50"
         >
-          Revenir au réglage du serveur
+          {text("settings/revenir-au-reglage-du-serveur")}
         </button>
       </div>
 
       <p className="mt-2 text-[11px] leading-relaxed text-muted">
-        Où le trouver : console Firebase → votre projet → <strong>Storage</strong>{" "}
-        → « Commencer ». Le nom du bucket est affiché en haut de la page
-        (terminaison <code>.firebasestorage.app</code> ou{" "}
-        <code>.appspot.com</code> selon la date de création du projet).
+        {text("settings/ou-trouver")} <strong>Storage</strong>{" "}
+        {text("settings/ou-trouver-suite")} <code>.firebasestorage.app</code>{" "}
+        {text("settings/ou")} <code>.appspot.com</code>{" "}
+        {text("settings/ou-trouver-fin")}
       </p>
 
       {message && <p className="mt-2 text-[11px] text-emerald-700">{message}</p>}
