@@ -521,6 +521,8 @@ export const screensFr: Record<string, string> = {
   "messages/votre-message-ph": "Votre message…",
   "agencies/le-pays-situe": "Le pays situe le dépôt ; le responsable, lui, gère l'agence, son équipe et les colis qui y passent.",
   "agencies/removed": "« {name} » a été supprimée du réseau.",
+  "shipments-new/mode": "Mode",
+  "finance/delai": "Délai",
   "settings/reglages": "Réglages",
   "settings/reglages-indisponibles-pour-le-moment": "Réglages indisponibles pour le moment.",
   "settings/role": "Rôle",
