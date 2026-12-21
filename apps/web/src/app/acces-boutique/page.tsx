@@ -20,7 +20,7 @@ export default function VendorAccessPage() {
         <p className="text-[11px] font-semibold uppercase tracking-wider text-brand">
           Espace boutique
         </p>
-        <h1 className="mt-1 text-xl font-semibold tracking-tight text-slate-900">
+        <h1 className="mt-1 text-xl font-semibold tracking-tight text-foreground">
           J’ai reçu un code d’accès
         </h1>
         <p className="mt-1 text-[12px] text-muted">

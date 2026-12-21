@@ -68,14 +68,14 @@ export function AgencyManagerNomination({
           >{text("agencies/retirer-fonction")}</button>
         </form>
         {state.error && <p className="w-full text-red-700">{state.error}</p>}
-        {state.ok && <p className="w-full text-emerald-700">{state.ok}</p>}
+        {state.ok && <p className="w-full text-emerald-300">{state.ok}</p>}
       </div>
     );
   }
 
   if (!open) {
     return (
-      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200">
         <span>
           Aucun responsable : personne ne peut enregistrer de colis dans «{" "}
           {agencyName} ».
@@ -128,7 +128,7 @@ export function AgencyManagerNomination({
           <label className="block text-[11px] font-medium text-muted">
             Membre de l’équipe
             {candidates.length === 0 ? (
-              <p className="mt-1 text-amber-800">{text("agencies/aucun-agent")}</p>
+              <p className="mt-1 text-amber-300">{text("agencies/aucun-agent")}</p>
             ) : (
               <select
                 name="userId"
@@ -185,7 +185,7 @@ export function AgencyManagerNomination({
           <p className="text-[11px] text-red-700">{state.error}</p>
         )}
         {state.ok && (
-          <p className="text-[11px] text-emerald-700">{state.ok}</p>
+          <p className="text-[11px] text-emerald-300">{state.ok}</p>
         )}
       </form>
     </div>

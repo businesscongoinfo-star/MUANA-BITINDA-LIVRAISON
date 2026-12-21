@@ -553,7 +553,7 @@ export default async function Home() {
                 </Link>
                 <Link
                   href="/suivi"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/5 px-5 py-3 text-sm font-semibold uppercase tracking-wide text-white backdrop-blur transition hover:bg-white/15"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-surface/5 px-5 py-3 text-sm font-semibold uppercase tracking-wide text-white backdrop-blur transition hover:bg-surface/15"
                 >
                   {hero.track}
                 </Link>
@@ -567,7 +567,7 @@ export default async function Home() {
                   { icon: IconPackage, label: t.hero.badges.tracking },
                 ].map((item) => (
                   <li key={item.label} className="flex items-center gap-2 whitespace-nowrap">
-                    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/10 text-accent">
+                    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-surface/10 text-accent">
                       <item.icon className="size-4" />
                     </span>
                     {item.label}
@@ -886,7 +886,7 @@ export default async function Home() {
                 </Link>
                 <Link
                   href="/#devis"
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-5 py-3 text-sm font-semibold text-white hover:bg-surface/10"
                 >
                   {t.destinations.checkRoute}
                 </Link>
@@ -907,7 +907,7 @@ export default async function Home() {
                       seule voie possible pour un pays hors réseau, et évite
                       qu'une colonne reste vide quand une seule destination
                       est publiée. */}
-                  <article className="flex flex-col justify-between rounded-2xl border border-dashed border-white/25 bg-white/5 p-4 text-white">
+                  <article className="flex flex-col justify-between rounded-2xl border border-dashed border-white/25 bg-surface/5 p-4 text-white">
                     <div>
                       <p className="text-[10px] font-semibold uppercase tracking-wider text-accent">
                         {t.destinations.otherDestination}
@@ -929,7 +929,7 @@ export default async function Home() {
                   </article>
                 </div>
               ) : (
-                <div className="rounded-2xl border border-white/15 bg-white/5 p-6 text-sm text-white/80">
+                <div className="rounded-2xl border border-white/15 bg-surface/5 p-6 text-sm text-white/80">
                   <p className="font-semibold text-white">
                     {t.destinations.networkUpdating}
                   </p>
@@ -1331,7 +1331,7 @@ export default async function Home() {
                 </Link>
                 <a
                   href={telHref(site.phone)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/30 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/30 px-5 py-3 text-sm font-semibold text-white transition hover:bg-surface/10"
                 >
                   <IconPhone className="size-4" />
                   {site.phone}

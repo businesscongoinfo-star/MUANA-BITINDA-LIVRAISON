@@ -15,7 +15,7 @@ function Feedback({ error, ok }: { error: string | null; ok: string | null }) {
   return (
     <p
       className={`mt-3 rounded-lg p-2 text-xs ${
-        error ? "bg-rose-50 text-rose-800" : "bg-emerald-50 text-emerald-800"
+        error ? "bg-rose-500/15 text-rose-300" : "bg-emerald-500/15 text-emerald-300"
       }`}
     >
       {error ?? ok}
@@ -238,7 +238,7 @@ export function CancelButton({
       <input type="hidden" name="id" value={id} />
       <button
         type="submit"
-        className="text-xs font-medium text-rose-700 underline hover:text-rose-900"
+        className="text-xs font-medium text-rose-300 underline hover:text-rose-200"
       >
         {dictionary(locale).clientSpace.cancel}
       </button>

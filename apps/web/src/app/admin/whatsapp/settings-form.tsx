@@ -170,7 +170,7 @@ export function WhatsappSettingsForm({
             <span
               className={
                 settings.transport.configured
-                  ? "font-medium text-emerald-700"
+                  ? "font-medium text-emerald-300"
                   : "font-medium text-red-700"
               }
             >
@@ -200,7 +200,7 @@ export function WhatsappSettingsForm({
             </span>
           </p>
         </div>
-        <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-700">
+        <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-[11px] leading-relaxed text-muted">
           {text("whatsapp/le-jeton-et-le-secret-ne-sont")} <strong>jamais</strong> affichés ni
           modifiables depuis cet écran : ils vivent dans les variables
           d’environnement du serveur. Configurés ici : identifiant du numéro
@@ -364,7 +364,7 @@ export function WhatsappSettingsForm({
       </section>
 
       {notice && (
-        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+        <p className="rounded-xl bg-emerald-500/15 px-3 py-2 text-sm text-emerald-300">
           {notice}
         </p>
       )}

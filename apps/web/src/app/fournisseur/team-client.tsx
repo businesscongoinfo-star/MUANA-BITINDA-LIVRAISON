@@ -31,15 +31,15 @@ function TeamRow({ member }: { member: VendorTeamMember }) {
       <form action={save} className="grid gap-2 sm:grid-cols-[1fr_150px_auto] sm:items-end">
         <input type="hidden" name="id" value={member.id} />
         <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 text-[12px] font-medium text-slate-900">
+          <p className="flex flex-wrap items-center gap-2 text-[12px] font-medium text-foreground">
             {member.fullName ?? member.memberEmail ?? member.memberId}
             {member.pendingActivation && (
-              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+              <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
                 code non utilisé
               </span>
             )}
             {!member.active && !member.pendingActivation && (
-              <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+              <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted">
                 désactivé
               </span>
             )}
@@ -64,7 +64,7 @@ function TeamRow({ member }: { member: VendorTeamMember }) {
           </div>
         </div>
         <label className="block">
-          <span className="text-[11px] font-medium text-slate-600">{text("fournisseur/role")}</span>
+          <span className="text-[11px] font-medium text-muted">{text("fournisseur/role")}</span>
           <select name="role" defaultValue={member.role} className={input}>
             {ROLES.map((role) => (
               <option key={role.id} value={role.id}>
@@ -78,8 +78,8 @@ function TeamRow({ member }: { member: VendorTeamMember }) {
             {text("fournisseur/enregistrer")}
           </button>
         </div>
-        {state.error && <p className="text-[11px] text-rose-700 sm:col-span-3">{state.error}</p>}
-        {state.ok && <p className="text-[11px] text-emerald-800 sm:col-span-3">{state.ok}</p>}
+        {state.error && <p className="text-[11px] text-rose-300 sm:col-span-3">{state.error}</p>}
+        {state.ok && <p className="text-[11px] text-emerald-300 sm:col-span-3">{state.ok}</p>}
       </form>
 
       <div className="mt-2 flex items-center gap-2">
@@ -103,12 +103,12 @@ function TeamRow({ member }: { member: VendorTeamMember }) {
           <button
             type="button"
             onClick={() => setConfirm(true)}
-            className="text-[11px] font-medium text-rose-700 hover:underline"
+            className="text-[11px] font-medium text-rose-300 hover:underline"
           >
             {text("fournisseur/equipe-retirer")}
           </button>
         )}
-        {removeState.error && <p className="text-[11px] text-rose-700">{removeState.error}</p>}
+        {removeState.error && <p className="text-[11px] text-rose-300">{removeState.error}</p>}
       </div>
     </li>
   );
@@ -131,7 +131,7 @@ function InviteCard({ invite }: { invite: VendorInvite }) {
     <li className="border-b border-line px-3 py-2.5 last:border-b-0">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-[12px] font-medium text-slate-900">
+          <p className="truncate text-[12px] font-medium text-foreground">
             {invite.fullName || invite.email}
           </p>
           <p className="truncate text-[11px] text-muted">
@@ -160,7 +160,7 @@ function InviteCard({ invite }: { invite: VendorInvite }) {
               // Presse-papiers refusé : le code reste lisible à l'écran.
             }
           }}
-          className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40"
+          className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40"
         >
           {copied ? "Copié ✓" : "Copier"}
         </button>
@@ -169,13 +169,13 @@ function InviteCard({ invite }: { invite: VendorInvite }) {
           <button
             type="submit"
             disabled={cancelling}
-            className="text-[11px] font-medium text-rose-700 hover:underline disabled:opacity-50"
+            className="text-[11px] font-medium text-rose-300 hover:underline disabled:opacity-50"
           >
             Annuler le code
           </button>
         </form>
       </div>
-      {state.error && <p className="w-full text-[11px] text-rose-700">{state.error}</p>}
+      {state.error && <p className="w-full text-[11px] text-rose-300">{state.error}</p>}
     </li>
   );
 }
@@ -208,14 +208,14 @@ export function TeamClient({
     return (
       <div className="space-y-3">
         <PageHeader title={text("fournisseur/equipe-titre")} description={text("fournisseur/equipe-texte")} />
-        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+        <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200">
           Seul le propriétaire de la boutique gère l’équipe et les codes d’accès.
         </p>
         {team.length > 0 && (
-          <ul className="rounded-xl border border-line bg-white">
+          <ul className="rounded-xl border border-line bg-surface">
             {team.map((member) => (
               <li key={member.id} className="border-b border-line px-3 py-2.5 text-[12px] last:border-b-0">
-                <p className="font-medium text-slate-900">{member.fullName ?? member.memberEmail ?? member.memberId}</p>
+                <p className="font-medium text-foreground">{member.fullName ?? member.memberEmail ?? member.memberId}</p>
                 <p className="text-[11px] text-muted">
                   {member.role} · {member.memberEmail ?? "—"}
                 </p>
@@ -244,19 +244,19 @@ export function TeamClient({
       />
 
       {mode === "invite" && (
-        <form action={invite} className="grid gap-2 rounded-xl border border-line bg-white p-3 sm:grid-cols-2">
+        <form action={invite} className="grid gap-2 rounded-xl border border-line bg-surface p-3 sm:grid-cols-2">
           <label className="block">
-            <span className="text-[11px] font-medium text-slate-600">Nom du collègue</span>
+            <span className="text-[11px] font-medium text-muted">Nom du collègue</span>
             <input name="fullName" maxLength={80} placeholder="Chantal Mboungou" className={input} />
           </label>
           <label className="block">
-            <span className="text-[11px] font-medium text-slate-600">
+            <span className="text-[11px] font-medium text-muted">
               {text("fournisseur/equipe-email")}
             </span>
             <input name="email" type="email" required autoComplete="off" className={input} />
           </label>
           <label className="block">
-            <span className="text-[11px] font-medium text-slate-600">{text("fournisseur/role")}</span>
+            <span className="text-[11px] font-medium text-muted">{text("fournisseur/role")}</span>
             <select name="role" defaultValue="PREPARER" className={input}>
               {ROLES.map((role) => (
                 <option key={role.id} value={role.id}>
@@ -291,14 +291,14 @@ export function TeamClient({
             Le code s’affiche une fois, valable 7 jours. Le collègue l’utilise sur{" "}
             <span className="font-mono">/acces-boutique</span> pour choisir son mot de passe.
           </p>
-          {state.error && <p className="text-[11px] text-rose-700 sm:col-span-2">{state.error}</p>}
-          {state.ok && <p className="text-[11px] text-emerald-800 sm:col-span-2">{state.ok}</p>}
+          {state.error && <p className="text-[11px] text-rose-300 sm:col-span-2">{state.error}</p>}
+          {state.ok && <p className="text-[11px] text-emerald-300 sm:col-span-2">{state.ok}</p>}
         </form>
       )}
 
       {invites.length > 0 && (
-        <section className="rounded-xl border border-line bg-white">
-          <h2 className="border-b border-line px-3 py-2.5 text-[13px] font-semibold text-slate-900">
+        <section className="rounded-xl border border-line bg-surface">
+          <h2 className="border-b border-line px-3 py-2.5 text-[13px] font-semibold text-foreground">
             {text("fournisseur/equipe-code-titre")}
           </h2>
           <ul>
@@ -310,31 +310,31 @@ export function TeamClient({
       )}
 
       {team.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line bg-white px-4 py-10 text-center text-[11px] text-muted">
+        <p className="rounded-xl border border-dashed border-line bg-surface px-4 py-10 text-center text-[11px] text-muted">
           {text("fournisseur/equipe-vide")}
         </p>
       ) : (
-        <ul className="rounded-xl border border-line bg-white">
+        <ul className="rounded-xl border border-line bg-surface">
           {team.map((member) => (
             <TeamRow key={member.id} member={member} />
           ))}
         </ul>
       )}
 
-      <section className="rounded-xl border border-line bg-white p-3">
+      <section className="rounded-xl border border-line bg-surface p-3">
         {mode === "attach" ? (
           <form action={attach} className="grid gap-2 sm:grid-cols-2">
-            <p className="text-[12px] font-semibold text-slate-900 sm:col-span-2">
+            <p className="text-[12px] font-semibold text-foreground sm:col-span-2">
               Rattacher un collègue déjà inscrit
             </p>
             <label className="block">
-              <span className="text-[11px] font-medium text-slate-600">
+              <span className="text-[11px] font-medium text-muted">
                 {text("fournisseur/equipe-email")}
               </span>
               <input name="email" type="email" required className={input} />
             </label>
             <label className="block">
-              <span className="text-[11px] font-medium text-slate-600">{text("fournisseur/role")}</span>
+              <span className="text-[11px] font-medium text-muted">{text("fournisseur/role")}</span>
               <select name="role" defaultValue="PREPARER" className={input}>
                 {ROLES.map((role) => (
                   <option key={role.id} value={role.id}>
@@ -362,10 +362,10 @@ export function TeamClient({
               </button>
             </div>
             {attachState.error && (
-              <p className="text-[11px] text-rose-700 sm:col-span-2">{attachState.error}</p>
+              <p className="text-[11px] text-rose-300 sm:col-span-2">{attachState.error}</p>
             )}
             {attachState.ok && (
-              <p className="text-[11px] text-emerald-800 sm:col-span-2">{attachState.ok}</p>
+              <p className="text-[11px] text-emerald-300 sm:col-span-2">{attachState.ok}</p>
             )}
           </form>
         ) : (

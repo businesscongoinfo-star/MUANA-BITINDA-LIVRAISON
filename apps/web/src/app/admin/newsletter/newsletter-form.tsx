@@ -105,7 +105,7 @@ export function NewsletterForm({ customers }: { customers: Customer[] }) {
       </fieldset>
 
       {state.error && (
-        <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+        <p className="rounded-lg border border-rose-500/30 bg-rose-500/15 px-3 py-2 text-sm text-rose-300">
           {state.error}
         </p>
       )}
@@ -114,8 +114,8 @@ export function NewsletterForm({ customers }: { customers: Customer[] }) {
         <div
           className={`rounded-lg border px-3 py-2 text-sm ${
             state.needsConfirmation
-              ? "border-amber-200 bg-amber-50 text-amber-900"
-              : "border-emerald-200 bg-emerald-50 text-emerald-900"
+              ? "border-amber-500/30 bg-amber-500/15 text-amber-200"
+              : "border-emerald-500/30 bg-emerald-500/15 text-emerald-200"
           }`}
         >
           {state.needsConfirmation ? (

@@ -19,12 +19,12 @@ export const instant = false;
 
 const STATUS_STYLES: Record<string, string> = {
   ACCEPTED: "bg-sky-50 text-sky-700",
-  DELIVERED: "bg-emerald-50 text-emerald-700",
-  READ: "bg-emerald-100 text-emerald-800",
+  DELIVERED: "bg-emerald-500/15 text-emerald-300",
+  READ: "bg-emerald-500/20 text-emerald-300",
   FAILED: "bg-red-50 text-red-700",
-  RETRY: "bg-amber-50 text-amber-700",
-  SKIPPED: "bg-slate-100 text-slate-600",
-  PENDING: "bg-slate-100 text-slate-600",
+  RETRY: "bg-amber-500/15 text-amber-300",
+  SKIPPED: "bg-surface-2 text-muted",
+  PENDING: "bg-surface-2 text-muted",
   SENDING: "bg-sky-50 text-sky-700",
 };
 
@@ -212,7 +212,7 @@ export default async function WhatsappAdminPage({
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                           STATUS_STYLES[message.status] ??
-                          "bg-slate-100 text-slate-600"
+                          "bg-surface-2 text-muted"
                         }`}
                       >
                         {WHATSAPP_STATUS_LABELS[message.status]}

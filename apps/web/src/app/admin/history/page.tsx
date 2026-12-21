@@ -90,7 +90,7 @@ export default async function AdminHistory({
       {problem && <ApiErrorPanel problem={problem} />}
 
       {log && log.demo && (
-        <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/15 p-4 text-sm text-amber-200">
           {text("history/mode-demonstration-les-entrees-ci-dessous-sont")}
         </div>
       )}

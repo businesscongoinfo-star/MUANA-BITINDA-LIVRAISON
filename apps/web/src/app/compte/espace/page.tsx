@@ -33,21 +33,21 @@ export const metadata = { title: "Mon espace client" };
 
 /** Couleur d'un statut de commande boutique. */
 const SHOP_ORDER_STYLES: Record<string, string> = {
-  NEW: "bg-slate-100 text-slate-700 ring-slate-200",
-  CONFIRMED: "bg-blue-50 text-blue-700 ring-blue-200",
-  PREPARING: "bg-amber-50 text-amber-800 ring-amber-200",
+  NEW: "bg-surface-2 text-muted ring-slate-200",
+  CONFIRMED: "bg-blue-500/15 text-blue-300 ring-blue-200",
+  PREPARING: "bg-amber-500/15 text-amber-300 ring-amber-200",
   READY: "bg-violet-50 text-violet-700 ring-violet-200",
-  DELIVERED: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  CANCELLED: "bg-rose-50 text-rose-700 ring-rose-200",
+  DELIVERED: "bg-emerald-500/15 text-emerald-300 ring-emerald-200",
+  CANCELLED: "bg-rose-500/15 text-rose-300 ring-rose-200",
 };
 
 /** Couleur d'un statut de demande (aucune n'est une étape de colis). */
 const REQUEST_STYLES: Record<string, string> = {
-  PENDING: "bg-slate-100 text-slate-700 ring-slate-200",
-  REVIEWING: "bg-blue-50 text-blue-700 ring-blue-200",
-  QUOTED: "bg-amber-50 text-amber-800 ring-amber-200",
-  ACCEPTED: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  REJECTED: "bg-rose-50 text-rose-700 ring-rose-200",
+  PENDING: "bg-surface-2 text-muted ring-slate-200",
+  REVIEWING: "bg-blue-500/15 text-blue-300 ring-blue-200",
+  QUOTED: "bg-amber-500/15 text-amber-300 ring-amber-200",
+  ACCEPTED: "bg-emerald-500/15 text-emerald-300 ring-emerald-200",
+  REJECTED: "bg-rose-500/15 text-rose-300 ring-rose-200",
   COMPLETED: "bg-violet-50 text-violet-700 ring-violet-200",
 };
 
@@ -113,7 +113,7 @@ export default async function ClientDashboard() {
       <>
         <SiteHeader active="client" />
         <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10 sm:px-6">
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+          <div className="rounded-2xl border border-rose-500/30 bg-rose-500/15 p-6 text-sm text-rose-300">
             <h1 className="text-lg font-semibold">{t.unavailable}</h1>
             <p className="mt-2 leading-relaxed">{error}</p>
             <div className="mt-4 flex flex-wrap gap-3">
@@ -166,13 +166,13 @@ export default async function ClientDashboard() {
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href="/compte/espace/support"
-                className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-brand-dark transition hover:bg-white/90"
+                className="rounded-xl bg-surface px-3 py-2 text-xs font-semibold text-brand-dark transition hover:bg-surface/90"
               >
                 {t.support}
               </Link>
               <Link
                 href="/client"
-                className="rounded-xl border border-white/30 px-3 py-2 text-xs font-medium text-white transition hover:bg-white/10"
+                className="rounded-xl border border-white/30 px-3 py-2 text-xs font-medium text-white transition hover:bg-surface/10"
               >
                 {t.trackWithReceiptLink}
               </Link>
@@ -204,7 +204,7 @@ export default async function ClientDashboard() {
             ].map((item) => (
               <div
                 key={item.label}
-                className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 backdrop-blur"
+                className="rounded-xl border border-white/15 bg-surface/10 px-3 py-2 backdrop-blur"
               >
                 <dt className="text-[10px] uppercase tracking-wide text-white/70">
                   {item.label}
@@ -263,13 +263,13 @@ export default async function ClientDashboard() {
         </nav>
 
         {!account.phone && (
-          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+          <p className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/15 p-3 text-xs leading-relaxed text-amber-200">
             {t.phoneWarning}
           </p>
         )}
 
         {error && (
-          <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+          <p className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/15 p-3 text-xs text-rose-300">
             {error}
           </p>
         )}
@@ -412,7 +412,7 @@ export default async function ClientDashboard() {
                   </p>
 
                   {request.status === "QUOTED" || request.status === "ACCEPTED" ? (
-                    <div className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+                    <div className="mt-3 rounded-lg bg-amber-500/15 p-3 text-xs text-amber-200">
                       <p className="font-semibold">
                         {t.requests.quote} :{" "}
                         {formatMoney(
@@ -501,7 +501,7 @@ export default async function ClientDashboard() {
                   <ul className="mt-2 space-y-1.5">
                     {order.lines.map((line) => (
                       <li key={line.productId} className="flex items-center gap-2">
-                        <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                        <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-surface-2">
                           {line.imageUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img

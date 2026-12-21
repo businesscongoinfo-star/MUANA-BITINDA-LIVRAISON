@@ -110,9 +110,9 @@ export default async function ClientSpace({ searchParams }: PageProps<"/client">
         </div>
 
         {error && (
-          <div className="rise mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+          <div className="rise mt-5 rounded-xl border border-rose-500/30 bg-rose-500/15 p-4 text-sm text-rose-300">
             {error}
-            <p className="mt-1 text-xs text-rose-700">
+            <p className="mt-1 text-xs text-rose-300">
               {t.errorHint}
             </p>
           </div>

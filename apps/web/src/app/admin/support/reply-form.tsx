@@ -68,12 +68,12 @@ export function StaffReplyForm({ thread }: { thread: SupportThread }) {
   return (
     <form onSubmit={submit} className="mt-3 rounded-lg border border-line bg-surface p-3">
       {feedback && (
-        <p className="mb-2 rounded bg-emerald-50 p-2 text-[11px] text-emerald-800">
+        <p className="mb-2 rounded bg-emerald-500/15 p-2 text-[11px] text-emerald-300">
           {feedback}
         </p>
       )}
       {error && (
-        <p className="mb-2 rounded bg-rose-50 p-2 text-[11px] text-rose-800">
+        <p className="mb-2 rounded bg-rose-500/15 p-2 text-[11px] text-rose-300">
           {error}
         </p>
       )}
@@ -128,7 +128,7 @@ export function StaffReplyForm({ thread }: { thread: SupportThread }) {
       </button>
 
       {thread.claim && (
-        <p className="mt-2 text-[11px] text-rose-700">
+        <p className="mt-2 text-[11px] text-rose-300">
           Réclamation · gravité {CLAIM_SEVERITY_LABELS[thread.claim.severity]}
           {thread.claim.claimedAmount
             ? ` · montant demandé ${thread.claim.claimedAmount} ${thread.claim.currency ?? ""}`

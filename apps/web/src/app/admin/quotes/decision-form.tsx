@@ -45,12 +45,12 @@ export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
       <input type="hidden" name="id" value={quote.id} />
 
       {state.error && (
-        <p className="mb-2 rounded-lg bg-rose-50 p-2 text-[11px] text-rose-800">
+        <p className="mb-2 rounded-lg bg-rose-500/15 p-2 text-[11px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="mb-2 rounded-lg bg-emerald-50 p-2 text-[11px] text-emerald-800">
+        <p className="mb-2 rounded-lg bg-emerald-500/15 p-2 text-[11px] text-emerald-300">
           {state.ok}
         </p>
       )}

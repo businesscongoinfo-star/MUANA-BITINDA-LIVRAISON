@@ -144,8 +144,8 @@ export default async function CustomerDetail({
             <span
               className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
                 customer.isActive
-                  ? "bg-emerald-50 text-emerald-700"
-                  : "bg-slate-100 text-slate-500"
+                  ? "bg-emerald-500/15 text-emerald-300"
+                  : "bg-surface-2 text-muted"
               }`}
             >
               {customer.isActive ? "Actif" : "Inactif"}
@@ -210,9 +210,9 @@ export default async function CustomerDetail({
             key={stat.label}
             className={`rounded-xl border p-4 ${
               stat.tone === "warn"
-                ? "border-amber-300 bg-amber-50"
+                ? "border-amber-300 bg-amber-500/15"
                 : stat.tone === "good"
-                  ? "border-emerald-200 bg-emerald-50/60"
+                  ? "border-emerald-500/30 bg-emerald-500/15/60"
                   : "border-line bg-surface"
             }`}
           >
@@ -338,9 +338,9 @@ function DossierTimeline({
                 aria-hidden
                 className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full ${
                   entry.tone === "warn"
-                    ? "bg-amber-100 text-amber-700"
+                    ? "bg-amber-500/20 text-amber-300"
                     : entry.tone === "good"
-                      ? "bg-emerald-50 text-emerald-700"
+                      ? "bg-emerald-500/15 text-emerald-300"
                       : "bg-black/[0.04] text-muted"
                 }`}
               >
@@ -362,10 +362,10 @@ function DossierTimeline({
                   <span
                     className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-medium ${
                       entry.tone === "warn"
-                        ? "bg-amber-100 text-amber-800"
+                        ? "bg-amber-500/20 text-amber-300"
                         : entry.tone === "good"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-slate-100 text-slate-600"
+                          ? "bg-emerald-500/15 text-emerald-300"
+                          : "bg-surface-2 text-muted"
                     }`}
                   >
                     {entry.badge}

@@ -10,7 +10,7 @@ export default async function VendorProductsPage() {
   const context = await loadVendor();
   if (!context) {
     return (
-      <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">
+      <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[12px] text-amber-200">
         Ouvrez d&apos;abord votre boutique depuis le tableau de bord.
       </p>
     );
@@ -28,7 +28,7 @@ export default async function VendorProductsPage() {
   if (!context.can.products) {
     return (
       <div className="space-y-3">
-        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+        <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200">
           Votre accès ne permet pas de modifier les articles : le catalogue est en lecture
           seule. Demandez le droit « Articles » au propriétaire de la boutique.
         </p>

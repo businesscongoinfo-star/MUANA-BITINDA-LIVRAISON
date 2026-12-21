@@ -12,7 +12,7 @@ export default async function VendorSettingsPage() {
   const context = await loadVendor();
   if (!context) {
     return (
-      <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">
+      <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[12px] text-amber-200">
         Ouvrez d&apos;abord votre boutique depuis le tableau de bord.
       </p>
     );
@@ -30,13 +30,13 @@ export default async function VendorSettingsPage() {
           title="Paramètres"
           description="Identité de la boutique, contacts, retrait et mot de passe."
         />
-        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+        <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200">
           Le nom, le logo et l’ouverture de la boutique sont réservés au propriétaire.
         </p>
-        <div className="rounded-xl border border-line bg-white">
+        <div className="rounded-xl border border-line bg-surface">
           <PasswordCard locale={locale} />
         </div>
-        <div className="flex items-center justify-between rounded-xl border border-line bg-white p-4">
+        <div className="flex items-center justify-between rounded-xl border border-line bg-surface p-4">
           <p className="text-[11px] text-muted">Quitter cet appareil</p>
           <LogoutButton />
         </div>

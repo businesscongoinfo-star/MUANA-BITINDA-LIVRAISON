@@ -533,7 +533,7 @@ export function AdminNav({
                 {"badge" in link && unreadMessages > 0 && (
                   <span
                     className={`rounded-full px-1.5 text-[10px] font-semibold ${
-                      active ? "bg-white/25" : "bg-brand/15 text-brand-dark"
+                      active ? "bg-surface/25" : "bg-brand/15 text-brand-dark"
                     }`}
                   >
                     {unreadMessages}

@@ -1,26 +1,30 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f7f8fa;
-  --foreground: #14181f;
-  /* Vert du logo NATAPHIL (disque et anneau) : la couleur qui porte
-     l'identité — en-tête, pied de page, titres sur fond clair. */
-  --brand: #016239;
-  --brand-dark: #013e25;
-  /* Vert clair : les surfaces secondaires et les états actifs. */
-  --brand-light: #1f9d68;
-  --brand-soft: #e8f3ec;
-  --surface: #ffffff;
-  --border: #e2e8e4;
-  --muted: #5c6b62;
-  /* Jaune express — le repère de nuit des véhicules de fret, poussé vers
-     le jaune vif : mise en valeur, titres sur fond sombre, appels à
-     l'action. */
-  --accent: #ffcc00;
-  --accent-soft: #fdf3d4;
+  /* Identité « sombre premium » : anthracite profond, surfaces lévitées,
+     vert NATAPHIL acide en couleur d'action. Le fond est sombre par
+     défaut — tout le site (vitrine, espace client, administration) part
+     de ces jetons. */
+  --background: #0e1113;
+  --foreground: #eef2f0;
+  /* Vert NATAPHIL acide : la signature — actions, liens, accents. */
+  --brand: #2fe084;
+  /* Vert profond : survol, variantes posées, textes sur fond vert clair. */
+  --brand-dark: #0d8f52;
+  --brand-light: #8ff5c4;
+  --brand-soft: rgba(47, 224, 132, 0.14);
+  /* Élévation : cartes et panneaux au-dessus du fond. */
+  --surface: #171b1e;
+  --surface-2: #1e2427;
+  --border: #2a3136;
+  --muted: #98a29d;
+  /* Lime énergique — l'ancien jaune express, poussé vers l'acide pour
+     dialoguer avec le vert : traits, dégradés, détails graphiques. */
+  --accent: #d9f24d;
+  --accent-soft: rgba(217, 242, 77, 0.14);
   /* Rouge express : petites touches graphiques et bandes diagonales,
      jamais une alerte de fond (les erreurs gardent leur rouge dédié). */
-  --accent-red: #d40511;
+  --accent-red: #ff5147;
 }
 
 @theme inline {
@@ -33,6 +37,7 @@
   --color-accent-soft: var(--accent-soft);
   --color-accent-red: var(--accent-red);
   --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
   --color-line: var(--border);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
@@ -47,6 +52,13 @@
 
 * {
   border-color: var(--border);
+}
+
+/* Vert acide : le blanc posé dessus serait illisible — la règle hors
+   couche bat les utilitaires Tailwind (`text-white` compris) et force un
+   texte sombre sur toute surface `bg-brand`. */
+.bg-brand {
+  color: #08130c;
 }
 
 html {
@@ -143,17 +155,17 @@ p {
 /* Fond décoratif de l'accueil. */
 .hero-grid {
   background-image:
-    radial-gradient(circle at 12% 18%, rgba(20, 83, 45, 0.16), transparent 45%),
-    radial-gradient(circle at 88% 8%, rgba(217, 165, 32, 0.14), transparent 42%),
-    linear-gradient(to bottom, #ffffff, transparent 65%);
+    radial-gradient(circle at 12% 18%, rgba(47, 224, 132, 0.12), transparent 45%),
+    radial-gradient(circle at 88% 8%, rgba(217, 242, 77, 0.10), transparent 42%),
+    linear-gradient(to bottom, var(--background), transparent 65%);
 }
 
 /* Bandeau sombre des sections institutionnelles (hero, engagements). */
 .band-forest {
   background-image:
-    radial-gradient(circle at 82% 12%, rgba(34, 160, 107, 0.28), transparent 46%),
-    radial-gradient(circle at 10% 88%, rgba(217, 165, 32, 0.18), transparent 44%),
-    linear-gradient(160deg, var(--brand-dark), var(--brand));
+    radial-gradient(circle at 82% 12%, rgba(47, 224, 132, 0.20), transparent 46%),
+    radial-gradient(circle at 10% 88%, rgba(217, 242, 77, 0.12), transparent 44%),
+    linear-gradient(160deg, #12261c, #101416);
 }
 
 /* Filet doré qui sépare deux sections claires. */
@@ -176,7 +188,7 @@ p {
 }
 
 .hero-dots {
-  background-image: radial-gradient(rgba(20, 24, 31, 0.09) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.10) 1px, transparent 1px);
   background-size: 18px 18px;
   mask-image: linear-gradient(to bottom, black, transparent);
 }
@@ -204,6 +216,7 @@ p {
 @media print {
   body {
     background: #fff;
+    color: #000;
   }
 }
 
@@ -215,7 +228,7 @@ p {
    d'en-tête et de pied de page. Jaune et rouge en diagonale sur vert
    foncé — l'énergie DHL sans quitter la charte NATAPHIL. */
 .speed-stripes {
-  background-color: var(--brand-dark);
+  background-color: #101416;
   background-image: repeating-linear-gradient(
     -60deg,
     var(--accent) 0 9px,
@@ -228,8 +241,8 @@ p {
 /* Texte sélectionné aux couleurs de la marque : le détail qui fait
    « conçu », pas « assemblé ». */
 ::selection {
-  background: var(--brand-soft);
-  color: var(--brand-dark);
+  background: var(--brand);
+  color: #08130c;
 }
 
 /* Champs de formulaire : même typo, même interligne que la page. */
@@ -296,11 +309,11 @@ h2 {
   border-radius: 9999px;
   background: radial-gradient(
     circle,
-    rgba(1, 98, 57, 0.35) 0%,
-    rgba(1, 98, 57, 0.18) 45%,
-    rgba(1, 98, 57, 0) 70%
+    rgba(47, 224, 132, 0.35) 0%,
+    rgba(47, 224, 132, 0.18) 45%,
+    rgba(47, 224, 132, 0) 70%
   );
-  border: 2px solid rgba(1, 98, 57, 0.45);
+  border: 2px solid rgba(47, 224, 132, 0.45);
   animation: click-signal-wave 600ms cubic-bezier(0.2, 0.6, 0.3, 1) forwards;
   will-change: transform, opacity;
 }
@@ -329,7 +342,7 @@ h2 {
   opacity: 0;
   border-radius: 0 9999px 9999px 0;
   background: linear-gradient(90deg, var(--brand) 0%, var(--brand-light) 60%, var(--accent) 100%);
-  box-shadow: 0 0 10px rgba(1, 98, 57, 0.45);
+  box-shadow: 0 0 10px rgba(47, 224, 132, 0.45);
   pointer-events: none;
   transition: width 6s cubic-bezier(0.1, 0.7, 0.3, 1), opacity 220ms linear;
 }
@@ -339,7 +352,7 @@ h2 {
    `:focus-visible` seul garderait le clavier ; ici on veut aussi la souris,
    puisque le but est de montrer où va la frappe. */
 :where(input, select, textarea):focus {
-  outline: 2px solid rgba(1, 98, 57, 0.55);
+  outline: 2px solid rgba(47, 224, 132, 0.60);
   outline-offset: 2px;
   border-radius: 0.5rem;
   transition: outline-color 140ms ease;
@@ -382,8 +395,8 @@ h2 {
   display: grid;
   place-items: center;
   background:
-    radial-gradient(circle at 50% 35%, rgba(1, 98, 57, 0.35), transparent 60%),
-    #06170f;
+    radial-gradient(circle at 50% 35%, rgba(47, 224, 132, 0.28), transparent 60%),
+    #0a0d0e;
   pointer-events: none;
   /* Retrait par CSS pur : même sans JavaScript, le panneau s'efface. */
   animation: launch-dismiss 260ms ease 2s forwards;
@@ -394,7 +407,7 @@ h2 {
   overflow: hidden;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: #0d2419;
+  background: #141a17;
   box-shadow:
     0 30px 60px -20px rgba(0, 0, 0, 0.8),
     0 0 0 1px rgba(0, 0, 0, 0.4);

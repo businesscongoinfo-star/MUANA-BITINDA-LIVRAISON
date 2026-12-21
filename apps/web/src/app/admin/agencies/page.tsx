@@ -120,7 +120,7 @@ export default async function AdminAgencies({
       {/* Confirmation de suppression : la carte concernée a disparu, le
           message doit donc vivre hors d'elle. */}
       {removed && (
-        <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+        <div className="mt-6 rounded-xl border border-emerald-500/30 bg-emerald-500/15 p-4 text-sm text-emerald-200">
           <p className="font-semibold">
             {text("agencies/removed").replace("{name}", removed)}
           </p>
@@ -182,7 +182,7 @@ export default async function AdminAgencies({
                         const managers = managerOf(agency.id);
                         if (managers.length === 0) {
                           return (
-                            <p className="mt-1 text-[11px] text-amber-700">
+                            <p className="mt-1 text-[11px] text-amber-300">
                               {text("agencies/aucun-responsable-personne-ne-gere-encore-cett")}
                             </p>
                           );
@@ -208,8 +208,8 @@ export default async function AdminAgencies({
                   <span
                     className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
                       agency.isActive
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-slate-100 text-slate-500"
+                        ? "bg-emerald-500/15 text-emerald-300"
+                        : "bg-surface-2 text-muted"
                     }`}
                   >
                     {agency.isActive ? "Ouverte" : text("agencies/fermee")}

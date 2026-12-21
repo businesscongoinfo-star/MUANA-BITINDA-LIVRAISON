@@ -40,17 +40,17 @@ export default async function VendorOrderPage({
           <Link href="/fournisseur/commandes" className="text-[11px] font-medium text-brand hover:underline">
             ← Commandes
           </Link>
-          <h1 className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-lg font-semibold text-slate-900">
+          <h1 className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-lg font-semibold text-foreground">
             {order.reference}
             <StatusPill status={order.status} />
           </h1>
           <p className="text-[11px] text-muted">Reçue le {day(order.createdAt)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a href={vendorInvoiceUrl(order.id)} target="_blank" rel="noreferrer" className="rounded-lg border border-line bg-white px-3 py-2 text-[11px] font-medium hover:border-brand/40">
+          <a href={vendorInvoiceUrl(order.id)} target="_blank" rel="noreferrer" className="rounded-lg border border-line bg-surface px-3 py-2 text-[11px] font-medium hover:border-brand/40">
             Voir la facture
           </a>
-          <a href={vendorInvoiceUrl(order.id, true)} className="rounded-lg border border-line bg-white px-3 py-2 text-[11px] font-medium hover:border-brand/40">
+          <a href={vendorInvoiceUrl(order.id, true)} className="rounded-lg border border-line bg-surface px-3 py-2 text-[11px] font-medium hover:border-brand/40">
             Télécharger le PDF
           </a>
         </div>
@@ -59,8 +59,8 @@ export default async function VendorOrderPage({
       <OrderActions id={order.id} status={order.status} readOnly={!context.can.orders} />
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <section className="rounded-xl border border-line bg-white lg:col-span-2">
-          <h2 className="border-b border-line px-3 py-2.5 text-[13px] font-semibold text-slate-900">
+        <section className="rounded-xl border border-line bg-surface lg:col-span-2">
+          <h2 className="border-b border-line px-3 py-2.5 text-[13px] font-semibold text-foreground">
             Articles
           </h2>
           <ul className="divide-y divide-line">
@@ -76,7 +76,7 @@ export default async function VendorOrderPage({
                     className="h-11 w-11 shrink-0 rounded-lg border border-line object-cover"
                   />
                 ) : (
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-muted">
                     ▦
                   </span>
                 )}
@@ -108,8 +108,8 @@ export default async function VendorOrderPage({
         </section>
 
         <div className="space-y-4">
-          <section className="rounded-xl border border-line bg-white p-3">
-            <h2 className="text-[13px] font-semibold text-slate-900">Client</h2>
+          <section className="rounded-xl border border-line bg-surface p-3">
+            <h2 className="text-[13px] font-semibold text-foreground">Client</h2>
             <p className="mt-1 text-[12px] font-medium">{order.customer.fullName}</p>
             {order.customer.phone && (
               <a
@@ -129,14 +129,14 @@ export default async function VendorOrderPage({
               <p className="mt-1 text-[11px] text-muted">{order.customer.email}</p>
             )}
             {order.note && (
-              <p className="mt-2 rounded-lg bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">
+              <p className="mt-2 rounded-lg bg-amber-500/15 px-2 py-1.5 text-[11px] text-amber-200">
                 Consigne : {order.note}
               </p>
             )}
           </section>
 
-          <section className="rounded-xl border border-line bg-white p-3 text-[11px]">
-            <h2 className="text-[13px] font-semibold text-slate-900">Retrait</h2>
+          <section className="rounded-xl border border-line bg-surface p-3 text-[11px]">
+            <h2 className="text-[13px] font-semibold text-foreground">Retrait</h2>
             <p className="mt-1 text-muted">
               {order.city ? `Retrait à ${order.city}.` : "Retrait en agence."} Les frais de
               livraison sont calculés par NATAPHIL.

@@ -91,9 +91,9 @@ function PaymentBadge({
     status === "PAID"
       ? "bg-brand-soft text-brand-dark"
       : status === "PARTIALLY_PAID"
-        ? "bg-amber-100 text-amber-800"
+        ? "bg-amber-500/20 text-amber-300"
         : status === "REFUNDED"
-          ? "bg-slate-100 text-slate-600"
+          ? "bg-surface-2 text-muted"
           : "bg-red-50 text-accent-red";
   const label =
     status === "PAID"

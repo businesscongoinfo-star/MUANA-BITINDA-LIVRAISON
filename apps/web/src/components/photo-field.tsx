@@ -234,7 +234,7 @@ export function PhotoField({
         </div>
       )}
 
-      {notice && <p className="mt-1 text-[11px] text-emerald-700">{notice}</p>}
+      {notice && <p className="mt-1 text-[11px] text-emerald-300">{notice}</p>}
       {error && <p className="mt-1 text-[11px] text-red-700">{error}</p>}
 
       {/* Récupération : une photo transmise reste rattachable même après un

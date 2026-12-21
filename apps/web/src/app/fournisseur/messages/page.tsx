@@ -19,7 +19,7 @@ export default async function VendorMessagesPage() {
   const context = await loadVendor();
   if (!context) {
     return (
-      <div className="rounded-xl border border-line bg-white p-6">
+      <div className="rounded-xl border border-line bg-surface p-6">
         <h1 className="text-lg font-semibold">Ouvrez votre boutique</h1>
         <p className="mt-1 text-sm text-muted">
           Les messages des clients apparaîtront ici dès que votre boutique sera
@@ -68,7 +68,7 @@ export default async function VendorMessagesPage() {
       </header>
 
       {error && (
-        <p className="mb-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+        <p className="mb-3 rounded-lg border border-rose-500/30 bg-rose-500/15 p-3 text-xs text-rose-300">
           {error}
         </p>
       )}

@@ -84,7 +84,7 @@ export function RatesExplorer({
 
   if (rates.length === 0) {
     return (
-      <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{t.estimate.none24}</p>
+      <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-4 py-3 text-sm text-amber-200">{t.estimate.none24}</p>
     );
   }
 

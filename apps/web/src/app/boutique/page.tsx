@@ -77,18 +77,18 @@ export default async function ShopPage() {
             </div>
             <div className="flex flex-wrap gap-2 text-[11px]">
               {settings?.preparationDelay && (
-                <span className="rounded-full bg-white/15 px-3 py-1.5 font-medium">
+                <span className="rounded-full bg-surface/15 px-3 py-1.5 font-medium">
                   {settings.preparationDelay}
                 </span>
               )}
-              <span className="rounded-full bg-white/15 px-3 py-1.5 font-medium">
+              <span className="rounded-full bg-surface/15 px-3 py-1.5 font-medium">
                 {t.trustPickup}
               </span>
-              <span className="rounded-full bg-white/15 px-3 py-1.5 font-medium">
+              <span className="rounded-full bg-surface/15 px-3 py-1.5 font-medium">
                 {t.trustPay}
               </span>
               {freeFrom > 0 && (
-                <span className="rounded-full bg-white px-3 py-1.5 font-semibold text-brand-dark">
+                <span className="rounded-full bg-surface px-3 py-1.5 font-semibold text-brand-dark">
                   {t.freeDelivery.replace(
                     "{amount}",
                     `${(freeFrom / 100).toLocaleString(locale === "en" ? "en-GB" : "fr-FR")} ${

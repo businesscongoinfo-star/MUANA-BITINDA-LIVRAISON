@@ -67,7 +67,7 @@ export function ClaimOrderForm() {
           Rattacher une ancienne commande
         </button>
         {done && (
-          <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800">
+          <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 font-medium text-emerald-300">
             {done} ajoutée ✓
           </span>
         )}
@@ -115,12 +115,12 @@ export function ClaimOrderForm() {
       </div>
 
       {error && (
-        <p role="alert" className="mt-2 text-[11px] text-rose-700">
+        <p role="alert" className="mt-2 text-[11px] text-rose-300">
           {error}
         </p>
       )}
       {done && (
-        <p className="mt-2 text-[11px] font-medium text-emerald-800">
+        <p className="mt-2 text-[11px] font-medium text-emerald-300">
           Commande {done} rattachée à votre compte.
         </p>
       )}

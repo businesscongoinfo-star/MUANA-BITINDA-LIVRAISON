@@ -31,26 +31,26 @@ const STATUS_LABELS: Record<string, string> = {
 const SEVERITY: Record<string, { label: string; className: string; bar: string }> = {
   LOW: {
     label: "Faible",
-    className: "bg-slate-100 text-slate-700",
-    bar: "bg-slate-300",
+    className: "bg-surface-2 text-muted",
+    bar: "bg-surface-2",
   },
   MEDIUM: {
     label: "Moyenne",
-    className: "bg-amber-100 text-amber-800",
+    className: "bg-amber-500/20 text-amber-300",
     bar: "bg-amber-400",
   },
   HIGH: {
     label: "Élevée",
-    className: "bg-rose-100 text-rose-800",
+    className: "bg-rose-500/20 text-rose-300",
     bar: "bg-rose-500",
   },
 };
 
 const STATUS_STYLE: Record<string, string> = {
-  OPEN: "bg-amber-50 text-amber-800 ring-amber-200",
-  IN_PROGRESS: "bg-blue-50 text-blue-800 ring-blue-200",
-  RESOLVED: "bg-emerald-50 text-emerald-800 ring-emerald-200",
-  REJECTED: "bg-slate-100 text-slate-600 ring-slate-200",
+  OPEN: "bg-amber-500/15 text-amber-300 ring-amber-200",
+  IN_PROGRESS: "bg-blue-500/15 text-blue-300 ring-blue-200",
+  RESOLVED: "bg-emerald-500/15 text-emerald-300 ring-emerald-200",
+  REJECTED: "bg-surface-2 text-muted ring-slate-200",
 };
 
 const first = (value: string | string[] | undefined) =>
@@ -129,8 +129,8 @@ export default async function IncidentsPage({
           sont graves, combien au total. Pas de graphique décoratif. */}
       <div className="grid grid-cols-3 gap-3">
         {[
-          { label: "Ouverts", value: open, tone: "text-amber-700" },
-          { label: text("incidents/gravite-elevee"), value: urgent, tone: "text-rose-700" },
+          { label: "Ouverts", value: open, tone: "text-amber-300" },
+          { label: text("incidents/gravite-elevee"), value: urgent, tone: "text-rose-300" },
           { label: "Total", value: total, tone: "text-foreground" },
         ].map((stat) => (
           <div key={stat.label} className="rounded-xl border border-line bg-surface p-3">
@@ -232,7 +232,7 @@ export default async function IncidentsPage({
                   </p>
 
                   {incident.resolution && (
-                    <p className="mt-2 rounded-lg bg-emerald-50/70 px-2.5 py-1.5 text-xs text-emerald-900">
+                    <p className="mt-2 rounded-lg bg-emerald-500/15/70 px-2.5 py-1.5 text-xs text-emerald-200">
                       <span className="font-semibold">{text("incidents/resolution")} </span>
                       {incident.resolution}
                     </p>

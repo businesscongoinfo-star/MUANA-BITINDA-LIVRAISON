@@ -62,7 +62,7 @@ export function AgencyStaffRoster({
               : text("agencies/agents-actifs")}
         </span>
         {staff.length > active.length && (
-          <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-slate-600">
+          <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-muted">
             {staff.length - active.length}{" "}
             {text(
               staff.length - active.length > 1
@@ -145,7 +145,7 @@ export function AgencyStaffRoster({
             </>
           )}
           {state.error && <p className="text-[11px] text-red-700">{state.error}</p>}
-          {state.ok && <p className="text-[11px] text-emerald-700">{state.ok}</p>}
+          {state.ok && <p className="text-[11px] text-emerald-300">{state.ok}</p>}
         </form>
       )}
     </div>

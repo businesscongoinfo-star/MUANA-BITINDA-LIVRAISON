@@ -108,8 +108,8 @@ export default async function MemberDetail({
               <span
                 className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
                   member.isActive
-                    ? "bg-emerald-50 text-emerald-700"
-                    : "bg-slate-100 text-slate-500"
+                    ? "bg-emerald-500/15 text-emerald-300"
+                    : "bg-surface-2 text-muted"
                 }`}
               >
                 {member.isActive ? "Actif" : "Suspendu"}

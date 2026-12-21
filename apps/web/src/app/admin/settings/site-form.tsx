@@ -202,7 +202,7 @@ export function SiteForm({ site }: { site: SiteSettings }) {
         </fieldset>
 
         {state.error && (
-          <p className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800">
+          <p className="rounded-lg border border-rose-500/30 bg-rose-500/15 p-2.5 text-xs text-rose-300">
             {state.error}
           </p>
         )}

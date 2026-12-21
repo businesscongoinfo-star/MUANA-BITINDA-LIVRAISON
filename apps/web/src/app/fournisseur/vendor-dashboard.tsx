@@ -17,7 +17,7 @@ export function VendorApplyForm() {
   const [state, save, saving] = useActionState(createVendor, EMPTY_ACTION_STATE);
 
   return (
-    <form action={save} className="grid gap-3 rounded-xl border border-line bg-white p-4 sm:grid-cols-2">
+    <form action={save} className="grid gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2">
       <label className="block">
         <span className={label}>{text("fournisseur/nom-requis")}</span>
         <input name="name" required maxLength={80} className={input} />
@@ -66,12 +66,12 @@ export function VendorApplyForm() {
       </div>
 
       {state.error && (
-        <p className="sm:col-span-2 rounded-lg bg-rose-50 px-3 py-2 text-[11px] text-rose-700">
+        <p className="sm:col-span-2 rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="sm:col-span-2 rounded-lg bg-emerald-50 px-3 py-2 text-[11px] text-emerald-800">
+        <p className="sm:col-span-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-300">
           {state.ok}
         </p>
       )}

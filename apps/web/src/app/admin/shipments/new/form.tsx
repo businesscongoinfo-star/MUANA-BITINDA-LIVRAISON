@@ -144,7 +144,7 @@ function SenderFields({
             </select>
           </div>
           {selected && !selected.phone && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900 sm:col-span-2">{text("shipments-new/aide-tel-agent")}</p>
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/15 p-2 text-[11px] text-amber-200 sm:col-span-2">{text("shipments-new/aide-tel-agent")}</p>
           )}
           {selected && (
             <p className="text-[11px] text-muted sm:col-span-2">
@@ -236,7 +236,7 @@ function RecipientFields({
       <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{text("shipments-new/destinataire-titre")}</h3>
 
       {phone.trim() !== "" && matching.length > 0 && (
-        <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
+        <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/15 p-3 text-[11px] text-amber-200">
           <p>{text("shipments-new/numero-existant")}<strong>{matching.map((c) => c.fullName).join(", ")}</strong>{text("shipments-new/aide-fiche-reutilisee")}</p>
         </div>
       )}
@@ -430,7 +430,7 @@ export function ShipmentForm({
   return (
     <form action={action} className="space-y-5">
       {state.error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/15 p-3 text-sm text-rose-300">
           {state.error}
         </div>
       )}
@@ -477,7 +477,7 @@ export function ShipmentForm({
           { fullName: senderName, phone: senderPhone },
           { fullName: recipientName, phone: recipientPhone },
         ) && (
-            <p className="mt-2 text-xs text-rose-700">{text("shipments-new/aide-meme-personne")}</p>
+            <p className="mt-2 text-xs text-rose-300">{text("shipments-new/aide-meme-personne")}</p>
           )}
       </section>
 
@@ -488,7 +488,7 @@ export function ShipmentForm({
             className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
               international
                 ? "bg-sky-50 text-sky-700"
-                : "bg-slate-100 text-slate-600"
+                : "bg-surface-2 text-muted"
             }`}
           >
             {international ? "International" : "National"}
@@ -904,7 +904,7 @@ export function ShipmentForm({
               </button>
             )}
             {quote?.available === false && (
-              <p className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
+              <p className="mt-1 rounded-lg bg-amber-500/15 px-2 py-1 text-[11px] text-amber-200">
                 {quote.reason}
               </p>
             )}

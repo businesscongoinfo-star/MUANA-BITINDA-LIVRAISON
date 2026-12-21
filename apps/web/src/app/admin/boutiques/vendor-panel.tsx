@@ -16,9 +16,9 @@ const money = (cents: number, currency = "USD") =>
 const percent = (bps: number) => `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 1)} %`;
 
 const STATUS_STYLE: Record<VendorRecord["status"], string> = {
-  PENDING: "bg-amber-100 text-amber-800",
-  ACTIVE: "bg-emerald-100 text-emerald-800",
-  SUSPENDED: "bg-rose-100 text-rose-800",
+  PENDING: "bg-amber-500/20 text-amber-300",
+  ACTIVE: "bg-emerald-500/20 text-emerald-300",
+  SUSPENDED: "bg-rose-500/20 text-rose-300",
 };
 
 /**
@@ -75,7 +75,7 @@ export function VendorReviewForm({ vendor }: { vendor: VendorRecord }) {
           name="status"
           value="SUSPENDED"
           disabled={saving}
-          className="rounded-lg border border-rose-200 px-3 py-2 text-[11px] font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+          className="rounded-lg border border-rose-500/30 px-3 py-2 text-[11px] font-medium text-rose-300 hover:bg-rose-500/15 disabled:opacity-60"
         >
           {text("boutique/place-suspendre")}
         </button>
@@ -85,12 +85,12 @@ export function VendorReviewForm({ vendor }: { vendor: VendorRecord }) {
         {text("boutique/place-commission-aide")}
       </p>
       {state.error && (
-        <p className="sm:col-span-3 rounded-lg bg-rose-50 px-3 py-2 text-[11px] text-rose-700">
+        <p className="sm:col-span-3 rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="sm:col-span-3 rounded-lg bg-emerald-50 px-3 py-2 text-[11px] text-emerald-800">
+        <p className="sm:col-span-3 rounded-lg bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-300">
           {state.ok}
         </p>
       )}
@@ -117,7 +117,7 @@ export function VendorCard({ vendor }: { vendor: VendorRecord }) {
               {statusLabel}
             </span>
             {!vendor.open && (
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+              <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-semibold text-muted">
                 {text("fournisseur/fermer")}
               </span>
             )}
@@ -201,12 +201,12 @@ export function MarketplaceSettingsForm({ settings }: { settings: MarketplaceSet
       </div>
 
       {state.error && (
-        <p className="sm:col-span-2 rounded-lg bg-rose-50 px-3 py-2 text-[11px] text-rose-700">
+        <p className="sm:col-span-2 rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="sm:col-span-2 rounded-lg bg-emerald-50 px-3 py-2 text-[11px] text-emerald-800">
+        <p className="sm:col-span-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-300">
           {state.ok}
         </p>
       )}

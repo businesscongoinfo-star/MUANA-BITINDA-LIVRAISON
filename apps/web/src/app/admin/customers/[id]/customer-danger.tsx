@@ -56,10 +56,10 @@ export function CustomerDanger({ customer }: { customer: Customer }) {
               : text("customers-[id]/le-client-ne-peut-plus-consulter-ses-colis-ret")}
           </p>
           {statusState.error && (
-            <p className="mt-2 text-xs text-rose-800">{statusState.error}</p>
+            <p className="mt-2 text-xs text-rose-300">{statusState.error}</p>
           )}
           {statusState.ok && (
-            <p className="mt-2 text-xs text-emerald-800">{statusState.ok}</p>
+            <p className="mt-2 text-xs text-emerald-300">{statusState.ok}</p>
           )}
           <form action={statusAction} className="mt-3">
             <input type="hidden" name="id" value={customer.id} />
@@ -73,7 +73,7 @@ export function CustomerDanger({ customer }: { customer: Customer }) {
               disabled={statusPending}
               className={`rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50 ${
                 customer.isActive
-                  ? "border border-amber-300 text-amber-800 hover:bg-amber-50"
+                  ? "border border-amber-300 text-amber-300 hover:bg-amber-500/15"
                   : "bg-brand text-white hover:bg-brand-dark"
               }`}
             >
@@ -86,20 +86,20 @@ export function CustomerDanger({ customer }: { customer: Customer }) {
           </form>
         </div>
 
-        <div className="w-full max-w-md rounded-lg border border-rose-200 bg-rose-50/60 p-3">
-          <p className="text-xs leading-relaxed text-rose-900">
+        <div className="w-full max-w-md rounded-lg border border-rose-500/30 bg-rose-500/15/60 p-3">
+          <p className="text-xs leading-relaxed text-rose-200">
             <span className="font-semibold">{text("customers-[id]/supprimer-ce-client")}</span> La fiche
             disparaît du fichier clients. Refusé si la personne est expéditrice
             ou destinataire d&apos;un colis : le reçu et le suivi deviendraient
             anonymes. Dans ce cas, suspendez l&apos;accès.
           </p>
           {deleteState.error && (
-            <p className="mt-2 text-xs font-medium text-rose-800">
+            <p className="mt-2 text-xs font-medium text-rose-300">
               {deleteState.error}
             </p>
           )}
           {deleteState.ok && (
-            <p className="mt-2 text-xs text-emerald-800">
+            <p className="mt-2 text-xs text-emerald-300">
               {deleteState.ok}{" "}
               <Link href="/admin/customers" className="font-semibold underline">
                 {text("customers-[id]/retour-a-la-liste")}

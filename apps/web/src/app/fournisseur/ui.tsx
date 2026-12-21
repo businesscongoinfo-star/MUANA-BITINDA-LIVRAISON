@@ -6,15 +6,15 @@ import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 
 /** Styles partagés du back-office : une seule source pour les champs. */
 export const input =
-  "mt-1 w-full rounded-lg border border-line bg-white px-2.5 py-2 text-xs outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
-export const fieldLabel = "text-[11px] font-medium text-slate-600";
+  "mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-xs outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
+export const fieldLabel = "text-[11px] font-medium text-muted";
 export const button =
   "rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold text-white hover:bg-brand-dark disabled:opacity-60";
 export const ghost =
-  "rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40 disabled:opacity-50";
+  "rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40 disabled:opacity-50";
 
 /** Carte blanche d'une section. */
-export const card = "rounded-xl border border-line bg-white";
+export const card = "rounded-xl border border-line bg-surface";
 
 /** Sélecteur de catégorie de marchandise (surcharge de transport). */
 export function CargoSelect({ value }: { value?: string | null }) {
@@ -41,15 +41,15 @@ export function CargoSelect({ value }: { value?: string | null }) {
 export function StatusPill({ status }: { status: ShopOrderStatus }) {
   const text = useAdminText();
   const map: Record<string, { label: string; className: string }> = {
-    NEW: { label: text("fournisseur/commande-nouvelle"), className: "bg-amber-100 text-amber-900" },
+    NEW: { label: text("fournisseur/commande-nouvelle"), className: "bg-amber-500/20 text-amber-200" },
     CONFIRMED: {
       label: text("fournisseur/commande-confirmee"),
       className: "bg-indigo-100 text-indigo-800",
     },
     PREPARING: { label: text("fournisseur/en-preparation"), className: "bg-sky-100 text-sky-800" },
-    READY: { label: text("fournisseur/prete"), className: "bg-emerald-100 text-emerald-800" },
-    DELIVERED: { label: text("fournisseur/commande-livree"), className: "bg-slate-200 text-slate-700" },
-    CANCELLED: { label: text("fournisseur/commande-annulee"), className: "bg-rose-100 text-rose-800" },
+    READY: { label: text("fournisseur/prete"), className: "bg-emerald-500/20 text-emerald-300" },
+    DELIVERED: { label: text("fournisseur/commande-livree"), className: "bg-surface-2 text-muted" },
+    CANCELLED: { label: text("fournisseur/commande-annulee"), className: "bg-rose-500/20 text-rose-300" },
   };
   const entry = map[status] ?? map.NEW;
   return (
@@ -72,7 +72,7 @@ export function PageHeader({
   return (
     <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0">
-        <h1 className="text-lg font-semibold tracking-tight text-slate-900">{title}</h1>
+        <h1 className="text-lg font-semibold tracking-tight text-foreground">{title}</h1>
         {description && <p className="mt-0.5 max-w-2xl text-[11px] text-muted">{description}</p>}
       </div>
       {action}

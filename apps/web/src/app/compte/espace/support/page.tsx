@@ -73,7 +73,7 @@ export default async function SupportPage() {
         </header>
 
         {error && (
-          <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+          <p className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/15 p-3 text-xs text-rose-300">
             {error}
           </p>
         )}

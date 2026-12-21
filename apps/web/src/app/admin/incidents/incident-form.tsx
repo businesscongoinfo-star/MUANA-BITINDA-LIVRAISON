@@ -100,7 +100,7 @@ export function IncidentForm() {
             </p>
           )}
           {state.message && (
-            <p className="mt-2 rounded-lg bg-emerald-50 px-2 py-1 text-[11px] text-emerald-700">
+            <p className="mt-2 rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] text-emerald-300">
               {state.message}
             </p>
           )}

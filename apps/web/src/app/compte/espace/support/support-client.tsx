@@ -100,9 +100,9 @@ const inputClass =
   "mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
 
 const STATUS_STYLES: Record<string, string> = {
-  OPEN: "bg-blue-50 text-blue-700 ring-blue-200",
-  PENDING: "bg-amber-50 text-amber-800 ring-amber-200",
-  RESOLVED: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  OPEN: "bg-blue-500/15 text-blue-300 ring-blue-200",
+  PENDING: "bg-amber-500/15 text-amber-300 ring-amber-200",
+  RESOLVED: "bg-emerald-500/15 text-emerald-300 ring-emerald-200",
 };
 
 const STARTERS = [
@@ -261,7 +261,7 @@ function AssistantCard({
         </form>
 
         {error && (
-          <p className="rounded-lg bg-rose-50 p-2.5 text-xs text-rose-800">
+          <p className="rounded-lg bg-rose-500/15 p-2.5 text-xs text-rose-300">
             {error}
           </p>
         )}
@@ -302,7 +302,7 @@ function AssistantCard({
             )}
 
             {answer.handoff && (
-              <p className="mt-2 rounded-lg bg-amber-50 p-2 text-[11px] leading-relaxed text-amber-900">
+              <p className="mt-2 rounded-lg bg-amber-500/15 p-2 text-[11px] leading-relaxed text-amber-200">
                 Cette question demande une décision de l’équipe : ouvrez une
                 conversation ci-dessous, elle sera traitée par un agent.
               </p>
@@ -395,7 +395,7 @@ function ThreadForm({
       </div>
 
       {state.error && (
-        <p className="mt-3 rounded-lg bg-rose-50 p-2.5 text-xs text-rose-800">
+        <p className="mt-3 rounded-lg bg-rose-500/15 p-2.5 text-xs text-rose-300">
           {state.error}
         </p>
       )}
@@ -557,7 +557,7 @@ function ThreadList({
                   {SUPPORT_STATUS_LABELS[thread.status] ?? thread.status}
                 </span>
                 {thread.claim && (
-                  <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-medium text-rose-700">
+                  <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-medium text-rose-300">
                     Réclamation
                   </span>
                 )}
@@ -616,7 +616,7 @@ function ThreadView({ thread }: { thread: SupportThread }) {
           </span>
         </p>
         {thread.claim && (
-          <p className="mt-1 text-[11px] text-rose-700">
+          <p className="mt-1 text-[11px] text-rose-300">
             Réclamation · gravité {CLAIM_SEVERITY_LABELS[thread.claim.severity]}
             {thread.claim.claimedAmount
               ? ` · montant demandé ${thread.claim.claimedAmount} ${thread.claim.currency ?? ""}`
@@ -664,7 +664,7 @@ function ThreadView({ thread }: { thread: SupportThread }) {
 
       <form onSubmit={send} className="border-t border-line p-3">
         {error && (
-          <p className="mb-2 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">
+          <p className="mb-2 rounded-lg bg-rose-500/15 p-2 text-xs text-rose-300">
             {error}
           </p>
         )}

@@ -26,7 +26,7 @@ export default async function VendorClientsPage() {
   const context = await loadVendor();
   if (!context) {
     return (
-      <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">
+      <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[12px] text-amber-200">
         Ouvrez d&apos;abord votre boutique depuis le tableau de bord.
       </p>
     );
@@ -45,24 +45,24 @@ export default async function VendorClientsPage() {
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-line bg-white p-3">
+        <div className="rounded-xl border border-line bg-surface p-3">
           <p className="text-[10px] uppercase tracking-wide text-muted">Clients</p>
-          <p className="text-lg font-semibold text-slate-900">{clients.length}</p>
+          <p className="text-lg font-semibold text-foreground">{clients.length}</p>
         </div>
-        <div className="rounded-xl border border-line bg-white p-3">
+        <div className="rounded-xl border border-line bg-surface p-3">
           <p className="text-[10px] uppercase tracking-wide text-muted">Chiffre d&apos;affaires</p>
-          <p className="text-lg font-semibold text-slate-900">{money(total, currency)}</p>
+          <p className="text-lg font-semibold text-foreground">{money(total, currency)}</p>
         </div>
-        <div className="rounded-xl border border-line bg-white p-3">
+        <div className="rounded-xl border border-line bg-surface p-3">
           <p className="text-[10px] uppercase tracking-wide text-muted">Commandes</p>
-          <p className="text-lg font-semibold text-slate-900">
+          <p className="text-lg font-semibold text-foreground">
             {clients.reduce((sum, client) => sum + client.orders, 0)}
           </p>
         </div>
       </div>
 
       {clients.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line bg-white px-4 py-10 text-center text-[11px] text-muted">
+        <p className="rounded-xl border border-dashed border-line bg-surface px-4 py-10 text-center text-[11px] text-muted">
           Aucun client pour le moment : ils apparaîtront ici dès la première commande.
         </p>
       ) : (
@@ -70,10 +70,10 @@ export default async function VendorClientsPage() {
         {/* Téléphone : une carte par client, sans tableau à faire défiler. */}
         <ul className="space-y-2 md:hidden">
           {clients.map((client) => (
-            <li key={client.key} className="rounded-xl border border-line bg-white p-3">
+            <li key={client.key} className="rounded-xl border border-line bg-surface p-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate text-[12px] font-semibold text-slate-900">{client.fullName}</p>
+                  <p className="truncate text-[12px] font-semibold text-foreground">{client.fullName}</p>
                   <a href={phoneHref(client.phone)} className="text-[11px] font-medium text-brand hover:underline">
                     {client.phone}
                   </a>
@@ -88,9 +88,9 @@ export default async function VendorClientsPage() {
           ))}
         </ul>
 
-        <div className="hidden overflow-x-auto rounded-xl border border-line bg-white md:block">
+        <div className="hidden overflow-x-auto rounded-xl border border-line bg-surface md:block">
           <table className="w-full min-w-[560px] text-left text-[12px]">
-            <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-muted">
+            <thead className="bg-surface-2 text-[10px] uppercase tracking-wide text-muted">
               <tr>
                 <th className="px-3 py-2 font-medium">Client</th>
                 <th className="px-3 py-2 font-medium">Ville</th>
@@ -101,9 +101,9 @@ export default async function VendorClientsPage() {
             </thead>
             <tbody className="divide-y divide-line">
               {clients.map((client) => (
-                <tr key={client.key} className="hover:bg-slate-50">
+                <tr key={client.key} className="hover:bg-surface-2">
                   <td className="px-3 py-2">
-                    <p className="font-medium text-slate-900">{client.fullName}</p>
+                    <p className="font-medium text-foreground">{client.fullName}</p>
                     <a
                       href={phoneHref(client.phone)}
                       className="text-[11px] font-medium text-brand hover:underline"

@@ -301,8 +301,8 @@ export function DemoBanner({
   text: (key: ScreenKey) => string;
 }) {
   return (
-    <div className="border-b border-amber-200 bg-amber-50">
-      <div className="mx-auto w-full max-w-7xl px-4 py-2 text-[11px] leading-relaxed text-amber-900 sm:px-6 sm:text-xs">
+    <div className="border-b border-amber-500/30 bg-amber-500/15">
+      <div className="mx-auto w-full max-w-7xl px-4 py-2 text-[11px] leading-relaxed text-amber-200 sm:px-6 sm:text-xs">
         <span className="mr-1.5 inline-flex items-center rounded-full bg-amber-200/70 px-2 py-0.5 font-semibold uppercase tracking-wide">
           {text("demo/bandeau-titre")}
         </span>

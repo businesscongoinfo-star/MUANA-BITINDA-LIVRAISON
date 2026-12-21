@@ -125,10 +125,10 @@ function ChannelCard({
   const status = channel?.status ?? "DISCONNECTED";
   const badge =
     status === "READY"
-      ? { text: text("boutique/plateformes-connecte"), className: "bg-emerald-50 text-emerald-700 ring-emerald-200" }
+      ? { text: text("boutique/plateformes-connecte"), className: "bg-emerald-500/15 text-emerald-300 ring-emerald-200" }
       : status === "ERROR"
-        ? { text: text("boutique/plateformes-erreur"), className: "bg-rose-50 text-rose-700 ring-rose-200" }
-        : { text: text("boutique/plateformes-deconnecte"), className: "bg-slate-100 text-slate-600 ring-slate-200" };
+        ? { text: text("boutique/plateformes-erreur"), className: "bg-rose-500/15 text-rose-300 ring-rose-200" }
+        : { text: text("boutique/plateformes-deconnecte"), className: "bg-surface-2 text-muted ring-slate-200" };
 
   return (
     <li className="rounded-xl border border-line bg-surface p-4">
@@ -180,7 +180,7 @@ function ChannelCard({
             {text("boutique/plateformes-activer")}
           </label>
           {channel?.hasToken && (
-            <label className="flex items-center gap-1.5 text-rose-700">
+            <label className="flex items-center gap-1.5 text-rose-300">
               <input type="checkbox" name="clearToken" />
               ✕
             </label>
@@ -203,7 +203,7 @@ function ChannelCard({
         </div>
 
         {(state.error || testState.error) && (
-          <p className="sm:col-span-2 text-[11px] text-rose-700">
+          <p className="sm:col-span-2 text-[11px] text-rose-300">
             {state.error ?? testState.error}
           </p>
         )}

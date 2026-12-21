@@ -23,9 +23,9 @@ export const instant = false;
 export const metadata = { title: "Support et réclamations" };
 
 const STATUS_STYLES: Record<string, string> = {
-  OPEN: "bg-blue-50 text-blue-700 ring-blue-200",
-  PENDING: "bg-amber-50 text-amber-800 ring-amber-200",
-  RESOLVED: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  OPEN: "bg-blue-500/15 text-blue-300 ring-blue-200",
+  PENDING: "bg-amber-500/15 text-amber-300 ring-amber-200",
+  RESOLVED: "bg-emerald-500/15 text-emerald-300 ring-emerald-200",
 };
 
 function first(value: string | string[] | undefined): string | undefined {
@@ -215,7 +215,7 @@ export default async function AdminSupport({
                 </p>
 
                 {ticket.question && (
-                  <p className="mt-1 rounded bg-slate-50 px-2 py-1 text-[11px] text-slate-600">
+                  <p className="mt-1 rounded bg-surface-2 px-2 py-1 text-[11px] text-muted">
                     Question posée à l’assistant : « {ticket.question} »
                   </p>
                 )}
@@ -228,7 +228,7 @@ export default async function AdminSupport({
                         message.author === "CLIENT"
                           ? "bg-black/[0.03]"
                           : message.author === "INTERNAL"
-                            ? "border border-dashed border-amber-300 bg-amber-50 text-amber-900"
+                            ? "border border-dashed border-amber-300 bg-amber-500/15 text-amber-200"
                             : "bg-brand-soft text-brand-dark"
                       }`}
                     >
@@ -281,7 +281,7 @@ export default async function AdminSupport({
                   {SUPPORT_STATUS_LABELS[thread.status] ?? thread.status}
                 </span>
                 {thread.claim && (
-                  <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-medium text-rose-700">
+                  <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-medium text-rose-300">
                     {text("support/reclamation")}
                   </span>
                 )}
@@ -305,9 +305,9 @@ export default async function AdminSupport({
                       message.author === "CLIENT"
                         ? "bg-black/[0.03]"
                         : message.author === "ASSISTANT"
-                          ? "bg-slate-50 text-slate-600"
+                          ? "bg-surface-2 text-muted"
                           : message.author === "INTERNAL"
-                            ? "border border-dashed border-amber-300 bg-amber-50 text-amber-900"
+                            ? "border border-dashed border-amber-300 bg-amber-500/15 text-amber-200"
                             : "bg-brand-soft text-brand-dark"
                     }`}
                   >
