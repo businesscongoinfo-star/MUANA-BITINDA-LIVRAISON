@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Role } from '../common/enums.js';
@@ -21,6 +22,8 @@ import { isDemoMode } from '../common/demo-data.js';
 import { demoDb, newId as demoNewId } from '../common/demo-store.js';
 import { demoUsers, type DemoUser } from '../common/demo-users.js';
 import { FirebaseAccountsService } from '../firebase/firebase-accounts.service.js';
+import { MailerService } from '../notifications/mailer.service.js';
+import { teamCredentialsEmail } from '../notifications/notification-templates.js';
 import { CreateUserDto, ListUsersQueryDto, UpdateUserDto } from './user.dto.js';
 
 type AgencyLite = {
@@ -119,6 +122,8 @@ export class UsersService {
   constructor(
     private readonly firestore: FirestoreService,
     private readonly accounts: FirebaseAccountsService,
+    // `@Optional` : les tests unitaires construisent le service sans transport.
+    @Optional() private readonly mailer?: MailerService,
   ) {}
 
   private get db() {
@@ -207,6 +212,17 @@ export class UsersService {
       .collection(COLLECTIONS.users)
       .doc(id)
       .set({ ...toPlain(record), id, ...(uid ? { uid } : {}) });
+
+    // Le nouveau membre reçoit ses identifiants par e-mail : sans ce message,
+    // il devait attendre que l'administrateur lui relise le mot de passe.
+    if (initialPassword && this.mailer) {
+      const mail = teamCredentialsEmail({
+        fullName: dto.fullName,
+        email,
+        password: initialPassword,
+      });
+      void this.mailer.send({ to: email, ...mail });
+    }
 
     return {
       ...this.present({ id, ...record }),
