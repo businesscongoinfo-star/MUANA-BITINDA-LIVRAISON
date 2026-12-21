@@ -496,7 +496,7 @@ export function ShopCheckout({
               </div>
             ) : (
               <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {visible.map((product) => {
+                {visible.map((product, i) => {
                   const promo =
                     product.compareAtCents && product.compareAtCents > product.priceCents
                       ? Math.round(
@@ -510,7 +510,8 @@ export function ShopCheckout({
                   return (
                     <li
                       key={product.id}
-                      className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-lg hover:shadow-brand/5"
+                      className="rise group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-lg hover:shadow-brand/5"
+                      style={{ animationDelay: `${(i % 6) * 70}ms` }}
                     >
                       <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-2">
                         <ProductPhoto product={product} label={t.title} />
@@ -542,7 +543,7 @@ export function ShopCheckout({
                             type="button"
                             onClick={() => add(product)}
                             aria-label={`${t.add} — ${product.name}`}
-                            className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-surface/95 text-lg font-semibold text-brand-dark shadow-md transition hover:bg-surface active:scale-95"
+                            className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-surface/95 text-lg font-semibold text-brand shadow-md transition hover:bg-surface active:scale-95"
                           >
                             {justAdded === product.id ? "✓" : "+"}
                           </button>
@@ -578,7 +579,7 @@ export function ShopCheckout({
 
                         <div className="mt-auto pt-3">
                           <div className="flex flex-wrap items-baseline gap-1.5">
-                            <p className="text-base font-semibold text-brand-dark">
+                            <p className="text-base font-semibold text-brand">
                               {money(product.priceCents, product.currency, locale)}
                             </p>
                             {product.compareAtCents &&
@@ -784,7 +785,7 @@ export function ShopCheckout({
 
         <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
           <span className="text-sm font-semibold">{t.total}</span>
-          <span className="text-base font-semibold tabular-nums text-brand-dark">
+          <span className="text-base font-semibold tabular-nums text-brand">
             {money(total, currency, locale)}
           </span>
         </div>

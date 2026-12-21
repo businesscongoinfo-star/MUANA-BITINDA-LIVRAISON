@@ -62,8 +62,20 @@ export default async function ShopPage() {
         {/* Bandeau de la boutique : fond vert profond, texte clair, repères à
             droite. C'est la première chose vue, elle doit dire « ici on
             commande », pas « voici notre société ». */}
-        <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#0f2e21] via-[#123a29] to-[#0e1113] px-5 py-6 text-white sm:px-7 sm:py-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+        <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0f2e21] via-[#123a29] to-[#0e1113] px-5 py-6 text-white sm:px-7 sm:py-8">
+          {/* Orbes flottants : la touche de vie du bandeau, discrète et
+              gratuite (CSS seule, coupée si l'utilisateur limite les
+              animations). */}
+          <span
+            aria-hidden
+            className="float-slow pointer-events-none absolute -right-12 -top-16 size-44 rounded-full bg-brand/30 blur-3xl"
+          />
+          <span
+            aria-hidden
+            className="float-slow pointer-events-none absolute -bottom-24 left-1/3 size-40 rounded-full bg-accent/20 blur-3xl"
+            style={{ animationDelay: "1.4s" }}
+          />
+          <div className="relative flex flex-wrap items-end justify-between gap-4">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/75">
                 {t.eyebrow}
@@ -100,7 +112,7 @@ export default async function ShopPage() {
             </div>
           </div>
           {settings && !settings.enabled && (
-            <p className="mt-4 rounded-xl bg-black/20 px-3 py-2 text-[11px] text-white">
+            <p className="relative mt-4 rounded-xl bg-black/20 px-3 py-2 text-[11px] text-white">
               {settings.paymentNote}
             </p>
           )}
@@ -129,15 +141,15 @@ export default async function ShopPage() {
           </div>
           {marketplace.vendors.length > 0 ? (
             <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {marketplace.vendors.map((vendor) => {
+              {marketplace.vendors.map((vendor, i) => {
                 const count = catalogue.products.filter(
                   (product) => product.vendorSlug === vendor.slug,
                 ).length;
                 return (
-                  <li key={vendor.id}>
+                  <li key={vendor.id} className="rise" style={{ animationDelay: `${(i % 6) * 70}ms` }}>
                     <Link
                       href={`/boutique/b/${vendor.slug}`}
-                      className="group flex items-center gap-3 rounded-xl border border-line px-3 py-2.5 transition-colors hover:border-brand/50 hover:bg-brand/5"
+                      className="group flex items-center gap-3 rounded-xl border border-line px-3 py-2.5 transition-all hover:-translate-y-0.5 hover:border-brand/50 hover:bg-brand/5"
                     >
                       {vendor.logoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element

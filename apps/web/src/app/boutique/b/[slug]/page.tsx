@@ -85,7 +85,7 @@ export default async function VendorShopPage({
         {/* En-tête de la boutique : logo, nom, ce qu'elle vend, et où retirer.
             Une seule bande, pour que le catalogue commence haut dans la page. */}
         <section className="overflow-hidden rounded-2xl border border-line bg-surface">
-          <div className="relative h-20 bg-gradient-to-br from-brand-dark via-brand to-emerald-700 sm:h-24">
+          <div className="relative h-20 bg-gradient-to-br from-[#0f2e21] via-[#123a29] to-[#0e1113] sm:h-24">
             <Link
               href="/boutique"
               className="absolute right-3 top-3 rounded-lg bg-surface/15 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur transition hover:bg-surface/25"
@@ -102,10 +102,10 @@ export default async function VendorShopPage({
                 <img
                   src={vendor.logoUrl}
                   alt={vendor.name}
-                  className="h-20 w-20 rounded-2xl border-4 border-white object-cover shadow-md"
+                  className="h-20 w-20 rounded-2xl border-4 border-surface object-cover shadow-md"
                 />
               ) : (
-                <span className="flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-white bg-surface text-2xl font-bold text-brand shadow-md">
+                <span className="flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-surface bg-surface text-2xl font-bold text-brand shadow-md">
                   {vendor.name.slice(0, 1).toUpperCase()}
                 </span>
               )}
@@ -126,7 +126,7 @@ export default async function VendorShopPage({
 
             <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
               {vendor.pickupInfo && (
-                <span className="rounded-full bg-brand-soft px-3 py-1 font-medium text-brand-dark">
+                <span className="rounded-full bg-brand-soft px-3 py-1 font-medium text-brand">
                   {vendor.pickupInfo}
                 </span>
               )}
