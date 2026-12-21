@@ -3,34 +3,21 @@ import type { CargoCategory, Role } from "@mb/shared";
 /**
  * Adresse de base de l'API.
  *
- * Au navigateur : `NEXT_PUBLIC_API_URL` (chemin relatif `/api-proxy` en
- * prévisualisation, URL Vercel en production).
+ * Les deux contextes passent par le relais du site (`/api-proxy`) : le
+ * navigateur reste sur son propre domaine (aucun CORS, aucune adresse figée
+ * au build) et le serveur Next relaie vers `API_PROXY_TARGET`, lu à
+ * l'exécution.
  *
- * Sur le serveur Next.js, un chemin relatif ne peut pas être appelé par
- * `fetch` (Node exige une URL absolue). C'est pourtant le cas en
- * prévisualisation, où le rendu serveur passait par `localhost`, injoignable
- * depuis l'extérieur. On résout donc ici vers le relais interne
- * (`API_PROXY_TARGET`, 127.0.0.1:3001 par défaut) : le chemin reste identique
- * côté navigateur et côté serveur, seule l'origine change.
+ * `NEXT_PUBLIC_API_URL` est **ignorée** : figée au build, elle a déjà pointé
+ * vers un déploiement Vercel mis en pause (compte bloqué) — le rendu serveur
+ * échouait alors sur toutes les pages qui lisent l'API (page des talons
+ * d'étiquette en panne). `API_PROXY_TARGET` est la seule source de vérité en
+ * production, comme le documente `src/app/api-proxy/…/route.ts`.
  */
 function resolveApiUrl(): string {
-  // Une valeur vide compte comme absente : sur un hébergeur tiers, une
-  // variable déclarée sans valeur ne doit pas produire des appels vers « / »
-  // ou vers une adresse tronquée.
-  const configured = (process.env.NEXT_PUBLIC_API_URL ?? "").trim();
-
-  // Aucune adresse fournie : on passe par le relais du site lui-même
-  // (`/api-proxy`, voir `src/app/api-proxy/…/route.ts`). Le navigateur reste
-  // sur son propre domaine (aucun souci de CORS ni d'adresse figée au build)
-  // et le serveur Next, lui, relaie vers `API_PROXY_TARGET`, lu à
-  // l'exécution. C'est le repli qui permet au site de fonctionner même si
-  // `NEXT_PUBLIC_API_URL` a été oubliée à la création du service.
-  const value = configured.length > 0 ? configured : "/api-proxy";
-
-  // Adresse absolue : utilisée telle quelle dans les deux contextes.
-  if (!value.startsWith("/")) return value;
-  // Chemin relatif : dans le navigateur, il désigne le site lui-même.
-  if (typeof window !== "undefined") return value;
+  // Navigateur : chemin relatif → le site lui-même, via le relais interne
+  // (`/api-proxy`, voir `src/app/api-proxy/…/route.ts`).
+  if (typeof window !== "undefined") return "/api-proxy";
 
   // Côté serveur, `fetch` exige une URL absolue : on vise l'API directement.
   // `API_PROXY_TARGET` est lu à l'exécution (pas au build).
