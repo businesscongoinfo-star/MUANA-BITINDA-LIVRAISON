@@ -160,6 +160,9 @@ courte au destinataire.
 | E-mail | API Resend (**transport utilisé**)                              | `RESEND_API_KEY`, `MAIL_FROM` ou `RESEND_FROM`                   |
 | SMS    | Twilio                                                          | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM`    |
 
+- **Gratuit, sans fournisseur payant** : avec `SMTP_*` renseignés (ex. Gmail +
+  mot de passe d'application), l'envoi est **local** — `RESEND_API_KEY` devient
+  inutile et peut être retirée (le repli Resend sert uniquement si SMTP est vide).
 - **E-mail activé par défaut**, **SMS désactivé** (`NOTIFY_SMS=1` pour l'activer :
   chaque SMS est facturé). `NOTIFY_EMAIL=0` coupe les e-mails.
 - Sans transport configuré, les messages sont **simulés** et journalisés

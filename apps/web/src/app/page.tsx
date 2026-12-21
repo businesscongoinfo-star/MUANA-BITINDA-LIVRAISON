@@ -509,7 +509,7 @@ export default async function Home() {
         {/* ------------------------------------------------------------------ */}
         {/* Héros                                                              */}
         {/* ------------------------------------------------------------------ */}
-        <section className="relative overflow-hidden bg-brand-dark text-white">
+        <section className="relative overflow-hidden bg-background text-white">
           <div className="absolute inset-0">
             <Image
               src={PHOTOS["hero-fret"].src}
@@ -520,7 +520,7 @@ export default async function Home() {
               sizes="100vw"
               className="object-cover object-center opacity-70"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-brand-dark via-brand-dark/90 to-brand-dark/40" />
+            <div className="absolute inset-0 bg-gradient-to-r from-background via-background/90 to-background/40" />
           </div>
 
           <div className="relative mx-auto grid w-full max-w-7xl gap-8 px-4 pb-12 pt-10 sm:px-6 sm:gap-10 sm:pb-14 sm:pt-14 lg:grid-cols-[1fr_0.92fr] lg:items-center lg:gap-8 lg:pb-16 lg:pt-16 xl:grid-cols-[1fr_0.9fr] xl:gap-10">
@@ -1300,7 +1300,7 @@ export default async function Home() {
         {/* Appel à l'action                                                   */}
         {/* ------------------------------------------------------------------ */}
         <section className="px-4 py-14 sm:px-6">
-          <div className="relative isolate mx-auto w-full max-w-7xl overflow-hidden rounded-3xl bg-brand-dark px-6 py-10 text-white sm:px-10 sm:py-12">
+          <div className="relative isolate mx-auto w-full max-w-7xl overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f2e21] via-[#123a29] to-[#0e1113] px-6 py-10 text-white sm:px-10 sm:py-12">
             <div className="absolute inset-0 -z-10">
               <Image
                 src={PHOTOS["camion-livraison"].src}

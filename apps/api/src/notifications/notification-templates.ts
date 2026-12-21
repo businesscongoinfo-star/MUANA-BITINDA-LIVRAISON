@@ -336,3 +336,132 @@ export function statusSms(
 ) {
   return `${BRAND}: votre colis ${shipment.trackingNumber} est maintenant « ${statusLabel} ». Suivi: ${SITE}/suivi?numero=${encodeURIComponent(shipment.trackingNumber)}`;
 }
+
+
+/* ------------------------------------------------------------------ *
+ * Comptes : ouverture et identifiants                                 *
+ * ------------------------------------------------------------------ *
+ * Deux e-mails sans colis associé — même charte que les gabarits de
+ * suivi, mais sans numéro de suivi ni reçu.
+ */
+
+function accountEmailLayout(options: {
+  title: string;
+  intro: string;
+  rows: { label: string; value: string }[];
+  button: { label: string; href: string };
+}): string {
+  const rows = options.rows
+    .map(
+      (row) => `
+        <tr>
+          <td style="padding:6px 0;color:#64748b;font-size:13px;">${row.label}</td>
+          <td style="padding:6px 0;color:#14181f;font-size:13px;text-align:right;font-weight:600;">${row.value}</td>
+        </tr>`,
+    )
+    .join('');
+
+  return `<!doctype html>
+<html lang="fr">
+  <body style="margin:0;padding:24px;background:#f7f8fa;font-family:ui-sans-serif,system-ui,'Segoe UI',Arial,sans-serif;color:#14181f;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e3e7ec;border-radius:14px;">
+      <tr>
+        <td style="padding:22px 24px;border-bottom:1px solid #e3e7ec;">
+          <p style="margin:0;font-size:15px;font-weight:700;color:${GREEN};">${BRAND}</p>
+          <p style="margin:2px 0 0;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748b;">Brazzaville &amp; Pointe-Noire</p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:24px;">
+          <h1 style="margin:0 0 10px;font-size:19px;line-height:1.3;">${options.title}</h1>
+          <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#334155;">${options.intro}</p>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e7ec;border-radius:12px;margin-bottom:4px;">
+            <tr>
+              <td style="padding:14px 16px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>
+              </td>
+            </tr>
+          </table>
+          <p style="margin:18px 0 0;"><a href="${options.button.href}" style="display:inline-block;background:${GREEN};color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:10px 18px;border-radius:9px;">${options.button.label}</a></p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:16px 24px;border-top:1px solid #e3e7ec;font-size:12px;color:#64748b;">
+          Une question ? Contactez-nous : ${CONTACT_PHONE} · ${CONTACT_EMAIL}
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
+
+/** Compte client créé : confirmation + identifiants de connexion. */
+export function accountWelcomeEmail(options: { fullName: string; email: string }): {
+  subject: string;
+  text: string;
+  html: string;
+} {
+  const login = `${SITE}/login?espace=client`;
+  const name = firstName(options.fullName);
+  return {
+    subject: 'Votre compte NATAPHIL est ouvert — vos identifiants',
+    text: [
+      `Bonjour ${name},`,
+      '',
+      'Votre compte client est créé. Vos identifiants :',
+      `- Adresse e-mail : ${options.email}`,
+      '- Mot de passe : celui choisi lors de l’inscription.',
+      '',
+      `Connexion : ${login}`,
+      '',
+      `${BRAND} — Brazzaville & Pointe-Noire`,
+    ].join('\n'),
+    html: accountEmailLayout({
+      title: 'Bienvenue parmi nous !',
+      intro: `Bonjour ${name}, votre compte client est créé. Voici vos identifiants de connexion.`,
+      rows: [
+        { label: 'Adresse e-mail', value: options.email },
+        { label: 'Mot de passe', value: 'celui choisi à l’inscription' },
+      ],
+      button: { label: 'Ouvrir mon espace client', href: login },
+    }),
+  };
+}
+
+/** Membre d'équipe ajouté : coordonnées et identifiants initiaux. */
+export function teamCredentialsEmail(options: {
+  fullName: string;
+  email: string;
+  password: string;
+}): {
+  subject: string;
+  text: string;
+  html: string;
+} {
+  const login = `${SITE}/login?espace=personnel`;
+  const name = firstName(options.fullName);
+  return {
+    subject: 'Vos identifiants NATAPHIL — accès équipe',
+    text: [
+      `Bonjour ${name},`,
+      '',
+      'Un compte équipe vient d’être ouvert pour vous :',
+      `- Adresse e-mail : ${options.email}`,
+      `- Mot de passe initial : ${options.password}`,
+      '',
+      `Connexion : ${login}`,
+      '',
+      'Gardez ce mot de passe confidentiel.',
+      `${BRAND} — Brazzaville & Pointe-Noire`,
+    ].join('\n'),
+    html: accountEmailLayout({
+      title: 'Votre accès équipe',
+      intro: `Bonjour ${name}, un compte équipe vient d’être ouvert pour vous. Voici vos identifiants.`,
+      rows: [
+        { label: 'Adresse e-mail', value: options.email },
+        { label: 'Mot de passe initial', value: options.password },
+      ],
+      button: { label: 'Ouvrir mon espace', href: login },
+    }),
+  };
+}

@@ -216,6 +216,10 @@ export class MailerService {
         };
       }
 
+      this.logger.warn(
+        '[mail] SMTP non configuré — repli sur Resend (service externe). ' +
+          'Pour un envoi local gratuit, définir SMTP_HOST, SMTP_USER et SMTP_PASS.',
+      );
       return await this.sendWithResend(message);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);

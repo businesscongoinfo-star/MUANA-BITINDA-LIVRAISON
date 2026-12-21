@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  accountWelcomeEmail,
   shipmentEmail,
+  teamCredentialsEmail,
   type ShipmentForMessage,
 } from './notification-templates.js';
 
@@ -89,5 +91,31 @@ describe('présentation du message', () => {
     expect(mail.html).toContain('contact@muanabitinda.site');
     expect(mail.html).toContain('/aide');
     expect(mail.html).toContain('Agence centrale');
+  });
+});
+
+
+describe('e-mails de compte', () => {
+  it('accueil client : e-mail, rappel du mot de passe et lien de connexion', () => {
+    const mail = accountWelcomeEmail({ fullName: 'Sarah Ilunga', email: 'sarah@example.com' });
+
+    expect(mail.subject).toContain('identifiants');
+    expect(mail.html).toContain('sarah@example.com');
+    expect(mail.html).toContain('/login?espace=client');
+    expect(mail.text).toContain('sarah@example.com');
+    expect(mail.html).toContain('contact@muanabitinda.site');
+  });
+
+  it('membre d’équipe : identifiants initiaux et lien espace personnel', () => {
+    const mail = teamCredentialsEmail({
+      fullName: 'Paul Mavoungou',
+      email: 'paul@nataphil.cg',
+      password: 'MotDePasse-2026',
+    });
+
+    expect(mail.html).toContain('paul@nataphil.cg');
+    expect(mail.html).toContain('MotDePasse-2026');
+    expect(mail.html).toContain('/login?espace=personnel');
+    expect(mail.text).toContain('MotDePasse-2026');
   });
 });

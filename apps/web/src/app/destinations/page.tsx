@@ -485,7 +485,7 @@ export default async function DestinationsPage() {
 
         {/* Appel à l'action */}
         <section className="px-4 pb-16 sm:px-6">
-          <div className="mx-auto w-full max-w-7xl overflow-hidden rounded-3xl bg-gradient-to-br from-brand-dark via-brand to-emerald-700 px-6 py-10 text-white sm:px-10 sm:py-12">
+          <div className="mx-auto w-full max-w-7xl overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f2e21] via-[#123a29] to-[#0e1113] px-6 py-10 text-white sm:px-10 sm:py-12">
             <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
               <div className="max-w-xl">
                 <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">

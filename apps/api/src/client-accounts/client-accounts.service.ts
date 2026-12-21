@@ -5,9 +5,12 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { FirebaseAuthService } from '../firebase/auth.service.js';
+import { MailerService } from '../notifications/mailer.service.js';
+import { accountWelcomeEmail } from '../notifications/notification-templates.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS, searchKey, toPlain } from '../firebase/firestore.helpers.js';
 import {
@@ -105,6 +108,9 @@ export class ClientAccountsService {
   constructor(
     private readonly firestore: FirestoreService,
     private readonly auth: FirebaseAuthService,
+    // NotificationsModule fournit le transport ; absent des tests unitaires,
+    // d'où `@Optional` — l'e-mail d'accueil ne doit jamais casser l'inscription.
+    @Optional() private readonly mailer?: MailerService,
   ) {}
 
   private get db() {
@@ -127,6 +133,13 @@ export class ClientAccountsService {
   >();
 
   /** Inscription simulée : même contrat, aucun appel Firebase. */
+  /** Confirme la création du compte par e-mail (non bloquant). */
+  private sendWelcome(email: string, fullName: string): void {
+    if (!this.mailer) return;
+    const mail = accountWelcomeEmail({ fullName, email });
+    void this.mailer.send({ to: email, ...mail });
+  }
+
   private registerDemo(dto: RegisterCustomerDto, email: string): AccountView {
     const now = new Date();
     const record: CustomerAccountDoc & { id: string } = {
@@ -150,6 +163,7 @@ export class ClientAccountsService {
       updatedAt: now,
     };
     this.demoAccounts.set(email, record);
+    this.sendWelcome(email, dto.fullName);
     return this.view(record);
   }
 
@@ -283,6 +297,7 @@ export class ClientAccountsService {
         email,
         updatedAt: now,
       });
+      this.sendWelcome(email, dto.fullName);
       return this.view({ ...orphan, uid: account.uid, email });
     }
 
@@ -292,6 +307,7 @@ export class ClientAccountsService {
       .doc(id)
       .set({ ...toPlain(record), id });
 
+    this.sendWelcome(email, dto.fullName);
     return this.view({ ...record, id });
   }
 
