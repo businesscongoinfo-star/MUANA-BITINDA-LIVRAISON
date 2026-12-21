@@ -71,7 +71,7 @@ export function OrdersClient({
             className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
               filter === item.id
                 ? "border-brand bg-brand text-white"
-                : "border-line bg-white text-slate-600 hover:border-brand/40"
+                : "border-line bg-surface text-muted hover:border-brand/40"
             }`}
           >
             {item.label}
@@ -87,26 +87,26 @@ export function OrdersClient({
       </div>
 
       {state.error && (
-        <p className="rounded-lg bg-rose-50 px-3 py-2 text-[11px] text-rose-700">{state.error}</p>
+        <p className="rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300">{state.error}</p>
       )}
       {state.ok && (
-        <p className="rounded-lg bg-emerald-50 px-3 py-2 text-[11px] text-emerald-800">
+        <p className="rounded-lg bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-300">
           {state.ok}
         </p>
       )}
 
       {visible.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line bg-white px-4 py-10 text-center text-[11px] text-muted">
+        <p className="rounded-xl border border-dashed border-line bg-surface px-4 py-10 text-center text-[11px] text-muted">
           Aucune commande ne correspond à ce filtre.
         </p>
       ) : (
-        <ul className="overflow-hidden rounded-xl border border-line bg-white">
+        <ul className="overflow-hidden rounded-xl border border-line bg-surface">
           {visible.map((order) => (
             <li key={order.id} className="border-b border-line last:border-b-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 pt-2.5">
                 <Link
                   href={`/fournisseur/commandes/${order.id}`}
-                  className="font-mono text-[12px] font-semibold text-slate-900 hover:underline"
+                  className="font-mono text-[12px] font-semibold text-foreground hover:underline"
                 >
                   {order.reference}
                 </Link>
@@ -116,7 +116,7 @@ export function OrdersClient({
                   {order.city ? ` · ${order.city}` : ""}
                 </span>
                 <span className="text-[11px] text-muted">{day(order.createdAt)}</span>
-                <span className="ml-auto text-[12px] font-semibold text-slate-900">
+                <span className="ml-auto text-[12px] font-semibold text-foreground">
                   {money(order.subtotalCents, order.currency)}
                 </span>
               </div>
@@ -127,7 +127,7 @@ export function OrdersClient({
                   {order.lines.slice(0, 4).map((line) => (
                     <li
                       key={`${order.id}-${line.name}`}
-                      className="flex items-center gap-1.5 rounded-lg bg-slate-50 py-1 pl-1 pr-2"
+                      className="flex items-center gap-1.5 rounded-lg bg-surface-2 py-1 pl-1 pr-2"
                     >
                       {line.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -138,11 +138,11 @@ export function OrdersClient({
                           className="h-7 w-7 rounded-md object-cover"
                         />
                       ) : (
-                        <span className="flex h-7 w-7 items-center justify-center rounded-md bg-white text-[10px] text-slate-400">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-md bg-surface text-[10px] text-muted">
                           ▦
                         </span>
                       )}
-                      <span className="max-w-[120px] truncate text-[10px] text-slate-700">
+                      <span className="max-w-[120px] truncate text-[10px] text-muted">
                         {line.quantity} × {line.name}
                       </span>
                     </li>

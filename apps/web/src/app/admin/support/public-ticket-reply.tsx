@@ -77,12 +77,12 @@ export function PublicTicketReply({ ticket }: { ticket: PublicTicket }) {
       className="mt-3 rounded-lg border border-line bg-surface p-3"
     >
       {feedback && (
-        <p className="mb-2 rounded bg-emerald-50 p-2 text-[11px] text-emerald-800">
+        <p className="mb-2 rounded bg-emerald-500/15 p-2 text-[11px] text-emerald-300">
           {feedback}
         </p>
       )}
       {error && (
-        <p className="mb-2 rounded bg-rose-50 p-2 text-[11px] text-rose-800">
+        <p className="mb-2 rounded bg-rose-500/15 p-2 text-[11px] text-rose-300">
           {error}
         </p>
       )}

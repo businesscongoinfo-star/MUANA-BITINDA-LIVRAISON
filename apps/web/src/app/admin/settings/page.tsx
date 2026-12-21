@@ -241,7 +241,7 @@ function IntegrationsCard({
           }
         />
         {settings.email.sandbox && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900 sm:col-span-2">
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/15 p-4 text-xs leading-relaxed text-amber-200 sm:col-span-2">
             <p className="font-semibold">
               {text("settings/les-messages-ne-partent-pas-encore-chez-les-cl")}
             </p>
@@ -334,7 +334,7 @@ function StatusRow({
           className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
             active
               ? "bg-brand-soft text-brand-dark"
-              : "bg-amber-50 text-amber-700"
+              : "bg-amber-500/15 text-amber-300"
           }`}
         >
           {active ? "Actif" : "Inactif"}

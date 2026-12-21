@@ -41,11 +41,11 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
             #{entry.order} · {entry.category}
           </span>
           {entry.isActive ? (
-            <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700 ring-1 ring-emerald-200">
+            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-300 ring-1 ring-emerald-200">
               {text("faq/publiee")}
             </span>
           ) : (
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600 ring-1 ring-slate-200">
+            <span className="rounded-full bg-surface-2 px-2 py-0.5 font-semibold text-muted ring-1 ring-slate-200">
               {text("faq/retiree")}
             </span>
           )}
@@ -79,10 +79,10 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
         </form>
 
         {toggleState.error && (
-          <span className="text-[11px] text-rose-700">{toggleState.error}</span>
+          <span className="text-[11px] text-rose-300">{toggleState.error}</span>
         )}
         {toggleState.ok && (
-          <span className="text-[11px] text-emerald-700">{toggleState.ok}</span>
+          <span className="text-[11px] text-emerald-300">{toggleState.ok}</span>
         )}
       </div>
 
@@ -90,12 +90,12 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
         <form action={save} className="mt-3 border-t border-line pt-3">
           <input type="hidden" name="id" value={stored ? entry.id : ""} />
           {state.error && (
-            <p className="mb-2 rounded-lg bg-rose-50 p-2 text-[11px] text-rose-800">
+            <p className="mb-2 rounded-lg bg-rose-500/15 p-2 text-[11px] text-rose-300">
               {state.error}
             </p>
           )}
           {state.ok && (
-            <p className="mb-2 rounded-lg bg-emerald-50 p-2 text-[11px] text-emerald-800">
+            <p className="mb-2 rounded-lg bg-emerald-500/15 p-2 text-[11px] text-emerald-300">
               {state.ok}
             </p>
           )}
@@ -167,12 +167,12 @@ export function FaqCreate() {
       </p>
 
       {state.error && (
-        <p className="mt-2 rounded-lg bg-rose-50 p-2 text-[11px] text-rose-800">
+        <p className="mt-2 rounded-lg bg-rose-500/15 p-2 text-[11px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="mt-2 rounded-lg bg-emerald-50 p-2 text-[11px] text-emerald-800">
+        <p className="mt-2 rounded-lg bg-emerald-500/15 p-2 text-[11px] text-emerald-300">
           {state.ok}
         </p>
       )}

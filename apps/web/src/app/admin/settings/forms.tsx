@@ -18,7 +18,7 @@ const inputClass =
 function Feedback({ state }: { state: SettingsState }) {
   if (state.error) {
     return (
-      <p className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800">
+      <p className="rounded-lg border border-rose-500/30 bg-rose-500/15 p-2.5 text-xs text-rose-300">
         {state.error}
       </p>
     );
@@ -129,7 +129,7 @@ export function SettingsForms({ profile }: { profile: Profile }) {
                   <button
                     type="button"
                     onClick={() => setAvatar("")}
-                    className="rounded-lg px-2 py-1.5 text-xs font-medium text-muted transition-colors hover:text-rose-700"
+                    className="rounded-lg px-2 py-1.5 text-xs font-medium text-muted transition-colors hover:text-rose-300"
                   >{text("settings/retirer")}</button>
                 )}
               </div>
@@ -137,7 +137,7 @@ export function SettingsForms({ profile }: { profile: Profile }) {
                 {text("settings/jpeg-ou-png-recadree-en-carre-rien-ne-quitte")}
               </p>
               {avatarError && (
-                <p className="text-[11px] text-rose-700">{avatarError}</p>
+                <p className="text-[11px] text-rose-300">{avatarError}</p>
               )}
             </div>
             <input

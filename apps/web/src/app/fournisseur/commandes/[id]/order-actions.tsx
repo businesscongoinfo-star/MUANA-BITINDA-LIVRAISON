@@ -29,14 +29,14 @@ export function OrderActions({
 
   if (readOnly) {
     return (
-      <p className="rounded-xl border border-line bg-white px-3 py-2.5 text-[11px] text-muted">
+      <p className="rounded-xl border border-line bg-surface px-3 py-2.5 text-[11px] text-muted">
         Consultation seule : votre accès ne permet pas de faire avancer cette commande.
       </p>
     );
   }
 
   return (
-    <div className="rounded-xl border border-line bg-white px-3 py-2.5">
+    <div className="rounded-xl border border-line bg-surface px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[11px] font-medium text-muted">Faire avancer :</span>
         <form action={save}>
@@ -75,8 +75,8 @@ export function OrderActions({
           </button>
         </form>
       </div>
-      {state.error && <p className="mt-1 text-[11px] text-rose-700">{state.error}</p>}
-      {state.ok && <p className="mt-1 text-[11px] text-emerald-800">{state.ok}</p>}
+      {state.error && <p className="mt-1 text-[11px] text-rose-300">{state.error}</p>}
+      {state.ok && <p className="mt-1 text-[11px] text-emerald-300">{state.ok}</p>}
     </div>
   );
 }

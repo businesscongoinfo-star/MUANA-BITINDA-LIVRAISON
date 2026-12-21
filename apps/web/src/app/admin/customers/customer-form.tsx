@@ -21,12 +21,12 @@ export function CustomerForm() {
       <h2 className="text-sm font-semibold">{text("customers/ajouter-un-client")}</h2>
 
       {state.error && (
-        <p className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">
+        <p className="mt-3 rounded-lg bg-rose-500/15 p-2 text-xs text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="mt-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">
+        <p className="mt-3 rounded-lg bg-emerald-500/15 p-2 text-xs text-emerald-300">
           {state.ok}
         </p>
       )}

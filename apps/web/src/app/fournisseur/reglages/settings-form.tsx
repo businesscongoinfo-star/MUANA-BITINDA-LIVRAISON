@@ -21,7 +21,7 @@ export type ShopFields = {
   logoUrl: string;
 };
 
-const label = "text-[11px] font-medium text-slate-600";
+const label = "text-[11px] font-medium text-muted";
 
 /**
  * Paramètres de la boutique.
@@ -47,7 +47,7 @@ export function SettingsForm({
       <form
         id="vendor-settings"
         action={save}
-        className="grid gap-3 rounded-xl border border-line bg-white p-4 sm:grid-cols-2"
+        className="grid gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2"
       >
         <label className="block sm:col-span-2">
           <span className={label}>Nom de la boutique</span>
@@ -103,19 +103,19 @@ export function SettingsForm({
             {saving ? "Enregistrement…" : "Enregistrer"}
           </button>
         </div>
-        {state.error && <p className="sm:col-span-2 text-[11px] text-rose-700">{state.error}</p>}
-        {state.ok && <p className="sm:col-span-2 text-[11px] text-emerald-800">{state.ok}</p>}
+        {state.error && <p className="sm:col-span-2 text-[11px] text-rose-300">{state.error}</p>}
+        {state.ok && <p className="sm:col-span-2 text-[11px] text-emerald-300">{state.ok}</p>}
       </form>
 
-      <div className="rounded-xl border border-line bg-white">
+      <div className="rounded-xl border border-line bg-surface">
         <PasswordCard locale={locale} />
       </div>
 
       {/* Sortie de secours : un poste partagé au comptoir ne doit pas rester
           connecté à la boutique du voisin. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface p-4">
         <div>
-          <p className="text-[13px] font-semibold text-slate-900">Quitter cet appareil</p>
+          <p className="text-[13px] font-semibold text-foreground">Quitter cet appareil</p>
           <p className="text-[10px] text-muted">
             Ferme la session sur ce téléphone ou cet ordinateur. Les données enregistrées restent
             intactes.

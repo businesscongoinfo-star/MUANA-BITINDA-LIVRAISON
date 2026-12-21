@@ -207,7 +207,7 @@ function EntryRow({ entry }: { entry: FinanceEntry }) {
         <span
           className={
             income
-              ? "rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700"
+              ? "rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300"
               : "rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700"
           }
         >

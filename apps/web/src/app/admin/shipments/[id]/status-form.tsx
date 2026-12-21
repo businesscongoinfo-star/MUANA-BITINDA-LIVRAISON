@@ -110,7 +110,7 @@ export function StatusForm({
       </div>
 
       {error && (
-        <p className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">
+        <p className="mt-3 rounded-lg bg-rose-500/15 p-2 text-xs text-rose-300">
           {error}
         </p>
       )}

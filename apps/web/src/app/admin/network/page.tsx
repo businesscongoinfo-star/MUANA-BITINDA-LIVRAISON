@@ -108,7 +108,7 @@ export default async function AdminNetwork() {
             <p className="text-[11px] uppercase tracking-wide text-muted">Zones</p>
             <p className="mt-1 text-xl font-semibold tabular-nums">{overview.zones}</p>
             {overview.agenciesWithoutManager > 0 && (
-              <p className="text-[11px] text-amber-700">
+              <p className="text-[11px] text-amber-300">
                 {overview.agenciesWithoutManager} agence(s) sans responsable
               </p>
             )}
@@ -146,8 +146,8 @@ export default async function AdminNetwork() {
                     <span
                       className={`ml-auto rounded-full px-2 py-0.5 text-[11px] ${
                         country.isActive
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-slate-100 text-slate-500"
+                          ? "bg-emerald-500/15 text-emerald-300"
+                          : "bg-surface-2 text-muted"
                       }`}
                     >
                       {country.isActive ? "Ouvert" : text("network/ferme")}
@@ -174,14 +174,14 @@ export default async function AdminNetwork() {
                         {site.code}
                       </span>
                       <span className="text-sm font-medium">{site.name}</span>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
+                      <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted">
                         {SITE_TYPE_LABELS[site.type] ?? site.type}
                       </span>
                       <span
                         className={`ml-auto rounded-full px-2 py-0.5 text-[11px] ${
                           site.isActive
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-slate-100 text-slate-500"
+                            ? "bg-emerald-500/15 text-emerald-300"
+                            : "bg-surface-2 text-muted"
                         }`}
                       >
                         {site.isActive ? "Ouvert" : text("network/ferme")}

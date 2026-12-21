@@ -88,7 +88,7 @@ export default async function VendorShopPage({
           <div className="relative h-20 bg-gradient-to-br from-brand-dark via-brand to-emerald-700 sm:h-24">
             <Link
               href="/boutique"
-              className="absolute right-3 top-3 rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur transition hover:bg-white/25"
+              className="absolute right-3 top-3 rounded-lg bg-surface/15 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur transition hover:bg-surface/25"
             >{t.allShops}</Link>
           </div>
           <div className="px-4 pb-4 sm:px-6 sm:pb-5">
@@ -105,7 +105,7 @@ export default async function VendorShopPage({
                   className="h-20 w-20 rounded-2xl border-4 border-white object-cover shadow-md"
                 />
               ) : (
-                <span className="flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-white bg-white text-2xl font-bold text-brand shadow-md">
+                <span className="flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-white bg-surface text-2xl font-bold text-brand shadow-md">
                   {vendor.name.slice(0, 1).toUpperCase()}
                 </span>
               )}

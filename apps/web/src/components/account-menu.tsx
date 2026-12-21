@@ -161,7 +161,7 @@ export function AccountMenu({ locale = "fr" }: { locale?: Locale }) {
               {t.track}
             </Link>
             {!configured && (
-              <p className="px-3 py-2 text-[11px] text-amber-800">
+              <p className="px-3 py-2 text-[11px] text-amber-300">
                 {t.firebaseMissing}
               </p>
             )}
@@ -179,7 +179,7 @@ export function AccountMenu({ locale = "fr" }: { locale?: Locale }) {
                   setLeaving(false);
                 }
               }}
-              className="mt-1 block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50"
+              className="mt-1 block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-300 transition-colors hover:bg-rose-500/15 disabled:opacity-50"
             >
               {leaving ? t.loggingOut : t.logout}
             </button>

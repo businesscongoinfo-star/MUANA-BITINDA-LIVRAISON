@@ -89,7 +89,7 @@ async function Row({
               </span>
             )}
             {shipment.overdue && (
-              <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700">{text("incoming/eta-depasse")}</span>
+              <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-300">{text("incoming/eta-depasse")}</span>
             )}
           </p>
           <p className="mt-1 text-xs text-muted">
@@ -403,7 +403,7 @@ export default async function IncomingPage({
               <li key={message.id} className="text-xs">
                 <span
                   className={`mr-1 inline-block h-1.5 w-1.5 rounded-full ${
-                    message.readAt ? "bg-slate-300" : "bg-brand"
+                    message.readAt ? "bg-surface-2" : "bg-brand"
                   }`}
                 />
                 <Link

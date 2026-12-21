@@ -23,11 +23,11 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const STATUS_STYLES: Record<string, string> = {
-  SENT: "bg-emerald-50 text-emerald-700",
-  DELIVERED: "bg-emerald-50 text-emerald-700",
+  SENT: "bg-emerald-500/15 text-emerald-300",
+  DELIVERED: "bg-emerald-500/15 text-emerald-300",
   FAILED: "bg-red-50 text-red-700",
-  RETRY: "bg-amber-50 text-amber-700",
-  SKIPPED: "bg-slate-100 text-slate-600",
+  RETRY: "bg-amber-500/15 text-amber-300",
+  SKIPPED: "bg-surface-2 text-muted",
   PENDING: "bg-sky-50 text-sky-700",
   SENDING: "bg-sky-50 text-sky-700",
 };
@@ -158,7 +158,7 @@ export default async function NotificationsPage({
                 <td className="px-3 py-2">
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                      STATUS_STYLES[entry.status] ?? "bg-slate-100 text-slate-600"
+                      STATUS_STYLES[entry.status] ?? "bg-surface-2 text-muted"
                     }`}
                   >
                     {STATUS_LABELS[entry.status] ?? entry.status}

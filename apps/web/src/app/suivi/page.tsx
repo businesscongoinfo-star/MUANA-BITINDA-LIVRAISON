@@ -100,7 +100,7 @@ export default async function TrackingPage({
         )}
 
         {error && (
-          <div className="rise mt-6 rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800">
+          <div className="rise mt-6 rounded-xl border border-rose-500/30 bg-rose-500/15 p-5 text-sm text-rose-300">
             {error}
           </div>
         )}

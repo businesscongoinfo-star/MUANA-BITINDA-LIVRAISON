@@ -95,12 +95,12 @@ export function CurrencyGrid({ rows }: { rows: PublicRateCurrency[] }) {
         </div>
 
         {state.error && (
-          <p className="rounded-lg bg-rose-50 px-3 py-2 text-[11px] text-rose-700 sm:col-span-3">
+          <p className="rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300 sm:col-span-3">
             {state.error}
           </p>
         )}
         {state.ok && (
-          <p className="rounded-lg bg-emerald-50 px-3 py-2 text-[11px] text-emerald-800 sm:col-span-3">
+          <p className="rounded-lg bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-300 sm:col-span-3">
             {state.ok}
           </p>
         )}

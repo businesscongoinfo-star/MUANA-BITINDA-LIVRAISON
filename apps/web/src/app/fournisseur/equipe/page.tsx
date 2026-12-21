@@ -10,7 +10,7 @@ export default async function VendorTeamPage() {
   const context = await loadVendor();
   if (!context) {
     return (
-      <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">
+      <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[12px] text-amber-200">
         Ouvrez d&apos;abord votre boutique depuis le tableau de bord.
       </p>
     );

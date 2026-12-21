@@ -89,7 +89,7 @@ export function BoutiqueAdmin({
             {text("boutique/commandes")} · {orders.length}
           </h2>
           {newCount > 0 && (
-            <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900">
+            <span className="rounded-full bg-amber-500/20 px-2.5 py-1 text-[11px] font-semibold text-amber-200">
               {newCount} {text("boutique/nouvelles")}
             </span>
           )}
@@ -138,7 +138,7 @@ function ProductRow({ product, onEdit }: { product: AdminShopProduct; onEdit: ()
           <p className="mt-1 line-clamp-2 text-[11px] text-muted">{product.description}</p>
         )}
         {(toggleState.error || removeState.error) && (
-          <p className="mt-1 text-[11px] text-rose-700">
+          <p className="mt-1 text-[11px] text-rose-300">
             {toggleState.error ?? removeState.error}
           </p>
         )}
@@ -147,8 +147,8 @@ function ProductRow({ product, onEdit }: { product: AdminShopProduct; onEdit: ()
         <span
           className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${
             product.available && product.stock !== 0
-              ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-              : "bg-slate-100 text-slate-600 ring-slate-200"
+              ? "bg-emerald-500/15 text-emerald-300 ring-emerald-200"
+              : "bg-surface-2 text-muted ring-slate-200"
           }`}
         >
           {product.stock === 0 ? text("boutique/epuise") : text("boutique/disponible")}
@@ -176,7 +176,7 @@ function ProductRow({ product, onEdit }: { product: AdminShopProduct; onEdit: ()
           <button
             type="submit"
             disabled={removing}
-            className="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+            className="rounded-lg border border-rose-500/30 px-2.5 py-1 text-[11px] font-medium text-rose-300 hover:bg-rose-500/15 disabled:opacity-50"
           >
             {text("boutique/supprimer")}
           </button>
@@ -293,12 +293,12 @@ function ProductForm({
       </label>
 
       {state.error && (
-        <p className="sm:col-span-2 rounded-lg bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
+        <p className="sm:col-span-2 rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="sm:col-span-2 rounded-lg bg-emerald-50 px-3 py-2 text-[11px] text-emerald-800">
+        <p className="sm:col-span-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-300">
           {state.ok}
         </p>
       )}
@@ -380,7 +380,7 @@ function OrderCard({ order }: { order: ShopOrderRecord }) {
           {text("boutique/enregistrer")}
         </button>
         {state.error && (
-          <p className="basis-full text-[11px] text-rose-700">{state.error}</p>
+          <p className="basis-full text-[11px] text-rose-300">{state.error}</p>
         )}
       </form>
     </li>

@@ -133,7 +133,7 @@ export function ClientAuthForm({
   return (
     <div>
       {!isFirebaseConfigured && (
-        <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-900">
+        <p className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/15 p-3 text-[11px] leading-relaxed text-amber-200">
           {t.notConfigured}
         </p>
       )}
@@ -160,12 +160,12 @@ export function ClientAuthForm({
       </div>
 
       {notice && (
-        <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+        <p className="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/15 p-3 text-xs text-emerald-200">
           {notice}
         </p>
       )}
       {error && (
-        <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs leading-relaxed text-rose-800">
+        <p className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/15 p-3 text-xs leading-relaxed text-rose-300">
           {error}
         </p>
       )}

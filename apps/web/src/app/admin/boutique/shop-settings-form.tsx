@@ -26,7 +26,7 @@ export function ShopSettingsForm({ settings }: { settings: ShopSettings }) {
 
   return (
     <form action={save} className="grid gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2">
-      <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2">
+      <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface-2 px-3 py-2">
         <label className="flex items-center gap-2 text-xs font-medium">
           <input type="checkbox" name="enabled" defaultChecked={settings.enabled} />
           {text("boutique/reglages-boutique-ouverte")}
@@ -125,7 +125,7 @@ export function ShopSettingsForm({ settings }: { settings: ShopSettings }) {
           />
           {text("boutique/reglages-paiement-en-ligne")}
         </label>
-        <p className="mt-1 text-[11px] text-amber-800">
+        <p className="mt-1 text-[11px] text-amber-300">
           {text("boutique/plateformes-sync-note")}
         </p>
         <label className="mt-2 block">
@@ -135,12 +135,12 @@ export function ShopSettingsForm({ settings }: { settings: ShopSettings }) {
       </div>
 
       {state.error && (
-        <p className="sm:col-span-2 rounded-lg bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
+        <p className="sm:col-span-2 rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="sm:col-span-2 rounded-lg bg-emerald-50 px-3 py-2 text-[11px] text-emerald-800">
+        <p className="sm:col-span-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-300">
           {state.ok}
         </p>
       )}

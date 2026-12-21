@@ -53,12 +53,12 @@ export function AgencyManager({ agency }: { agency: Agency }) {
         <input type="hidden" name="id" value={agency.id} />
 
         {state.error && (
-          <p className="rounded-lg bg-rose-50 p-2 text-[11px] text-rose-800">
+          <p className="rounded-lg bg-rose-500/15 p-2 text-[11px] text-rose-300">
             {state.error}
           </p>
         )}
         {state.ok && (
-          <p className="rounded-lg bg-emerald-50 p-2 text-[11px] text-emerald-800">
+          <p className="rounded-lg bg-emerald-500/15 p-2 text-[11px] text-emerald-300">
             {state.ok}
           </p>
         )}
@@ -126,15 +126,15 @@ export function AgencyManager({ agency }: { agency: Agency }) {
       {agency.isActive && (
         <form
           action={closeAction}
-          className="mt-3 rounded-lg border border-dashed border-rose-200 bg-rose-50/40 p-2.5"
+          className="mt-3 rounded-lg border border-dashed border-rose-500/30 bg-rose-500/15/40 p-2.5"
         >
           <input type="hidden" name="id" value={agency.id} />
-          <p className="text-[11px] leading-relaxed text-rose-800">{text("agencies/fermer-texte")}</p>
+          <p className="text-[11px] leading-relaxed text-rose-300">{text("agencies/fermer-texte")}</p>
           {closeState.error && (
-            <p className="mt-1 text-[11px] text-rose-800">{closeState.error}</p>
+            <p className="mt-1 text-[11px] text-rose-300">{closeState.error}</p>
           )}
           {closeState.ok && (
-            <p className="mt-1 text-[11px] text-emerald-800">{closeState.ok}</p>
+            <p className="mt-1 text-[11px] text-emerald-300">{closeState.ok}</p>
           )}
           <button
             type="submit"
@@ -148,7 +148,7 @@ export function AgencyManager({ agency }: { agency: Agency }) {
                 event.preventDefault();
               }
             }}
-            className="mt-2 rounded-lg border border-rose-300 px-2.5 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+            className="mt-2 rounded-lg border border-rose-300 px-2.5 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
           >
             {closing ? text("agencies/fermeture-encours") : text("agencies/fermer-agence")}
           </button>
@@ -158,25 +158,25 @@ export function AgencyManager({ agency }: { agency: Agency }) {
       {/* Suppression réelle : la fiche disparaît, les colis gardent son nom. */}
       <form
         action={deleteAction}
-        className="mt-3 rounded-lg border border-rose-200 bg-rose-50/60 p-2.5"
+        className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/15/60 p-2.5"
       >
         <input type="hidden" name="id" value={agency.id} />
         {/* Le nom voyage avec la suppression : la carte disparaît, la
             confirmation s'affiche en bannière en haut de la liste. */}
         <input type="hidden" name="name" value={agency.name} />
-        <p className="text-[11px] leading-relaxed text-rose-900">
+        <p className="text-[11px] leading-relaxed text-rose-200">
           <span className="font-semibold">{text("agencies/supprimer-titre")}</span>{" "}
           {text("agencies/supprimer-suite")}
         </p>
         {deleteState.error && (
-          <p className="mt-1 text-[11px] text-rose-800">{deleteState.error}</p>
+          <p className="mt-1 text-[11px] text-rose-300">{deleteState.error}</p>
         )}
         {deleteState.ok && (
-          <p className="mt-1 text-[11px] text-emerald-800">{deleteState.ok}</p>
+          <p className="mt-1 text-[11px] text-emerald-300">{deleteState.ok}</p>
         )}
         {/* Une agence créée par erreur se supprime ; un bureau qui ferme se
             ferme. Le rappel évite le clic réflexe sur le bouton rouge. */}
-        <p className="mt-1 text-[10px] leading-relaxed text-rose-700/80">{text("agencies/pour-bureau")}</p>
+        <p className="mt-1 text-[10px] leading-relaxed text-rose-300/80">{text("agencies/pour-bureau")}</p>
         <button
           type="submit"
           disabled={deleting}
@@ -201,20 +201,20 @@ export function AgencyManager({ agency }: { agency: Agency }) {
       {!agency.isActive && (
         <form
           action={reopenAction}
-          className="mt-3 rounded-lg border border-dashed border-emerald-200 bg-emerald-50/40 p-2.5"
+          className="mt-3 rounded-lg border border-dashed border-emerald-500/30 bg-emerald-500/15/40 p-2.5"
         >
           <input type="hidden" name="id" value={agency.id} />
-          <p className="text-[11px] leading-relaxed text-emerald-900">{text("agencies/fermee-texte")}</p>
+          <p className="text-[11px] leading-relaxed text-emerald-200">{text("agencies/fermee-texte")}</p>
           {reopenState.error && (
-            <p className="mt-1 text-[11px] text-rose-800">{reopenState.error}</p>
+            <p className="mt-1 text-[11px] text-rose-300">{reopenState.error}</p>
           )}
           {reopenState.ok && (
-            <p className="mt-1 text-[11px] text-emerald-800">{reopenState.ok}</p>
+            <p className="mt-1 text-[11px] text-emerald-300">{reopenState.ok}</p>
           )}
           <button
             type="submit"
             disabled={reopening}
-            className="mt-2 rounded-lg border border-emerald-300 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+            className="mt-2 rounded-lg border border-emerald-300 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
           >
             {reopening ? text("agencies/reouverture") : "Rouvrir l'agence"}
           </button>

@@ -132,12 +132,12 @@ export function NotifyPanel({
       </dl>
 
       {message && (
-        <p className="mt-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">
+        <p className="mt-3 rounded-lg bg-emerald-500/15 p-2 text-xs text-emerald-300">
           {message}
         </p>
       )}
       {error && (
-        <p className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">
+        <p className="mt-3 rounded-lg bg-rose-500/15 p-2 text-xs text-rose-300">
           {error}
         </p>
       )}
@@ -162,7 +162,7 @@ export function NotifyPanel({
       </div>
 
       {!recipientEmail && (
-        <p className="mt-2 text-[11px] leading-relaxed text-amber-800">
+        <p className="mt-2 text-[11px] leading-relaxed text-amber-300">
           {text("shipments/[id]/renseignez-le-mail-du-client-dans-sa-fiche-pou")} par
           e-mail.
         </p>
@@ -174,17 +174,17 @@ export function NotifyPanel({
           to: failed.recipient,
         });
         return (
-          <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-[11px] leading-relaxed text-rose-800">
+          <div className="mt-2 rounded-lg border border-rose-500/30 bg-rose-500/15 p-3 text-[11px] leading-relaxed text-rose-300">
             <p className="font-semibold">{help.title}</p>
             <p className="mt-1">{help.detail}</p>
             <p className="mt-1.5">
               <span className="font-semibold">{text("shipments/[id]/pour-corriger")}</span> {help.action}
             </p>
             <details className="mt-1.5">
-              <summary className="cursor-pointer text-rose-700/80">
+              <summary className="cursor-pointer text-rose-300/80">
                 {text("shipments-[id]/reponse-brute-du-fournisseur")}
               </summary>
-              <code className="mt-1 block whitespace-pre-wrap break-words text-[10px] text-rose-900/70">
+              <code className="mt-1 block whitespace-pre-wrap break-words text-[10px] text-rose-200/70">
                 {failed.error ?? text("shipments-[id]/aucune-reponse")}
               </code>
             </details>
@@ -204,10 +204,10 @@ export function NotifyPanel({
                 title={entry.error ?? undefined}
                 className={
                   entry.status === "sent"
-                    ? "text-emerald-700"
+                    ? "text-emerald-300"
                     : entry.status === "skipped"
-                      ? "text-amber-700"
-                      : "text-rose-700"
+                      ? "text-amber-300"
+                      : "text-rose-300"
                 }
               >
                 {entry.status === "sent"

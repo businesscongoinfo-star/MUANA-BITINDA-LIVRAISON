@@ -73,14 +73,14 @@ export function ApiErrorPanel({ problem }: { problem: AdminApiProblem }) {
   const title = TITLES[problem.status] ?? "Erreur de l'API";
 
   return (
-    <div className="mt-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 sm:p-5">
+    <div className="mt-6 rounded-xl border border-rose-500/30 bg-rose-500/15 p-4 text-sm text-rose-200 sm:p-5">
       <p className="font-semibold">
         {title} · {problem.status === 0 ? "réseau" : `HTTP ${problem.status}`}
       </p>
       <p className="mt-1 leading-relaxed">{problem.message}</p>
 
       {problem.notes.length > 0 && (
-        <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-rose-800">
+        <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-rose-300">
           {problem.notes.map((note) => (
             <li key={note}>{note}</li>
           ))}
@@ -100,8 +100,8 @@ export function ApiErrorPanel({ problem }: { problem: AdminApiProblem }) {
       )}
 
       {problem.status === 503 && (
-        <div className="mt-3 space-y-2 text-xs leading-relaxed text-rose-800">
-          <p className="font-semibold text-rose-900">
+        <div className="mt-3 space-y-2 text-xs leading-relaxed text-rose-300">
+          <p className="font-semibold text-rose-200">
             Le serveur n’est pas encore relié à Firebase. À faire une seule fois
             :
           </p>

@@ -498,14 +498,14 @@ export default async function DestinationsPage() {
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                 <a
                   href={phoneHref}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-brand-dark transition hover:bg-white/90"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-surface px-5 py-3 text-sm font-semibold text-brand-dark transition hover:bg-surface/90"
                 >
                   <IconPhone className="size-4" />
                   {site.phone}
                 </a>
                 <Link
                   href="/client"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/30 px-5 py-3 text-sm font-semibold transition hover:bg-white/10"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/30 px-5 py-3 text-sm font-semibold transition hover:bg-surface/10"
                 >
                   {t.destinationPage.clientArea}
                   <IconArrowRight className="size-4" />

@@ -69,7 +69,7 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
 
   if (rows.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-line bg-white p-8 text-center">
+      <div className="rounded-xl border border-dashed border-line bg-surface p-8 text-center">
         <p className="text-sm font-medium">Aucun message pour le moment.</p>
         <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-muted">
           Les clients peuvent vous écrire depuis la page d’un article ou depuis
@@ -94,7 +94,7 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
                 className={`w-full rounded-xl border px-3 py-2 text-left transition ${
                   current
                     ? "border-brand/50 bg-brand/5"
-                    : "border-line bg-white hover:border-brand/30"
+                    : "border-line bg-surface hover:border-brand/30"
                 }`}
               >
                 <span className="flex items-center gap-1.5">
@@ -172,7 +172,7 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
 
           <div className="border-t border-line px-4 py-3">
             {error && (
-              <p role="alert" className="mb-2 text-[11px] text-rose-700">
+              <p role="alert" className="mb-2 text-[11px] text-rose-300">
                 {error}
               </p>
             )}
@@ -184,7 +184,7 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
                   onChange={(event) => setDraft(event.target.value)}
                   rows={2}
                   placeholder="Répondre au client…"
-                  className="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+                  className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
                 />
               </label>
               <button

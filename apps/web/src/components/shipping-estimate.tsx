@@ -270,12 +270,12 @@ export function ShippingEstimate({
         </div>
       )}
       {answer.kind === "none" && (
-        <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+        <p className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/15 px-4 py-3 text-xs text-amber-200">
           {t.none}
         </p>
       )}
       {answer.kind === "error" && (
-        <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+        <p className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/15 px-4 py-3 text-xs text-rose-300">
           {t.error}
         </p>
       )}

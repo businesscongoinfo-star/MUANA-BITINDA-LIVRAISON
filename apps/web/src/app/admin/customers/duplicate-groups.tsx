@@ -27,27 +27,27 @@ export function DuplicateGroups({ groups }: { groups: DuplicateGroup[] }) {
   const total = groups.reduce((sum, group) => sum + group.merge.length, 0);
 
   return (
-    <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+    <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/15/60 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-xs font-semibold text-amber-900">
+        <p className="text-xs font-semibold text-amber-200">
           {total} fiche{total > 1 ? "s" : ""} en double
           {groups.length > 1
             ? ` sur ${groups.length} numéros de téléphone`
             : " sur un numéro de téléphone"}
         </p>
-        <p className="text-[11px] text-amber-800">
+        <p className="text-[11px] text-amber-300">
           Même numéro, deux dossiers : les colis du client sont répartis entre
           eux.
         </p>
       </div>
 
       {state.ok && (
-        <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-[11px] text-emerald-900">
+        <p className="mt-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-200">
           {state.ok}
         </p>
       )}
       {state.error && (
-        <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
+        <p className="mt-2 rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300">
           {state.error}
         </p>
       )}
@@ -56,7 +56,7 @@ export function DuplicateGroups({ groups }: { groups: DuplicateGroup[] }) {
         {groups.map((group) => (
           <li
             key={group.keep.id}
-            className="rounded-lg border border-amber-200 bg-surface p-3"
+            className="rounded-lg border border-amber-500/30 bg-surface p-3"
           >
             <form action={action}>
               <input type="hidden" name="keepId" value={group.keep.id} />

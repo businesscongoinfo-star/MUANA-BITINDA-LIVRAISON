@@ -24,12 +24,12 @@ export function AgencyForm() {
       <p className="mt-1 text-xs text-muted">{text("agencies/le-pays-situe")}</p>
 
       {state.error && (
-        <p className="mt-3 whitespace-pre-line rounded-lg bg-rose-50 p-2 text-xs text-rose-800">
+        <p className="mt-3 whitespace-pre-line rounded-lg bg-rose-500/15 p-2 text-xs text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="mt-3 whitespace-pre-line rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">
+        <p className="mt-3 whitespace-pre-line rounded-lg bg-emerald-500/15 p-2 text-xs text-emerald-300">
           {state.ok}
         </p>
       )}

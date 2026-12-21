@@ -168,7 +168,7 @@ export function ProductImages({
                     type="button"
                     aria-label="Retirer la photo"
                     onClick={() => setImages((current) => current.filter((_, i) => i !== index))}
-                    className="rounded border border-rose-200 px-1 text-[10px] text-rose-700"
+                    className="rounded border border-rose-500/30 px-1 text-[10px] text-rose-300"
                   >
                     ✕
                   </button>
@@ -247,7 +247,7 @@ export function ProductImages({
         </button>
       </div>
 
-      {error && <p className="mt-1 text-[11px] text-rose-700">{error}</p>}
+      {error && <p className="mt-1 text-[11px] text-rose-300">{error}</p>}
       <p className="mt-1 text-[11px] text-muted">
         JPEG, PNG ou WEBP, 6 Mo maximum par photo. La première photo sert de vignette dans le
         catalogue.

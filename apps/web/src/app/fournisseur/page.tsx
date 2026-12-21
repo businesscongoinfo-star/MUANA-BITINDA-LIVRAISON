@@ -36,7 +36,7 @@ function NoShop() {
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div>
-        <h1 className="text-lg font-semibold text-slate-900">Ouvrir ma boutique</h1>
+        <h1 className="text-lg font-semibold text-foreground">Ouvrir ma boutique</h1>
         <p className="mt-1 text-[12px] text-muted">
           Votre catalogue est visible après validation par NATAPHIL. Les commandes,
           le paiement et la livraison restent gérés par NATAPHIL ; vous préparez les
@@ -131,7 +131,7 @@ export default async function VendorHome() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight text-slate-900">
+          <h1 className="text-lg font-semibold tracking-tight text-foreground">
             Bonjour, {context.vendorSession.email?.split("@")[0] || vendor.contactName || vendor.name}
           </h1>
           <p className="mt-0.5 text-[11px] text-muted">
@@ -164,21 +164,21 @@ export default async function VendorHome() {
       </div>
 
       {vendor.status === "PENDING" && (
-        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+        <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200">
           Vous pouvez déjà préparer votre catalogue : il sera visible dès la
           validation.
         </p>
       )}
       {vendor.status === "SUSPENDED" && (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
+        <p className="rounded-xl border border-rose-500/30 bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300">
           Boutique suspendue{vendor.reviewNote ? ` — ${vendor.reviewNote}` : ""}. Contactez
           NATAPHIL pour en connaître le motif.
         </p>
       )}
 
       {!context.isOwner && (
-        <section className="rounded-xl border border-line bg-white p-3">
-          <h2 className="text-[13px] font-semibold text-slate-900">Mon accès</h2>
+        <section className="rounded-xl border border-line bg-surface p-3">
+          <h2 className="text-[13px] font-semibold text-foreground">Mon accès</h2>
           <p className="mt-0.5 text-[11px] text-muted">
             {vendor.name} vous a ouvert ces droits. Le propriétaire peut les modifier à tout
             moment depuis « Équipe ».
@@ -193,8 +193,8 @@ export default async function VendorHome() {
                 key={String(label)}
                 className={`rounded-full px-2 py-0.5 font-medium ${
                   allowed
-                    ? "bg-emerald-50 text-emerald-800"
-                    : "bg-slate-100 text-slate-500 line-through"
+                    ? "bg-emerald-500/15 text-emerald-300"
+                    : "bg-surface-2 text-muted line-through"
                 }`}
               >
                 {label}
@@ -213,22 +213,22 @@ export default async function VendorHome() {
             key={tile.label}
             href={tile.href}
             className={`rounded-xl border p-3 transition-colors hover:border-brand/50 ${
-              tile.alert ? "border-amber-300 bg-amber-50" : "border-line bg-white"
+              tile.alert ? "border-amber-300 bg-amber-500/15" : "border-line bg-surface"
             }`}
           >
             <dt className="text-[10px] font-medium uppercase tracking-wide text-muted">
               {tile.label}
             </dt>
-            <dd className="mt-1 text-lg font-semibold text-slate-900">{tile.value}</dd>
+            <dd className="mt-1 text-lg font-semibold text-foreground">{tile.value}</dd>
             <dd className="text-[10px] text-muted">{tile.hint}</dd>
           </Link>
         ))}
       </dl>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-xl border border-line bg-white">
+        <section className="rounded-xl border border-line bg-surface">
           <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2.5">
-            <h2 className="text-[13px] font-semibold text-slate-900">Commandes récentes</h2>
+            <h2 className="text-[13px] font-semibold text-foreground">Commandes récentes</h2>
             <Link href="/fournisseur/commandes" className="text-[11px] font-medium text-brand hover:underline">
               Tout voir →
             </Link>
@@ -243,14 +243,14 @@ export default async function VendorHome() {
                 <li key={order.id}>
                   <Link
                     href={`/fournisseur/commandes/${order.id}`}
-                    className="flex items-center gap-2 px-3 py-2.5 text-[11px] hover:bg-slate-50"
+                    className="flex items-center gap-2 px-3 py-2.5 text-[11px] hover:bg-surface-2"
                   >
-                    <span className="font-mono font-medium text-slate-900">{order.reference}</span>
+                    <span className="font-mono font-medium text-foreground">{order.reference}</span>
                     <span className="min-w-0 truncate text-muted">{order.customerName}</span>
                     <span className="ml-auto shrink-0">
                       <StatusPill status={order.status} />
                     </span>
-                    <span className="w-20 shrink-0 text-right font-semibold text-slate-900">
+                    <span className="w-20 shrink-0 text-right font-semibold text-foreground">
                       {money(order.subtotalCents, order.currency)}
                     </span>
                   </Link>
@@ -260,8 +260,8 @@ export default async function VendorHome() {
           )}
         </section>
 
-        <section className="rounded-xl border border-line bg-white p-3">
-          <h2 className="text-[13px] font-semibold text-slate-900">Ma boutique</h2>
+        <section className="rounded-xl border border-line bg-surface p-3">
+          <h2 className="text-[13px] font-semibold text-foreground">Ma boutique</h2>
           <div className="mt-2">
             <ShareShopLink path={`/boutique/b/${vendor.slug}`} />
           </div>

@@ -54,12 +54,12 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
         </p>
 
         {state.error && (
-          <p className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">
+          <p className="mt-3 rounded-lg bg-rose-500/15 p-2 text-xs text-rose-300">
             {state.error}
           </p>
         )}
         {state.ok && (
-          <p className="mt-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">
+          <p className="mt-3 rounded-lg bg-emerald-500/15 p-2 text-xs text-emerald-300">
             {state.ok}
           </p>
         )}
@@ -113,10 +113,10 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
           <span
             className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
               member.isActive
-                ? "bg-emerald-50 text-emerald-700"
+                ? "bg-emerald-500/15 text-emerald-300"
                 : member.countries.length === 0
-                  ? "bg-rose-50 text-rose-700"
-                  : "bg-slate-100 text-slate-600"
+                  ? "bg-rose-500/15 text-rose-300"
+                  : "bg-surface-2 text-muted"
             }`}
           >
             {member.isActive
@@ -135,12 +135,12 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
         </p>
 
         {statusState.error && (
-          <p className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">
+          <p className="mt-3 rounded-lg bg-rose-500/15 p-2 text-xs text-rose-300">
             {statusState.error}
           </p>
         )}
         {statusState.ok && (
-          <p className="mt-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">
+          <p className="mt-3 rounded-lg bg-emerald-500/15 p-2 text-xs text-emerald-300">
             {statusState.ok}
           </p>
         )}
@@ -158,7 +158,7 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
               disabled={statusPending}
               className={`rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50 ${
                 member.isActive
-                  ? "border border-amber-300 text-amber-800 hover:bg-amber-50"
+                  ? "border border-amber-300 text-amber-300 hover:bg-amber-500/15"
                   : "bg-brand text-white hover:bg-brand-dark"
               }`}
             >
@@ -179,11 +179,11 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
         </div>
       </section>
 
-      <section className="rounded-xl border border-dashed border-rose-200 bg-rose-50/40 p-5">
-        <h2 className="text-sm font-semibold text-rose-900">
+      <section className="rounded-xl border border-dashed border-rose-500/30 bg-rose-500/15/40 p-5">
+        <h2 className="text-sm font-semibold text-rose-200">
           {text("team-[id]/supprimer-ce-membre")}
         </h2>
-        <p className="mt-1 text-xs leading-relaxed text-rose-800">
+        <p className="mt-1 text-xs leading-relaxed text-rose-300">
           La fiche disparaît de la liste de l&apos;équipe. Si la personne a
           traité des colis, la suppression est refusée : ces dossiers gardent
           son nom, et l&apos;effacer rendrait les reçus anonymes. Utilisez alors
@@ -192,14 +192,14 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
         </p>
 
         {removeState.error && (
-          <p className="mt-2 text-xs text-rose-800">{removeState.error}</p>
+          <p className="mt-2 text-xs text-rose-300">{removeState.error}</p>
         )}
         {removeState.ok && (
-          <div className="mt-2 rounded-lg bg-emerald-50 p-2">
-            <p className="text-xs text-emerald-800">{removeState.ok}</p>
+          <div className="mt-2 rounded-lg bg-emerald-500/15 p-2">
+            <p className="text-xs text-emerald-300">{removeState.ok}</p>
             <Link
               href="/admin/team"
-              className="mt-1 inline-block text-[11px] font-semibold text-emerald-900 underline"
+              className="mt-1 inline-block text-[11px] font-semibold text-emerald-200 underline"
             >
               Retour à l&apos;équipe
             </Link>
@@ -220,7 +220,7 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
                 event.preventDefault();
               }
             }}
-            className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+            className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
           >
             {removePending ? "Suppression…" : "Supprimer le membre"}
           </button>

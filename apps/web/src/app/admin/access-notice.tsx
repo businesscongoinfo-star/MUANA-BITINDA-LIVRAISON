@@ -84,7 +84,7 @@ export function AccessGate({
   if (!denied) return <>{children}</>;
 
   return (
-    <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-amber-900">
+    <div className="rounded-xl border border-amber-500/30 bg-amber-500/15 p-6 text-amber-200">
       <h1 className="text-lg font-semibold">{t.admin.nav.access.deniedTitle}</h1>
       <p className="mt-2 text-sm leading-relaxed">
         {t.admin.nav.access.deniedText.replace(

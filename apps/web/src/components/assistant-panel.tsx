@@ -97,11 +97,11 @@ export function AssistantPanel({
       <div className={wrapperClass(variant)}>
         <Header onClose={onClose} subtitle={t.ticketSavedShort} labels={t} />
         <div className="space-y-3 p-4">
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-            <p className="text-sm font-semibold text-emerald-900">
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/15 p-3">
+            <p className="text-sm font-semibold text-emerald-200">
               {t.ticketSaved}
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-emerald-900/80">
+            <p className="mt-1 text-xs leading-relaxed text-emerald-200/80">
               {t.ticketRefLead}{" "}
               <span className="font-mono font-semibold">{ticket.reference}</span>
               . {t.ticketRefTail}
@@ -218,7 +218,7 @@ export function AssistantPanel({
         )}
 
         {error && (
-          <p className="rounded-lg bg-rose-50 p-2.5 text-xs leading-relaxed text-rose-800">
+          <p className="rounded-lg bg-rose-500/15 p-2.5 text-xs leading-relaxed text-rose-300">
             {error}
           </p>
         )}
@@ -526,7 +526,7 @@ function TicketForm({
       {error && (
         <p
           role="alert"
-          className="rounded-lg bg-rose-50 p-2.5 text-xs leading-relaxed text-rose-800"
+          className="rounded-lg bg-rose-500/15 p-2.5 text-xs leading-relaxed text-rose-300"
         >
           {error}
         </p>

@@ -158,7 +158,7 @@ export default async function AdminShipments({
       </div>
 
       {error && (
-        <div className="mt-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+        <div className="mt-6 rounded-xl border border-rose-500/30 bg-rose-500/15 p-4 text-sm text-rose-300">
           {error}
         </div>
       )}

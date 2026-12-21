@@ -176,7 +176,7 @@ export function TeamMessenger({
 
       <section className="rounded-xl border border-line bg-surface">
         {error && (
-          <p className="m-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">
+          <p className="m-3 rounded-lg bg-rose-500/15 p-2 text-xs text-rose-300">
             {error}
           </p>
         )}

@@ -33,12 +33,12 @@ import { currentIdToken } from "@/lib/auth-token";
 
 const STATUS_STYLES: Record<string, string> = {
   ACCEPTED: "bg-sky-50 text-sky-700",
-  DELIVERED: "bg-emerald-50 text-emerald-700",
-  READ: "bg-emerald-100 text-emerald-800",
+  DELIVERED: "bg-emerald-500/15 text-emerald-300",
+  READ: "bg-emerald-500/20 text-emerald-300",
   FAILED: "bg-red-50 text-red-700",
-  RETRY: "bg-amber-50 text-amber-700",
-  SKIPPED: "bg-slate-100 text-slate-600",
-  PENDING: "bg-slate-100 text-slate-600",
+  RETRY: "bg-amber-500/15 text-amber-300",
+  SKIPPED: "bg-surface-2 text-muted",
+  PENDING: "bg-surface-2 text-muted",
   SENDING: "bg-sky-50 text-sky-700",
 };
 
@@ -85,10 +85,10 @@ const channelTone = (status: string | null) => {
   if (!status) return "text-muted";
   const value = status.toLowerCase();
   if (value === "sent" || value === "delivered" || value === "read")
-    return "text-emerald-700";
+    return "text-emerald-300";
   if (value === "failed") return "text-red-700";
-  if (value === "skipped") return "text-slate-500";
-  return "text-amber-700";
+  if (value === "skipped") return "text-muted";
+  return "text-amber-300";
 };
 
 export function WhatsappPanel({
@@ -271,7 +271,7 @@ export function WhatsappPanel({
       </dl>
 
       {notice && (
-        <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+        <p className="mt-3 rounded-lg bg-emerald-500/15 px-3 py-2 text-xs text-emerald-300">
           {notice}
         </p>
       )}
@@ -309,12 +309,12 @@ export function WhatsappPanel({
           </div>
 
           {!preview.valid && (
-            <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <p className="mt-2 rounded-lg bg-amber-500/15 px-3 py-2 text-xs text-amber-300">
               {text("shipments-[id]/le-dossier-ne-contient-pas-de-numero-whatsapp")}
             </p>
           )}
           {!preview.consent && (
-            <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <p className="mt-2 rounded-lg bg-amber-500/15 px-3 py-2 text-xs text-amber-300">
               Le client a refusé les notifications WhatsApp (ou s’est désinscrit
               par « STOP »). L’envoi sera bloqué.
             </p>
@@ -398,7 +398,7 @@ export function WhatsappPanel({
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                  STATUS_STYLES[message.status] ?? "bg-slate-100 text-slate-600"
+                  STATUS_STYLES[message.status] ?? "bg-surface-2 text-muted"
                 }`}
               >
                 {WHATSAPP_STATUS_LABELS[message.status]}

@@ -128,7 +128,7 @@ export function ConversationThread({
 
       <div className="border-t border-line px-4 py-3">
         {error && (
-          <p role="alert" className="mb-2 text-[11px] text-rose-700">
+          <p role="alert" className="mb-2 text-[11px] text-rose-300">
             {error}
           </p>
         )}
@@ -147,7 +147,7 @@ export function ConversationThread({
             type="button"
             onClick={send}
             disabled={busy || draft.trim().length === 0}
-            className="h-10 shrink-0 rounded-xl bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-slate-300"
+            className="h-10 shrink-0 rounded-xl bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-surface-2"
           >
             {busy ? "…" : "Envoyer"}
           </button>
@@ -263,7 +263,7 @@ export function ContactShopButton({
       </p>
 
       {needsLogin ? (
-        <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[12px] text-amber-900">
+        <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/15 p-3 text-[12px] text-amber-200">
           <p>
             Connectez-vous pour écrire à la boutique : votre conversation et les
             réponses restent dans votre espace client.
@@ -300,7 +300,7 @@ export function ContactShopButton({
             />
           </label>
           {error && (
-            <p role="alert" className="mt-2 text-[11px] text-rose-700">
+            <p role="alert" className="mt-2 text-[11px] text-rose-300">
               {error}
             </p>
           )}
@@ -309,7 +309,7 @@ export function ContactShopButton({
               type="button"
               onClick={send}
               disabled={busy || draft.trim().length === 0}
-              className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-slate-300"
+              className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-surface-2"
             >
               {busy ? "Envoi…" : "Envoyer"}
             </button>

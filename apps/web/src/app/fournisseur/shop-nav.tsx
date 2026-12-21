@@ -88,7 +88,7 @@ export function ShopNav({
     <img
       src={logoUrl}
       alt=""
-      className="h-9 w-9 shrink-0 rounded-xl border border-white/20 bg-white object-cover"
+      className="h-9 w-9 shrink-0 rounded-xl border border-white/20 bg-surface object-cover"
     />
   ) : (
     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand text-sm font-bold text-white">
@@ -100,7 +100,7 @@ export function ShopNav({
     <nav aria-label="Menu de la boutique" className="flex flex-col gap-4">
       {groups.map((group) => (
         <div key={group.title}>
-          <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+          <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
             {group.title}
           </p>
           <ul className="space-y-0.5">
@@ -116,8 +116,8 @@ export function ShopNav({
                     aria-current={active ? "page" : undefined}
                     className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-colors ${
                       active
-                        ? "bg-white/15 font-semibold text-white"
-                        : "text-slate-300 hover:bg-white/10 hover:text-white"
+                        ? "bg-surface/15 font-semibold text-white"
+                        : "text-slate-300 hover:bg-surface/10 hover:text-white"
                     }`}
                   >
                     <span aria-hidden className="w-4 text-center text-sm">
@@ -141,7 +141,7 @@ export function ShopNav({
         target="_blank"
         rel="noreferrer"
         onClick={() => setOpen(false)}
-        className="mt-1 flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-[12px] text-slate-200 hover:bg-white/10 hover:text-white"
+        className="mt-1 flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-[12px] text-slate-200 hover:bg-surface/10 hover:text-white"
       >
         <span aria-hidden>↗</span>
         Voir ma vitrine
@@ -151,14 +151,14 @@ export function ShopNav({
 
   /** Bloc compte : qui est connecté, et le bouton de déconnexion. */
   const accountBlock = (
-    <div className="mt-3 rounded-xl bg-white/5 px-3 py-2.5">
+    <div className="mt-3 rounded-xl bg-surface/5 px-3 py-2.5">
       <p className="truncate text-[11px] font-medium text-white">{account.email ?? "Compte boutique"}</p>
-      <p className="text-[10px] text-slate-400">{account.roleLabel}</p>
+      <p className="text-[10px] text-muted">{account.roleLabel}</p>
       <button
         type="button"
         onClick={() => void signOut()}
         disabled={leaving}
-        className="mt-1.5 w-full rounded-lg border border-white/20 px-2 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 hover:text-white disabled:opacity-60"
+        className="mt-1.5 w-full rounded-lg border border-white/20 px-2 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-surface/10 hover:text-white disabled:opacity-60"
       >
         {leaving ? "Déconnexion…" : "Se déconnecter"}
       </button>
@@ -190,19 +190,19 @@ export function ShopNav({
             <img
               src={logoUrl}
               alt=""
-              className="h-7 w-7 shrink-0 rounded-lg border border-white/20 bg-white object-cover"
+              className="h-7 w-7 shrink-0 rounded-lg border border-white/20 bg-surface object-cover"
             />
           ) : null}
           <div className="min-w-0">
             <p className="truncate text-[13px] font-semibold">{shopName}</p>
-            <p className="truncate text-[10px] text-slate-400">{slug}</p>
+            <p className="truncate text-[10px] text-muted">{slug}</p>
           </div>
         </div>
         <a
           href={publicHref}
           target="_blank"
           rel="noreferrer"
-          className="ml-auto rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-900"
+          className="ml-auto rounded-lg bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-foreground"
         >
           Vitrine
         </a>
@@ -224,13 +224,13 @@ export function ShopNav({
           {mark}
           <div className="min-w-0">
             <p className="truncate text-[13px] font-semibold">{shopName}</p>
-            <p className="truncate text-[10px] text-slate-400">{slug}</p>
+            <p className="truncate text-[10px] text-muted">{slug}</p>
           </div>
         </div>
         {linkList}
         <div className="mt-auto pt-6">
           {accountBlock}
-          <p className="px-3 pt-3 text-[10px] text-slate-500">NATAPHIL · espace boutique</p>
+          <p className="px-3 pt-3 text-[10px] text-muted">NATAPHIL · espace boutique</p>
         </div>
       </aside>
 
@@ -238,7 +238,7 @@ export function ShopNav({
       {tabs.length > 0 && (
         <nav
           aria-label="Accès rapides"
-          className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
         >
           {tabs.map((item) => {
             const active = isActive(item.href);
@@ -248,7 +248,7 @@ export function ShopNav({
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={`relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-medium ${
-                  active ? "text-brand" : "text-slate-500"
+                  active ? "text-brand" : "text-muted"
                 }`}
               >
                 <span aria-hidden className="text-base leading-none">

@@ -75,7 +75,7 @@ export function ContactsFields({ contacts }: { contacts: SiteContact[] }) {
                 type="button"
                 onClick={() => remove(row.key)}
                 disabled={rows.length === 1}
-                className="rounded-md border border-line px-2 py-1 text-[11px] font-medium text-muted transition hover:border-rose-300 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-40"
+                className="rounded-md border border-line px-2 py-1 text-[11px] font-medium text-muted transition hover:border-rose-300 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-40"
               >{text("settings/retirer")}</button>
             </div>
 

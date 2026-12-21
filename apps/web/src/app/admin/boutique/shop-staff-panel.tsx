@@ -107,7 +107,7 @@ export function ShopStaffPanel({
         </label>
 
         {state.error && (
-          <p className="sm:col-span-2 text-[11px] text-rose-700">{state.error}</p>
+          <p className="sm:col-span-2 text-[11px] text-rose-300">{state.error}</p>
         )}
 
         <div className="sm:col-span-2">
@@ -165,8 +165,8 @@ function StaffRow({
         <span
           className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${
             entry.active
-              ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-              : "bg-slate-100 text-slate-600 ring-slate-200"
+              ? "bg-emerald-500/15 text-emerald-300 ring-emerald-200"
+              : "bg-surface-2 text-muted ring-slate-200"
           }`}
         >
           {entry.active ? text("boutique/equipe-actif") : text("boutique/equipe-inactif")}
@@ -227,7 +227,7 @@ function StaffRow({
         >
           {text("boutique/enregistrer")}
         </button>
-        {state.error && <p className="basis-full text-[11px] text-rose-700">{state.error}</p>}
+        {state.error && <p className="basis-full text-[11px] text-rose-300">{state.error}</p>}
       </form>
 
       <form action={remove} className="mt-2">
@@ -235,7 +235,7 @@ function StaffRow({
         <button
           type="submit"
           disabled={removing}
-          className="text-[11px] text-rose-700 underline-offset-2 hover:underline disabled:opacity-50"
+          className="text-[11px] text-rose-300 underline-offset-2 hover:underline disabled:opacity-50"
         >
           {text("boutique/equipe-retirer")}
         </button>

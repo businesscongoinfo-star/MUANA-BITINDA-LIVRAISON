@@ -19,11 +19,11 @@ export const instant = false;
 export const metadata = { title: "Demandes de livraison" };
 
 const REQUEST_STYLES: Record<string, string> = {
-  PENDING: "bg-slate-100 text-slate-700 ring-slate-200",
-  REVIEWING: "bg-blue-50 text-blue-700 ring-blue-200",
-  QUOTED: "bg-amber-50 text-amber-800 ring-amber-200",
-  ACCEPTED: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  REJECTED: "bg-rose-50 text-rose-700 ring-rose-200",
+  PENDING: "bg-surface-2 text-muted ring-slate-200",
+  REVIEWING: "bg-blue-500/15 text-blue-300 ring-blue-200",
+  QUOTED: "bg-amber-500/15 text-amber-300 ring-amber-200",
+  ACCEPTED: "bg-emerald-500/15 text-emerald-300 ring-emerald-200",
+  REJECTED: "bg-rose-500/15 text-rose-300 ring-rose-200",
   COMPLETED: "bg-violet-50 text-violet-700 ring-violet-200",
 };
 

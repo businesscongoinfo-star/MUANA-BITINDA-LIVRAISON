@@ -94,7 +94,7 @@ export function ShopPhotoField({
       ))}
 
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-medium text-slate-600">
+        <span className="text-[11px] font-medium text-muted">
           Photos de l’article
           <span className="ml-1 font-normal text-muted">
             ({photos.length}/{max})
@@ -143,7 +143,7 @@ export function ShopPhotoField({
           type="button"
           onClick={() => camera.current?.click()}
           disabled={busy > 0 || photos.length >= max}
-          className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40 disabled:opacity-50"
+          className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40 disabled:opacity-50"
         >
           📷 Prendre une photo
         </button>
@@ -151,7 +151,7 @@ export function ShopPhotoField({
           type="button"
           onClick={() => gallery.current?.click()}
           disabled={busy > 0 || photos.length >= max}
-          className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40 disabled:opacity-50"
+          className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40 disabled:opacity-50"
         >
           🖼 Choisir dans la galerie
         </button>
@@ -176,7 +176,7 @@ export function ShopPhotoField({
         onChange={(event) => void send(event.target.files)}
       />
 
-      {error && <p className="mt-1 text-[11px] text-rose-700">{error}</p>}
+      {error && <p className="mt-1 text-[11px] text-rose-300">{error}</p>}
       <p className="mt-1 text-[10px] text-muted">
         La première photo sert de vignette dans la vitrine et dans les commandes.
       </p>
@@ -216,22 +216,22 @@ export function ShopLogoField({ initial }: { initial?: string | null }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-slate-50 p-3 sm:col-span-2">
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-2 p-3 sm:col-span-2">
       <input type="hidden" name="logoUrl" value={url} />
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={url}
           alt="Logo de la boutique"
-          className="h-16 w-16 shrink-0 rounded-xl border border-line bg-white object-cover"
+          className="h-16 w-16 shrink-0 rounded-xl border border-line bg-surface object-cover"
         />
       ) : (
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-dashed border-line bg-white text-lg text-slate-400">
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-dashed border-line bg-surface text-lg text-muted">
           ⌂
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-medium text-slate-700">Logo de la boutique</p>
+        <p className="text-[11px] font-medium text-muted">Logo de la boutique</p>
         <p className="text-[10px] text-muted">
           Une image carrée donne le meilleur rendu (menu, vitrine, facture).
         </p>
@@ -240,7 +240,7 @@ export function ShopLogoField({ initial }: { initial?: string | null }) {
             type="button"
             onClick={() => camera.current?.click()}
             disabled={busy}
-            className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40 disabled:opacity-50"
+            className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40 disabled:opacity-50"
           >
             📷 Photographier
           </button>
@@ -248,7 +248,7 @@ export function ShopLogoField({ initial }: { initial?: string | null }) {
             type="button"
             onClick={() => gallery.current?.click()}
             disabled={busy}
-            className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40 disabled:opacity-50"
+            className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40 disabled:opacity-50"
           >
             🖼 Choisir une image
           </button>
@@ -256,14 +256,14 @@ export function ShopLogoField({ initial }: { initial?: string | null }) {
             <button
               type="button"
               onClick={() => setUrl("")}
-              className="text-[11px] font-medium text-rose-700 hover:underline"
+              className="text-[11px] font-medium text-rose-300 hover:underline"
             >
               Retirer
             </button>
           )}
           {busy && <span className="self-center text-[11px] text-muted">Envoi…</span>}
         </div>
-        {error && <p className="mt-1 text-[11px] text-rose-700">{error}</p>}
+        {error && <p className="mt-1 text-[11px] text-rose-300">{error}</p>}
       </div>
       <input
         ref={camera}

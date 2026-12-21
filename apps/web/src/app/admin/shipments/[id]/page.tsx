@@ -152,14 +152,14 @@ export default async function ShipmentDetail({
       </div>
 
       {justCreated && (
-        <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+        <div className="mt-5 rounded-xl border border-emerald-500/30 bg-emerald-500/15 p-4 text-sm text-emerald-200">
           Expédition créée. Numéro de suivi :{" "}
           <strong className="font-mono">{shipment.trackingNumber}</strong> {text("shipments-[id]/a-communiquer-au-client")}
         </div>
       )}
 
       {outdatedApi && (
-        <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="mt-4 rounded-xl border border-amber-300 bg-amber-500/15 p-4 text-sm text-amber-200">
           <p className="font-semibold">
             {text("shipments-[id]/colis-enregistre-e-mail-du-proprietaire-non-pr")}
           </p>
@@ -559,12 +559,12 @@ function QueueSection({
             <span
               className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] ${
                 entry.status === "SENT" || entry.status === "DELIVERED"
-                  ? "bg-emerald-50 text-emerald-700"
+                  ? "bg-emerald-500/15 text-emerald-300"
                   : entry.status === "FAILED"
                     ? "bg-red-50 text-red-700"
                     : entry.status === "SKIPPED"
-                      ? "bg-slate-100 text-slate-600"
-                      : "bg-amber-50 text-amber-700"
+                      ? "bg-surface-2 text-muted"
+                      : "bg-amber-500/15 text-amber-300"
               }`}
             >
               {QUEUE_LABELS[entry.status] ?? entry.status}

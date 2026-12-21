@@ -90,10 +90,10 @@ export function OrderLookup({
       </form>
 
       {state === "notfound" && (
-        <p className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-xs text-rose-800">{t.notFound}</p>
+        <p className="mt-4 rounded-xl bg-rose-500/15 px-4 py-3 text-xs text-rose-300">{t.notFound}</p>
       )}
       {state === "offline" && (
-        <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-900">
+        <p className="mt-4 rounded-xl bg-amber-500/15 px-4 py-3 text-xs text-amber-200">
           {t.offline} — {t.queuedText}
         </p>
       )}

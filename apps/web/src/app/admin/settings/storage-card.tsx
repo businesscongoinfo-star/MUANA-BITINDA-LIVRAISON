@@ -89,8 +89,8 @@ export function StorageCard() {
           <span
             className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
               status.configured
-                ? "bg-emerald-50 text-emerald-800"
-                : "bg-amber-50 text-amber-900"
+                ? "bg-emerald-500/15 text-emerald-300"
+                : "bg-amber-500/15 text-amber-200"
             }`}
           >
             {status.configured ? "Stockage actif" : "Stockage inactif"}
@@ -138,7 +138,7 @@ export function StorageCard() {
         {text("settings/ou-trouver-fin")}
       </p>
 
-      {message && <p className="mt-2 text-[11px] text-emerald-700">{message}</p>}
+      {message && <p className="mt-2 text-[11px] text-emerald-300">{message}</p>}
       {error && <p className="mt-2 text-[11px] text-red-700">{error}</p>}
     </section>
   );

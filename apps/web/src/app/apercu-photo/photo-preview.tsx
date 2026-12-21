@@ -132,7 +132,7 @@ export function PhotoPreview() {
 
         {state.kind === "done" && state.result.url && (
           <div className="space-y-3">
-            <p className="flex items-center gap-2 text-sm font-medium text-emerald-700">
+            <p className="flex items-center gap-2 text-sm font-medium text-emerald-300">
               ✅ Photo enregistrée dans le stockage
             </p>
             {/* eslint-disable-next-line @next/next/no-img-element */}

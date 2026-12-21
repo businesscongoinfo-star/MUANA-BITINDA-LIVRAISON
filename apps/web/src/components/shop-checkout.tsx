@@ -78,12 +78,12 @@ function ProductPhoto({ product, label }: { product: ShopProduct; label: string 
     <>
       {/* Cartouche lisible quand il n'y a pas de photo : initiale du produit
           sur un fond tenu, plutôt qu'un rectangle gris vide. */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-gradient-to-br from-slate-50 to-slate-200/70">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 text-sm font-semibold text-slate-400 shadow-sm">
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-gradient-to-br from-surface-2 to-slate-200/70">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface/80 text-sm font-semibold text-muted shadow-sm">
           {product.name.slice(0, 1).toUpperCase()}
         </span>
         {product.category && (
-          <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+          <span className="text-[10px] font-medium uppercase tracking-wider text-muted">
             {product.category}
           </span>
         )}
@@ -105,7 +105,7 @@ function ProductPhoto({ product, label }: { product: ShopProduct; label: string 
             {photos.map((photo, i) => (
               <span
                 key={photo}
-                className={`size-1.5 rounded-full ${i === index ? "bg-white" : "bg-white/50"}`}
+                className={`size-1.5 rounded-full ${i === index ? "bg-surface" : "bg-surface/50"}`}
               />
             ))}
           </div>
@@ -113,7 +113,7 @@ function ProductPhoto({ product, label }: { product: ShopProduct; label: string 
             type="button"
             aria-label={label}
             onClick={() => setIndex((i) => (i - 1 + photos.length) % photos.length)}
-            className="absolute left-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-xs font-semibold text-slate-700 shadow-sm hover:bg-white"
+            className="absolute left-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full bg-surface/85 text-xs font-semibold text-muted shadow-sm hover:bg-surface"
           >
             ‹
           </button>
@@ -121,7 +121,7 @@ function ProductPhoto({ product, label }: { product: ShopProduct; label: string 
             type="button"
             aria-label={label}
             onClick={() => setIndex((i) => (i + 1) % photos.length)}
-            className="absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-xs font-semibold text-slate-700 shadow-sm hover:bg-white"
+            className="absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full bg-surface/85 text-xs font-semibold text-muted shadow-sm hover:bg-surface"
           >
             ›
           </button>
@@ -329,7 +329,7 @@ export function ShopCheckout({
           {result.kind === "queued" ? t.queuedText : t.successText}
         </p>
         {result.kind === "ok" && (
-          <p className="mt-4 inline-block rounded-xl bg-white px-4 py-2 font-mono text-lg font-semibold tracking-wide text-brand-dark shadow-sm">
+          <p className="mt-4 inline-block rounded-xl bg-surface px-4 py-2 font-mono text-lg font-semibold tracking-wide text-brand-dark shadow-sm">
             {result.reference}
           </p>
         )}
@@ -359,7 +359,7 @@ export function ShopCheckout({
     <div id="catalogue" className="mt-6 grid scroll-mt-24 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <section>
         {(!online || fromCache || pending > 0) && (
-          <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <p className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/15 px-4 py-3 text-xs text-amber-200">
             <strong className="mr-1">{t.offline}.</strong>
             {fromCache ? t.cached : null}
             {pending > 0 ? ` ${pending} · ${t.queuedText}` : null}
@@ -512,7 +512,7 @@ export function ShopCheckout({
                       key={product.id}
                       className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-lg hover:shadow-brand/5"
                     >
-                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-2">
                         <ProductPhoto product={product} label={t.title} />
                         <div className="absolute left-2 top-2 flex flex-col items-start gap-1">
                           {promo && (
@@ -542,7 +542,7 @@ export function ShopCheckout({
                             type="button"
                             onClick={() => add(product)}
                             aria-label={`${t.add} — ${product.name}`}
-                            className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-lg font-semibold text-brand-dark shadow-md transition hover:bg-white active:scale-95"
+                            className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-surface/95 text-lg font-semibold text-brand-dark shadow-md transition hover:bg-surface active:scale-95"
                           >
                             {justAdded === product.id ? "✓" : "+"}
                           </button>
@@ -557,7 +557,7 @@ export function ShopCheckout({
                             </span>
                           )}
                           {product.cargoCategory && (
-                            <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+                            <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted">
                               {CARGO_LABELS[product.cargoCategory]}
                             </span>
                           )}
@@ -596,7 +596,7 @@ export function ShopCheckout({
                               justAdded === product.id
                                 ? "bg-emerald-600 text-white"
                                 : "bg-brand text-white hover:bg-brand-dark"
-                            } disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500`}
+                            } disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted`}
                           >
                             {!product.available
                               ? t.outOfStock
@@ -635,7 +635,7 @@ export function ShopCheckout({
 
       <aside id="panier" className="h-fit scroll-mt-20 lg:sticky lg:top-20">
         <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
-          <div className="border-b border-line bg-slate-50 px-4 py-3">
+          <div className="border-b border-line bg-surface-2 px-4 py-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">
                 {step === "cart" ? t.cart : t.checkout}
@@ -662,7 +662,7 @@ export function ShopCheckout({
                           ? "bg-brand text-white"
                           : done
                             ? "bg-brand/10 text-brand-dark"
-                            : "bg-slate-200/70 text-muted"
+                            : "bg-surface-2/70 text-muted"
                       }`}
                     >
                       {item.label}
@@ -722,7 +722,7 @@ export function ShopCheckout({
             {lines.map((line) => (
               <li key={line.product.id} className="py-2.5 first:pt-0">
                 <div className="flex items-start gap-2">
-                  <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                  <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-surface-2">
                     <ProductPhoto product={line.product} label={line.product.name} />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -772,7 +772,7 @@ export function ShopCheckout({
                   <button
                     type="button"
                     onClick={() => setQuantity(line.product.id, 0)}
-                    className="text-[10px] text-muted underline hover:text-rose-700"
+                    className="text-[10px] text-muted underline hover:text-rose-300"
                   >
                     {t.remove}
                   </button>
@@ -806,7 +806,7 @@ export function ShopCheckout({
                   .getElementById("panier")
                   ?.scrollIntoView({ behavior: "smooth", block: "start" });
               }}
-              className="w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-slate-300"
+              className="w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-surface-2"
             >
               {articleCount > 0
                 ? `${t.checkout} · ${articleCount}`
@@ -886,7 +886,7 @@ export function ShopCheckout({
           </label>
 
           {error && (
-            <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
+            <p role="alert" className="rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300">
               {error}
             </p>
           )}
@@ -894,7 +894,7 @@ export function ShopCheckout({
           <button
             type="submit"
             disabled={sending || lines.length === 0}
-            className="w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-slate-300"
+            className="w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-surface-2"
           >
             {sending ? t.ordering : t.checkout}
           </button>

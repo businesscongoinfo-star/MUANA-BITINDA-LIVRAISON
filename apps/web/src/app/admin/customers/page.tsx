@@ -117,7 +117,7 @@ export default async function AdminCustomers({
         qui déterminera la langue des avis et l'indicatif téléphonique.
       */}
       {missingCountry > 0 && (
-        <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+        <p className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/15 px-4 py-2.5 text-xs text-amber-200">
           {missingCountry} fiche{missingCountry > 1 ? "s" : ""} sans pays : ouvrez-la
           pour le renseigner (langue des avis et indicatif téléphonique en
           dépendent).
@@ -179,8 +179,8 @@ export default async function AdminCustomers({
                     <span
                       className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
                         customer.isActive
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-slate-100 text-slate-500"
+                          ? "bg-emerald-500/15 text-emerald-300"
+                          : "bg-surface-2 text-muted"
                       }`}
                     >
                       {customer.isActive ? "Actif" : "Inactif"}
