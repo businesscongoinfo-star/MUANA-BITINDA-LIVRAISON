@@ -116,7 +116,7 @@ export default async function VendorLayout({ children }: { children: React.React
   ];
 
   return (
-    <div className="min-h-screen bg-[#f4f5f7] lg:flex">
+    <div className="min-h-screen bg-background lg:flex">
       <ShopNav
         shopName={shopName}
         slug={slug}

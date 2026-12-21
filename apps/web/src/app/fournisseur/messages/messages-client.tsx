@@ -157,11 +157,11 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
                     className={`max-w-[85%] rounded-2xl px-3 py-2 text-[13px] leading-relaxed ${
                       mine
                         ? "bg-brand text-white"
-                        : "border border-line bg-[#f7f8fa] text-foreground"
+                        : "border border-line bg-surface-2 text-foreground"
                     }`}
                   >
                     <p className="whitespace-pre-line break-words">{message.body}</p>
-                    <p className={`mt-1 text-[10px] ${mine ? "text-white/70" : "text-muted"}`}>
+                    <p className={`mt-1 text-[10px] ${mine ? "text-black/55" : "text-muted"}`}>
                       {mine ? message.authorName : active.clientName || "Client"}
                     </p>
                   </div>
