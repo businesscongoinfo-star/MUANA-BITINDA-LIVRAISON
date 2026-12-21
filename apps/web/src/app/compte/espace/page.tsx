@@ -146,7 +146,7 @@ export default async function ClientDashboard() {
       <SiteHeader active="client" />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
-        <header className="overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-brand-dark via-brand to-emerald-800 p-5 text-white sm:p-6">
+        <header className="overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-[#0f2e21] via-[#123a29] to-[#0e1113] p-5 text-white sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <p className="text-[11px] uppercase tracking-[0.16em] text-white/70">
