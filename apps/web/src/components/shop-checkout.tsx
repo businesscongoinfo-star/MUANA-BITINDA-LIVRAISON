@@ -78,7 +78,7 @@ function ProductPhoto({ product, label }: { product: ShopProduct; label: string 
     <>
       {/* Cartouche lisible quand il n'y a pas de photo : initiale du produit
           sur un fond tenu, plutôt qu'un rectangle gris vide. */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-gradient-to-br from-surface-2 to-slate-200/70">
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-gradient-to-br from-surface-2 to-background">
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface/80 text-sm font-semibold text-muted shadow-sm">
           {product.name.slice(0, 1).toUpperCase()}
         </span>

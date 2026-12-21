@@ -173,7 +173,7 @@ export function ShopNav({
   return (
     <>
       {/* Barre du haut, sous `lg`. */}
-      <div className="sticky top-0 z-30 flex items-center gap-3 bg-[#1a1a1a] px-3 py-2.5 text-white lg:hidden">
+      <div className="sticky top-0 z-30 flex items-center gap-3 bg-surface px-3 py-2.5 text-white lg:hidden">
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
@@ -211,7 +211,7 @@ export function ShopNav({
       {open && (
         <div
           id="shop-menu-mobile"
-          className="border-b border-black/40 bg-[#1f1f1f] px-2 py-3 text-white lg:hidden"
+          className="border-b border-line bg-surface-2 px-2 py-3 text-white lg:hidden"
         >
           {linkList}
           {accountBlock}
@@ -219,7 +219,7 @@ export function ShopNav({
       )}
 
       {/* Colonne latérale, à partir de `lg` (ordinateur, tablette paysage). */}
-      <aside className="sticky top-0 hidden h-screen w-[236px] shrink-0 flex-col overflow-y-auto border-r border-black/40 bg-[#1a1a1a] px-2 pb-4 pt-4 text-white lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-[236px] shrink-0 flex-col overflow-y-auto border-r border-line bg-surface px-2 pb-4 pt-4 text-white lg:flex">
         <div className="mb-4 flex items-center gap-2.5 px-2">
           {mark}
           <div className="min-w-0">

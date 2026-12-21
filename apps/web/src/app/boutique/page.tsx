@@ -62,7 +62,7 @@ export default async function ShopPage() {
         {/* Bandeau de la boutique : fond vert profond, texte clair, repères à
             droite. C'est la première chose vue, elle doit dire « ici on
             commande », pas « voici notre société ». */}
-        <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-brand-dark via-brand to-emerald-700 px-5 py-6 text-white sm:px-7 sm:py-8">
+        <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#0f2e21] via-[#123a29] to-[#0e1113] px-5 py-6 text-white sm:px-7 sm:py-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/75">
@@ -88,7 +88,7 @@ export default async function ShopPage() {
                 {t.trustPay}
               </span>
               {freeFrom > 0 && (
-                <span className="rounded-full bg-surface px-3 py-1.5 font-semibold text-brand-dark">
+                <span className="rounded-full bg-brand px-3 py-1.5 font-semibold text-background">
                   {t.freeDelivery.replace(
                     "{amount}",
                     `${(freeFrom / 100).toLocaleString(locale === "en" ? "en-GB" : "fr-FR")} ${
