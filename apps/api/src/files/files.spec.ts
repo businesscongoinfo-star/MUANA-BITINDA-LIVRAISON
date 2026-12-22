@@ -60,6 +60,8 @@ describe('règles d’envoi', () => {
 
   it('n’accepte que les dossiers prévus', () => {
     expect([...UPLOAD_FOLDERS]).toEqual([
+      // Logos des partenaires de la page publique (ajout admin).
+      'partners',
       'shipments',
       'incidents',
       'deliveries',

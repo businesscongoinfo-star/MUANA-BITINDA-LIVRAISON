@@ -211,6 +211,19 @@ export const COUNTRIES: Country[] = [
   { code: "ZW", name: "Zimbabwe", nameEn: "Zimbabwe", phone: "+263" },
 ];
 
+/**
+ * Les54 États africains (groupe africain des Nations unies) — le bandeau
+ * de présence de la page publique : l'entreprise est un réseau continental,
+ * pas un service des deux Congos.
+ */
+export const AFRICAN_COUNTRY_CODES = [
+  "DZ", "AO", "BJ", "BW", "BF", "BI", "CM", "CV", "CF", "TD", "KM", "CG",
+  "CD", "CI", "DJ", "EG", "GQ", "ER", "SZ", "ET", "GA", "GM", "GH", "GN",
+  "GW", "KE", "LS", "LR", "LY", "MG", "MW", "ML", "MR", "MU", "MZ", "MA",
+  "NA", "NE", "NG", "RW", "ST", "SN", "SC", "SL", "SO", "ZA", "SS", "SD",
+  "TZ", "TG", "TN", "UG", "ZM", "ZW",
+] as const;
+
 /** Pays mis en avant dans les formulaires (réseau actuel). */
 export const PRIORITY_COUNTRIES = ["CD", "CG", "RW", "BI", "UG", "TZ", "ZM", "AO", "ZA", "KE", "FR", "BE", "CN", "AE"];
 

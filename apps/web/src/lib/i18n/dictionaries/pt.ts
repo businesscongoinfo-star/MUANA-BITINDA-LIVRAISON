@@ -1378,4 +1378,8 @@ export const pt: Dictionary = {
     retry: 'Tentar de novo',
     docsTitle: 'Destinos',
   },
+  partners: {
+    title: 'Os nossos parceiros em toda a África',
+    intro: 'Logística, comércio e entrega com parceiros locais — presença nos 54 países africanos, do primeiro quilómetro à entrega.',
+  },
 };

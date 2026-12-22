@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Put, UseGuards } from '@nestjs/common';
 import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
 import { SiteService, SiteSettingsDto } from './site.service.js';
 import { ContentService } from './content.service.js';
+import { PartnersService, type Partner } from './partners.service.js';
 import type { ContentDto, PublicContent } from './content.service.js';
 import { IntegrationsDto, IntegrationsService } from './integrations.service.js';
 import type { IntegrationsStatus } from './integrations.service.js';
@@ -27,6 +28,7 @@ export class SiteController {
     private readonly site: SiteService,
     private readonly integrations: IntegrationsService,
     private readonly content: ContentService,
+    private readonly partners: PartnersService,
   ) {}
 
   @Get()
@@ -61,5 +63,25 @@ export class SiteController {
   @UseGuards(FirebaseAuthGuard, ManagerGuard('settings.manage'))
   updateContent(@Body() dto: ContentDto): Promise<PublicContent> {
     return this.content.update(dto);
+  }
+
+  /** Partenaires actifs — bandeau public de l'accueil. */
+  @Get('partners')
+  readPartners(): Promise<Partner[]> {
+    return this.partners.readPublic();
+  }
+
+  /** Liste complète pour l'écran admin (inclus les masqués). */
+  @Get('partners/all')
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('settings.manage'))
+  readAllPartners(): Promise<Partner[]> {
+    return this.partners.readAll();
+  }
+
+  /** Remplace la liste entière (ajout, réordonnancement, masquage). */
+  @Put('partners')
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('settings.manage'))
+  replacePartners(@Body() body: unknown): Promise<Partner[]> {
+    return this.partners.replace(body);
   }
 }

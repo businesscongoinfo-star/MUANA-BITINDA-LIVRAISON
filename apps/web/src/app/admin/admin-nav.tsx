@@ -201,6 +201,13 @@ const LINKS = [
     roles: GOVERNANCE_ROLES,
   },
   {
+    href: "/admin/partenaires",
+    section: "site",
+    label: "partners" as const,
+    icon: IconGlobe,
+    roles: GOVERNANCE_ROLES,
+  },
+  {
     href: "/admin/history",
     section: "dashboard",
     label: "history" as const,
@@ -284,6 +291,7 @@ const DENIED: Record<
     { pattern: /^\/admin\/finance/, screen: "finance" as const },
     { pattern: /^\/admin\/agencies/, screen: "agencies" as const },
     { pattern: /^\/admin\/team/, screen: "team" as const },
+    { pattern: /^\/admin\/partners/, screen: "partners" as const },
     { pattern: /^\/admin\/newsletter/, screen: "newsletter" as const },
     { pattern: /^\/admin\/history/, screen: "history" as const },
   ],

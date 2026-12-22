@@ -1403,4 +1403,8 @@ export const fr = {
     docsTitle: 'Destinations',
   },
 
+  partners: {
+    title: 'Nos partenaires à travers l’Afrique',
+    intro: 'Logistique, commerce et livraison avec des partenaires locaux — une présence dans les 54 pays africains, du premier kilomètre à la remise.',
+  },
 };

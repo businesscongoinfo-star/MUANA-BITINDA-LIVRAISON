@@ -3770,7 +3770,14 @@ export async function getRecentUploads(
 export async function uploadPhoto(
   file: File,
   input: {
-    folder: "shipments" | "incidents" | "deliveries" | "containers" | "customers" | "shop";
+    folder:
+      | "partners"
+      | "shipments"
+      | "incidents"
+      | "deliveries"
+      | "containers"
+      | "customers"
+      | "shop";
     /** Absent à la création : la photo est rangée sous le brouillon. */
     entityId?: string;
     caption?: string;
@@ -5008,4 +5015,51 @@ export async function markVendorConversationRead(
     { method: "POST", ...json({}, session) },
   );
   return parse<{ unread: number }>(response);
+}
+
+
+/* ------------------------------------------------------------------ *
+ * Partenaires de la page publique (bandeau de l'accueil)              *
+ * ------------------------------------------------------------------ */
+
+export type Partner = {
+  id: string;
+  name: string;
+  country: string;
+  logoUrl: string;
+  active: boolean;
+};
+
+/** Partenaires actifs — ouvert, l'accueil en a besoin pour un anonyme. */
+export async function listPublicPartners(): Promise<Partner[]> {
+  const response = await apiFetch(`${API_URL}/site/partners`, {
+    ...publicRead,
+  });
+  return parse<Partner[]>(response);
+}
+
+/** Liste complète (admin, jeton requis). */
+export async function listAdminPartners(
+  session: ApiSession = NO_SESSION,
+): Promise<Partner[]> {
+  const response = await apiFetch(`${API_URL}/site/partners/all`, {
+    headers: authHeaders(session),
+  });
+  return parse<Partner[]>(response);
+}
+
+/** Remplace la liste entière. */
+export async function savePartnersApi(
+  partners: Partner[],
+  session: ApiSession = NO_SESSION,
+): Promise<Partner[]> {
+  const response = await apiFetch(`${API_URL}/site/partners`, {
+    method: "PUT",
+    headers: {
+      ...authHeaders(session),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ partners }),
+  });
+  return parse<Partner[]>(response);
 }

@@ -1375,4 +1375,8 @@ export const en: Dictionary = {
     retry: 'Try again',
     docsTitle: 'Destinations',
   },
+  partners: {
+    title: 'Our partners across Africa',
+    intro: 'Logistics, trade and delivery with local partners — present in all 54 African countries, from the first mile to the handover.',
+  },
 };
