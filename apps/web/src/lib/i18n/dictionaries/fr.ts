@@ -17,6 +17,8 @@ export type LegalDocumentDoctype = {
  */
 export const fr = {
   layout: {
+    announcement: 'Annonce',
+    announcementClose: 'Fermer',
     title: 'Livraison au Congo, import-export et fret international',
     description: 'Livraison à Brazzaville et Pointe-Noire, importation depuis la Chine, la Turquie et Dubaï, exportation, fret aérien et maritime, conteneurs et groupage : devis en ligne et suivi de colis.',
     ogTitle: 'Livraison au Congo et fret international',

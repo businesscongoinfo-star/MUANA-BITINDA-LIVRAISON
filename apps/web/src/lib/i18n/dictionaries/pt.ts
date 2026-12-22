@@ -7,6 +7,8 @@ import { adminPt } from "./admin/pt";
 /** Textes de la vitrine — portugais. */
 export const pt: Dictionary = {
   layout: {
+    announcement: 'Anúncio',
+    announcementClose: 'Fechar',
     title: 'Entrega no Congo, importação-exportação e frete internacional',
     description: 'Entrega em Brazzaville e Pointe-Noire, importação da China, Turquia e Dubai, exportação, frete aéreo e marítimo, contentores e grupagem: orçamento online e seguimento de volumes.',
     ogTitle: 'Entrega no Congo e frete internacional',

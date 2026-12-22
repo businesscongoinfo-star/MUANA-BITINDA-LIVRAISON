@@ -123,6 +123,11 @@ export function NewsletterForm({ customers }: { customers: Customer[] }) {
               Aucun message n’a encore été envoyé. Cette campagne partirait vers{" "}
               <strong>{state.result.audience ?? 0} client(s)</strong>{text("newsletter/verifiez-lobjet-et-le-texte-puis-confirmez")}
             </>
+          ) : state.result.queued ? (
+            <>
+              Envoi en cours vers <strong>{state.result.audience ?? 0} client(s)</strong> — le
+              compte rendu s’affichera ici, et l’annonce est déjà publiée sur le site.
+            </>
           ) : (
             <>
               Campagne envoyée : {state.result.sent} message(s) parti(s)

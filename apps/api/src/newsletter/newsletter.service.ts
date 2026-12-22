@@ -32,11 +32,21 @@ type Recipient = { id: string; fullName: string; email: string };
 @Injectable()
 export class NewsletterService {
   private readonly logger = new Logger('NewsletterService');
+  /**
+   * File d'envoi en tâche de fond : le temps de réponse du serveur ne limite
+   * plus la campagne, et la trace est écrite **avant** le premier message.
+   */
+  private deliveries: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly firestore: FirestoreService,
     private readonly mailer: MailerService,
   ) {}
+
+  /** Attends la fin des envois en cours (tests, arrêt propre). */
+  async drain(): Promise<void> {
+    await this.deliveries;
+  }
 
   /** Cible joignable : un e-mail valide, client actif, non désinscrit. */
   private async recipients(ids?: string[]): Promise<Recipient[]> {
@@ -125,63 +135,166 @@ export class NewsletterService {
       };
     }
 
+    // Trace de la campagne écrite AVANT le premier message : un process qui
+    // redémarre en plein envoi laisse quand même la trace de la campagne, et
+    // l'annonce du site paraît dès la publication.
+    const createdAt = new Date();
+    await this.archive({
+      id: campaignId,
+      subject: dto.subject,
+      body: dto.body,
+      audience: recipients.length,
+      sent: 0,
+      failed: 0,
+      status: 'sending',
+      createdAt,
+    });
+
+    // Envoi en tâche de fond : le client de l'administration n'attend pas
+    // N messages SMTP, et un destinataire en échec n'interrompt pas les autres.
+    this.deliveries = this.deliveries
+      .then(() => this.deliver(recipients, dto, campaignId, createdAt))
+      .catch((error) => {
+        this.logger.warn(
+          `Campagne ${campaignId} interrompue : ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      });
+
+    return {
+      campaignId,
+      audience: recipients.length,
+      sent: 0,
+      failed: 0,
+      queued: true,
+      simulated: false,
+    };
+  }
+
+  /** Boucle d'envoi réelle, exécutée après la réponse à l'administration. */
+  private async deliver(
+    recipients: Recipient[],
+    dto: NewsletterDto,
+    campaignId: string,
+    createdAt: Date,
+  ): Promise<void> {
     let sent = 0;
     let failed = 0;
     const failures: { email: string; error: string }[] = [];
 
     for (const recipient of recipients) {
-      const outcome = await this.mailer.send({
-        to: recipient.email,
-        subject: dto.subject,
-        html: this.html(dto, recipient.id, campaignId),
-        text: this.text(dto, recipient.id, campaignId),
-      });
-
-      if (outcome.status === 'sent') {
-        sent += 1;
-      } else if (outcome.status === 'failed') {
+      try {
+        const outcome = await this.mailer.send({
+          to: recipient.email,
+          subject: dto.subject,
+          html: this.html(dto, recipient.id, campaignId),
+          text: this.text(dto, recipient.id, campaignId),
+        });
+        if (outcome.status === 'sent') {
+          sent += 1;
+        } else if (outcome.status === 'failed') {
+          failed += 1;
+          if (failures.length < 5) {
+            failures.push({ email: recipient.email, error: outcome.error ?? '' });
+          }
+        }
+      } catch (error) {
+        // Un destinataire qui planterait la boucle coûterait toute la suite.
         failed += 1;
         if (failures.length < 5) {
-          failures.push({ email: recipient.email, error: outcome.error ?? '' });
+          failures.push({
+            email: recipient.email,
+            error: error instanceof Error ? error.message : String(error),
+          });
         }
       }
     }
 
-    // Trace de la campagne : qui, quand, combien — indispensable pour répondre
+    // Compte rendu final : qui, quand, combien — indispensable pour répondre
     // à « avez-vous prévenu les clients ? » et pour ne pas renvoyer par erreur.
-    if (this.firestore.ready) {
-      try {
-        await this.firestore.client
-          .collection(COLLECTIONS.meta)
-          .doc(`newsletter_${campaignId}`)
-          .set(
-            toPlain({
-              id: campaignId,
-              subject: dto.subject,
-              body: dto.body,
-              audience: recipients.length,
-              sent,
-              failed,
-              createdAt: new Date(),
-            }),
-          );
-      } catch (error) {
-        this.logger.warn(
-          `Campagne ${campaignId} non archivée : ${
-            error instanceof Error ? error.message : String(error)
-          }`,
-        );
-      }
-    }
-
-    return {
-      campaignId,
+    await this.archive({
+      id: campaignId,
+      subject: dto.subject,
+      body: dto.body,
       audience: recipients.length,
       sent,
       failed,
+      status: 'done',
       failures,
-      simulated: false,
-    };
+      createdAt,
+    });
+  }
+
+  /** Écrit (ou réécrit) la trace d'une campagne dans `meta`. */
+  private async archive(doc: Record<string, unknown>): Promise<void> {
+    if (!this.firestore.ready) return;
+    try {
+      await this.firestore.client
+        .collection(COLLECTIONS.meta)
+        .doc(`newsletter_${String(doc.id)}`)
+        .set(toPlain(doc));
+    } catch (error) {
+      this.logger.warn(
+        `Campagne ${String(doc.id)} non archivée : ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
+
+  /**
+   * Dernière campagne publiée : l'annonce affichée sur le site aux
+   * utilisateurs connectés. Publique et volontairement nue — aucun détail
+   * d'envoi (effectifs, échecs) n'y figure.
+   */
+  async announcement(): Promise<{
+    id: string;
+    subject: string;
+    body: string;
+    createdAt: string | null;
+  } | null> {
+    if (!this.firestore.ready) return null;
+    try {
+      const rows = await readAll<{
+        subject?: string;
+        body?: string;
+        sent?: number;
+        createdAt?: unknown;
+      }>(this.firestore.client, COLLECTIONS.meta);
+      const campaigns = rows.filter(
+        (row) =>
+          typeof row.subject === 'string' &&
+          typeof row.body === 'string' &&
+          typeof row.sent === 'number',
+      );
+      if (campaigns.length === 0) return null;
+      const time = (row: { createdAt?: unknown }): number => {
+        const value = row.createdAt;
+        if (value instanceof Date) return value.getTime();
+        const parsed = Date.parse(String(value ?? ''));
+        return Number.isNaN(parsed) ? 0 : parsed;
+      };
+      campaigns.sort((a, b) => time(b) - time(a));
+      const latest = campaigns[0];
+      const created = latest.createdAt;
+      return {
+        id: latest.id ?? 'annonce',
+        subject: latest.subject ?? '',
+        body: latest.body ?? '',
+        createdAt:
+          created instanceof Date
+            ? created.toISOString()
+            : typeof created === 'string'
+              ? created
+              : null,
+      };
+    } catch (error) {
+      this.logger.warn(
+        `Annonce illisible : ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return null;
+    }
   }
 
   /**

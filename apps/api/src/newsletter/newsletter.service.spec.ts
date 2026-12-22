@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { NewsletterService } from './newsletter.service.js';
 import type { MailerService } from '../notifications/mailer.service.js';
+import { asFirestoreService, createFakeFirestore } from '../test/fake-firestore.js';
 import type { FirestoreService } from '../firebase/firestore.service.js';
 
 /**
@@ -59,5 +60,92 @@ describe('NewsletterService', () => {
         recipientIds: ['client-inexistant'],
       }),
     ).rejects.toThrow(/Aucun destinataire/);
+  });
+});
+
+
+describe('NewsletterService — envoi en tâche de fond et annonce du site', () => {
+  function build() {
+    const fake = createFakeFirestore();
+    const mailer = {
+      send: vi.fn(async (_message: unknown) => ({
+        channel: 'email' as const,
+        status: 'sent' as const,
+        provider: 'test',
+      })),
+    };
+    const service = new NewsletterService(
+      asFirestoreService(fake) as never,
+      mailer as never,
+    );
+    return { service, fake, mailer };
+  }
+
+  it('répond immédiatement (file d’attente) puis livre tous les messages', async () => {
+    const { service, mailer } = build();
+    const result = await service.send({
+      subject: 'Nouvelle liaison',
+      body: 'Une nouvelle liaison hebdomadaire est ouverte.',
+      send: true,
+    });
+
+    // La réponse ne bloque pas sur N envois SMTP.
+    expect(result.queued).toBe(true);
+    expect(result.simulated).toBe(false);
+
+    await service.drain();
+    expect(mailer.send).toHaveBeenCalled();
+    expect(mailer.send.mock.calls.length).toBe(result.audience);
+  });
+
+  it('publie l’annonce dès la campagne réelle, jamais pour une simulation', async () => {
+    const { service } = build();
+    expect(await service.announcement()).toBeNull();
+
+    // Simulation : rien ne s'affiche sur le site.
+    await service.send({ subject: 'Simulation', body: 'Message de simulation suffisant.' });
+    await service.drain();
+    expect(await service.announcement()).toBeNull();
+
+    // Envoi réel : l'annonce devient la dernière campagne publiée.
+    const first = await service.send({
+      subject: 'Première annonce',
+      body: 'Le premier message publié aux clients.',
+      send: true,
+    });
+    await service.drain();
+    const afterFirst = await service.announcement();
+    expect(afterFirst?.subject).toBe('Première annonce');
+    expect(afterFirst?.id).toBe(first.campaignId);
+    expect(afterFirst?.createdAt).toBeTruthy();
+
+    // La campagne suivante prend la place (la plus récente gagne) — un
+    // milliseconde d'écart suffit à trancher dans le test.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await service.send({
+      subject: 'Seconde annonce',
+      body: 'Le second message publié aux clients.',
+      send: true,
+    });
+    await service.drain();
+    expect((await service.announcement())?.subject).toBe('Seconde annonce');
+  });
+
+  it('archive le compte rendu final (envoyés / échecs)', async () => {
+    const { service, fake } = build();
+    const result = await service.send({
+      subject: 'Bilan',
+      body: 'Message de bilan suffisamment long pour le test.',
+      send: true,
+    });
+    await service.drain();
+
+    const rows = fake._dump('meta');
+    const doc = rows.find((row) =>
+      String(row.id ?? '').includes(result.campaignId),
+    ) as { sent?: number; status?: string } | undefined;
+    expect(doc).toBeTruthy();
+    expect(doc?.status).toBe('done');
+    expect(doc?.sent).toBe(result.audience);
   });
 });
