@@ -20,6 +20,7 @@ import { WhatsappModule } from './whatsapp/whatsapp.module.js';
 import { FilesModule } from './files/files.module.js';
 import { QuotesModule } from './quotes/quotes.module.js';
 import { ShopModule } from './shop/shop.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { SiteModule } from './site/site.module.js';
 import { NewsletterModule } from './newsletter/newsletter.module.js';
@@ -57,6 +58,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     FilesModule,
     QuotesModule,
     ShopModule,
+    PaymentsModule,
     CatalogModule,
     SiteModule,
     NewsletterModule,

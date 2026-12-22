@@ -125,6 +125,45 @@ export async function paySubscription(
   return send("/shop/vendor/subscription/pay", "POST", { reference }, "Référence transmise, en attente de validation.");
 }
 
+/** Abonnement par Mobile Money : push au numéro, confirmation par webhook. */
+export async function paySubscriptionOnline(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const phone = text(formData.get("phone"));
+  if (phone.replace(/\D/g, "").length < 6) {
+    return { error: "Numéro Mobile Money requis.", ok: null };
+  }
+  const session = await readSession();
+  try {
+    const response = await apiFetch(`${API_URL}/shop/vendor/subscription/pay-online`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(session.token ? { authorization: `Bearer ${session.token}` } : {}),
+      },
+      body: JSON.stringify({ phone }),
+      cache: "no-store",
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      const message = Array.isArray(payload?.message)
+        ? payload.message.join(" · ")
+        : (payload?.message ?? `Erreur ${response.status}`);
+      return { error: message, ok: null };
+    }
+    const data = (await response.json().catch(() => null)) as { ussdCode?: string | null } | null;
+    return {
+      error: null,
+      ok: `Demande envoyée : validez sur votre téléphone${
+        data?.ussdCode ? ` (code USSD ${data.ussdCode})` : ""
+      }.`,
+    };
+  } catch {
+    return { error: "Service injoignable. Réessayez.", ok: null };
+  }
+}
+
 export async function saveVendorProduct(
   _state: ActionState,
   formData: FormData,

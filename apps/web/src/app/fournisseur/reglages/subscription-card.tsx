@@ -1,9 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { adminText } from "@/lib/i18n/screens";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
-import { paySubscription } from "../actions";
+import { paySubscription, paySubscriptionOnline } from "../actions";
+import { getPaymentMethods, type PaymentMethods } from "@/lib/api";
 import { button, input } from "../ui";
 import type { Locale } from "@mb/shared";
 import type { VendorSubscriptionView } from "@/lib/api";
@@ -23,7 +25,33 @@ export function SubscriptionCard({
   view: VendorSubscriptionView;
 }) {
   const text = adminText(locale);
+  const router = useRouter();
   const [state, pay, paying] = useActionState(paySubscription, EMPTY_ACTION_STATE);
+  const [momoState, payMomo, payingMomo] = useActionState(paySubscriptionOnline, EMPTY_ACTION_STATE);
+  const [methods, setMethods] = useState<PaymentMethods | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getPaymentMethods()
+      .then((value) => {
+        if (!cancelled) setMethods(value);
+      })
+      .catch(() => {
+        // Sans passerelle : seul le dépôt manuel reste proposé.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Après un push accepté, on relecture la vue côté serveur : le statut
+  // « en attente » (avec sa collection) s'affiche alors réellement.
+  useEffect(() => {
+    if (momoState.ok) router.refresh();
+  }, [momoState, router]);
+
+  const momoAvailable =
+    methods?.monerails.configured === true && view.config.currency === "XAF";
   const amount = (view.config.amountCents / 100).toLocaleString(locale, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -98,8 +126,35 @@ export function SubscriptionCard({
         </form>
       )}
 
+      {view.status === "due" && momoAvailable && (
+        <form action={payMomo} className="flex flex-wrap items-end gap-3">
+          <div className="min-w-[200px] flex-1">
+            <p className={label}>{text("fournisseur/abonnement-momo")}</p>
+            <p className="mt-0.5 text-[11px] text-muted">{text("fournisseur/abonnement-momo-aide")}</p>
+          </div>
+          <label className="min-w-[200px] flex-1">
+            <span className={label}>{text("fournisseur/abonnement-momo-ph")}</span>
+            <input
+              name="phone"
+              required
+              minLength={6}
+              maxLength={24}
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="+242 06 000 0000"
+              className={input}
+            />
+          </label>
+          <button type="submit" disabled={payingMomo} className={button}>
+            {payingMomo ? "…" : text("fournisseur/abonnement-momo-envoyer")}
+          </button>
+        </form>
+      )}
+
       {state.error && <p className="text-[11px] text-rose-300">{state.error}</p>}
       {state.ok && <p className="text-[11px] text-emerald-300">{state.ok}</p>}
+      {momoState.error && <p className="text-[11px] text-rose-300">{momoState.error}</p>}
+      {momoState.ok && <p className="text-[11px] text-emerald-300">{momoState.ok}</p>}
 
       {view.history && view.history.length > 0 && (
         <div>

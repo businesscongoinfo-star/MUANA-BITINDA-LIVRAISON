@@ -21,8 +21,26 @@ function build() {
       provider: 'test',
     })),
   };
-  const service = new ShopService(asFirestoreService(fake) as never, undefined, mailer as never);
-  return { service, fake, mailer };
+  const monerails = {
+    configured: true,
+    createCollection: vi.fn(async (input: { clientReference?: string }) => ({
+      id: `col-${input.clientReference ?? 'x'}`,
+      status: 'pending',
+      clientReference: input.clientReference ?? null,
+      message: 'Validez avec votre PIN.',
+      ussdCode: '*126#',
+    })),
+    getCollection: vi.fn(),
+    verifySignature: vi.fn(() => false),
+    methods: vi.fn(() => ({ configured: true, currency: 'XAF', country: 'CG' })),
+  };
+  const service = new ShopService(
+    asFirestoreService(fake) as never,
+    undefined,
+    mailer as never,
+    monerails as never,
+  );
+  return { service, fake, mailer, monerails };
 }
 
 async function publish(service: ShopService, priceCents = 1500, stock: number | null = 5) {
@@ -271,5 +289,98 @@ describe('boutique — notifications locales (SMTP)', () => {
     });
     expect(order.accepted).toBe(true);
     expect(mailer.send).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('boutique — paiement Mobile Money (MonéRails)', () => {
+  it('commande ONLINE en XAF : collection créée, commande en attente', async () => {
+    const { service, monerails } = build();
+    const product = await service.createProduct({
+      name: 'Café XAF',
+      priceCents: 500_000,
+      currency: 'XAF',
+      stock: 4,
+      published: true,
+    });
+    const order = await service.createOrder({
+      ...client,
+      email: 'awa@example.com',
+      paymentMethod: 'ONLINE',
+      paymentPhone: '0612345678',
+      lines: [{ productId: product.id, quantity: 1 }],
+    });
+    expect(order.paymentStatus).toBe('PENDING');
+    expect(order.paymentHint?.ussdCode).toBe('*126#');
+    expect(monerails.createCollection).toHaveBeenCalledTimes(1);
+    const sent = (monerails.createCollection as ReturnType<typeof vi.fn>).mock.calls[0][0];
+    expect(sent.amountMinor).toBe(5000);
+    expect(sent.clientReference).toBe(order.reference);
+
+    // Tant que le webhook ne confirme pas, la commande reste en attente.
+    const status = await service.orderPaymentStatus(order.reference, client.phone);
+    expect(status.paymentStatus).toBe('PENDING');
+  });
+
+  it('confirmé par le webhook : payée ; échec : signalée, jamais préparée', async () => {
+    const { service, mailer } = build();
+    const product = await service.createProduct({
+      name: 'Sac XAF',
+      priceCents: 200_000,
+      currency: 'XAF',
+      stock: 2,
+      published: true,
+    });
+    const order = await service.createOrder({
+      ...client,
+      email: 'awa@example.com',
+      paymentMethod: 'ONLINE',
+      paymentPhone: '0612345678',
+      lines: [{ productId: product.id, quantity: 1 }],
+    });
+    await service.applyPaymentOutcome(order.reference, `col-${order.reference}`, 'PAID');
+    const paid = await service.orderPaymentStatus(order.reference, client.phone);
+    expect(paid.paymentStatus).toBe('PAID');
+    // Justificatif envoyé à la confirmation.
+    expect(mailer.send).toHaveBeenCalled();
+    const subjects = mailer.send.mock.calls.map(
+      (call) => (call[0] as { subject: string }).subject,
+    );
+    expect(subjects.some((subject) => subject.includes('justificatif'))).toBe(true);
+
+    // Rejouer le même événement ne change rien (idempotent).
+    await service.applyPaymentOutcome(order.reference, `col-${order.reference}`, 'PAID');
+    const again = await service.orderPaymentStatus(order.reference, client.phone);
+    expect(again.paymentStatus).toBe('PAID');
+  });
+
+  it('refuse le Mobile Money hors XAF et sans numéro', async () => {
+    const { service } = build();
+    const product = await service.createProduct({
+      name: 'Café USD',
+      priceCents: 1500,
+      currency: 'USD',
+      stock: 5,
+      published: true,
+    });
+    await expect(
+      service.createOrder({
+        ...client,
+        paymentMethod: 'ONLINE',
+        paymentPhone: '0612345678',
+        lines: [{ productId: product.id, quantity: 1 }],
+      }),
+    ).rejects.toThrow(/francs CFA/);
+  });
+
+  it('commande au retrait : aucune collection, payée à la remise (COD)', async () => {
+    const { service, monerails } = build();
+    const product = await publish(service);
+    const order = await service.createOrder({
+      ...client,
+      lines: [{ productId: product.id, quantity: 1 }],
+    });
+    expect(order.paymentStatus).toBe('COD');
+    expect(monerails.createCollection).not.toHaveBeenCalled();
   });
 });

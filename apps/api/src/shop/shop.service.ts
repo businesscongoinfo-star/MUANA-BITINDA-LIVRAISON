@@ -25,7 +25,10 @@ import { MailerService } from '../notifications/mailer.service.js';
 import {
   newOrderVendorEmail,
   orderJustificationEmail,
+  paymentFailedEmail,
+  paymentRequestEmail,
 } from '../notifications/notification-templates.js';
+import { MonerailsService } from '../payments/monerails.service.js';
 import { buildInvoicePdf, invoiceNumber } from './shop-invoice-pdf.js';
 
 export type ProductRecord = {
@@ -107,6 +110,17 @@ export type OrderRecord = {
   vendorStatus: Record<string, OrderStatus>;
   internalNote: string | null;
   clientKey: string | null;
+  /** Mobile Money en ligne, ou paiement au retrait (défaut historique). */
+  paymentMethod?: 'ONLINE' | 'RETRAIT';
+  /**
+   * État du paiement : `COD` = à encaisser au retrait (commandes classiques),
+   * `PENDING` = push Mobile Money en attente, `PAID` confirmé, `FAILED` /
+   * `EXPIRED` non reçus. Les commandes d'avant la passerelle n'ont pas le
+   * champ : traitées comme `COD`.
+   */
+  paymentStatus?: 'PENDING' | 'PAID' | 'COD' | 'FAILED' | 'EXPIRED';
+  paymentPhone?: string | null;
+  paymentCollectionId?: string | null;
   /**
    * Compte client qui a **revendiqué** cette commande.
    *
@@ -176,6 +190,8 @@ export class ShopService {
      * transport configuré, la commande passe sans e-mail.
      */
     @Optional() private readonly mailer?: MailerService,
+    /** Passerelle Mobile Money (MonéRails) : sans clé, seul le retrait reste. */
+    @Optional() private readonly monerails?: MonerailsService,
   ) {}
 
   /** Boutiques visibles ; vide quand la place de marché n'est pas branchée. */
@@ -549,6 +565,8 @@ ${entries}
     totalCents: number;
     currency: string;
     lines: OrderLineRecord[];
+    paymentStatus?: 'PENDING' | 'PAID' | 'COD' | 'FAILED' | 'EXPIRED';
+    paymentHint?: { message: string | null; ussdCode: string | null } | null;
   }> {
     if (dto.company?.trim()) {
       this.logger.warn('Commande boutique ignorée : champ piège rempli.');
@@ -649,6 +667,38 @@ ${entries}
     const id = newId();
     const reference = await this.nextReference(now);
 
+    // Paiement Mobile Money : la collection part AVANT la commande — si le
+    // client refuse ou si la passerelle répond, aucune commande fantôme ne
+    // reste en base. Le retrait (défaut) ne touche jamais à l'API.
+    const paymentMethod = dto.paymentMethod === 'ONLINE' ? ('ONLINE' as const) : ('RETRAIT' as const);
+    let collection: { id: string; message: string | null; ussdCode: string | null } | null = null;
+    if (paymentMethod === 'ONLINE') {
+      if (currency !== 'XAF') {
+        throw new BadRequestException(
+          'Le paiement Mobile Money n’est disponible qu’en francs CFA (XAF) : choisissez le paiement au retrait pour cette commande.',
+        );
+      }
+      const phone = dto.paymentPhone?.trim() ?? '';
+      if (phone.length < 6) {
+        throw new BadRequestException('Indiquez votre numéro Mobile Money pour payer maintenant.');
+      }
+      if (!this.monerails?.configured) {
+        throw new BadRequestException(
+          'Paiement Mobile Money indisponible pour le moment : choisissez le paiement au retrait.',
+        );
+      }
+      collection = await this.monerails.createCollection({
+        amountMinor: Math.round(totalCents / 100),
+        currency: 'XAF',
+        phone,
+        customerName: dto.fullName,
+        description: `Commande ${reference}`,
+        clientReference: reference,
+        metadata: { order_reference: reference },
+        idempotencyKey: `order-${reference}`,
+      });
+    }
+
     const record: Omit<OrderRecord, 'id'> = {
       reference,
       status: 'NEW',
@@ -674,6 +724,10 @@ ${entries}
       internalNote: null,
       clientKey: dto.clientKey?.trim() || null,
       claimedUid: null,
+      paymentMethod,
+      paymentStatus: paymentMethod === 'ONLINE' ? 'PENDING' : 'COD',
+      paymentPhone: paymentMethod === 'ONLINE' ? (dto.paymentPhone?.trim() ?? null) : null,
+      paymentCollectionId: collection?.id ?? null,
       createdAt: now,
       updatedAt: now,
     };
@@ -681,9 +735,14 @@ ${entries}
     await this.orders.put(id, record, { merge: false });
     await this.decrementStock(lines);
 
-    // Justificatif au client + alerte au fournisseur, en tâche de fond : un
-    // échec de mail ne doit jamais faire échouer une commande enregistrée.
-    void this.notifyOrderCreated({ ...record, id }, vendorById);
+    // Tâche de fond : un échec de mail ne doit jamais faire échouer une
+    // commande déjà enregistrée. Le retrait envoie tout de suite le
+    // justificatif ; le Mobile Money attend la confirmation pour l'envoyer.
+    if (paymentMethod === 'ONLINE') {
+      void this.notifyPaymentRequested({ ...record, id }, collection);
+    } else {
+      void this.notifyOrderCreated({ ...record, id }, vendorById);
+    }
 
     return {
       id,
@@ -693,7 +752,98 @@ ${entries}
       totalCents,
       currency,
       lines,
+      paymentStatus: record.paymentStatus,
+      paymentHint: collection
+        ? { message: collection.message, ussdCode: collection.ussdCode }
+        : null,
     };
+  }
+
+  /**
+   * Issue d'une collection (webhook MonéRails, statut relu via l'API).
+   *
+   * `reference` commence par `sub-` pour un abonnement vendeur, sinon c'est
+   * la référence de commande. Idempotent : un statut déjà appliqué ne bouge
+   * plus rien.
+   */
+  async applyPaymentOutcome(
+    reference: string,
+    collectionId: string,
+    status: 'PAID' | 'FAILED' | 'EXPIRED',
+  ): Promise<void> {
+    if (!reference) return;
+    if (reference.startsWith('sub-')) {
+      await this.vendors?.applySubscriptionOutcome(reference.slice(4), collectionId, status);
+      return;
+    }
+    const items = await this.orders.list().catch(() => [] as OrderRecord[]);
+    const order =
+      items.find((item) => item.paymentCollectionId === collectionId) ??
+      items.find((item) => item.reference === reference);
+    if (!order) return;
+    if (payableStatus(order) !== 'PENDING') return;
+
+    const updated: OrderRecord = { ...order, paymentStatus: status, updatedAt: new Date() };
+    await this.orders.put(order.id, updated, { merge: false });
+
+    if (status === 'PAID') {
+      // Le paiement est la lumière verte : justificatif au client, alerte au
+      // fournisseur — la commande apparaît dans sa file de préparation.
+      const vendorList = this.vendors ? await this.vendors.list().catch(() => []) : [];
+      const vendorById = new Map(vendorList.map((vendor) => [vendor.id, vendor]));
+      await this.notifyOrderCreated(updated, vendorById);
+    } else if (this.mailer && updated.email) {
+      void this.mailer
+        .send({
+          to: updated.email,
+          ...paymentFailedEmail({
+            reference: updated.reference,
+            reason: status === 'EXPIRED' ? 'délai dépassé' : null,
+          }),
+        })
+        .catch(() => undefined);
+    }
+  }
+
+  /** État du paiement d'une commande, pour le client qui attend (référence + téléphone). */
+  async orderPaymentStatus(
+    reference: string,
+    phone: string,
+  ): Promise<{ paymentStatus: 'PENDING' | 'PAID' | 'COD' | 'FAILED' | 'EXPIRED' }> {
+    const items = await this.orders.list().catch(() => [] as OrderRecord[]);
+    const digits = (value: string) => value.replace(/\D/g, '');
+    const order = items.find(
+      (item) =>
+        item.reference === reference &&
+        (digits(item.phone) === digits(phone) ||
+          digits(item.phone).slice(-4) === digits(phone).slice(-4)),
+    );
+    if (!order) throw new NotFoundException('Commande introuvable.');
+    return { paymentStatus: payableStatus(order) };
+  }
+
+  /** Demande de paiement Mobile Money envoyée : le client valide sur son téléphone. */
+  private async notifyPaymentRequested(
+    record: OrderRecord,
+    collection: { message: string | null; ussdCode: string | null } | null,
+  ): Promise<void> {
+    if (!this.mailer || !record.email || !collection) return;
+    try {
+      await this.mailer.send({
+        to: record.email,
+        ...paymentRequestEmail({
+          reference: record.reference,
+          message: collection.message,
+          ussdCode: collection.ussdCode,
+        }),
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Échec du mail de paiement ${record.reference} : ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
   }
 
   /**
@@ -894,6 +1044,13 @@ ${entries}
     const photos = await this.photoByProduct(vendorId);
     return items
       .filter((order) => order.lines.some((line) => line.vendorId === vendorId))
+      // Gate de paiement : le fournisseur ne prépare que les commandes
+      // payées — Mobile Money confirmé (`PAID`) ou à encaisser au retrait
+      // (`COD`, historique). En attente ou échouée : masquée.
+      .filter((order) => {
+        const pay = payableStatus(order);
+        return pay === 'PAID' || pay === 'COD';
+      })
       .sort(byDateDesc)
       .map((order) => {
         const lines = order.lines.filter((line) => line.vendorId === vendorId);
@@ -901,6 +1058,7 @@ ${entries}
         return {
           id: order.id,
           reference: order.reference,
+          paymentStatus: payableStatus(order),
           createdAt: order.createdAt,
           status: order.vendorStatus?.[vendorId] ?? 'NEW',
           /** Statut côté opérateur : le fournisseur voit où en est la remise. */
@@ -1068,6 +1226,14 @@ ${entries}
     const allowed: OrderStatus[] = ['CONFIRMED', 'PREPARING', 'READY'];
     if (!allowed.includes(status)) {
       throw new BadRequestException('Un fournisseur ne peut indiquer que : à préparer, en préparation, prête.');
+    }
+    const pay = payableStatus(order);
+    if (pay !== 'PAID' && pay !== 'COD') {
+      throw new BadRequestException(
+        pay === 'PENDING'
+          ? 'Paiement Mobile Money en attente : cette commande n’entre pas en préparation.'
+          : 'Paiement non reçu : cette commande n’entre pas en préparation.',
+      );
     }
 
     await this.orders.put(
@@ -1263,6 +1429,8 @@ export type VendorOrderView = {
   createdAt: Date;
   status: OrderStatus;
   orderStatus: OrderStatus;
+  /** Paiement : seules les commandes payées (ou à encaisser) sont visibles. */
+  paymentStatus?: 'PENDING' | 'PAID' | 'COD' | 'FAILED' | 'EXPIRED';
   lines: {
     /** Article commandé : sert à retrouver sa photo dans le catalogue. */
     productId?: string;
@@ -1307,6 +1475,13 @@ export type ProductFeedItem = {
  * recharge la page entière sur certains navigateurs ; on la retire ici plutôt
  * que dans chaque écran.
  */
+/** État payable d'une commande (les fichiers d'avant la passerelle = retrait). */
+export function payableStatus(
+  order: OrderRecord,
+): 'PENDING' | 'PAID' | 'COD' | 'FAILED' | 'EXPIRED' {
+  return order.paymentStatus ?? 'COD';
+}
+
 function cleanImages(images: string[] | undefined): string[] {
   if (!images?.length) return [];
   return Array.from(new Set(images.map((url) => url.trim()).filter(Boolean))).slice(0, 8);

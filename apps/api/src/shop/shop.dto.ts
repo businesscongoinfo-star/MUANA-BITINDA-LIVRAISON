@@ -284,6 +284,17 @@ export class CreateOrderDto {
   @MaxLength(160)
   email?: string;
 
+  /** Mobile Money maintenant, ou paiement au retrait (défaut). */
+  @IsOptional()
+  @IsIn(['ONLINE', 'RETRAIT'])
+  paymentMethod?: 'ONLINE' | 'RETRAIT';
+
+  /** Numéro Mobile Money du client (requis pour `ONLINE`). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(24)
+  paymentPhone?: string;
+
   /** Bureau de retrait souhaité (identifiant d'agence publiée). */
   @IsOptional()
   @IsString()
@@ -727,4 +738,24 @@ export class SubscriptionActionDto {
   @IsString()
   @MaxLength(80)
   reference?: string;
+}
+
+
+/** Paiement d'abonnement par Mobile Money (push USSD au numéro du vendeur). */
+export class PaySubscriptionOnlineDto {
+  @IsString()
+  @MinLength(6)
+  @MaxLength(24)
+  phone!: string;
+}
+
+/** État d'une commande pour le client qui attend la confirmation. */
+export class OrderStatusQueryDto {
+  @IsString()
+  @MaxLength(32)
+  reference!: string;
+
+  @IsString()
+  @MaxLength(32)
+  phone!: string;
 }

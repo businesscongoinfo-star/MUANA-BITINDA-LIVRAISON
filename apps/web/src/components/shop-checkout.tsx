@@ -6,8 +6,11 @@ import { CARGO_LABELS } from "@mb/shared";
 import {
   createShopOrder,
   flushPendingOrders,
+  getPaymentMethods,
+  getOrderPaymentStatus,
   newClientKey,
   pendingOrders,
+  type PaymentMethods,
   type PublicVendor,
   type ShopProduct,
   type ShopSettings,
@@ -37,7 +40,16 @@ type Line = { product: ShopProduct; quantity: number };
 type Result =
   | { kind: "ok"; reference: string }
   | { kind: "queued" }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string }
+  /** Mobile Money poussé : on attend la confirmation (le panier reste). */
+  | {
+      kind: "pending";
+      reference: string;
+      phone: string;
+      message: string | null;
+      ussd: string | null;
+    }
+  | { kind: "failed"; reference: string };
 
 const money = (cents: number, currency: string, locale: Locale) =>
   new Intl.NumberFormat(locale === "en" ? "en-GB" : locale === "pt" ? "pt-BR" : "fr-FR", {
@@ -177,6 +189,10 @@ export function ShopCheckout({
   // adresse avant d'avoir fini de choisir ses articles.
   const [step, setStep] = useState<"cart" | "details">("cart");
   const [error, setError] = useState<string | null>(null);
+  // Passerelle : le choix Mobile Money n'apparaît que si le serveur l'ouvre.
+  const [methods, setMethods] = useState<PaymentMethods | null>(null);
+  const [payMode, setPayMode] = useState<"RETRAIT" | "ONLINE">("RETRAIT");
+  const [payPhone, setPayPhone] = useState("");
 
   const categories = useMemo(() => {
     const all = new Set<string>();
@@ -213,6 +229,49 @@ export function ShopCheckout({
   );
   const articleCount = lines.reduce((sum, line) => sum + line.quantity, 0);
   const currency = lines[0]?.product.currency ?? "USD";
+
+  useEffect(() => {
+    let cancelled = false;
+    getPaymentMethods()
+      .then((value) => {
+        if (!cancelled) setMethods(value);
+      })
+      .catch(() => {
+        // Sans réseau : seulement le retrait, comme avant la passerelle.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // En attente du push : on interroge le serveur jusqu'à la confirmation.
+  useEffect(() => {
+    if (result?.kind !== "pending") return;
+    let cancelled = false;
+    const check = async () => {
+      try {
+        const status = await getOrderPaymentStatus(result.reference, result.phone);
+        if (cancelled) return;
+        if (status.paymentStatus === "PAID") {
+          setResult({ kind: "ok", reference: result.reference });
+          setLines([]);
+          setPending(pendingOrders().length);
+        } else if (status.paymentStatus === "FAILED" || status.paymentStatus === "EXPIRED") {
+          setResult({ kind: "failed", reference: result.reference });
+        }
+      } catch {
+        // On réessaiera au tour suivant.
+      }
+    };
+    const timer = window.setInterval(() => void check(), 4000);
+    void check();
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [result]);
+
+  const payAvailable = methods?.monerails.configured === true && currency === "XAF";
 
   // État du réseau + file d'attente : on envoie ce qui attend dès que possible.
   useEffect(() => {
@@ -277,12 +336,18 @@ export function ShopCheckout({
       setError(t.required);
       return;
     }
+    if (payMode === "ONLINE" && payPhone.replace(/\D/g, "").length < 6) {
+      setError(t.payPhoneRequired);
+      return;
+    }
 
     setSending(true);
     try {
       const response = await createShopOrder({
         fullName,
         phone,
+        paymentMethod: payMode,
+        paymentPhone: payMode === "ONLINE" ? payPhone.trim() : undefined,
         email: String(formData.get("email") ?? "").trim() || undefined,
         pickupAgencyId:
           mode === "pickup" ? String(formData.get("pickupAgencyId") ?? "") || undefined : undefined,
@@ -297,13 +362,24 @@ export function ShopCheckout({
         })),
       });
 
-      if (response.queued) {
-        setResult({ kind: "queued" });
+      if (response.paymentStatus === "PENDING") {
+        // Le panier reste entier : il ne disparaît qu'une fois payé.
+        setResult({
+          kind: "pending",
+          reference: response.reference,
+          phone,
+          message: response.paymentHint?.message ?? null,
+          ussd: response.paymentHint?.ussdCode ?? null,
+        });
       } else {
-        setResult({ kind: "ok", reference: response.reference });
+        if (response.queued) {
+          setResult({ kind: "queued" });
+        } else {
+          setResult({ kind: "ok", reference: response.reference });
+        }
+        setLines([]);
+        setPending(pendingOrders().length);
       }
-      setLines([]);
-      setPending(pendingOrders().length);
     } catch (cause) {
       // Le message du serveur dit *quoi* (article épuisé, devise mélangée…) :
       // on l'affiche tel quel plutôt qu'un « erreur » générique.
@@ -314,20 +390,46 @@ export function ShopCheckout({
   }
 
   if (result) {
+    const awaiting = result.kind === "pending";
+    const failed = result.kind === "failed";
     return (
       <div className="mt-8 rounded-2xl border border-brand/25 bg-brand/5 p-6 text-center sm:p-10">
         <span
           aria-hidden
           className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand text-xl"
         >
-          ✓
+          {awaiting ? "📱" : failed ? "✕" : "✓"}
         </span>
         <h2 className="mt-3 text-lg font-semibold">
-          {result.kind === "queued" ? t.queuedTitle : t.successTitle}
+          {awaiting
+            ? t.payPendingTitle
+            : failed
+              ? t.payFailedTitle
+              : result.kind === "queued"
+                ? t.queuedTitle
+                : t.successTitle}
         </h2>
         <p className="mx-auto mt-1.5 max-w-md text-xs text-muted">
-          {result.kind === "queued" ? t.queuedText : t.successText}
+          {awaiting
+            ? t.payPendingText
+            : failed
+              ? t.payFailedText
+              : result.kind === "queued"
+                ? t.queuedText
+                : t.successText}
         </p>
+        {awaiting && result.kind === "pending" && (
+          <>
+            {result.message && (
+              <p className="mx-auto mt-2 max-w-md text-[11px] text-muted">{result.message}</p>
+            )}
+            {result.ussd && (
+              <p className="mt-3 inline-block rounded-xl bg-surface px-3 py-1.5 text-[11px] text-muted">
+                {t.payUssd} : <strong className="font-mono text-brand-dark">{result.ussd}</strong>
+              </p>
+            )}
+          </>
+        )}
         {result.kind === "ok" && (
           <p className="mt-4 inline-block rounded-xl bg-surface px-4 py-2 font-mono text-lg font-semibold tracking-wide text-brand-dark shadow-sm">
             {result.reference}
@@ -344,6 +446,15 @@ export function ShopCheckout({
           >
             {t.continueShopping}
           </button>
+          {result.kind === "failed" && (
+            <button
+              type="button"
+              onClick={() => setResult(null)}
+              className="rounded-xl border border-line bg-surface px-4 py-2.5 text-xs font-semibold hover:border-brand/40"
+            >
+              {t.payRetry}
+            </button>
+          )}
           <Link
             href="/boutique/suivi"
             className="rounded-xl border border-line bg-surface px-4 py-2.5 text-xs font-semibold hover:border-brand/50"
@@ -892,6 +1003,49 @@ export function ShopCheckout({
             </p>
           )}
 
+          {payAvailable && (
+            <fieldset className="rounded-2xl border border-line bg-surface/70 p-3.5">
+              <legend className="px-1 text-[11px] font-semibold">{t.payTitle}</legend>
+              <label className="flex cursor-pointer items-start gap-2">
+                <input
+                  type="radio"
+                  name="payMode"
+                  value="RETRAIT"
+                  checked={payMode === "RETRAIT"}
+                  onChange={() => setPayMode("RETRAIT")}
+                  className="mt-0.5"
+                />
+                <span>
+                  <span className="block text-xs font-medium">{t.payRetrait}</span>
+                  <span className="block text-[11px] text-muted">{t.payRetraitHint}</span>
+                </span>
+              </label>
+              <label className="mt-2.5 flex cursor-pointer items-start gap-2">
+                <input
+                  type="radio"
+                  name="payMode"
+                  value="ONLINE"
+                  checked={payMode === "ONLINE"}
+                  onChange={() => setPayMode("ONLINE")}
+                  className="mt-0.5"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-medium">{t.payOnline}</span>
+                  <span className="block text-[11px] text-muted">{t.payOnlineHint}</span>
+                  {payMode === "ONLINE" && (
+                    <input
+                      value={payPhone}
+                      onChange={(event) => setPayPhone(event.target.value)}
+                      inputMode="tel"
+                      autoComplete="tel"
+                      placeholder={t.payPhonePlaceholder}
+                      className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted"
+                    />
+                  )}
+                </span>
+              </label>
+            </fieldset>
+          )}
           <button
             type="submit"
             disabled={sending || lines.length === 0}

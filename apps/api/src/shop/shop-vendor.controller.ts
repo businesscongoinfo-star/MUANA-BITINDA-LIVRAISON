@@ -30,6 +30,7 @@ import {
   CreateProductDto,
   ListVendorsQueryDto,
   PaySubscriptionDto,
+  PaySubscriptionOnlineDto,
   ReviewVendorDto,
   UpdateProductDto,
   UpdateVendorDto,
@@ -121,6 +122,18 @@ export class ShopVendorController {
   @Post('subscription/pay')
   paySubscription(@Req() request: AuthenticatedRequest, @Body() dto: PaySubscriptionDto) {
     return this.vendors.submitSubscriptionPayment(request.user!.uid, dto.reference);
+  }
+
+  /**
+   * Paiement d'abonnement par Mobile Money : push USSD au numéro du vendeur,
+   * confirmation par le webhook. Le dépôt manuel ci-dessus reste le secours.
+   */
+  @Post('subscription/pay-online')
+  paySubscriptionOnline(
+    @Req() request: AuthenticatedRequest,
+    @Body() dto: PaySubscriptionOnlineDto,
+  ) {
+    return this.vendors.paySubscriptionOnline(request.user!.uid, dto.phone);
   }
 
   /** Chiffres de la boutique : articles, ventes, commandes à préparer. */
