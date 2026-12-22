@@ -500,6 +500,14 @@ export const fr = {
     },
   } as LegalDocumentDoctype,
   clientAuth: {
+    verifySent: 'Compte créé — un code de vérification vient de partir par e-mail.',
+    verifyTitle: 'Confirmez votre adresse e-mail',
+    verifyIntro: 'Un code à 6 chiffres vient d’être envoyé à {email}. Il est valable 15 minutes.',
+    verifyCodeLabel: 'Code de vérification',
+    verifyAction: 'Vérifier mon adresse',
+    verifyResend: 'Renvoyer le code',
+    verifyResendDone: 'Code renvoyé — vérifiez votre boîte mail.',
+
     firebaseMissing:
       'La connexion n’est pas encore activée sur ce site (configuration Firebase manquante). Contactez l’agence.',
     resetSent:

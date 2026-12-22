@@ -4,10 +4,17 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { FirebaseAccountsService } from '../firebase/firebase-accounts.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
+import { MailerService } from '../notifications/mailer.service.js';
+import {
+  shopReviewEmail,
+  subscriptionResultEmail,
+  vendorInviteEmail,
+} from '../notifications/notification-templates.js';
 import { documentStore } from '../common/document-store.js';
 import { newId } from '../firebase/firestore.utils.js';
 import { randomBytes } from 'node:crypto';
@@ -263,6 +270,12 @@ export class ShopVendorService {
     private readonly firestore: FirestoreService,
     // Création du compte du membre invité (API REST Identity Toolkit).
     private readonly accounts: FirebaseAccountsService,
+      /**
+     * Mail local (SMTP de la plateforme) : validations, invitations,
+     * abonnement. Facultatif — sans transport, les actions continuent sans
+     * e-mail.
+     */
+    @Optional() private readonly mailer?: MailerService,
   ) {}
 
   private get vendors() {
@@ -387,6 +400,21 @@ export class ShopVendorService {
     await this.inviteStore.put(record.id, record as unknown as Record<string, unknown>, {
       merge: false,
     });
+    // Identification : le membre reçoit son code d'accès par e-mail local.
+    const shop = await this.get(vendorId).catch(() => null);
+    if (this.mailer && shop) {
+      void this.mailer
+        .send({
+          to: record.email,
+          ...vendorInviteEmail({
+            fullName: record.fullName,
+            vendorName: shop.name,
+            code: record.code,
+            expiresAt: record.expiresAt,
+          }),
+        })
+        .catch(() => undefined);
+    }
     return record;
   }
 
@@ -770,11 +798,22 @@ export class ShopVendorService {
   ): Promise<{ paidUntil?: string }> {
     const vendor = await this.get(vendorId);
     const sub = vendor.subscription ?? {};
+    const pending = sub.pending;
+    const config = await this.readSubscriptionConfig();
     if (action === 'reject') {
       await this.applyPatch(vendor, { subscription: { ...sub, pending: undefined } });
+      this.sendToOwner(
+        vendor,
+        subscriptionResultEmail({
+          shopName: vendor.name,
+          approved: false,
+          amountCents: config.amountCents,
+          currency: config.currency,
+          reference: pending?.reference,
+        }),
+      );
       return {};
     }
-    const pending = sub.pending;
     if (!pending && !reference) {
       throw new BadRequestException('Aucun paiement en attente pour cette boutique.');
     }
@@ -792,6 +831,17 @@ export class ShopVendorService {
     await this.applyPatch(vendor, {
       subscription: { paidUntil, history, pending: undefined },
     });
+    this.sendToOwner(
+      vendor,
+      subscriptionResultEmail({
+        shopName: vendor.name,
+        approved: true,
+        paidUntil,
+        amountCents: config.amountCents,
+        currency: config.currency,
+        reference: reference ?? pending?.reference,
+      }),
+    );
     return { paidUntil };
   }
 
@@ -1011,13 +1061,39 @@ export class ShopVendorService {
   /** Décision de la direction : valider, suspendre, remettre en attente. */
   async review(id: string, reviewer: string, dto: ReviewVendorDto): Promise<VendorRecord> {
     const vendor = await this.get(id);
-    return this.applyPatch(vendor, {
+    const updated = await this.applyPatch(vendor, {
       status: dto.status,
       commissionBps: dto.commissionBps,
       reviewNote: dto.note ?? '',
       reviewedAt: new Date(),
       reviewedBy: reviewer,
     });
+    // Le fournisseur doit savoir, à chaque décision, où en est sa boutique.
+    if (dto.status === 'ACTIVE' || dto.status === 'SUSPENDED') {
+      this.sendToOwner(
+        updated,
+        shopReviewEmail({
+          name: updated.name,
+          approved: dto.status === 'ACTIVE',
+          note: dto.note ?? null,
+        }),
+      );
+    }
+    return updated;
+  }
+
+  /**
+   * Envoie un e-mail au propriétaire de la boutique (compte, puis contact
+   * publié en secours). Sans transport configuré, l'action continue : le mail
+   * est un complément, jamais un frein.
+   */
+  private sendToOwner(
+    vendor: VendorRecord,
+    mail: { subject: string; text: string; html: string },
+  ): void {
+    const to = vendor.ownerEmail ?? vendor.email;
+    if (!this.mailer || !to) return;
+    void this.mailer.send({ to, ...mail }).catch(() => undefined);
   }
 
   /**

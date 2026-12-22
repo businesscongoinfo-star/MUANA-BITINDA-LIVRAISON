@@ -4,7 +4,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClientAccountsService } from './client-accounts.service.js';
 import { ClientAuthGuard } from './client-auth.guard.js';
 import type { FirebaseAuthService } from '../firebase/auth.service.js';
@@ -93,9 +93,21 @@ function mount(initial: Record<string, Doc[]>, members: unknown = null) {
     client: fake,
     newId: () => `id-${Math.random().toString(36).slice(2, 8)}`,
   } as unknown as FirestoreService;
+  const mailer = {
+    send: vi.fn(async (_message: unknown) => ({
+      channel: 'email' as const,
+      status: 'sent',
+      provider: 'test',
+    })),
+  };
   return {
     fake,
-    service: new ClientAccountsService(firestore, auth(members ? { findMember: async () => members } : {})),
+    mailer,
+    service: new ClientAccountsService(
+      firestore,
+      auth(members ? { findMember: async () => members } : {}),
+      mailer as never,
+    ),
   };
 }
 
@@ -352,5 +364,36 @@ describe('garanties', () => {
     await expect(
       service.updateRequest('inconnue', { status: 'REVIEWING' } as never),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('ClientAccountsService — vérification d’e-mail', () => {
+  it('envoie le code, refuse un code faux, confirme le bon', async () => {
+    const { service, mailer } = mount({ customers: [] });
+    await service.register(
+      {
+        fullName: 'Sarah Ilunga',
+        phone: '+243810000042',
+        email: 'vérif@example.com',
+        city: 'Brazzaville',
+      } as never,
+      'motdepasse123',
+    );
+    expect(mailer.send).toHaveBeenCalledTimes(1);
+    const message = mailer.send.mock.calls[0][0] as { subject: string; text: string };
+    expect(message.subject).toContain('identifiants');
+    const matched = message.text.match(/Code de vérification[^:]*: (\d{6})/);
+    expect(matched).not.toBeNull();
+    const code = matched![1];
+
+    await expect(service.verifyEmail('vérif@example.com', '999999')).rejects.toThrow(
+      /incorrect/i,
+    );
+    const result = await service.verifyEmail('vérif@example.com', code);
+    expect(result.verified).toBe(true);
+
+    // Déjà confirmée : plus aucun renvoi.
+    await service.resendVerification('vérif@example.com');
+    expect(mailer.send).toHaveBeenCalledTimes(1);
   });
 });

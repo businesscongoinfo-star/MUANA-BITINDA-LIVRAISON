@@ -230,3 +230,22 @@ export class UpdateOwnAccountDto {
   @IsEnum(CustomerType)
   type?: CustomerType;
 }
+
+/** Confirmation d'adresse e-mail par le code reçu par mail. */
+export class VerifyEmailDto {
+  @IsEmail()
+  @MaxLength(160)
+  email!: string;
+
+  @IsString()
+  @MinLength(6)
+  @MaxLength(6)
+  code!: string;
+}
+
+/** Renvoi d'un code de vérification. */
+export class ResendVerificationDto {
+  @IsEmail()
+  @MaxLength(160)
+  email!: string;
+}

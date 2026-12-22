@@ -486,6 +486,14 @@ export const pt: Dictionary = {
     },
   } as LegalDocumentDoctype,
   clientAuth: {
+    verifySent: 'Conta criada — um código de verificação foi enviado por e-mail.',
+    verifyTitle: 'Confirme o seu endereço de e-mail',
+    verifyIntro: 'Um código de 6 dígitos foi enviado para {email}. É válido por 15 minutos.',
+    verifyCodeLabel: 'Código de verificação',
+    verifyAction: 'Verificar o meu endereço',
+    verifyResend: 'Reenviar o código',
+    verifyResendDone: 'Código reenviado — verifique a sua caixa de entrada.',
+
     firebaseMissing:
       'O início de sessão ainda não está ativo neste site (configuração Firebase em falta). Contacte a agência.',
     resetSent:

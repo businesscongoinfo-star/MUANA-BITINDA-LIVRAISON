@@ -396,7 +396,12 @@ function accountEmailLayout(options: {
 }
 
 /** Compte client créé : confirmation + identifiants de connexion. */
-export function accountWelcomeEmail(options: { fullName: string; email: string }): {
+export function accountWelcomeEmail(options: {
+  fullName: string;
+  email: string;
+  /** Code à saisir pour confirmer l'adresse (optionnel). */
+  verificationCode?: string;
+}): {
   subject: string;
   text: string;
   html: string;
@@ -411,6 +416,13 @@ export function accountWelcomeEmail(options: { fullName: string; email: string }
       'Votre compte client est créé. Vos identifiants :',
       `- Adresse e-mail : ${options.email}`,
       '- Mot de passe : celui choisi lors de l’inscription.',
+      ...(options.verificationCode
+        ? [
+            '',
+            `Code de vérification de votre adresse e-mail : ${options.verificationCode}`,
+            'Valable 15 minutes — saisissez-le dans votre espace pour confirmer votre adresse.',
+          ]
+        : []),
       '',
       `Connexion : ${login}`,
       '',
@@ -422,6 +434,9 @@ export function accountWelcomeEmail(options: { fullName: string; email: string }
       rows: [
         { label: 'Adresse e-mail', value: options.email },
         { label: 'Mot de passe', value: 'celui choisi à l’inscription' },
+        ...(options.verificationCode
+          ? [{ label: 'Code de vérification', value: options.verificationCode }]
+          : []),
       ],
       button: { label: 'Ouvrir mon espace client', href: login },
     }),
@@ -462,6 +477,258 @@ export function teamCredentialsEmail(options: {
         { label: 'Mot de passe initial', value: options.password },
       ],
       button: { label: 'Ouvrir mon espace', href: login },
+    }),
+  };
+}
+
+
+// ────────────────────────────────── boutique : commandes et fournisseurs
+
+/**
+ * Justificatif de commande boutique : résumé complet dans le corps **et**
+ * le PDF de la commande en pièce jointe (`attachments` côté envoi).
+ */
+export function orderJustificationEmail(options: {
+  reference: string;
+  customerName: string;
+  vendorName: string | null;
+  lines: { name: string; quantity: number; lineTotalCents: number }[];
+  subtotalCents: number;
+  deliveryCents: number;
+  totalCents: number;
+  currency: string;
+  note?: string | null;
+  pickup?: string | null;
+}): { subject: string; text: string; html: string } {
+  const list = options.lines
+    .map((line) => `${line.quantity} × ${line.name} — ${money(line.lineTotalCents, options.currency)}`)
+    .join('\n');
+  const rows = [
+    ...options.lines.map((line) => ({
+      label: `${line.quantity} × ${line.name}`,
+      value: money(line.lineTotalCents, options.currency),
+    })),
+    { label: 'Sous-total', value: money(options.subtotalCents, options.currency) },
+    ...(options.deliveryCents > 0
+      ? [{ label: 'Livraison', value: money(options.deliveryCents, options.currency) }]
+      : []),
+    { label: 'Total', value: money(options.totalCents, options.currency) },
+    { label: 'Référence', value: options.reference },
+    ...(options.pickup ? [{ label: 'Retrait', value: options.pickup }] : []),
+  ];
+  return {
+    subject: `Commande ${options.reference} enregistrée — justificatif`,
+    text: [
+      `Bonjour ${firstName(options.customerName)},`,
+      '',
+      'Votre commande est enregistrée. Justificatif :',
+      list,
+      '',
+      `Sous-total : ${money(options.subtotalCents, options.currency)}`,
+      options.deliveryCents > 0
+        ? `Livraison : ${money(options.deliveryCents, options.currency)}`
+        : 'Livraison : calculée selon la marchandise',
+      `Total : ${money(options.totalCents, options.currency)}`,
+      `Référence : ${options.reference}`,
+      options.pickup ? `Retrait : ${options.pickup}` : '',
+      options.note ? `Précision : ${options.note}` : '',
+      '',
+      'Le justificatif PDF est joint à cet e-mail.',
+      '',
+      `${BRAND} — Brazzaville & Pointe-Noire`,
+    ]
+      .filter((line) => line !== '')
+      .join('\n'),
+    html: accountEmailLayout({
+      title: 'Votre commande est enregistrée',
+      intro: `Bonjour ${firstName(options.customerName)}, voici le justificatif de votre commande${options.vendorName ? ` chez ${options.vendorName}` : ''}. Le PDF est joint à cet e-mail.`,
+      rows,
+      button: { label: 'Suivre ma commande', href: `${SITE}/suivi` },
+    }),
+  };
+}
+
+/** Nouvelle commande : alerte au fournisseur (vendeur) de la boutique. */
+export function newOrderVendorEmail(options: {
+  reference: string;
+  vendorName: string;
+  customerName: string;
+  itemCount: number;
+  totalCents: number;
+  currency: string;
+}): { subject: string; text: string; html: string } {
+  const backoffice = `${SITE}/fournisseur/commandes`;
+  return {
+    subject: `Nouvelle commande ${options.reference} — ${options.vendorName}`,
+    text: [
+      `Bonjour ${firstName(options.vendorName)},`,
+      '',
+      'Une nouvelle commande vient d’être passée dans votre boutique :',
+      `- Client : ${options.customerName}`,
+      `- Articles : ${options.itemCount}`,
+      `- Total : ${money(options.totalCents, options.currency)}`,
+      `- Référence : ${options.reference}`,
+      '',
+      'Préparez les articles : le client est prévenu à chaque changement d’état.',
+      '',
+      `${BRAND} — Brazzaville & Pointe-Noire`,
+    ].join('\n'),
+    html: accountEmailLayout({
+      title: 'Nouvelle commande à préparer',
+      intro: `La commande ${options.reference} vient d’être passée dans votre boutique.`,
+      rows: [
+        { label: 'Client', value: options.customerName },
+        { label: 'Articles', value: String(options.itemCount) },
+        { label: 'Total', value: money(options.totalCents, options.currency) },
+        { label: 'Référence', value: options.reference },
+      ],
+      button: { label: 'Ouvrir mes commandes', href: backoffice },
+    }),
+  };
+}
+
+/** Décision de la direction sur une boutique (validation ou suspension). */
+export function shopReviewEmail(options: {
+  name: string;
+  approved: boolean;
+  note?: string | null;
+}): { subject: string; text: string; html: string } {
+  const link = options.approved ? `${SITE}/boutique` : `${SITE}/fournisseur`;
+  return {
+    subject: options.approved
+      ? `Votre boutique « ${options.name} » est validée`
+      : `Votre boutique « ${options.name} » est suspendue`,
+    text: [
+      'Bonjour,',
+      '',
+      options.approved
+        ? `Bonne nouvelle : votre boutique « ${options.name} » est validée et visible sur la place de marché.`
+        : `Votre boutique « ${options.name} » est suspendue et n’est plus visible.`,
+      options.note ? `Motif : ${options.note}` : '',
+      '',
+      `${BRAND} — Brazzaville & Pointe-Noire`,
+    ]
+      .filter((line) => line !== '')
+      .join('\n'),
+    html: accountEmailLayout({
+      title: options.approved ? 'Boutique validée' : 'Boutique suspendue',
+      intro: options.approved
+        ? `Votre boutique « ${options.name} » est validée et visible sur la place de marché.`
+        : `Votre boutique « ${options.name} » est suspendue et n’est plus visible.`,
+      rows: [
+        { label: 'Boutique', value: options.name },
+        ...(options.note ? [{ label: 'Motif', value: options.note }] : []),
+      ],
+      button: { label: options.approved ? 'Voir ma boutique' : 'Ouvrir mon espace', href: link },
+    }),
+  };
+}
+
+/** Résultat d'un paiement d'abonnement validé ou refusé par l'administration. */
+export function subscriptionResultEmail(options: {
+  shopName: string;
+  approved: boolean;
+  paidUntil?: string;
+  amountCents: number;
+  currency: string;
+  reference?: string;
+}): { subject: string; text: string; html: string } {
+  const link = `${SITE}/fournisseur/reglages`;
+  return {
+    subject: options.approved
+      ? 'Paiement d’abonnement validé'
+      : 'Paiement d’abonnement refusé',
+    text: [
+      'Bonjour,',
+      '',
+      options.approved
+        ? `Paiement reçu et validé pour « ${options.shopName} ». Abonnement à jour jusqu’au ${options.paidUntil ?? '—'}.`
+        : `Le paiement d’abonnement de « ${options.shopName} » a été refusé par l’administration. Déposez une nouvelle référence depuis vos réglages.`,
+      options.reference ? `Référence : ${options.reference}` : '',
+      `Montant : ${money(options.amountCents, options.currency)}`,
+      '',
+      `${BRAND} — Brazzaville & Pointe-Noire`,
+    ]
+      .filter((line) => line !== '')
+      .join('\n'),
+    html: accountEmailLayout({
+      title: options.approved ? 'Abonnement à jour' : 'Paiement refusé',
+      intro: options.approved
+        ? `Votre abonnement boutique est à jour jusqu’au ${options.paidUntil ?? '—'}.`
+        : 'Votre paiement d’abonnement a été refusé. Vous pouvez renvoyer une référence depuis vos réglages.',
+      rows: [
+        { label: 'Boutique', value: options.shopName },
+        { label: 'Montant', value: money(options.amountCents, options.currency) },
+        ...(options.reference ? [{ label: 'Référence', value: options.reference }] : []),
+        ...(options.approved && options.paidUntil
+          ? [{ label: 'Valable jusqu’au', value: options.paidUntil }]
+          : []),
+      ],
+      button: { label: 'Ouvrir mes réglages', href: link },
+    }),
+  };
+}
+
+/** Invitation d'un membre d'équipe : code d'accès de première connexion. */
+export function vendorInviteEmail(options: {
+  fullName: string;
+  vendorName: string;
+  code: string;
+  expiresAt: string;
+}): { subject: string; text: string; html: string } {
+  const login = `${SITE}/login?espace=client&next=/fournisseur`;
+  const name = firstName(options.fullName) || 'Bonjour';
+  return {
+    subject: `Invitation à l’équipe « ${options.vendorName} » — votre code`,
+    text: [
+      `Bonjour ${name},`,
+      '',
+      `Vous êtes invité à rejoindre l’équipe de la boutique « ${options.vendorName} ».`,
+      `- Votre code d’accès : ${options.code}`,
+      `- Valable jusqu’au : ${options.expiresAt.slice(0, 10)}`,
+      '',
+      `Connexion : ${login}`,
+      'À la première connexion, le code servira de mot de passe initial.',
+      '',
+      `${BRAND} — Brazzaville & Pointe-Noire`,
+    ].join('\n'),
+    html: accountEmailLayout({
+      title: 'Invitation à une boutique',
+      intro: `Vous êtes invité à rejoindre l’équipe de la boutique « ${options.vendorName} ». Voici votre code d’accès.`,
+      rows: [
+        { label: 'Boutique', value: options.vendorName },
+        { label: 'Code d’accès', value: options.code },
+        { label: 'Valable jusqu’au', value: options.expiresAt.slice(0, 10) },
+      ],
+      button: { label: 'Ouvrir l’espace fournisseur', href: login },
+    }),
+  };
+}
+
+/** Code de vérification d'adresse e-mail (renvoi manuel). */
+export function emailVerificationCodeEmail(options: {
+  fullName: string;
+  code: string;
+}): { subject: string; text: string; html: string } {
+  const name = firstName(options.fullName);
+  return {
+    subject: 'Code de vérification de votre adresse e-mail',
+    text: [
+      `Bonjour ${name},`,
+      '',
+      `Code de vérification : ${options.code}`,
+      'Valable 15 minutes. Saisissez-le dans votre espace pour confirmer votre adresse.',
+      '',
+      `${BRAND} — Brazzaville & Pointe-Noire`,
+    ].join('\n'),
+    html: accountEmailLayout({
+      title: 'Vérifiez votre adresse e-mail',
+      intro: `Bonjour ${name}, saisissez ce code pour confirmer votre adresse e-mail.`,
+      rows: [
+        { label: 'Code de vérification', value: options.code },
+        { label: 'Valable', value: '15 minutes' },
+      ],
+      button: { label: 'Ouvrir mon espace', href: `${SITE}/login?espace=client` },
     }),
   };
 }
