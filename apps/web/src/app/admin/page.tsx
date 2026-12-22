@@ -123,7 +123,7 @@ export default async function AdminDashboard() {
           {canCreate && (
             <Link
               href="/admin/shipments/new"
-              className="flex-1 rounded-xl bg-brand px-4 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-brand-dark sm:flex-none"
+              className="flex-1 rounded-xl bg-brand px-4 py-2.5 text-center text-sm font-semibold transition-colors hover:bg-brand-dark sm:flex-none"
             >
               {text("./nouvelle-expedition")}
             </Link>
@@ -284,7 +284,7 @@ export default async function AdminDashboard() {
                 <tr>
                   <th className="px-4 py-2 font-medium sm:px-5">{text("./numero")}</th>
                   <th className="px-3 py-2 font-medium">Destinataire</th>
-                  <th className="px-3 py-2 font-medium">Statut</th>
+                  <th className="px-3 py-2 font-medium">{text("boutique/statut")}</th>
                   <th className="hidden px-3 py-2 font-medium sm:table-cell">
                     Prix
                   </th>

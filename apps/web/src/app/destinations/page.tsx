@@ -239,7 +239,7 @@ export default async function DestinationsPage() {
               <div className="mt-7 flex flex-col gap-2.5 sm:flex-row">
                 <Link
                   href="/suivi"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand px-5 py-3 text-sm font-semibold shadow-sm transition hover:bg-brand-dark"
                 >
                   <IconSearch className="size-4" />
                   {t.destinationPage.track}
@@ -349,7 +349,7 @@ export default async function DestinationsPage() {
               <ol className="mt-5 space-y-3 text-sm">
                 {t.destinationPage.chain.map((step, index) => (
                   <li key={step.title} className="flex gap-3">
-                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand text-[11px] font-semibold text-white">
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand text-[11px] font-semibold">
                       {index + 1}
                     </span>
                     <div>

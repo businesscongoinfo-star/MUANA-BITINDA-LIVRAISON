@@ -432,7 +432,7 @@ export function AdminNav({
                         />
                         {labelOf(link)}
                         {"badge" in link && unreadMessages > 0 && (
-                          <span className="ml-auto rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                          <span className="ml-auto rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-semibold">
                             {unreadMessages}
                           </span>
                         )}
@@ -524,7 +524,7 @@ export function AdminNav({
                 href={link.href}
                 className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
                   active
-                    ? "bg-brand text-white"
+                    ? "bg-brand"
                     : "text-muted hover:text-foreground"
                 }`}
               >

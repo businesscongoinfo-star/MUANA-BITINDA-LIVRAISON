@@ -73,7 +73,7 @@ export default async function AdminHistory({
         />
         <button
           type="submit"
-          className="h-11 rounded-xl bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark"
+          className="h-11 rounded-xl bg-brand px-5 text-sm font-semibold hover:bg-brand-dark"
         >
           Rechercher
         </button>

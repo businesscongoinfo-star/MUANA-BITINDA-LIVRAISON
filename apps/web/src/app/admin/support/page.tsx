@@ -145,7 +145,7 @@ export default async function AdminSupport({
           />
           <button
             type="submit"
-            className="h-10 shrink-0 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
+            className="h-10 shrink-0 rounded-xl bg-brand px-4 text-sm font-semibold hover:bg-brand-dark"
           >
             Filtrer
           </button>

@@ -69,7 +69,7 @@ export default function GlobalError({
         <button
           type="button"
           onClick={() => (retry ?? reset)?.()}
-          className="rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
+          className="rounded-full bg-brand px-5 py-2.5 text-sm font-semibold transition-colors hover:bg-brand-dark"
         >
           {t.retry}
         </button>

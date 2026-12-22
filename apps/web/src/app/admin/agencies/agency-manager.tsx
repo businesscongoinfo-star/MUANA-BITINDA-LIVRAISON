@@ -117,7 +117,7 @@ export function AgencyManager({ agency }: { agency: Agency }) {
         <button
           type="submit"
           disabled={pending}
-          className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+          className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold hover:bg-brand-dark disabled:opacity-50"
         >
           {pending ? "Enregistrement…" : "Enregistrer"}
         </button>

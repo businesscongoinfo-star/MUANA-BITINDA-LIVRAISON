@@ -148,7 +148,7 @@ export function NewsletterForm({ customers }: { customers: Customer[] }) {
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-xl bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-60"
+          className="h-11 rounded-xl bg-brand px-5 text-sm font-semibold transition-colors hover:bg-brand-dark disabled:opacity-60"
         >
           {pending
             ? "En cours…"

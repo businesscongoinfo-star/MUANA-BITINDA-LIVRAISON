@@ -149,7 +149,7 @@ export function ShopSettingsForm({ settings }: { settings: ShopSettings }) {
         <button
           type="submit"
           disabled={saving}
-          className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+          className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold hover:bg-brand-dark disabled:opacity-60"
         >
           {saving ? text("boutique/enregistrement") : text("boutique/enregistrer")}
         </button>

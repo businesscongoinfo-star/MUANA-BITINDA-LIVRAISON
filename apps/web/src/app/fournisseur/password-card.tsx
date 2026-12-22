@@ -1,5 +1,6 @@
 "use client";
 
+import { adminText } from "@/lib/i18n/screens";
 import { useState } from "react";
 import {
   EmailAuthProvider,
@@ -23,6 +24,7 @@ import type { Locale } from "@mb/shared";
  * ouvert ne suffit pas à s'approprier le compte.
  */
 export function PasswordCard({ locale }: { locale: Locale }) {
+  const text = adminText(locale);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -82,13 +84,13 @@ export function PasswordCard({ locale }: { locale: Locale }) {
   return (
     <form onSubmit={submit} className="grid gap-2 p-4 sm:grid-cols-3">
       <div className="sm:col-span-3">
-        <p className="text-[13px] font-semibold text-foreground">Mot de passe</p>
+        <p className="text-[13px] font-semibold text-foreground">{text("settings/mot-de-passe")}</p>
         <p className="text-[10px] text-muted">
           Personne dans l&apos;entreprise ne peut le lire ni vous le redonner.
         </p>
       </div>
       <label className="block">
-        <span className="text-[11px] font-medium text-muted">Mot de passe actuel</span>
+        <span className="text-[11px] font-medium text-muted">{text("settings/mot-de-passe-actuel")}</span>
         <input
           type="password"
           autoComplete="current-password"
@@ -99,7 +101,7 @@ export function PasswordCard({ locale }: { locale: Locale }) {
         />
       </label>
       <label className="block">
-        <span className="text-[11px] font-medium text-muted">Nouveau mot de passe</span>
+        <span className="text-[11px] font-medium text-muted">{text("settings/nouveau-mot-de-passe")}</span>
         <input
           type="password"
           autoComplete="new-password"
@@ -126,7 +128,7 @@ export function PasswordCard({ locale }: { locale: Locale }) {
         <button
           type="submit"
           disabled={busy}
-          className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+          className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
         >
           {busy ? "Modification…" : "Changer le mot de passe"}
         </button>

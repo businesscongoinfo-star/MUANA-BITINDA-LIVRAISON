@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   COUNTRIES,
@@ -30,10 +31,10 @@ export function CountrySelect({
   value,
   onChange,
   label,
-  placeholder = "Choisir un pays",
+  placeholder,
   required,
   allowAny = false,
-  anyLabel = "Tous les pays",
+  anyLabel,
   compact = false,
 }: {
   name: string;
@@ -54,6 +55,7 @@ export function CountrySelect({
   /** Hauteur réduite (formulaires denses) : 36 px au lieu de 40. */
   compact?: boolean;
 }) {
+  const text = useAdminText();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const boxRef = useRef<HTMLDivElement>(null);
@@ -96,7 +98,7 @@ export function CountrySelect({
             <span aria-hidden className="text-base leading-none">
               🌍
             </span>
-            <span className="truncate">{anyLabel}</span>
+            <span className="truncate">{anyLabel ?? text("comm/tous-les-pays")}</span>
             <span className="ml-auto shrink-0 font-mono text-[10px] text-muted">*</span>
           </>
         ) : selected ? (
@@ -110,7 +112,7 @@ export function CountrySelect({
             </span>
           </>
         ) : (
-          <span className="text-muted">{placeholder}</span>
+          <span className="text-muted">{placeholder ?? text("comm/choisir-un-pays")}</span>
         )}
         <IconPin className="size-4 shrink-0 text-muted" />
       </button>
@@ -123,7 +125,7 @@ export function CountrySelect({
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Rechercher un pays…"
+              placeholder={text("comm/rechercher-un-pays")}
               className="h-9 w-full rounded-lg bg-black/[0.03] pl-8 pr-2 text-sm outline-none focus:ring-2 focus:ring-brand/20"
             />
           </div>
@@ -147,7 +149,7 @@ export function CountrySelect({
                   <span aria-hidden className="text-base leading-none">
                     🌍
                   </span>
-                  <span className="truncate">{anyLabel}</span>
+                  <span className="truncate">{anyLabel ?? text("comm/tous-les-pays")}</span>
                   <span className="ml-auto shrink-0 font-mono text-[10px] text-muted">*</span>
                   {value === "*" && <IconCheck className="size-4 shrink-0 text-brand" />}
                 </button>
@@ -239,13 +241,14 @@ export function CountryMultiSelect({
   name,
   value,
   onChange,
-  placeholder = "Ajouter un pays…",
+  placeholder,
 }: {
   name: string;
   value: string[];
   onChange: (codes: string[]) => void;
   placeholder?: string;
 }) {
+  const text = useAdminText();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const boxRef = useRef<HTMLDivElement>(null);
@@ -299,7 +302,7 @@ export function CountryMultiSelect({
           onClick={() => setOpen((v) => !v)}
           className="rounded-md px-2 py-1 text-xs font-medium text-muted hover:bg-black/[0.04] hover:text-foreground"
         >
-          + {placeholder}
+          + {placeholder ?? text("comm/ajouter-un-pays")}
         </button>
       </div>
 
@@ -310,7 +313,7 @@ export function CountryMultiSelect({
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Rechercher…"
+              placeholder={text("comm/rechercher")}
               className="h-9 w-full rounded-lg bg-black/[0.03] px-2 text-sm outline-none focus:ring-2 focus:ring-brand/20"
             />
           </div>

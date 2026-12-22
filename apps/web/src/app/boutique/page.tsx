@@ -134,7 +134,7 @@ export default async function ShopPage() {
             </div>
             <Link
               href="/fournisseur"
-              className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-dark"
+              className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold hover:bg-brand-dark"
             >
               {t.becomeSeller}
             </Link>

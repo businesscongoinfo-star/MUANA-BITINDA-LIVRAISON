@@ -108,7 +108,7 @@ export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
         <input
           name="assignedTo"
           defaultValue={quote.assignedTo ?? ""}
-          placeholder="Nom de l'agent qui suit la demande"
+          placeholder={text("quotes/nom-de-l-agent-qui-suit-la-demande")}
           className={inputClass}
         />
       </label>
@@ -126,7 +126,7 @@ export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
       <button
         type="submit"
         disabled={pending}
-        className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+        className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
       >
         {pending ? "Enregistrement…" : text("quotes/enregistrer-la-decision")}
       </button>

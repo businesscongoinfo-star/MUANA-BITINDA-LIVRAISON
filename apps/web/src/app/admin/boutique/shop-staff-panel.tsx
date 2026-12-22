@@ -114,7 +114,7 @@ export function ShopStaffPanel({
           <button
             type="submit"
             disabled={adding || available.length === 0}
-            className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+            className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold hover:bg-brand-dark disabled:opacity-60"
           >
             {text("boutique/equipe-ajouter")}
           </button>
@@ -223,7 +223,7 @@ function StaffRow({
         <button
           type="submit"
           disabled={saving}
-          className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+          className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
         >
           {text("boutique/enregistrer")}
         </button>

@@ -97,7 +97,7 @@ export default async function AdminShipments({
         {canCreate && (
           <Link
             href="/admin/shipments/new"
-            className="rounded-xl bg-brand px-4 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
+            className="rounded-xl bg-brand px-4 py-2.5 text-center text-sm font-semibold transition-colors hover:bg-brand-dark"
           >
             {text("shipments/nouvelle-expedition")}
           </Link>
@@ -120,7 +120,7 @@ export default async function AdminShipments({
         <div className="flex gap-2">
           <button
             type="submit"
-            className="h-11 flex-1 rounded-xl bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark sm:flex-none"
+            className="h-11 flex-1 rounded-xl bg-brand px-5 text-sm font-semibold hover:bg-brand-dark sm:flex-none"
           >
             {text("shipments/rechercher")}
           </button>
@@ -147,7 +147,7 @@ export default async function AdminShipments({
               href={`/admin/shipments${query.size ? `?${query}` : ""}`}
               className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
                 active
-                  ? "bg-brand text-white"
+                  ? "bg-brand"
                   : "border border-line bg-surface text-muted hover:border-brand hover:text-brand-dark"
               }`}
             >

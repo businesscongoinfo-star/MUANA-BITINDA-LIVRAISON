@@ -1,3 +1,5 @@
+import { currentLocale } from "@/lib/i18n/server";
+import { adminText } from "@/lib/i18n/screens";
 import { listVendorClients } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { loadVendor } from "../data";
@@ -23,6 +25,7 @@ function phoneHref(phone: string): string {
  * son historique cumulé. On peut l'appeler d'un geste depuis cette liste.
  */
 export default async function VendorClientsPage() {
+  const text = adminText(await currentLocale());
   const context = await loadVendor();
   if (!context) {
     return (
@@ -92,10 +95,10 @@ export default async function VendorClientsPage() {
           <table className="w-full min-w-[560px] text-left text-[12px]">
             <thead className="bg-surface-2 text-[10px] uppercase tracking-wide text-muted">
               <tr>
-                <th className="px-3 py-2 font-medium">Client</th>
-                <th className="px-3 py-2 font-medium">Ville</th>
+                <th className="px-3 py-2 font-medium">{text("fournisseur/client")}</th>
+                <th className="px-3 py-2 font-medium">{text("settings/ville")}</th>
                 <th className="px-3 py-2 font-medium text-right">Commandes</th>
-                <th className="px-3 py-2 font-medium text-right">Total</th>
+                <th className="px-3 py-2 font-medium text-right">{text("comm/total")}</th>
                 <th className="px-3 py-2 font-medium">Dernière</th>
               </tr>
             </thead>

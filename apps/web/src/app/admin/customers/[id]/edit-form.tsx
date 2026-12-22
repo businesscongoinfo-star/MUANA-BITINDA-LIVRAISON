@@ -185,7 +185,7 @@ export function CustomerEditForm({ customer }: { customer: Customer }) {
           <button
             type="submit"
             disabled={pending}
-            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold transition hover:bg-brand-dark disabled:opacity-50"
           >
             {pending ? "Enregistrement…" : "Enregistrer la fiche"}
           </button>

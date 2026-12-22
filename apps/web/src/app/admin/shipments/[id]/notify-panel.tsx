@@ -125,7 +125,7 @@ export function NotifyPanel({
         </div>
         {notifyEmail && (
           <div className="flex gap-1">
-            <dt className="font-medium">Message automatique parti vers :</dt>
+            <dt className="font-medium">{text("shipments-[id]/message-automatique-envoye-vers")}</dt>
             <dd className="min-w-0 break-all">{notifyEmail}</dd>
           </div>
         )}

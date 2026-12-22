@@ -205,7 +205,7 @@ export function SettingsForms({ profile }: { profile: Profile }) {
           <button
             type="submit"
             disabled={savingProfile}
-            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-50"
+            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-brand-dark disabled:opacity-50"
           >
             {savingProfile ? text("settings/enregistrement") : text("settings/enregistrer-le-profil")}
           </button>
@@ -320,7 +320,7 @@ export function TestEmailPanel({
         <button
           type="submit"
           disabled={pending || !enabled}
-          className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+          className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           {pending ? text("settings/envoi-encours") : text("settings/envoyer-un-test")}
         </button>

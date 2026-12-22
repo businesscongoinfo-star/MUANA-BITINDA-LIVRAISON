@@ -132,7 +132,7 @@ export function AgencyForm() {
       <button
         type="submit"
         disabled={pending}
-        className="mt-4 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+        className="mt-4 rounded-xl bg-brand px-4 py-2 text-sm font-semibold hover:bg-brand-dark disabled:opacity-50"
       >
         {pending ? text("agencies/creation") : text("agencies/creer-l-agence")}
       </button>

@@ -12,13 +12,14 @@ export function MobileNav({
   phone,
   labels,
   language,
+  theme,
 }: {
   items: Item[];
   active?: string;
   /** Numéro publié depuis Réglages (voir `SiteHeader`). */
   phone: string;
   /** Libellés d'accessibilité, dans la langue de la vitrine. */
-  labels: { open: string; close: string; call: string; language: string };
+  labels: { open: string; close: string; call: string; language: string; theme: string };
   /**
    * Sélecteur de langue, rendu dans le tiroir sous 640 px.
    *
@@ -26,6 +27,8 @@ export function MobileNav({
    * la langue descend ici, où elle dispose de toute la largeur.
    */
   language?: ReactNode;
+  /** Bascule de luminosité, sous le sélecteur de langue. */
+  theme?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -71,6 +74,14 @@ export function MobileNav({
                 {labels.language}
               </span>
               {language}
+            </div>
+          )}
+          {theme && (
+            <div className="mt-3 flex items-center justify-between rounded-xl border border-line px-3 py-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                {labels.theme}
+              </span>
+              {theme}
             </div>
           )}
           <a

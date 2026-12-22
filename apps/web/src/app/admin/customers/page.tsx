@@ -79,7 +79,7 @@ export default async function AdminCustomers({
           {type && <input type="hidden" name="type" value={type} />}
           <button
             type="submit"
-            className="h-10 shrink-0 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
+            className="h-10 shrink-0 rounded-xl bg-brand px-4 text-sm font-semibold hover:bg-brand-dark"
           >
             Chercher
           </button>
@@ -101,7 +101,7 @@ export default async function AdminCustomers({
               href={`/admin/customers${query.size ? `?${query}` : ""}`}
               className={`rounded-full px-3 py-1.5 text-xs font-medium ${
                 type === filter.value
-                  ? "bg-brand text-white"
+                  ? "bg-brand"
                   : "border border-line bg-surface text-muted hover:border-brand"
               }`}
             >
@@ -133,7 +133,7 @@ export default async function AdminCustomers({
           <table className="w-full text-left text-sm">
             <thead className="border-b border-line text-xs uppercase tracking-wider text-muted">
               <tr>
-                <th className="px-4 py-2.5 font-medium">Client</th>
+                <th className="px-4 py-2.5 font-medium">{text("fournisseur/client")}</th>
                 <th className="hidden px-3 py-2.5 font-medium sm:table-cell">
                   Ville
                 </th>
@@ -146,7 +146,7 @@ export default async function AdminCustomers({
                 <th className="hidden px-3 py-2.5 font-medium md:table-cell">
                   {text("customers/recus")}
                 </th>
-                <th className="px-3 py-2.5 font-medium">Statut</th>
+                <th className="px-3 py-2.5 font-medium">{text("boutique/statut")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">

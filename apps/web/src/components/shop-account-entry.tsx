@@ -1,3 +1,5 @@
+import { currentLocale } from "@/lib/i18n/server";
+import { adminText } from "@/lib/i18n/screens";
 import Link from "next/link";
 import { getClientMe } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
@@ -23,6 +25,7 @@ export async function AccountEntryCard({
   /** Version bandeau, sous le hero de la vitrine. */
   compact?: boolean;
 }) {
+  const text = adminText(await currentLocale());
   const session = await readSession();
   const user = decodeSessionUser(session.token);
 
@@ -57,7 +60,7 @@ export async function AccountEntryCard({
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Link
               href="/compte/espace"
-              className="rounded-lg bg-brand px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-dark"
+              className="rounded-lg bg-brand px-2.5 py-1.5 text-[11px] font-semibold hover:bg-brand-dark"
             >
               Mon espace
             </Link>
@@ -74,7 +77,7 @@ export async function AccountEntryCard({
           <p className="text-[11px] font-semibold uppercase tracking-wider text-brand">
             Espace client
           </p>
-          <p className="mt-0.5 text-sm font-semibold">Créer mon compte</p>
+          <p className="mt-0.5 text-sm font-semibold">{text("boutique/creer-mon-compte")}</p>
           <p className="mt-0.5 flex-1 text-[11px] leading-relaxed text-muted">
             Suivez vos commandes, retrouvez vos articles et discutez avec les
             boutiques.
@@ -82,7 +85,7 @@ export async function AccountEntryCard({
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Link
               href="/compte?inscription=1&next=/compte/espace"
-              className="rounded-lg bg-brand px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-dark"
+              className="rounded-lg bg-brand px-2.5 py-1.5 text-[11px] font-semibold hover:bg-brand-dark"
             >
               Créer mon compte
             </Link>
@@ -125,7 +128,7 @@ export async function AccountEntryCard({
         <p className="text-[11px] font-semibold uppercase tracking-wider text-brand">
           Nouveau vendeur
         </p>
-        <p className="mt-0.5 text-sm font-semibold">Ouvrir ma boutique</p>
+        <p className="mt-0.5 text-sm font-semibold">{text("fournisseur/creer-titre")}</p>
         <p className="mt-0.5 flex-1 text-[11px] leading-relaxed text-muted">
           Publiez votre catalogue en quelques minutes ; nous gardons la
           commande, le paiement et la livraison.

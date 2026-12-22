@@ -57,7 +57,7 @@ export function VendorReviewForm({ vendor }: { vendor: VendorRecord }) {
           name="status"
           value="ACTIVE"
           disabled={saving}
-          className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+          className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
         >
           {text("boutique/place-valider")}
         </button>
@@ -194,7 +194,7 @@ export function MarketplaceSettingsForm({ settings }: { settings: MarketplaceSet
         <button
           type="submit"
           disabled={saving}
-          className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+          className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
         >
           {text("fournisseur/enregistrer")}
         </button>

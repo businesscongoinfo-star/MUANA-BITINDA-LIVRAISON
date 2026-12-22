@@ -131,7 +131,7 @@ export function RateGrid({ rates }: { rates: RateRow[] }) {
           <button
             type="submit"
             disabled={saving}
-            className="h-9 rounded-lg bg-brand px-3 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+            className="h-9 rounded-lg bg-brand px-3 text-xs font-semibold hover:bg-brand-dark disabled:opacity-50"
           >
             {saving ? text("tarifs/saving") : text("tarifs/btn-enregistrer")}
           </button>

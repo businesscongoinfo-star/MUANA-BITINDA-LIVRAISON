@@ -166,14 +166,14 @@ export default async function WhatsappAdminPage({
             <table className="min-w-full text-left text-xs">
               <thead className="bg-black/[0.02] text-[10px] uppercase tracking-wide text-muted">
                 <tr>
-                  <th className="px-3 py-2">Colis</th>
+                  <th className="px-3 py-2">{text("finance/th-colis")}</th>
                   <th className="px-3 py-2">{text("whatsapp/etape")}</th>
-                  <th className="px-3 py-2">Client</th>
+                  <th className="px-3 py-2">{text("fournisseur/client")}</th>
                   <th className="px-3 py-2">{text("whatsapp/numero")}</th>
                   <th className="px-3 py-2">Bureau</th>
                   <th className="px-3 py-2">{text("whatsapp/employe")}</th>
-                  <th className="px-3 py-2">Statut</th>
-                  <th className="px-3 py-2">Date</th>
+                  <th className="px-3 py-2">{text("boutique/statut")}</th>
+                  <th className="px-3 py-2">{text("finance/th-date")}</th>
                 </tr>
               </thead>
               <tbody>

@@ -93,7 +93,7 @@ export function MemberForm({ agencies }: { agencies: Agency[] }) {
         </label>
 
         <div>
-          <p className="text-xs font-medium text-muted">Pays de travail</p>
+          <p className="text-xs font-medium text-muted">{text("settings/pays-de-travail")}</p>
           <CountryMultiSelect
             name="countries"
             value={countries}
@@ -135,7 +135,7 @@ export function MemberForm({ agencies }: { agencies: Agency[] }) {
       <button
         type="submit"
         disabled={pending}
-        className="mt-4 w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+        className="mt-4 w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold hover:bg-brand-dark disabled:opacity-50"
       >
         {pending ? "Ajout…" : "Ajouter le membre"}
       </button>

@@ -121,7 +121,7 @@ export function ReceiveForm({
         <button
           type="submit"
           disabled={pending}
-          className="rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"
+          className="rounded-lg bg-brand px-3 py-2 text-xs font-semibold disabled:opacity-60"
         >
           {pending ? "Enregistrement…" : text("incoming/confirmer-la-reception-physique")}
         </button>
@@ -162,7 +162,7 @@ export function QuickAction({
         disabled={pending}
         className={`mt-2 rounded-lg px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60 ${
           kind === "pickup"
-            ? "bg-emerald-600 text-white"
+            ? "bg-emerald-700 text-white"
             : "border border-line bg-surface text-ink"
         }`}
       >

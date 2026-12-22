@@ -131,7 +131,7 @@ export function ActivateForm() {
         <button
           type="submit"
           disabled={busy || code.trim().length < 6}
-          className="mt-3 w-full rounded-lg bg-brand px-3 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+          className="mt-3 w-full rounded-lg bg-brand px-3 py-2.5 text-sm font-semibold hover:bg-brand-dark disabled:opacity-60"
         >
           {busy ? "Vérification…" : "Continuer"}
         </button>
@@ -195,7 +195,7 @@ export function ActivateForm() {
       <button
         type="submit"
         disabled={busy}
-        className="w-full rounded-lg bg-brand px-3 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+        className="w-full rounded-lg bg-brand px-3 py-2.5 text-sm font-semibold hover:bg-brand-dark disabled:opacity-60"
       >
         {busy ? "Création du compte…" : "Ouvrir mon espace"}
       </button>

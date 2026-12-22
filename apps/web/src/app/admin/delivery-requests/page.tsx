@@ -112,12 +112,12 @@ export default async function AdminDeliveryRequests({
           <input
             name="search"
             defaultValue={search}
-            placeholder="Client, destinataire, contenu…"
+            placeholder={text("delivery-requests/rechercher-client-destinataire-conten")}
             className="h-10 w-full min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15 sm:w-56 sm:flex-none"
           />
           <button
             type="submit"
-            className="h-10 shrink-0 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
+            className="h-10 shrink-0 rounded-xl bg-brand px-4 text-sm font-semibold hover:bg-brand-dark"
           >
             Filtrer
           </button>

@@ -82,7 +82,7 @@ export default async function VendorInvoicesPage() {
               >{text("fournisseur/voir")}</a>
               <a
                 href={vendorInvoiceUrl(order.id, true)}
-                className="rounded-lg bg-brand px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-dark"
+                className="rounded-lg bg-brand px-2.5 py-1.5 text-[11px] font-semibold hover:bg-brand-dark"
               >{text("fournisseur/facture-telecharger")}</a>
               <Link
                 href={`/fournisseur/commandes/${order.id}`}

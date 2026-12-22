@@ -608,3 +608,42 @@ a,
 button {
   -webkit-tap-highlight-color: transparent;
 }
+
+/* ── Thème clair ────────────────────────────────────────────────────────
+   Bascule gérée par `components/theme-toggle.tsx` : classe `light` sur
+   <html>, choix en localStorage, sinon suit le système. Mêmes jetons,
+   palette retournée : surfaces claires, texte sombre.
+   • Les FONDS verts gardent le vert éclatant (texte sombre dessus).
+   • Les TEXTES verts se densifient : `--brand` resterait illisible sur
+     blanc, l'encre `--brand-ink` le remplace.
+   • Les panneaux à dégradé vert profond restent sombres : blocs de
+     marque, texte blanc dessus = contraste maximal dans les deux modes. */
+:root {
+  color-scheme: dark;
+}
+
+html.light {
+  color-scheme: light;
+  --background: #f4f7f5;
+  --foreground: #10151a;
+  --surface: #ffffff;
+  --surface-2: #edf1ee;
+  --border: #d9dfdb;
+  --muted: #57615c;
+  --brand-soft: rgba(47, 224, 132, 0.16);
+  --accent-soft: rgba(217, 242, 77, 0.3);
+  --accent-red: #d92d20;
+  --brand-ink: #0a8a4d;
+}
+
+/* Encre verte sur fond clair : règle hors couche, bat les utilitaires. */
+html.light .text-brand,
+html.light .text-brand-light,
+html.light .hover\:text-brand:hover,
+html.light .hover\:text-brand-light:hover {
+  color: var(--brand-ink);
+}
+html.light .text-brand-dark,
+html.light .hover\:text-brand-dark:hover {
+  color: #087a45;
+}

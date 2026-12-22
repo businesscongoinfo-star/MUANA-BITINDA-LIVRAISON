@@ -73,7 +73,7 @@ export function MemberEditor({
             defaultValue={member.agencyId ?? ""}
             className={inputClass}
           >
-            <option value="">Aucune</option>
+            <option value="">{text("team-[id]/aucune")}</option>
             {agencies.map((agency) => (
               <option key={agency.id} value={agency.id}>
                 {agency.code} — {agency.city} ({agency.country})
@@ -83,12 +83,12 @@ export function MemberEditor({
         </label>
 
         <div>
-          <p className="text-xs font-medium text-muted">Pays de travail</p>
+          <p className="text-xs font-medium text-muted">{text("settings/pays-de-travail")}</p>
           <CountryMultiSelect
             name="countries"
             value={countries}
             onChange={setCountries}
-            placeholder="Ajouter un pays"
+            placeholder={text("team-[id]/ajouter-un-pays")}
           />
         </div>
 
@@ -163,7 +163,7 @@ export function MemberEditor({
       <button
         type="submit"
         disabled={pending}
-        className="mt-4 w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+        className="mt-4 w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold hover:bg-brand-dark disabled:opacity-50"
       >
         {pending ? "Enregistrement…" : "Enregistrer les modifications"}
       </button>

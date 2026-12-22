@@ -166,7 +166,7 @@ export function LoginForm({ locale = "fr" }: { locale?: Locale }) {
         <button
           type="submit"
           disabled={busy}
-          className="h-11 w-full rounded-xl bg-brand text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-60"
+          className="h-11 w-full rounded-xl bg-brand text-sm font-semibold transition-colors hover:bg-brand-dark disabled:opacity-60"
         >
           {busy
             ? t.busy

@@ -1,3 +1,5 @@
+import { currentLocale } from "@/lib/i18n/server";
+import { adminText } from "@/lib/i18n/screens";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getVendorOrder } from "@/lib/api";
@@ -23,6 +25,7 @@ export default async function VendorOrderPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const text = adminText(await currentLocale());
   const { id } = await params;
   const context = await loadVendor();
   if (!context) notFound();
@@ -97,11 +100,11 @@ export default async function VendorOrderPage({
               <dd>{money(order.subtotalCents, order.currency)}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-muted">Livraison</dt>
+              <dt className="text-muted">{text("comm/livraison")}</dt>
               <dd>{money(order.deliveryCents, order.currency)}</dd>
             </div>
             <div className="flex justify-between border-t border-line pt-1 font-semibold">
-              <dt>Total</dt>
+              <dt>{text("comm/total")}</dt>
               <dd>{money(total, order.currency)}</dd>
             </div>
           </dl>
@@ -109,7 +112,7 @@ export default async function VendorOrderPage({
 
         <div className="space-y-4">
           <section className="rounded-xl border border-line bg-surface p-3">
-            <h2 className="text-[13px] font-semibold text-foreground">Client</h2>
+            <h2 className="text-[13px] font-semibold text-foreground">{text("fournisseur/client")}</h2>
             <p className="mt-1 text-[12px] font-medium">{order.customer.fullName}</p>
             {order.customer.phone && (
               <a

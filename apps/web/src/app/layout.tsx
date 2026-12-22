@@ -106,6 +106,15 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     // défaut du document, comme du réglage d'usine.
     <html lang={LOCALE_TAGS.fr} className="h-full antialiased">
       <body className="min-h-full flex flex-col bg-background text-foreground">
+        {/* Thème : applique le choix enregistré (ou le système) avant le
+            premier rendu — sinon la page claire passerait par un éclair
+            sombre. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var m=localStorage.getItem('nataphil-theme');var l=m?m==='light':matchMedia('(prefers-color-scheme: light)').matches;document.documentElement.classList.toggle('light',l);}catch(e){}})();",
+          }}
+        />
         <LocaleProvider locale={locale}>
           {/* Ouverture « comme un programme » — voir `components/launch-screen.tsx`. */}
           <LaunchScreen />

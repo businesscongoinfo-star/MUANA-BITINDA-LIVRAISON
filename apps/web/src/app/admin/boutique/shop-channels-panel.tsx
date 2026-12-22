@@ -74,7 +74,7 @@ export function ShopChannelsPanel({
           <button
             type="button"
             onClick={() => void copy()}
-            className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold text-white hover:bg-brand-dark"
+            className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark"
           >
             {copied ? text("boutique/plateformes-flux-copie") : text("boutique/plateformes-flux-copier")}
           </button>
@@ -188,7 +188,7 @@ function ChannelCard({
           <button
             type="submit"
             disabled={saving}
-            className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+            className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
           >
             {text("boutique/plateformes-enregistrer")}
           </button>

@@ -332,7 +332,7 @@ export default async function IncomingPage({
         {bucket && <input type="hidden" name="bucket" value={bucket} />}
         <button
           type="submit"
-          className="h-9 rounded-lg bg-brand px-3 text-xs font-semibold text-white"
+          className="h-9 rounded-lg bg-brand px-3 text-xs font-semibold"
         >
           Filtrer
         </button>

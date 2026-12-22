@@ -166,7 +166,7 @@ export default async function AdminTeam({
           </label>
           <button
             type="submit"
-            className="h-10 shrink-0 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
+            className="h-10 shrink-0 rounded-xl bg-brand px-4 text-sm font-semibold hover:bg-brand-dark"
           >
             Chercher
           </button>
@@ -203,7 +203,7 @@ export default async function AdminTeam({
                       href={`/admin/team?role=${option}`}
                       className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset transition-colors ${
                         role === option
-                          ? "bg-brand text-white ring-brand"
+                          ? "bg-brand ring-brand"
                           : `${ROLE_STYLES[option]} hover:brightness-95`
                       }`}
                     >
@@ -229,7 +229,7 @@ export default async function AdminTeam({
                     href={`/admin/team?country=${code}`}
                     className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
                       country === code
-                        ? "bg-brand text-white"
+                        ? "bg-brand"
                         : "bg-black/[0.04] text-muted hover:bg-brand/10 hover:text-brand-dark"
                     }`}
                   >

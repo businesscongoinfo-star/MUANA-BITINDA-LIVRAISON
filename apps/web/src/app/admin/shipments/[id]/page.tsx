@@ -138,7 +138,7 @@ export default async function ShipmentDetail({
           {/* Talons d'expédition : un par carton, au format du dépôt. */}
           <Link
             href={`/admin/etiquettes/${shipment.id}`}
-            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
+            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-brand-dark"
           >
             Imprimer les talons
           </Link>
@@ -266,7 +266,7 @@ export default async function ShipmentDetail({
 
         <div className="space-y-4">
           <section className="rounded-xl border border-line bg-surface p-5">
-            <h2 className="text-sm font-semibold">Colis</h2>
+            <h2 className="text-sm font-semibold">{text("finance/th-colis")}</h2>
             <dl className="mt-3 space-y-2.5 text-sm">
               <Row label="Contenu" value={shipment.description ?? "—"} />
               <Row label={text("shipments-[id]/quantite")} value={String(shipment.quantity)} />
@@ -308,7 +308,7 @@ export default async function ShipmentDetail({
                   target="_blank"
                   rel="noreferrer"
                   className="mt-1 block w-fit"
-                  title="Ouvrir la photo en grand"
+                  title={text("shipments-[id]/ouvrir-la-photo-en-grand")}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img

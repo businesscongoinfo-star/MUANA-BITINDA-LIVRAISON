@@ -123,7 +123,7 @@ export function AssistantPanel({
             </button>
             <Link
               href="/compte"
-              className="rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white hover:bg-brand-dark"
+              className="rounded-lg bg-brand px-3 py-2 text-xs font-semibold hover:bg-brand-dark"
             >
               {t.createAccount}
             </Link>
@@ -182,7 +182,7 @@ export function AssistantPanel({
           turn.role === "user" ? (
             <p
               key={index}
-              className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-brand px-3 py-2 text-sm text-white"
+              className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-brand px-3 py-2 text-sm"
             >
               {turn.text}
             </p>
@@ -242,7 +242,7 @@ export function AssistantPanel({
             <button
               type="button"
               onClick={() => setMode("ticket")}
-              className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-brand-dark"
+              className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-[#08130c]"
             >
               {t.createTicket}
             </button>
@@ -287,7 +287,7 @@ export function AssistantPanel({
           <button
             type="submit"
             disabled={pending || question.trim().length < 2}
-            className="h-10 shrink-0 rounded-lg bg-brand px-3.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+            className="h-10 shrink-0 rounded-lg bg-brand px-3.5 text-sm font-semibold transition hover:bg-brand-dark disabled:opacity-50"
           >
             {t.send}
           </button>
@@ -338,7 +338,7 @@ function Header({
           ←
         </button>
       )}
-      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-[10px] font-bold text-white">
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-[10px] font-bold">
         NTP
       </span>
       <div className="min-w-0 flex-1">
@@ -536,7 +536,7 @@ function TicketForm({
         <button
           type="submit"
           disabled={busy}
-          className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
+          className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold transition hover:bg-brand-dark disabled:opacity-60"
         >
           {busy ? t.sending : t.submitTicket}
         </button>

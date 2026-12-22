@@ -62,7 +62,7 @@ export function AccessGate({
               setAttempts(0);
               router.refresh();
             }}
-            className="rounded-lg bg-brand px-3 py-2 text-white"
+            className="rounded-lg bg-brand px-3 py-2"
           >
             {t.admin.nav.access.retry}
           </button>
@@ -93,7 +93,7 @@ export function AccessGate({
         )}
       </p>
       <div className="mt-4 flex flex-wrap gap-3 text-sm font-medium">
-        <Link href="/admin" className="rounded-lg bg-brand px-3 py-2 text-white">
+        <Link href="/admin" className="rounded-lg bg-brand px-3 py-2">
           {t.admin.nav.access.backToDashboard}
         </Link>
         <Link

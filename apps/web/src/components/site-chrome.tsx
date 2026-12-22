@@ -15,6 +15,7 @@ import { currentLocale } from "@/lib/i18n/server";
 import { dictionary, fill, type Dictionary } from "@/lib/i18n";
 import type { Locale } from "@mb/shared";
 import { LanguageSwitcher } from "./language-switcher";
+import { ThemeToggle } from "./theme-toggle";
 import { PHONE_DISPLAY, telHref, whatsappHref } from "@/lib/contact";
 
 export type Section =
@@ -233,7 +234,7 @@ export async function SiteHeader({
 
               <Link
                 href="/#devis"
-                className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-brand-dark sm:flex"
+                className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3.5 py-2 text-[13px] font-semibold transition-colors hover:bg-brand-dark sm:flex"
               >
                 {t.nav.quote}
                 <IconArrowRight className="size-4" />
@@ -262,6 +263,17 @@ export async function SiteHeader({
               />
             </span>
           )}
+          {/* Luminosité : automatique (système), sombre, claire —
+              même placement que la langue, dans la barre et le tiroir. */}
+          <span className="hidden md:block">
+            <ThemeToggle
+              labels={{
+                auto: t.nav.themeAuto,
+                dark: t.nav.themeDark,
+                light: t.nav.themeLight,
+              }}
+            />
+          </span>
           <AccountMenu locale={locale} />
           <MobileNav
             items={navItems(t)}
@@ -272,6 +284,7 @@ export async function SiteHeader({
               close: t.nav.menuClose,
               call: t.nav.callAgency,
               language: t.nav.language,
+              theme: t.nav.theme,
             }}
             language={
               active !== "admin" ? (
@@ -280,6 +293,15 @@ export async function SiteHeader({
                   siteDefault={contact.defaultLocale}
                 />
               ) : undefined
+            }
+            theme={
+              <ThemeToggle
+                labels={{
+                  auto: t.nav.themeAuto,
+                  dark: t.nav.themeDark,
+                  light: t.nav.themeLight,
+                }}
+              />
             }
           />
         </div>

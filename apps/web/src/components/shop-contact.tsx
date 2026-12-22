@@ -110,7 +110,7 @@ export function ConversationThread({
               <div
                 className={`max-w-[85%] rounded-2xl px-3 py-2 text-[13px] leading-relaxed ${
                   mine
-                    ? "bg-brand text-white"
+                    ? "bg-brand"
                     : "border border-line bg-background text-foreground"
                 }`}
               >
@@ -147,7 +147,7 @@ export function ConversationThread({
             type="button"
             onClick={send}
             disabled={busy || draft.trim().length === 0}
-            className="h-10 shrink-0 rounded-xl bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-surface-2"
+            className="h-10 shrink-0 rounded-xl bg-brand px-4 text-xs font-semibold hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-surface-2"
           >
             {busy ? "…" : "Envoyer"}
           </button>
@@ -192,7 +192,7 @@ export function ContactShopButton({
 
   const className =
     variant === "solid"
-      ? "rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-dark"
+      ? "rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold hover:bg-brand-dark"
       : "rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold hover:border-brand/50";
 
   if (conversation) {
@@ -271,7 +271,7 @@ export function ContactShopButton({
           <div className="mt-2 flex flex-wrap gap-2">
             <Link
               href={`/compte?next=${encodeURIComponent(next)}`}
-              className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold text-white"
+              className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold"
             >
               Se connecter
             </Link>
@@ -309,7 +309,7 @@ export function ContactShopButton({
               type="button"
               onClick={send}
               disabled={busy || draft.trim().length === 0}
-              className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-surface-2"
+              className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-surface-2"
             >
               {busy ? "Envoi…" : "Envoyer"}
             </button>

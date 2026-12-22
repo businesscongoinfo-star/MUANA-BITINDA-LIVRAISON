@@ -122,7 +122,7 @@ export default async function ClientShipmentDetail({
               key={step.label}
               className={`rounded-full px-3 py-1 text-[11px] font-medium ${
                 step.done
-                  ? "bg-brand text-white"
+                  ? "bg-brand"
                   : "border border-line text-muted"
               }`}
             >
@@ -197,7 +197,7 @@ export default async function ClientShipmentDetail({
           )}
           <Link
             href="/compte/espace/support"
-            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
+            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold hover:bg-brand-dark"
           >
             {t.clientSpace.shipment.reportProblem}
           </Link>

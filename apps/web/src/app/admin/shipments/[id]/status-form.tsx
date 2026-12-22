@@ -80,7 +80,7 @@ export function StatusForm({
             onClick={() => setTarget(option)}
             className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
               target === option
-                ? "bg-brand text-white"
+                ? "bg-brand"
                 : "border border-line bg-surface text-muted hover:border-brand hover:text-brand-dark"
             }`}
           >
@@ -119,7 +119,7 @@ export function StatusForm({
         type="button"
         onClick={apply}
         disabled={submitting || pending || !target}
-        className="mt-4 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-50"
+        className="mt-4 rounded-xl bg-brand px-4 py-2 text-sm font-semibold transition-colors hover:bg-brand-dark disabled:opacity-50"
       >
         {submitting || pending ? text("shipments-[id]/mise-a-jour") : "Appliquer le nouveau statut"}
       </button>

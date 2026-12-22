@@ -115,7 +115,7 @@ export default async function IncidentsPage({
               aria-current={item.value === status ? "page" : undefined}
               className={`rounded-full px-3 py-1.5 font-medium ring-1 ring-inset transition-colors ${
                 item.value === status
-                  ? "bg-brand text-white ring-brand"
+                  ? "bg-brand ring-brand"
                   : "bg-surface text-muted ring-line hover:text-foreground"
               }`}
             >

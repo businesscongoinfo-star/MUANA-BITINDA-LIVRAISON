@@ -128,11 +128,11 @@ export default async function NotificationsPage({
         <table className="min-w-full text-left text-xs">
           <thead className="bg-black/[0.02] text-[10px] uppercase tracking-wide text-muted">
             <tr>
-              <th className="px-3 py-2">Colis</th>
+              <th className="px-3 py-2">{text("finance/th-colis")}</th>
               <th className="px-3 py-2">{text("notifications/evenement")}</th>
               <th className="px-3 py-2">Canal</th>
               <th className="px-3 py-2">Destinataire</th>
-              <th className="px-3 py-2">Statut</th>
+              <th className="px-3 py-2">{text("boutique/statut")}</th>
               <th className="px-3 py-2">Tentatives</th>
               <th className="px-3 py-2">{text("notifications/cree")}</th>
               <th className="px-3 py-2"></th>
