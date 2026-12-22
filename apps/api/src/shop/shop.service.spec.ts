@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ShopService } from './shop.service.js';
 import { asFirestoreService, createFakeFirestore } from '../test/fake-firestore.js';
 
@@ -14,8 +14,15 @@ import { asFirestoreService, createFakeFirestore } from '../test/fake-firestore.
 
 function build() {
   const fake = createFakeFirestore();
-  const service = new ShopService(asFirestoreService(fake) as never);
-  return { service, fake };
+  const mailer = {
+    send: vi.fn(async (_message: unknown) => ({
+      channel: 'email' as const,
+      status: 'sent',
+      provider: 'test',
+    })),
+  };
+  const service = new ShopService(asFirestoreService(fake) as never, undefined, mailer as never);
+  return { service, fake, mailer };
 }
 
 async function publish(service: ShopService, priceCents = 1500, stock: number | null = 5) {
@@ -229,5 +236,40 @@ describe('boutique — galerie, rayons et flux publicitaire', () => {
 
     const stats = await service.stats();
     expect(stats).toMatchObject({ products: 3, published: 2, outOfStock: 1 });
+  });
+});
+
+describe('boutique — notifications locales (SMTP)', () => {
+  it('justificatif au client : e-mail complet avec le PDF joint', async () => {
+    const { service, mailer } = build();
+    const product = await publish(service);
+    await service.createOrder({
+      ...client,
+      email: 'sarah@example.com',
+      lines: [{ productId: product.id, quantity: 2 }],
+    });
+    expect(mailer.send).toHaveBeenCalledTimes(1);
+    const message = mailer.send.mock.calls[0][0] as {
+      to: string;
+      subject: string;
+      text: string;
+      attachments?: { contentType: string }[];
+    };
+    expect(message.to).toBe('sarah@example.com');
+    expect(message.subject).toContain('justificatif');
+    expect(message.text).toContain('Sarah');
+    expect(message.text).toContain('PDF');
+    expect(message.attachments?.[0]?.contentType).toBe('application/pdf');
+  });
+
+  it('sans e-mail client, la commande passe sans e-mail (aucun crash)', async () => {
+    const { service, mailer } = build();
+    const product = await publish(service);
+    const order = await service.createOrder({
+      ...client,
+      lines: [{ productId: product.id, quantity: 1 }],
+    });
+    expect(order.accepted).toBe(true);
+    expect(mailer.send).not.toHaveBeenCalled();
   });
 });

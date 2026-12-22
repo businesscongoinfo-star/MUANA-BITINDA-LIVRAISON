@@ -9,8 +9,11 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { FirebaseAuthService } from '../firebase/auth.service.js';
+import { randomInt } from 'node:crypto';
 import { MailerService } from '../notifications/mailer.service.js';
-import { accountWelcomeEmail } from '../notifications/notification-templates.js';
+import { accountWelcomeEmail,
+  emailVerificationCodeEmail,
+} from '../notifications/notification-templates.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS, searchKey, toPlain } from '../firebase/firestore.helpers.js';
 import {
@@ -59,6 +62,10 @@ export type CustomerAccountDoc = {
   uid: string | null;
   /** Vrai quand la fiche vient d'une inscription en ligne. */
   selfRegistered: boolean;
+  /** Vrai une fois l'adresse e-mail confirmée par code. */
+  emailVerified?: boolean | null;
+  /** Code de vérification en attente (TTL 15 minutes). */
+  emailVerification?: { code: string; expiresAt: string } | null;
   searchKey: string;
   createdAt: Date;
   updatedAt: Date;
@@ -133,11 +140,101 @@ export class ClientAccountsService {
   >();
 
   /** Inscription simulée : même contrat, aucun appel Firebase. */
-  /** Confirme la création du compte par e-mail (non bloquant). */
-  private sendWelcome(email: string, fullName: string): void {
+  /** Code de vérification à 6 chiffres, valable 15 minutes. */
+  private newVerification(): { code: string; expiresAt: string } {
+    return {
+      code: String(randomInt(100_000, 1_000_000)),
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    };
+  }
+
+  /**
+   * Confirmation de création du compte par e-mail (non bloquant) : identifiants
+   * et, le cas échéant, le code de vérification de l'adresse.
+   */
+  private sendWelcome(email: string, fullName: string, verificationCode?: string): void {
     if (!this.mailer) return;
-    const mail = accountWelcomeEmail({ fullName, email });
+    const mail = accountWelcomeEmail({ fullName, email, verificationCode });
     void this.mailer.send({ to: email, ...mail });
+  }
+
+  /** Vérifie l'adresse e-mail du client avec le code reçu. */
+  async verifyEmail(email: string, code: string): Promise<{ verified: boolean }> {
+    const target = email.trim().toLowerCase();
+    const clean = code.trim();
+
+    if (!this.firestore.ready) {
+      const record = isDemoMode() ? this.demoAccounts.get(target) : undefined;
+      if (!record) throw new NotFoundException('Aucun compte avec cette adresse e-mail.');
+      if (!record.emailVerification) {
+        if (record.emailVerified === true) return { verified: true };
+        throw new BadRequestException('Aucun code en attente pour cette adresse.');
+      }
+      if (new Date(record.emailVerification.expiresAt).getTime() < Date.now()) {
+        throw new BadRequestException('Code expiré — demandez un nouveau code.');
+      }
+      if (record.emailVerification.code !== clean) {
+        throw new BadRequestException('Code incorrect.');
+      }
+      record.emailVerified = true;
+      record.emailVerification = null;
+      record.updatedAt = new Date();
+      return { verified: true };
+    }
+
+    const all = await readAll<CustomerAccountDoc>(this.db, COLLECTIONS.customers);
+    const found = all.find((customer) => (customer.email ?? '').toLowerCase() === target);
+    if (!found) throw new NotFoundException('Aucun compte avec cette adresse e-mail.');
+    if (!found.emailVerification) {
+      if (found.emailVerified === true) return { verified: true };
+      throw new BadRequestException('Aucun code en attente pour cette adresse.');
+    }
+    if (new Date(found.emailVerification.expiresAt).getTime() < Date.now()) {
+      throw new BadRequestException('Code expiré — demandez un nouveau code.');
+    }
+    if (found.emailVerification.code !== clean) {
+      throw new BadRequestException('Code incorrect.');
+    }
+    await patchOne(this.db, COLLECTIONS.customers, found.id, {
+      emailVerified: true,
+      emailVerification: null,
+      updatedAt: new Date(),
+    });
+    return { verified: true };
+  }
+
+  /** Renvoie un code de vérification (l'adresse reste non confirmée). */
+  async resendVerification(email: string): Promise<{ sent: boolean }> {
+    const target = email.trim().toLowerCase();
+    const code = this.newVerification();
+
+    if (!this.firestore.ready) {
+      const record = isDemoMode() ? this.demoAccounts.get(target) : undefined;
+      if (record && record.emailVerified !== true) {
+        record.emailVerification = code;
+        record.updatedAt = new Date();
+        this.sendVerificationCode(target, record.fullName, code.code);
+      }
+      return { sent: true };
+    }
+
+    const all = await readAll<CustomerAccountDoc>(this.db, COLLECTIONS.customers);
+    const found = all.find((customer) => (customer.email ?? '').toLowerCase() === target);
+    if (found && found.emailVerified !== true) {
+      await patchOne(this.db, COLLECTIONS.customers, found.id, {
+        emailVerification: code,
+        updatedAt: new Date(),
+      });
+      this.sendVerificationCode(target, found.fullName, code.code);
+    }
+    return { sent: true };
+  }
+
+  private sendVerificationCode(email: string, fullName: string, code: string): void {
+    if (!this.mailer) return;
+    void this.mailer
+      .send({ to: email, ...emailVerificationCodeEmail({ fullName, code }) })
+      .catch(() => undefined);
   }
 
   private registerDemo(dto: RegisterCustomerDto, email: string): AccountView {
@@ -158,12 +255,14 @@ export class ClientAccountsService {
       // retrouvée à la connexion.
       uid: null,
       selfRegistered: true,
+      emailVerified: false,
+      emailVerification: this.newVerification(),
       searchKey: searchKey(`${dto.fullName} ${dto.phone} ${email}`),
       createdAt: now,
       updatedAt: now,
     };
     this.demoAccounts.set(email, record);
-    this.sendWelcome(email, dto.fullName);
+    this.sendWelcome(email, dto.fullName, record.emailVerification?.code);
     return this.view(record);
   }
 
@@ -264,6 +363,7 @@ export class ClientAccountsService {
     const account = await this.auth.createAccount(email, password, dto.fullName);
 
     const now = new Date();
+    const verification = this.newVerification();
     const record: CustomerAccountDoc = {
       type: dto.type ?? CustomerType.INDIVIDUAL,
       fullName: dto.fullName.trim(),
@@ -276,6 +376,8 @@ export class ClientAccountsService {
       isActive: true,
       uid: account.uid,
       selfRegistered: true,
+      emailVerified: false,
+      emailVerification: verification,
       searchKey: searchKey(
         `${dto.fullName} ${dto.phone} ${email} ${dto.city ?? ''}`,
       ),
@@ -291,13 +393,17 @@ export class ClientAccountsService {
       existing.find((customer) => !customer.uid && phoneDigits(customer.phone) === digits);
 
     if (orphan) {
+      const freshCode = orphan.emailVerified === true ? undefined : this.newVerification();
       await patchOne(this.db, COLLECTIONS.customers, orphan.id, {
         uid: account.uid,
         selfRegistered: true,
         email,
+        ...(freshCode
+          ? { emailVerified: false, emailVerification: freshCode }
+          : {}),
         updatedAt: now,
       });
-      this.sendWelcome(email, dto.fullName);
+      this.sendWelcome(email, dto.fullName, freshCode?.code);
       return this.view({ ...orphan, uid: account.uid, email });
     }
 
@@ -307,7 +413,7 @@ export class ClientAccountsService {
       .doc(id)
       .set({ ...toPlain(record), id });
 
-    this.sendWelcome(email, dto.fullName);
+    this.sendWelcome(email, dto.fullName, verification.code);
     return this.view({ ...record, id });
   }
 

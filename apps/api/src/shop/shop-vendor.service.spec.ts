@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ShopService } from './shop.service.js';
 import {
   DEFAULT_COMMISSION_BPS,
@@ -24,9 +24,16 @@ function build() {
   // `accounts` n'est sollicité que par l'activation d'une invitation ; les
   // tests de catalogue n'en ont pas besoin.
   const accounts = { createAccount: async () => ({ uid: 'uid', created: true }) } as never;
-  const vendors = new ShopVendorService(firestore, accounts);
+  const mailer = {
+    send: vi.fn(async (_message: unknown) => ({
+      channel: 'email' as const,
+      status: 'sent',
+      provider: 'test',
+    })),
+  };
+  const vendors = new ShopVendorService(firestore, accounts, mailer as never);
   const shop = new ShopService(firestore, vendors);
-  return { shop, vendors, fake };
+  return { shop, vendors, fake, mailer };
 }
 
 const application = {
@@ -547,5 +554,59 @@ describe('abonnement manuel des boutiques', () => {
   it('bloque la validation sans référence ni paiement en attente', async () => {
     const { vendors, vendor } = await activeVendor();
     await expect(vendors.validateSubscriptionPayment(vendor.id, 'validate')).rejects.toThrow();
+  });
+});
+
+describe('fournisseur — notifications locales (SMTP)', () => {
+  async function setup() {
+    const built = build();
+    const created = await built.vendors.apply('uid-mail', 'mail@exemple.cd', {
+      ...application,
+      slug: 'mail-cafe',
+    });
+    const vendor = await built.vendors.review(created.id, 'admin@exemple.cd', {
+      status: 'ACTIVE',
+      commissionBps: 500,
+    });
+    return { ...built, vendor };
+  }
+
+  it('informe le propriétaire à la validation de la boutique', async () => {
+    const { vendors, mailer, vendor } = await setup();
+    expect(mailer.send).toHaveBeenCalledTimes(1);
+    const message = mailer.send.mock.calls[0][0] as { to: string; subject: string };
+    expect(message.to).toBe('mail@exemple.cd');
+    expect(message.subject).toContain(vendor.name);
+    expect(message.subject).toContain('validée');
+  });
+
+  it('invite un membre avec son code d’accès par e-mail', async () => {
+    const { vendors, mailer, vendor } = await setup();
+    mailer.send.mockClear();
+    const invite = await vendors.createInvite(vendor.id, {
+      email: 'preparateur@exemple.cd',
+      fullName: 'Préparateur Test',
+    });
+    expect(mailer.send).toHaveBeenCalledTimes(1);
+    const message = mailer.send.mock.calls[0][0] as { to: string; subject: string; text: string };
+    expect(message.to).toBe('preparateur@exemple.cd');
+    expect(message.text).toContain(invite.code);
+    expect(message.subject).toContain('Invitation');
+    expect(vendors).toBeTruthy();
+  });
+
+  it('notifie l’abonnement validé et le refus', async () => {
+    const { vendors, mailer, vendor } = await setup();
+    mailer.send.mockClear();
+    await vendors.updateSubscriptionConfig({ amountCents: 2_000, active: true });
+    await vendors.submitSubscriptionPayment('uid-mail', 'REF-77');
+    await vendors.validateSubscriptionPayment(vendor.id, 'validate');
+    expect(mailer.send).toHaveBeenCalledTimes(1);
+    expect((mailer.send.mock.calls[0][0] as { subject: string }).subject).toContain('abonnement');
+
+    await vendors.submitSubscriptionPayment('uid-mail', 'REF-78');
+    await vendors.validateSubscriptionPayment(vendor.id, 'reject');
+    expect(mailer.send).toHaveBeenCalledTimes(2);
+    expect((mailer.send.mock.calls[1][0] as { subject: string }).subject).toContain('refusé');
   });
 });

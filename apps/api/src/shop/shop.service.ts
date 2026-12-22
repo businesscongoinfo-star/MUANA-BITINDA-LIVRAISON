@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import type { CargoCategory } from '../common/cargo.js';
@@ -19,7 +20,13 @@ import {
   UpdateProductDto,
   type OrderStatus,
 } from './shop.dto.js';
-import { ShopVendorService, commissionOf } from './shop-vendor.service.js';
+import { ShopVendorService, commissionOf, type VendorRecord } from './shop-vendor.service.js';
+import { MailerService } from '../notifications/mailer.service.js';
+import {
+  newOrderVendorEmail,
+  orderJustificationEmail,
+} from '../notifications/notification-templates.js';
+import { buildInvoicePdf, invoiceNumber } from './shop-invoice-pdf.js';
 
 export type ProductRecord = {
   id: string;
@@ -163,6 +170,12 @@ export class ShopService {
      * comme avant — tous les articles publiés sont ceux de la plateforme.
      */
     private readonly vendors?: ShopVendorService,
+    /**
+     * Mail local (SMTP de la plateforme, aucun fournisseur payant) :
+     * justificatif au client et alerte au fournisseur. Facultatif : sans
+     * transport configuré, la commande passe sans e-mail.
+     */
+    @Optional() private readonly mailer?: MailerService,
   ) {}
 
   /** Boutiques visibles ; vide quand la place de marché n'est pas branchée. */
@@ -668,6 +681,10 @@ ${entries}
     await this.orders.put(id, record, { merge: false });
     await this.decrementStock(lines);
 
+    // Justificatif au client + alerte au fournisseur, en tâche de fond : un
+    // échec de mail ne doit jamais faire échouer une commande enregistrée.
+    void this.notifyOrderCreated({ ...record, id }, vendorById);
+
     return {
       id,
       reference,
@@ -677,6 +694,100 @@ ${entries}
       currency,
       lines,
     };
+  }
+
+  /**
+   * Envoie le justificatif de commande (PDF joint + résumé complet dans le
+   * corps) au client, et l'alerte « nouvelle commande » au fournisseur.
+   */
+  private async notifyOrderCreated(
+    record: OrderRecord,
+    vendorById: Map<string, VendorRecord>,
+  ): Promise<void> {
+    if (!this.mailer) return;
+    try {
+      const vendorIds = [
+        ...new Set(
+          record.lines
+            .map((line) => line.vendorId)
+            .filter((id): id is string => Boolean(id)),
+        ),
+      ];
+      const vendor = vendorIds.length === 1 ? (vendorById.get(vendorIds[0]) ?? null) : null;
+      const subtotalCents = record.lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
+      const deliveryCents = Math.max(0, record.totalCents - subtotalCents);
+
+      if (record.email) {
+        const pdf = buildInvoicePdf({
+          number: invoiceNumber(record.reference),
+          reference: record.reference,
+          createdAt: record.createdAt,
+          vendorName: vendor?.name ?? 'NATAPHIL GLOBAL LOGISTICS',
+          vendorCity: vendor?.city ?? null,
+          vendorPhone: vendor?.phone ?? null,
+          vendorEmail: vendor?.email ?? null,
+          customerName: record.fullName,
+          customerPhone: record.phone,
+          customerCity: record.city,
+          customerAddress: record.address,
+          lines: record.lines.map((line) => ({
+            name: line.name,
+            quantity: line.quantity,
+            unitPriceCents: line.unitPriceCents,
+            lineTotalCents: line.lineTotalCents,
+          })),
+          subtotalCents,
+          deliveryCents,
+          totalCents: record.totalCents,
+          currency: record.currency,
+          status: record.status,
+          note: record.note,
+          contactEmail: vendor?.email ?? null,
+        });
+        const mail = orderJustificationEmail({
+          reference: record.reference,
+          customerName: record.fullName,
+          vendorName: vendor?.name ?? null,
+          lines: record.lines,
+          subtotalCents,
+          deliveryCents,
+          totalCents: record.totalCents,
+          currency: record.currency,
+          note: record.note,
+          pickup: vendor ? (vendor.pickupInfo ?? null) : null,
+        });
+        await this.mailer.send({
+          to: record.email,
+          ...mail,
+          attachments: [
+            {
+              filename: `${invoiceNumber(record.reference)}.pdf`,
+              content: pdf,
+              contentType: 'application/pdf',
+            },
+          ],
+        });
+      }
+
+      const vendorMailto = vendor ? (vendor.email ?? vendor.ownerEmail) : null;
+      if (vendorMailto) {
+        const mail = newOrderVendorEmail({
+          reference: record.reference,
+          vendorName: vendor!.name,
+          customerName: record.fullName,
+          itemCount: record.lines.reduce((sum, line) => sum + line.quantity, 0),
+          totalCents: record.totalCents,
+          currency: record.currency,
+        });
+        await this.mailer.send({ to: vendorMailto, ...mail });
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Échec des e-mails de commande ${record.reference} : ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
   }
 
   /**

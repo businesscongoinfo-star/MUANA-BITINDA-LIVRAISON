@@ -10,7 +10,12 @@ import {
   signUp,
 } from "@/lib/firebase-auth";
 import { isFirebaseConfigured } from "@/lib/firebase";
-import { ApiError, registerCustomer } from "@/lib/api";
+import {
+  ApiError,
+  registerCustomer,
+  resendCustomerVerification,
+  verifyCustomerEmail,
+} from "@/lib/api";
 import { CountrySelect } from "@/components/country-select";
 import { dialCode, getCountry, type Locale } from "@mb/shared";
 import { dictionary } from "@/lib/i18n";
@@ -29,7 +34,7 @@ import { dictionary } from "@/lib/i18n";
  * laisser l'utilisateur devant un formulaire vide.
  */
 
-type Mode = "signin" | "signup" | "reset";
+type Mode = "signin" | "signup" | "reset" | "verify";
 
 const inputClass =
   "mt-1 h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-foreground outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/25";
@@ -51,6 +56,9 @@ export function ClientAuthForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Étape de vérification : e-mail en attente et code à saisir.
+  const [pendingVerify, setPendingVerify] = useState("");
+  const [code, setCode] = useState("");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -74,6 +82,17 @@ export function ClientAuthForm({
 
     setBusy(true);
     try {
+      if (mode === "verify") {
+        try {
+          await verifyCustomerEmail({ email: pendingVerify, code: code.trim() });
+          router.replace(next);
+          router.refresh();
+        } catch (cause) {
+          setError(cause instanceof ApiError ? cause.message : authErrorMessage(cause, locale));
+        }
+        return;
+      }
+
       if (mode === "reset") {
         await sendReset(email);
         setNotice(t.resetSent);
@@ -117,6 +136,12 @@ export function ClientAuthForm({
           setMode("signin");
           return;
         }
+        // Compte créé : on attend la confirmation de l'adresse par code.
+        setPendingVerify(email.trim());
+        setCode("");
+        setNotice(t.verifySent);
+        setMode("verify");
+        return;
       } else {
         await signIn(email, password);
       }
@@ -138,6 +163,7 @@ export function ClientAuthForm({
         </p>
       )}
 
+      {mode !== "verify" && (
       <div className="flex gap-1 rounded-xl bg-black/[0.04] p-1">
         {(["signin", "signup"] as const).map((item) => (
           <button
@@ -158,6 +184,7 @@ export function ClientAuthForm({
           </button>
         ))}
       </div>
+      )}
 
       {notice && (
         <p className="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/15 p-3 text-xs text-emerald-200">
@@ -170,6 +197,50 @@ export function ClientAuthForm({
         </p>
       )}
 
+      {mode === "verify" && (
+        <form onSubmit={submit} className="mt-4 space-y-3">
+          <div>
+            <p className="text-sm font-semibold">{t.verifyTitle}</p>
+            <p className="mt-1 text-xs text-muted">
+              {t.verifyIntro.replace("{email}", pendingVerify)}
+            </p>
+          </div>
+          <label className="block text-xs font-medium text-muted">
+            {t.verifyCodeLabel} *
+            <input
+              value={code}
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              required
+              className={inputClass}
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={busy || code.length !== 6}
+            className="h-11 w-full rounded-xl bg-brand text-sm font-semibold transition-colors hover:bg-brand-dark disabled:opacity-50"
+          >
+            {busy ? t.busy : t.verifyAction}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void resendCustomerVerification({ email: pendingVerify })
+                .then(() => setNotice(t.verifyResendDone))
+                .catch((cause) =>
+                  setError(cause instanceof ApiError ? cause.message : t.verifyResend),
+                );
+            }}
+            className="w-full text-center text-xs text-muted underline hover:text-foreground"
+          >
+            {t.verifyResend}
+          </button>
+        </form>
+      )}
+
+      {mode !== "verify" && (
       <form onSubmit={submit} className="mt-4 space-y-3">
         {mode === "signup" && (
           <>
@@ -298,6 +369,7 @@ export function ClientAuthForm({
                 : t.signIn}
         </button>
       </form>
+      )}
 
       <div className="mt-4 flex items-center justify-between text-xs">
         {mode === "signin" ? (

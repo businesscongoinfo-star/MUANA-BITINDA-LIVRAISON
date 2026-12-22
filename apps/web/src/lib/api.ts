@@ -2405,6 +2405,31 @@ export async function registerCustomer(input: RegisterInput): Promise<ClientAcco
   return body.account;
 }
 
+/** Confirmation de l'adresse e-mail avec le code reçu. */
+export async function verifyCustomerEmail(input: {
+  email: string;
+  code: string;
+}): Promise<{ verified: boolean }> {
+  const response = await apiFetch(`${API_URL}/public/verify-email`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return parse<{ verified: boolean }>(response);
+}
+
+/** Renvoi du code de vérification d'une adresse. */
+export async function resendCustomerVerification(input: {
+  email: string;
+}): Promise<{ sent: boolean }> {
+  const response = await apiFetch(`${API_URL}/public/resend-verification`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return parse<{ sent: boolean }>(response);
+}
+
 /** Fiche du client connecté. */
 export async function getClientMe(session: ApiSession): Promise<ClientAccount> {
   const response = await apiFetch(`${API_URL}/client/me`, {

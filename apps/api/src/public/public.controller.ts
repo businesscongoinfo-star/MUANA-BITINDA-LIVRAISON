@@ -13,7 +13,11 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { ClientAccountsService } from '../client-accounts/client-accounts.service.js';
-import { RegisterWithPasswordDto } from '../client-accounts/client-account.dto.js';
+import {
+  RegisterWithPasswordDto,
+  ResendVerificationDto,
+  VerifyEmailDto,
+} from '../client-accounts/client-account.dto.js';
 import { ShipmentsService } from '../shipments/shipments.service.js';
 import { buildReceiptPdf } from '../notifications/receipt-pdf.js';
 import { CustomersService } from '../customers/customers.service.js';
@@ -52,6 +56,19 @@ export class PublicController {
   async register(@Body() dto: RegisterWithPasswordDto) {
     const account = await this.accounts.register(dto, dto.password);
     return { account };
+  }
+
+  /** Confirmation de l'adresse e-mail avec le code reçu (15 minutes). */
+  @Post('verify-email')
+  async verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.accounts.verifyEmail(dto.email, dto.code);
+  }
+
+  /** Renvoi d'un code de vérification. */
+  @Post('resend-verification')
+  @HttpCode(HttpStatus.OK)
+  async resendVerification(@Body() dto: ResendVerificationDto) {
+    return this.accounts.resendVerification(dto.email);
   }
 
   /** Chiffres affichés sur la page d'accueil. */

@@ -484,6 +484,14 @@ export const en: Dictionary = {
     },
   } as LegalDocumentDoctype,
   clientAuth: {
+    verifySent: 'Account created — a verification code has been emailed to you.',
+    verifyTitle: 'Confirm your email address',
+    verifyIntro: 'A 6-digit code has just been sent to {email}. It is valid for 15 minutes.',
+    verifyCodeLabel: 'Verification code',
+    verifyAction: 'Verify my address',
+    verifyResend: 'Resend the code',
+    verifyResendDone: 'Code resent — check your inbox.',
+
     firebaseMissing:
       'Sign-in is not enabled on this site yet (missing Firebase configuration). Contact the agency.',
     resetSent:
