@@ -3906,6 +3906,10 @@ export type ShopOrderInput = {
   /** Clé d'idempotence : la même commande rejouée ne crée pas de doublon. */
   clientKey?: string;
   company?: string;
+  /** Mobile Money tout de suite, ou paiement au retrait (défaut). */
+  paymentMethod?: 'ONLINE' | 'RETRAIT';
+  /** Numéro qui reçoit le push Mobile Money (requis pour ONLINE). */
+  paymentPhone?: string;
 };
 
 export type ShopOrderResult = {
@@ -3916,6 +3920,9 @@ export type ShopOrderResult = {
   totalCents: number;
   currency: string;
   lines: ShopOrderLine[];
+  /** État du paiement : `PENDING` = push Mobile Money en attente. */
+  paymentStatus?: 'PENDING' | 'PAID' | 'COD' | 'FAILED' | 'EXPIRED';
+  paymentHint?: { message: string | null; ussdCode: string | null } | null;
 };
 
 /** Statuts d'une commande, du dépôt à la remise. */
@@ -4018,7 +4025,12 @@ export async function createShopOrder(input: ShopOrderInput): Promise<
     if (cause instanceof ApiError && cause.status >= 400 && cause.status < 500) {
       throw cause;
     }
-    enqueueOrder(payload);
+    // Hors-ligne : la commande partira plus tard sans le client devant son
+    // téléphone — on ne rejoue jamais un push Mobile Money dans son dos.
+    const { paymentMethod: _paymentMethod, paymentPhone: _paymentPhone, ...queued } = payload;
+    void _paymentMethod;
+    void _paymentPhone;
+    enqueueOrder(queued);
     return {
       id: null,
       reference: "",
@@ -4072,6 +4084,40 @@ function enqueueOrder(order: ShopOrderInput): void {
  * `clientKey` : un envoi interrompu puis rejoué ne crée pas de doublon, c'est
  * le serveur qui le garantit.
  */
+/** Méthodes de paiement ouvertes par le serveur (passerelle configurée ?). */
+export type PaymentMethods = {
+  monerails: { configured: boolean; currency: string; country: string };
+};
+
+export async function getPaymentMethods(): Promise<PaymentMethods> {
+  return parse<PaymentMethods>(await apiFetch("/payments/methods"));
+}
+
+/** État du paiement d'une commande en ligne (référence + téléphone). */
+export async function getOrderPaymentStatus(
+  reference: string,
+  phone: string,
+): Promise<{ paymentStatus: 'PENDING' | 'PAID' | 'COD' | 'FAILED' | 'EXPIRED' }> {
+  const query = new URLSearchParams({ reference, phone });
+  return parse<{ paymentStatus: 'PENDING' | 'PAID' | 'COD' | 'FAILED' | 'EXPIRED' }>(
+    await apiFetch(`/payments/order-status?${query.toString()}`),
+  );
+}
+
+/** Abonnement : push Mobile Money au numéro du vendeur (confirmation webhook). */
+export async function payVendorSubscriptionOnline(phone: string): Promise<{
+  status: string;
+  message: string | null;
+  ussdCode: string | null;
+}> {
+  return parse<{ status: string; message: string | null; ussdCode: string | null }>(
+    await apiFetch("/shop/vendor/subscription/pay-online", {
+      method: "POST",
+      body: JSON.stringify({ phone }),
+    }),
+  );
+}
+
 export async function flushPendingOrders(): Promise<{ sent: number; failed: number }> {
   const queue = pendingOrders();
   if (queue.length === 0) return { sent: 0, failed: 0 };

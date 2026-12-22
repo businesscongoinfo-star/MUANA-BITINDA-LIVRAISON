@@ -11,6 +11,8 @@ import { ShopMessagesService } from './shop-messages.service.js';
 import { ClientShopController } from './client-shop.controller.js';
 import { ClientAccountsModule } from '../client-accounts/client-accounts.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
+import { PaymentsModule } from '../payments/payments.module.js';
+import { MonerailsWebhookController } from '../payments/monerails-webhook.controller.js';
 import {
   ShopVendorController,
   ShopVendorInviteController,
@@ -28,7 +30,7 @@ import {
   // client (nom, e-mail, téléphone) pour retrouver les commandes et signer les
   // messages. `NotificationsModule` fournit `MailerService`, qui prévient la
   // boutique d'une question et le client d'une réponse.
-  imports: [ClientAccountsModule, NotificationsModule],
+  imports: [ClientAccountsModule, NotificationsModule, PaymentsModule],
   controllers: [
     PublicShopController,
     ShopAdminController,
@@ -37,6 +39,7 @@ import {
     ShopVendorInviteController,
     ShopVendorsAdminController,
     ClientShopController,
+    MonerailsWebhookController,
   ],
   providers: [ShopService, ShopSettingsService, ShopVendorService, ShopMessagesService],
   exports: [ShopService, ShopVendorService, ShopMessagesService],

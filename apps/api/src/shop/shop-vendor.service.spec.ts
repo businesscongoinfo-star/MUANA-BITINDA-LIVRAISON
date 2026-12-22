@@ -31,9 +31,22 @@ function build() {
       provider: 'test',
     })),
   };
-  const vendors = new ShopVendorService(firestore, accounts, mailer as never);
-  const shop = new ShopService(firestore, vendors);
-  return { shop, vendors, fake, mailer };
+  const monerails = {
+    configured: true,
+    createCollection: vi.fn(async (input: { clientReference?: string }) => ({
+      id: `col-${input.clientReference ?? 'x'}`,
+      status: 'pending',
+      clientReference: input.clientReference ?? null,
+      message: 'Validez avec votre PIN.',
+      ussdCode: '*126#',
+    })),
+    getCollection: vi.fn(),
+    verifySignature: vi.fn(() => false),
+    methods: vi.fn(() => ({ configured: true, currency: 'XAF', country: 'CG' })),
+  };
+  const vendors = new ShopVendorService(firestore, accounts, mailer as never, monerails as never);
+  const shop = new ShopService(firestore, vendors, undefined, monerails as never);
+  return { shop, vendors, fake, mailer, monerails };
 }
 
 const application = {
@@ -608,5 +621,112 @@ describe('fournisseur — notifications locales (SMTP)', () => {
     await vendors.validateSubscriptionPayment(vendor.id, 'reject');
     expect(mailer.send).toHaveBeenCalledTimes(2);
     expect((mailer.send.mock.calls[1][0] as { subject: string }).subject).toContain('refusé');
+  });
+});
+
+
+describe('fournisseur — file de préparation payée uniquement (MonéRails)', () => {
+  it('masque les commandes en attente, montre celles payées ; bloquées tant qu’impayées', async () => {
+    const { shop, vendor } = await activeVendor('cafe', 500);
+    const product = await shop.createProduct({
+      name: 'Café XAF',
+      priceCents: 5_000,
+      currency: 'XAF',
+      stock: 9,
+      published: true,
+      vendorId: vendor.id,
+    });
+
+    // Retrait (défaut) : visible tout de suite, encaissée à la remise.
+    const cod = await shop.createOrder({
+      fullName: 'Client Retrait',
+      phone: '0611111111',
+      lines: [{ productId: product.id, quantity: 1 }],
+    });
+    // Mobile Money : créée, mais encore en attente.
+    const pending = await shop.createOrder({
+      fullName: 'Client Mom',
+      phone: '0622222222',
+      email: 'mom@example.com',
+      paymentMethod: 'ONLINE',
+      paymentPhone: '0622222222',
+      lines: [{ productId: product.id, quantity: 1 }],
+    });
+
+    const before = await shop.vendorOrders(vendor.id);
+    const refs = before.map((order) => order.reference);
+    expect(refs).toContain(cod.reference);
+    expect(refs).not.toContain(pending.reference);
+
+    // Ni validation, ni préparation tant que ce n'est pas payé.
+    await expect(
+      shop.setVendorStatus(vendor.id, pending.id!, 'CONFIRMED'),
+    ).rejects.toThrow(/en attente/);
+
+    // Le webhook confirme : la commande entre dans la file.
+    await shop.applyPaymentOutcome(pending.reference, `col-${pending.reference}`, 'PAID');
+    const after = await shop.vendorOrders(vendor.id);
+    expect(after.map((order) => order.reference)).toContain(pending.reference);
+    expect(after.find((order) => order.reference === pending.reference)?.paymentStatus).toBe('PAID');
+
+    // Un échec ne prépare jamais rien.
+    const failed = await shop.createOrder({
+      fullName: 'Client KO',
+      phone: '0633333333',
+      paymentMethod: 'ONLINE',
+      paymentPhone: '0633333333',
+      lines: [{ productId: product.id, quantity: 1 }],
+    });
+    await shop.applyPaymentOutcome(failed.reference, `col-${failed.reference}`, 'FAILED');
+    const last = await shop.vendorOrders(vendor.id);
+    expect(last.map((order) => order.reference)).not.toContain(failed.reference);
+    await expect(
+      shop.setVendorStatus(vendor.id, failed.id!, 'PREPARING'),
+    ).rejects.toThrow(/non reçu/);
+  });
+});
+
+describe('fournisseur — abonnement Mobile Money (MonéRails)', () => {
+  it('push, refus levé, confirmation webhook validée : +1 mois', async () => {
+    const { vendors, vendor } = await activeVendor('cafe', 500);
+    await vendors.updateSubscriptionConfig({
+      amountCents: 500_000,
+      currency: 'XAF',
+      instructions: 'MoMo +242 06 000 0000',
+      active: true,
+    });
+
+    const pushed = await vendors.paySubscriptionOnline('uid-cafe', '0612345678');
+    expect(pushed.status).toBe('pending');
+    expect(pushed.ussdCode).toBe('*126#');
+    const waiting = await vendors.subscriptionForOwner('uid-cafe');
+    expect(waiting.status).toBe('pending');
+    expect(waiting.pending?.source).toBe('monerails');
+    const collectionId = waiting.pending?.collectionId;
+    expect(collectionId).toBeTruthy();
+
+    // Échec du push : tentative levée, le dépôt manuel reste possible.
+    await vendors.applySubscriptionOutcome(vendor.id, collectionId!, 'FAILED');
+    const afterFail = await vendors.subscriptionForOwner('uid-cafe');
+    expect(afterFail.pending).toBeUndefined();
+    expect(afterFail.status).toBe('due');
+
+    // Nouvel essai, confirmé par le webhook : abonné d'un mois.
+    await vendors.paySubscriptionOnline('uid-cafe', '0612345678');
+    const second = await vendors.subscriptionForOwner('uid-cafe');
+    await vendors.applySubscriptionOutcome(vendor.id, second.pending!.collectionId!, 'PAID');
+    const after = await vendors.subscriptionForOwner('uid-cafe');
+    expect(after.status).toBe('current');
+    expect(after.paidUntil).toBeTruthy();
+    expect(after.pending).toBeUndefined();
+    expect(after.history?.[0]?.reference).toBe(second.pending!.collectionId);
+  });
+
+  it('refuse le Mobile Money d’abonnement hors XAF (virement en secours)', async () => {
+    const { vendors } = await activeVendor('cafe', 500);
+    await vendors.updateSubscriptionConfig({ amountCents: 2_000, active: true });
+    await expect(
+      vendors.paySubscriptionOnline('uid-cafe', '0612345678'),
+    ).rejects.toThrow(/francs CFA/);
   });
 });

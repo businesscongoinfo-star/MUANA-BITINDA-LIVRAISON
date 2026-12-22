@@ -732,3 +732,64 @@ export function emailVerificationCodeEmail(options: {
     }),
   };
 }
+
+/** Paiement Mobile Money demandé : le client valide sur son téléphone. */
+export function paymentRequestEmail(options: {
+  reference: string;
+  message?: string | null;
+  ussdCode?: string | null;
+}): { subject: string; text: string; html: string } {
+  const lines = [
+    'Bonjour,',
+    '',
+    `Votre commande ${options.reference} attend un paiement Mobile Money (MTN MoMo ou Airtel Money).`,
+    options.message ? `Instruction : ${options.message}` : 'Validez la demande affichée sur votre téléphone (code PIN).',
+    options.ussdCode ? `Code USSD de repli : ${options.ussdCode}` : '',
+    '',
+    'Dès le paiement confirmé, votre justificatif part par e-mail et la boutique prépare la commande.',
+    '',
+    `${BRAND} — Brazzaville & Pointe-Noire`,
+  ].filter((line) => line !== '');
+  return {
+    subject: `Paiement en attente — commande ${options.reference}`,
+    text: lines.join('\n'),
+    html: accountEmailLayout({
+      title: 'Validez votre paiement',
+      intro: `La commande ${options.reference} attend votre validation Mobile Money sur votre téléphone.`,
+      rows: [
+        { label: 'Référence', value: options.reference },
+        ...(options.ussdCode ? [{ label: 'Code USSD', value: options.ussdCode }] : []),
+      ],
+      button: { label: 'Voir l’état de ma commande', href: `${SITE}/suivi` },
+    }),
+  };
+}
+
+/** Paiement échoué ou expiré : la commande n'est pas préparée. */
+export function paymentFailedEmail(options: {
+  reference: string;
+  reason?: string | null;
+}): { subject: string; text: string; html: string } {
+  return {
+    subject: `Paiement non reçu — commande ${options.reference}`,
+    text: [
+      'Bonjour,',
+      '',
+      `Le paiement Mobile Money de la commande ${options.reference} n’a pas abouti${
+        options.reason ? ` (${options.reason})` : ''
+      }.`,
+      'La commande n’entre pas en préparation : repassez-la en choisissant le paiement au retrait, ou réessayez le Mobile Money.',
+      '',
+      `${BRAND} — Brazzaville & Pointe-Noire`,
+    ].join('\n'),
+    html: accountEmailLayout({
+      title: 'Paiement non reçu',
+      intro: `Le paiement de la commande ${options.reference} n’a pas abouti. La commande reste hors préparation tant qu’elle n’est pas payée.`,
+      rows: [
+        { label: 'Référence', value: options.reference },
+        ...(options.reason ? [{ label: 'Motif', value: options.reason }] : []),
+      ],
+      button: { label: 'Reprendre mes achats', href: `${SITE}/boutique` },
+    }),
+  };
+}

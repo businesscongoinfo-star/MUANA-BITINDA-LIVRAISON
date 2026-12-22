@@ -10,6 +10,7 @@ import { FirestoreService } from '../firebase/firestore.service.js';
 import { FirebaseAccountsService } from '../firebase/firebase-accounts.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
 import { MailerService } from '../notifications/mailer.service.js';
+import { MonerailsService } from '../payments/monerails.service.js';
 import {
   shopReviewEmail,
   subscriptionResultEmail,
@@ -204,8 +205,15 @@ export const DEFAULT_MARKETPLACE_SETTINGS: MarketplaceSettings = {
 export type VendorSubscription = {
   /** Date d'échéance, `YYYY-MM-DD`. Absente tant que rien n'a été payé. */
   paidUntil?: string;
-  /** Paiement en attente de validation. */
-  pending?: { reference: string; at: string };
+  /** Paiement en attente de validation (référence manuelle ou Mobile Money). */
+  pending?: {
+    reference: string;
+    at: string;
+    /** D'où vient la tentative : dépôt manuel ou push MonéRails. */
+    source?: 'manual' | 'monerails';
+    /** Identifiant de collection MonéRails (pour le webhook). */
+    collectionId?: string;
+  };
   /** Dernières validations (les plus récentes en tête, 10 max). */
   history?: { at: string; reference: string; paidUntil: string }[];
 };
@@ -276,6 +284,8 @@ export class ShopVendorService {
      * e-mail.
      */
     @Optional() private readonly mailer?: MailerService,
+    /** Passerelle Mobile Money (MonéRails) pour l'abonnement en ligne. */
+    @Optional() private readonly monerails?: MonerailsService,
   ) {}
 
   private get vendors() {
@@ -731,7 +741,7 @@ export class ShopVendorService {
     config: SubscriptionConfig;
     status: 'none' | 'current' | 'due' | 'pending';
     paidUntil?: string;
-    pending?: { reference: string; at: string };
+    pending?: NonNullable<VendorSubscription['pending']>;
     history?: { at: string; reference: string; paidUntil: string }[];
   }> {
     const config = await this.readSubscriptionConfig();
@@ -752,7 +762,7 @@ export class ShopVendorService {
   async submitSubscriptionPayment(
     uid: string,
     reference: string,
-  ): Promise<{ status: 'pending'; pending: { reference: string; at: string } }> {
+  ): Promise<{ status: 'pending'; pending: NonNullable<VendorSubscription['pending']> }> {
     const config = await this.readSubscriptionConfig();
     if (!config.active) throw new BadRequestException('Abonnement non configuré.');
     const vendor = await this.requireOwned(uid);
@@ -771,7 +781,7 @@ export class ShopVendorService {
       status: VendorStatus;
       ownerEmail: string | null;
       paidUntil?: string;
-      pending?: { reference: string; at: string };
+      pending?: NonNullable<VendorSubscription['pending']>;
     }>;
   }> {
     const config = await this.readSubscriptionConfig();
@@ -843,6 +853,79 @@ export class ShopVendorService {
       }),
     );
     return { paidUntil };
+  }
+
+  /**
+   * Paiement d'abonnement par Mobile Money : push USSD au numéro du vendeur.
+   * La validation arrive par le webhook — le dépôt manuel reste disponible
+   * en secours.
+   */
+  async paySubscriptionOnline(
+    uid: string,
+    phone: string,
+  ): Promise<{ status: 'pending'; message: string | null; ussdCode: string | null }> {
+    const config = await this.readSubscriptionConfig();
+    if (!config.active) throw new BadRequestException('Abonnement non configuré.');
+    if (config.currency !== 'XAF') {
+      throw new BadRequestException(
+        'Le paiement Mobile Money de l’abonnement n’est ouvert qu’en francs CFA (XAF). Déposez une référence de virement en secours.',
+      );
+    }
+    if (!this.monerails?.configured) {
+      throw new BadRequestException(
+        'Paiement Mobile Money indisponible pour le moment : déposez la référence manuellement.',
+      );
+    }
+    const amountMinor = Math.round(config.amountCents / 100);
+    if (amountMinor < 1) {
+      throw new BadRequestException('Le montant de l’abonnement n’est pas encore défini.');
+    }
+    const vendor = await this.requireOwned(uid);
+    const collection = await this.monerails.createCollection({
+      amountMinor,
+      currency: 'XAF',
+      phone: phone.trim(),
+      customerName: vendor.name,
+      description: `Abonnement ${vendor.name}`.slice(0, 500),
+      clientReference: `sub-${vendor.id}`.slice(0, 64),
+      metadata: { vendor_id: vendor.id },
+      // Chaque essai a sa clé : un nouvel envoi relance un vrai push.
+      idempotencyKey: `sub-${vendor.id}-${newId()}`,
+    });
+    await this.applyPatch(vendor, {
+      subscription: {
+        ...(vendor.subscription ?? {}),
+        pending: {
+          reference: collection.id,
+          at: new Date().toISOString(),
+          source: 'monerails',
+          collectionId: collection.id,
+        },
+      },
+    });
+    return { status: 'pending', message: collection.message, ussdCode: collection.ussdCode };
+  }
+
+  /**
+   * Issue d'une collection d'abonnement (webhook, statut relu via l'API) :
+   * validé → échéance +1 mois et mail ; échec → tentative levée, le dépôt
+   * manuel reste possible.
+   */
+  async applySubscriptionOutcome(
+    vendorId: string,
+    collectionId: string,
+    status: 'PAID' | 'FAILED' | 'EXPIRED',
+  ): Promise<void> {
+    const vendor = await this.get(vendorId).catch(() => null);
+    if (!vendor) return;
+    const sub = vendor.subscription ?? {};
+    // Idempotence : seule la tentative encore en attente compte.
+    if (sub.pending?.collectionId !== collectionId) return;
+    if (status === 'PAID') {
+      await this.validateSubscriptionPayment(vendorId, 'validate', collectionId);
+    } else {
+      await this.applyPatch(vendor, { subscription: { ...sub, pending: undefined } });
+    }
   }
 
   // ------------------------------------------------------------- lecture
