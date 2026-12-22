@@ -106,8 +106,23 @@ export async function saveVendorShop(
     pickupInfo: text(formData.get("pickupInfo")),
     // Le logo est une adresse d'image : vide = on retire le logo existant.
     logoUrl: text(formData.get("logoUrl")),
+    bannerUrl: text(formData.get("bannerUrl")),
+    accentColor: text(formData.get("accentColor")),
     open: formData.get("open") === "on",
   });
+}
+
+/**
+ * Dépôt de la référence d'abonnement (virement ou Mobile Money) : l'admin
+ * la valide ensuite. Aucune passerelle automatique.
+ */
+export async function paySubscription(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const reference = text(formData.get("reference"));
+  if (reference.length < 2) return { error: "Indiquez la référence du paiement.", ok: null };
+  return send("/shop/vendor/subscription/pay", "POST", { reference }, "Référence transmise, en attente de validation.");
 }
 
 export async function saveVendorProduct(

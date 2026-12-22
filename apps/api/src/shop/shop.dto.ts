@@ -12,6 +12,7 @@ import {
   IsString,
   Max,
   MaxLength,
+  Matches,
   Min,
   MinLength,
   ValidateNested,
@@ -559,6 +560,8 @@ export class UpdateVendorDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(80) name?: string;
   @IsOptional() @IsString() @MaxLength(400) description?: string;
   @IsOptional() @IsString() @MaxLength(500) logoUrl?: string;
+  @IsOptional() @IsString() @MaxLength(500) bannerUrl?: string;
+  @IsOptional() @Matches(/^#[0-9a-fA-F]{6}$/) accentColor?: string;
   @IsOptional() @IsString() @MaxLength(120) contactName?: string;
   @IsOptional() @IsString() @MaxLength(32) phone?: string;
   @IsOptional() @IsEmail() @MaxLength(160) email?: string;
@@ -679,4 +682,49 @@ export class VendorReplyDto {
   @IsString()
   @MaxLength(120)
   authorName?: string;
+}
+
+/** Paiement d'abonnement manuel : le vendeur indique la référence reçue. */
+export class PaySubscriptionDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  reference!: string;
+}
+
+/** Configuration globale de l'abonnement, posée par l'administration. */
+export class SubscriptionConfigDto {
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100_000_000)
+  amountCents?: number;
+
+  @IsOptional()
+  @IsIn(SHOP_CURRENCIES)
+  currency?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(600)
+  instructions?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
+
+/** Validation ou refus d'un paiement en attente, côté administration. */
+export class SubscriptionActionDto {
+  @IsString()
+  @MinLength(1)
+  vendorId!: string;
+
+  @IsIn(['validate', 'reject'])
+  action!: 'validate' | 'reject';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  reference?: string;
 }

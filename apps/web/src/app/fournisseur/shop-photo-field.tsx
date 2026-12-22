@@ -191,7 +191,21 @@ export function ShopPhotoField({
  * back-office, sur la vitrine et sur la facture. Même chemin d'envoi que les
  * articles — l'API range le fichier sous le compte du propriétaire.
  */
-export function ShopLogoField({ initial }: { initial?: string | null }) {
+export function ShopLogoField({
+  initial,
+  name = "logoUrl",
+  title = "Logo de la boutique",
+  hint = "Une image carrée donne le meilleur rendu (menu, vitrine, facture).",
+  previewClass = "h-16 w-16",
+  placeholder = "⌂",
+}: {
+  initial?: string | null;
+  name?: string;
+  title?: string;
+  hint?: string;
+  previewClass?: string;
+  placeholder?: string;
+}) {
   const [url, setUrl] = useState<string>(initial ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -217,24 +231,24 @@ export function ShopLogoField({ initial }: { initial?: string | null }) {
 
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-2 p-3 sm:col-span-2">
-      <input type="hidden" name="logoUrl" value={url} />
+      <input type="hidden" name={name} value={url} />
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={url}
-          alt="Logo de la boutique"
-          className="h-16 w-16 shrink-0 rounded-xl border border-line bg-surface object-cover"
+          alt={title}
+          className={`${previewClass} shrink-0 rounded-xl border border-line bg-surface object-cover`}
         />
       ) : (
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-dashed border-line bg-surface text-lg text-muted">
-          ⌂
+        <span
+          className={`flex ${previewClass} shrink-0 items-center justify-center rounded-xl border border-dashed border-line bg-surface text-lg text-muted`}
+        >
+          {placeholder}
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-medium text-muted">Logo de la boutique</p>
-        <p className="text-[10px] text-muted">
-          Une image carrée donne le meilleur rendu (menu, vitrine, facture).
-        </p>
+        <p className="text-[11px] font-medium text-muted">{title}</p>
+        <p className="text-[10px] text-muted">{hint}</p>
         <div className="mt-1.5 flex flex-wrap gap-2">
           <button
             type="button"
@@ -281,5 +295,19 @@ export function ShopLogoField({ initial }: { initial?: string | null }) {
         onChange={(event) => void send(event.target.files)}
       />
     </div>
+  );
+}
+
+/** Bannière (photo de couverture) de la vitrine publique. */
+export function ShopBannerField({ initial }: { initial?: string | null }) {
+  return (
+    <ShopLogoField
+      initial={initial}
+      name="bannerUrl"
+      title="Bannière de la boutique"
+      hint="Photo de couverture large affichée en haut de la vitrine (format paysage)."
+      previewClass="h-16 w-28"
+      placeholder="🖼"
+    />
   );
 }

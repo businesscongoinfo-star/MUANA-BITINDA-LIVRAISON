@@ -135,7 +135,7 @@ export async function AccountEntryCard({
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           <Link
-            href="/fournisseur"
+            href="/devenir-fournisseur"
             className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-semibold hover:border-brand/50"
           >
             Devenir vendeur

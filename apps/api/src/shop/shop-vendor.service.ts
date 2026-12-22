@@ -57,6 +57,12 @@ export type VendorRecord = {
   open: boolean;
   /** Taux de commission en points de base (500 = 5 %). */
   commissionBps: number;
+  /** Bannière de la vitrine (photo de couverture), ou rien. */
+  bannerUrl: string | null;
+  /** Accent visuel `#RRGGBB` de la vitrine, ou rien. */
+  accentColor: string | null;
+  /** Abonnement manuel (échéance, paiement en attente, historique). */
+  subscription?: VendorSubscription;
   /** Motif de la dernière décision de la direction. */
   reviewNote: string;
   reviewedAt: Date | null;
@@ -72,6 +78,8 @@ export type PublicVendor = {
   slug: string;
   description: string;
   logoUrl: string | null;
+  bannerUrl?: string | null;
+  accentColor?: string | null;
   city: string;
   country: string | null;
   pickupInfo: string;
@@ -180,6 +188,56 @@ export const DEFAULT_MARKETPLACE_SETTINGS: MarketplaceSettings = {
   autoApprove: false,
   defaultCommissionBps: DEFAULT_COMMISSION_BPS,
 };
+
+/**
+ * Abonnement manuel d'une boutique : le vendeur envoie une référence de
+ * paiement (virement ou Mobile Money), l'administration la valide. Zéro
+ * passerelle automatique, zéro clé API.
+ */
+export type VendorSubscription = {
+  /** Date d'échéance, `YYYY-MM-DD`. Absente tant que rien n'a été payé. */
+  paidUntil?: string;
+  /** Paiement en attente de validation. */
+  pending?: { reference: string; at: string };
+  /** Dernières validations (les plus récentes en tête, 10 max). */
+  history?: { at: string; reference: string; paidUntil: string }[];
+};
+
+/** Configuration globale de l'abonnement, posée par la direction. */
+export type SubscriptionConfig = {
+  /** Montant mensuel en centimes (affiché au vendeur, converti en unités). */
+  amountCents: number;
+  currency: string;
+  /** Mode d'emploi de paiement affiché au vendeur (compte, canal, message). */
+  instructions: string;
+  /** Faux = l'abonnement n'est pas encore demandé (carte masquée). */
+  active: boolean;
+};
+
+export const DEFAULT_SUBSCRIPTION_CONFIG: SubscriptionConfig = {
+  amountCents: 0,
+  currency: 'USD',
+  instructions: '',
+  active: false,
+};
+
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** Ajoute un mois à une date ISO, en restant sur le même jour du mois. */
+function addOneMonth(iso: string): string {
+  const base = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(base.getTime())) return todayIso();
+  const month = base.getUTCMonth();
+  base.setUTCMonth(month + 1);
+  // 31 janvier + 1 mois : certains calendriers débordent, on borne au
+  // dernier jour du mois cible.
+  if (base.getUTCMonth() !== (month + 1) % 12) {
+    base.setUTCDate(0);
+  }
+  return base.toISOString().slice(0, 10);
+}
 
 /** Caractères acceptés dans une adresse de boutique. */
 export function normaliseSlug(raw: string): string {
@@ -597,6 +655,146 @@ export class ShopVendorService {
     return next;
   }
 
+  // ------------------------------------------------- abonnement (manuel)
+
+  private get subscriptionStore() {
+    return documentStore<SubscriptionConfig & { id: string }>(
+      COLLECTIONS.shopSettings,
+      this.firestore.ready,
+      () => this.firestore.client,
+    );
+  }
+
+  /** Configuration globale de l'abonnement (doc `subscription`). */
+  async readSubscriptionConfig(): Promise<SubscriptionConfig> {
+    const stored = await this.subscriptionStore.get('subscription').catch(() => null);
+    return {
+      amountCents:
+        typeof stored?.amountCents === 'number' && Number.isFinite(stored.amountCents)
+          ? Math.min(Math.max(0, Math.round(stored.amountCents)), 100_000_000)
+          : DEFAULT_SUBSCRIPTION_CONFIG.amountCents,
+      currency:
+        typeof stored?.currency === 'string'
+          ? stored.currency
+          : DEFAULT_SUBSCRIPTION_CONFIG.currency,
+      instructions:
+        typeof stored?.instructions === 'string' ? stored.instructions.slice(0, 600) : '',
+      active: stored?.active === true,
+    };
+  }
+
+  async updateSubscriptionConfig(patch: Partial<SubscriptionConfig>): Promise<SubscriptionConfig> {
+    const current = await this.readSubscriptionConfig();
+    const next: SubscriptionConfig = {
+      amountCents:
+        patch.amountCents === undefined
+          ? current.amountCents
+          : Math.min(Math.max(0, Math.round(patch.amountCents)), 100_000_000),
+      currency: patch.currency ?? current.currency,
+      instructions: (patch.instructions ?? current.instructions).slice(0, 600),
+      active: patch.active ?? current.active,
+    };
+    await this.subscriptionStore.put('subscription', { ...next, updatedAt: new Date() }, { merge: true });
+    return next;
+  }
+
+  /** État d'abonnement d'un vendeur (propriétaire), avec la configuration. */
+  async subscriptionForOwner(uid: string): Promise<{
+    config: SubscriptionConfig;
+    status: 'none' | 'current' | 'due' | 'pending';
+    paidUntil?: string;
+    pending?: { reference: string; at: string };
+    history?: { at: string; reference: string; paidUntil: string }[];
+  }> {
+    const config = await this.readSubscriptionConfig();
+    const vendor = await this.requireOwned(uid);
+    const sub = vendor.subscription ?? {};
+    const today = todayIso();
+    const status: 'none' | 'current' | 'due' | 'pending' = !config.active
+      ? 'none'
+      : sub.pending
+        ? 'pending'
+        : sub.paidUntil && sub.paidUntil >= today
+          ? 'current'
+          : 'due';
+    return { config, status, paidUntil: sub.paidUntil, pending: sub.pending, history: sub.history };
+  }
+
+  /** Le propriétaire dépose la référence de son paiement. */
+  async submitSubscriptionPayment(
+    uid: string,
+    reference: string,
+  ): Promise<{ status: 'pending'; pending: { reference: string; at: string } }> {
+    const config = await this.readSubscriptionConfig();
+    if (!config.active) throw new BadRequestException('Abonnement non configuré.');
+    const vendor = await this.requireOwned(uid);
+    const pending = { reference: reference.trim().slice(0, 80), at: new Date().toISOString() };
+    await this.applyPatch(vendor, { subscription: { ...(vendor.subscription ?? {}), pending } });
+    return { status: 'pending', pending };
+  }
+
+  /** Vue administration : configuration + toutes les boutiques. */
+  async adminSubscriptionView(): Promise<{
+    config: SubscriptionConfig;
+    shops: Array<{
+      id: string;
+      name: string;
+      slug: string;
+      status: VendorStatus;
+      ownerEmail: string | null;
+      paidUntil?: string;
+      pending?: { reference: string; at: string };
+    }>;
+  }> {
+    const config = await this.readSubscriptionConfig();
+    const vendors = await this.list();
+    return {
+      config,
+      shops: vendors.map((vendor) => ({
+        id: vendor.id,
+        name: vendor.name,
+        slug: vendor.slug,
+        status: vendor.status,
+        ownerEmail: vendor.ownerEmail,
+        paidUntil: vendor.subscription?.paidUntil,
+        pending: vendor.subscription?.pending,
+      })),
+    };
+  }
+
+  /** Validation ou refus d'un paiement en attente. */
+  async validateSubscriptionPayment(
+    vendorId: string,
+    action: 'validate' | 'reject',
+    reference?: string,
+  ): Promise<{ paidUntil?: string }> {
+    const vendor = await this.get(vendorId);
+    const sub = vendor.subscription ?? {};
+    if (action === 'reject') {
+      await this.applyPatch(vendor, { subscription: { ...sub, pending: undefined } });
+      return {};
+    }
+    const pending = sub.pending;
+    if (!pending && !reference) {
+      throw new BadRequestException('Aucun paiement en attente pour cette boutique.');
+    }
+    const today = todayIso();
+    const base = sub.paidUntil && sub.paidUntil > today ? sub.paidUntil : today;
+    const paidUntil = addOneMonth(base);
+    const history = [
+      {
+        at: new Date().toISOString(),
+        reference: (reference ?? pending?.reference ?? '').slice(0, 80),
+        paidUntil,
+      },
+      ...(sub.history ?? []),
+    ].slice(0, 10);
+    await this.applyPatch(vendor, {
+      subscription: { paidUntil, history, pending: undefined },
+    });
+    return { paidUntil };
+  }
+
   // ------------------------------------------------------------- lecture
 
   /** Toutes les boutiques, pour la direction. */
@@ -767,6 +965,8 @@ export class ShopVendorService {
       status: settings.autoApprove ? 'ACTIVE' : 'PENDING',
       description: dto.description?.trim() ?? '',
       logoUrl: dto.logoUrl?.trim() || null,
+      bannerUrl: null,
+      accentColor: null,
       contactName: dto.contactName?.trim() ?? '',
       phone: dto.phone?.trim() ?? '',
       email: dto.email?.trim().toLowerCase() || email,
@@ -795,6 +995,8 @@ export class ShopVendorService {
       name: dto.name,
       description: dto.description,
       logoUrl: dto.logoUrl,
+      bannerUrl: dto.bannerUrl,
+      accentColor: dto.accentColor,
       contactName: dto.contactName,
       phone: dto.phone,
       email: dto.email,
@@ -846,6 +1048,34 @@ export class ShopVendorService {
     }
 
     if (typeof patch.logoUrl === 'string') clean.logoUrl = patch.logoUrl.trim() || null;
+    if (typeof patch.bannerUrl === 'string') clean.bannerUrl = patch.bannerUrl.trim() || null;
+    if (typeof patch.accentColor === 'string') {
+      const color = patch.accentColor.trim();
+      clean.accentColor = /^#[0-9a-fA-F]{6}$/.test(color) ? color.toLowerCase() : null;
+    }
+    if (patch.subscription && typeof patch.subscription === 'object') {
+      const sub = patch.subscription as VendorSubscription;
+      const history = Array.isArray(sub.history)
+        ? sub.history
+            .filter(
+              (entry) =>
+                entry &&
+                typeof entry.at === 'string' &&
+                typeof entry.reference === 'string' &&
+                typeof entry.paidUntil === 'string',
+            )
+            .slice(0, 10)
+        : undefined;
+      clean.subscription = {
+        ...(typeof sub.paidUntil === 'string' ? { paidUntil: sub.paidUntil } : {}),
+        ...(sub.pending &&
+        typeof sub.pending.reference === 'string' &&
+        typeof sub.pending.at === 'string'
+          ? { pending: sub.pending }
+          : {}),
+        ...(history && history.length ? { history } : {}),
+      };
+    }
     if (typeof patch.email === 'string') clean.email = patch.email.trim().toLowerCase() || null;
     if (typeof patch.country === 'string') {
       clean.country = patch.country.trim().toUpperCase().slice(0, 40) || null;
@@ -903,6 +1133,8 @@ export function toPublicVendor(vendor: VendorRecord): PublicVendor {
     slug: vendor.slug,
     description: vendor.description ?? '',
     logoUrl: vendor.logoUrl ?? null,
+    bannerUrl: vendor.bannerUrl ?? null,
+    accentColor: vendor.accentColor ?? null,
     city: vendor.city ?? '',
     country: vendor.country ?? null,
     pickupInfo: vendor.pickupInfo ?? '',

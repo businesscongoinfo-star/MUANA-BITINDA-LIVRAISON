@@ -494,3 +494,58 @@ describe('équipe et codes d’accès', () => {
     expect(vendors).toBeTruthy();
   });
 });
+
+describe('abonnement manuel des boutiques', () => {
+  it('reste masqué tant que la direction ne l’a pas activé', async () => {
+    const { vendors } = await activeVendor();
+    const view = await vendors.subscriptionForOwner('uid-monsieur-cafe');
+    expect(view.config.active).toBe(false);
+    expect(view.status).toBe('none');
+  });
+
+  it('passe en « à régler » une fois la configuration posée', async () => {
+    const { vendors } = await activeVendor();
+    await vendors.updateSubscriptionConfig({
+      amountCents: 5_000,
+      currency: 'XAF',
+      instructions: 'Orange Money +242 06 000 0000',
+      active: true,
+    });
+    const view = await vendors.subscriptionForOwner('uid-monsieur-cafe');
+    expect(view.config.amountCents).toBe(5_000);
+    expect(view.status).toBe('due');
+  });
+
+  it('dépose une référence, l’admin valide : +1 mois et en attente vidé', async () => {
+    const { vendors, vendor } = await activeVendor();
+    await vendors.updateSubscriptionConfig({ amountCents: 2_000, active: true });
+    await vendors.submitSubscriptionPayment('uid-monsieur-cafe', 'REF-OM-42');
+    const waiting = await vendors.subscriptionForOwner('uid-monsieur-cafe');
+    expect(waiting.status).toBe('pending');
+    expect(waiting.pending?.reference).toBe('REF-OM-42');
+
+    const result = await vendors.validateSubscriptionPayment(vendor.id, 'validate');
+    expect(result.paidUntil).toBeTruthy();
+    expect(result.paidUntil! > new Date().toISOString().slice(0, 10)).toBe(true);
+
+    const after = await vendors.subscriptionForOwner('uid-monsieur-cafe');
+    expect(after.status).toBe('current');
+    expect(after.pending).toBeUndefined();
+    expect(after.history?.[0]?.reference).toBe('REF-OM-42');
+  });
+
+  it('refuse un paiement sans rien créditer', async () => {
+    const { vendors, vendor } = await activeVendor();
+    await vendors.updateSubscriptionConfig({ amountCents: 2_000, active: true });
+    await vendors.submitSubscriptionPayment('uid-monsieur-cafe', 'REF-KO-1');
+    await vendors.validateSubscriptionPayment(vendor.id, 'reject');
+    const view = await vendors.subscriptionForOwner('uid-monsieur-cafe');
+    expect(view.status).toBe('due');
+    expect(view.paidUntil).toBeUndefined();
+  });
+
+  it('bloque la validation sans référence ni paiement en attente', async () => {
+    const { vendors, vendor } = await activeVendor();
+    await expect(vendors.validateSubscriptionPayment(vendor.id, 'validate')).rejects.toThrow();
+  });
+});

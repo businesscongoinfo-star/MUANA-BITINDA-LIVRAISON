@@ -30,6 +30,7 @@ export type Section =
   | "contact"
   | "devis"
   | "boutique"
+  | "devenir"
   | "tarifs"
   | "aide";
 
@@ -63,6 +64,7 @@ function navItems(t: Dictionary): { href: string; label: string; key: Section; h
       hint: t.destinations.openCorridors,
     },
     { href: "/boutique", label: t.nav.shop, key: "boutique", hint: t.shop.intro },
+    { href: "/devenir-fournisseur", label: t.shop.becomeVendor, key: "devenir", hint: "3" },
     { href: "/tarifs", label: t.nav.rates, key: "tarifs", hint: t.nav.ratesHint },
     { href: "/#apropos", label: t.nav.about, key: "apropos", hint: t.commitments.eyebrow },
     { href: "/aide", label: t.nav.help, key: "aide", hint: t.help.title },

@@ -23,6 +23,8 @@ import {
   ShopChannelDto,
   ShopSettingsDto,
   ShopStaffDto,
+  SubscriptionActionDto,
+  SubscriptionConfigDto,
   UpdateOrderDto,
   UpdateProductDto,
   UpdateShopStaffDto,
@@ -117,6 +119,8 @@ export class ShopAdminController {
   constructor(
     private readonly shop: ShopService,
     private readonly settingsService: ShopSettingsService,
+    // Abonnement manuel des boutiques : configuration et validations.
+    private readonly vendors: ShopVendorService,
   ) {}
 
   /** Compteurs du tableau de bord : articles, publiés, épuisés, rayons. */
@@ -126,6 +130,26 @@ export class ShopAdminController {
   }
 
   // ------------------------------------------------------------- réglages
+
+  // --------------------------------------------------------- abonnement
+
+  /** Configuration globale + état de chaque boutique (abonnement manuel). */
+  @Get('subscription')
+  subscription() {
+    return this.vendors.adminSubscriptionView();
+  }
+
+  /** Montant, devise, instructions et activation de l'abonnement. */
+  @Patch('subscription')
+  updateSubscription(@Body() dto: SubscriptionConfigDto) {
+    return this.vendors.updateSubscriptionConfig(dto);
+  }
+
+  /** Validation ou refus d'un paiement déposé par un vendeur. */
+  @Post('subscription/validate')
+  validateSubscription(@Body() dto: SubscriptionActionDto) {
+    return this.vendors.validateSubscriptionPayment(dto.vendorId, dto.action, dto.reference);
+  }
 
   @Get('settings')
   readSettings() {
