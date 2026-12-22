@@ -132,6 +132,18 @@ export const fr = {
     vendorNotFound: 'Boutique introuvable ou fermée.',
     becomeVendor: 'Devenir vendeur',
     becomeVendorText: 'Ouvrez votre boutique, publiez votre catalogue. Nous gardons la commande, le paiement et la livraison.',
+
+    bvTitle: 'Ouvrir votre boutique en 3 étapes',
+    bvIntro: 'Quelques minutes suffisent : vos coordonnées, votre boutique, et vous vendez. Nous gardons la commande, le paiement et la livraison.',
+    bvStep1: 'Créez votre compte',
+    bvStep1T: 'Vos coordonnées suffisent : nom, téléphone, e-mail. C’est votre compte vendeur.',
+    bvStep2: 'Décrivez votre boutique',
+    bvStep2T: 'Nom, ville, logo : votre vitrine est créée, visible après une validation rapide.',
+    bvStep3: 'Publiez et vendez',
+    bvStep3T: 'Ajoutez vos articles, recevez les commandes et préparez-les en un geste.',
+    bvCtaNew: 'Créer mon compte boutique',
+    bvCtaLogin: 'J’ai déjà un compte',
+    bvNote: 'Déjà client sur le site ? Connectez-vous : votre espace fournisseur s’ouvre directement.',
     marketplaceTotal: 'Toutes les boutiques',
     mixedCart: 'Un panier ne peut pas mélanger plusieurs boutiques : commandez-les séparément.',
     vendorSwitch: 'Boutique',
@@ -1403,4 +1415,8 @@ export const fr = {
     docsTitle: 'Destinations',
   },
 
+  partners: {
+    title: 'Nos partenaires à travers l’Afrique',
+    intro: 'Logistique, commerce et livraison avec des partenaires locaux — une présence dans les 54 pays africains, du premier kilomètre à la remise.',
+  },
 };

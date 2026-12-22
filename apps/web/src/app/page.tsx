@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { SiteFooter, SiteHeader, FloatingWhatsapp } from "@/components/site-chrome";
+import { PartnersBand } from "@/components/partners-band";
 import { AssistantDock } from "@/components/assistant-panel";
 import { PHOTOS, Photo, type PhotoName } from "@/components/photo";
 import { Logo } from "@/components/logo";
@@ -32,6 +33,7 @@ import {
   getPublicLatest,
   getPublicOffices,
   getSiteSettings,
+  listPublicPartners,
   STATUS_FLOW,
   type PublicContent,
   type PublicDestination,
@@ -412,8 +414,14 @@ export default async function Home() {
       (reason) => ({ status: "rejected" as const, reason }),
     );
 
-  const [site, destinationResult, officeResult, latestResult, contentResult] =
-    await Promise.all([
+  const [
+    site,
+    destinationResult,
+    officeResult,
+    latestResult,
+    contentResult,
+    partnerResult,
+  ] = await Promise.all([
       // Coordonnées publiées depuis Réglages : un nouveau numéro apparaît ici
       // sans redéploiement.
       getSiteSettings(),
@@ -422,6 +430,8 @@ export default async function Home() {
       settle(getPublicLatest()),
       // Surcharges de textes saisies dans /admin/contenus (vide = défaut).
       settle(getContentOverrides()),
+      // Bandeau partenaires (admin) — sans partenaire, le bandeau des pays reste.
+      settle(listPublicPartners()),
     ]);
 
   // Langue de la vitrine : le choix du visiteur prime sur le réglage admin.
@@ -1013,6 +1023,17 @@ export default async function Home() {
             </div>
           </div>
         </section>
+
+        {/* ------------------------------------------------------------------ */}
+        {/* Partenaires + présence54 pays                                      */}
+        {/* ------------------------------------------------------------------ */}
+        <PartnersBand
+          partners={
+            partnerResult.status === "fulfilled" ? partnerResult.value : []
+          }
+          locale={locale}
+          labels={t.partners}
+        />
 
         {/* ------------------------------------------------------------------ */}
         {/* Devis                                                              */}

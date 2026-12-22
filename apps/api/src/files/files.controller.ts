@@ -26,6 +26,8 @@ import { UploadsService } from './uploads.service.js';
 
 /** Dossiers ouverts à l'envoi de photos. */
 export const UPLOAD_FOLDERS = [
+  // Logos des partenaires affichés sur la page publique (ajout admin).
+  'partners',
   'shipments',
   'incidents',
   'deliveries',
@@ -239,7 +241,22 @@ export class FilesController {
     @Req() request: AuthenticatedRequest,
   ) {
     const shopFolder = dto.folder === 'shop';
-    if (!shopFolder && !request.user?.permissions?.includes('shipments.status')) {
+    // Dossier des partenaires : réservé aux gestionnaires du site — un
+    // fournisseur ou un client ne doit pas y déposer de logo.
+    if (dto.folder === 'partners') {
+      const canManage = Boolean(
+        request.user?.permissions?.includes('settings.manage') ||
+          request.user?.permissions?.includes('shipments.status'),
+      );
+      if (!canManage) {
+        throw new ForbiddenException(
+          'Votre compte ne permet pas d’ajouter des partenaires.',
+        );
+      }
+    } else if (
+      !shopFolder &&
+      !request.user?.permissions?.includes('shipments.status')
+    ) {
       throw new ForbiddenException(
         'Votre compte ne permet pas d’envoyer de photos dans ce dossier.',
       );
@@ -280,7 +297,12 @@ export class FilesController {
       // sous le brouillon : `draft` est un identifiant technique, pas un
       // chemin fourni par le client. Une photo de boutique va sous le compte
       // de son propriétaire.
-      entityId: shopFolder ? request.user!.uid : (dto.entityId ?? 'draft'),
+      // Les partenaires restent sous le compte de leur auteur : le dossier
+      // `draft` est balayé, un logo de la page publique ne doit pas l'être.
+      entityId:
+        shopFolder || dto.folder === 'partners'
+          ? request.user!.uid
+          : (dto.entityId ?? 'draft'),
       originalName: file.originalname ?? null,
     });
 

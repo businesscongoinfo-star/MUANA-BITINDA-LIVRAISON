@@ -6,7 +6,7 @@ import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 import { saveVendorShop } from "../actions";
 import { button, input } from "../ui";
 import { PasswordCard } from "../password-card";
-import { ShopLogoField } from "../shop-photo-field";
+import { ShopBannerField, ShopLogoField } from "../shop-photo-field";
 import { LogoutButton } from "../logout-button";
 import type { Locale } from "@mb/shared";
 
@@ -20,6 +20,8 @@ export type ShopFields = {
   email: string;
   pickupInfo: string;
   logoUrl: string;
+  bannerUrl: string;
+  accentColor: string;
 };
 
 const label = "text-[11px] font-medium text-muted";
@@ -57,6 +59,16 @@ export function SettingsForm({
         </label>
         {/* Le logo se photographie ou se choisit : plus d'adresse à coller. */}
         <ShopLogoField initial={shop.logoUrl} />
+        <ShopBannerField initial={shop.bannerUrl} />
+        <label className="block">
+          <span className={label}>Couleur d’accent de la vitrine</span>
+          <input
+            type="color"
+            name="accentColor"
+            defaultValue={shop.accentColor || "#00e575"}
+            className="h-9 w-16 cursor-pointer rounded-lg border border-line bg-surface p-1"
+          />
+        </label>
         <label className="block sm:col-span-2">
           <span className={label}>Description</span>
           <textarea

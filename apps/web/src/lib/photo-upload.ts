@@ -19,6 +19,7 @@ import { uploadPhoto, type UploadedPhoto } from "@/lib/api";
 
 /** Dossiers acceptés par l'API, dans l'ordre où ils apparaissent dans Storage. */
 export type PhotoFolder =
+  | "partners"
   | "shipments"
   | "incidents"
   | "deliveries"

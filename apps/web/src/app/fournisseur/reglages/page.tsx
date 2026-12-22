@@ -5,12 +5,18 @@ import { PageHeader } from "../ui";
 import { PasswordCard } from "../password-card";
 import { LogoutButton } from "../logout-button";
 import { SettingsForm } from "./settings-form";
+import { SubscriptionCard } from "./subscription-card";
+import { readSession } from "@/lib/server-api";
+import { getVendorSubscription } from "@/lib/api";
 
 export const instant = false;
 export const metadata = { title: "Paramètres — ma boutique" };
 
 export default async function VendorSettingsPage() {
   const context = await loadVendor();
+  const subscription = context
+    ? await getVendorSubscription(await readSession()).catch(() => null)
+    : null;
   if (!context) {
     return (
       <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[12px] text-amber-200">
@@ -65,8 +71,17 @@ export default async function VendorSettingsPage() {
           email: vendor.email ?? context.vendorSession.email ?? "",
           pickupInfo: vendor.pickupInfo ?? "",
           logoUrl: vendor.logoUrl ?? "",
+          bannerUrl: vendor.bannerUrl ?? "",
+          accentColor: vendor.accentColor ?? "",
         }}
       />
+      {subscription && subscription.status !== "none" && (
+        <SubscriptionCard
+          key={`${subscription.paidUntil ?? ""}-${subscription.pending?.at ?? ""}`}
+          locale={locale}
+          view={subscription}
+        />
+      )}
     </div>
   );
 }

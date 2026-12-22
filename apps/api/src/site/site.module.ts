@@ -3,6 +3,7 @@ import { SiteController } from './site.controller.js';
 import { SiteService } from './site.service.js';
 import { ContentService } from './content.service.js';
 import { IntegrationsService } from './integrations.service.js';
+import { PartnersService } from './partners.service.js';
 
 /**
  * Réglages du site : coordonnées publiques (`SiteService`), clés d'API
@@ -13,7 +14,7 @@ import { IntegrationsService } from './integrations.service.js';
  */
 @Module({
   controllers: [SiteController],
-  providers: [SiteService, ContentService, IntegrationsService],
+  providers: [SiteService, ContentService, IntegrationsService, PartnersService],
   exports: [SiteService, ContentService, IntegrationsService],
 })
 export class SiteModule {}

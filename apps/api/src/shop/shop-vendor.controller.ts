@@ -29,6 +29,7 @@ import { ShopMessagesService } from './shop-messages.service.js';
 import {
   CreateProductDto,
   ListVendorsQueryDto,
+  PaySubscriptionDto,
   ReviewVendorDto,
   UpdateProductDto,
   UpdateVendorDto,
@@ -100,6 +101,26 @@ export class ShopVendorController {
       );
     }
     return this.vendors.updateOwn(request.user!.uid, dto);
+  }
+
+  // --------------------------------------------------------- abonnement
+
+  /**
+   * État d'abonnement du propriétaire : configuration à payer (montant,
+   * devise, instructions) et statut — à jour, à régler, en attente.
+   */
+  @Get('subscription')
+  subscription(@Req() request: AuthenticatedRequest) {
+    return this.vendors.subscriptionForOwner(request.user!.uid);
+  }
+
+  /**
+   * Dépôt de la référence du paiement (virement ou Mobile Money) : l'admin
+   * la valide ensuite. Aucune passerelle, aucune clé.
+   */
+  @Post('subscription/pay')
+  paySubscription(@Req() request: AuthenticatedRequest, @Body() dto: PaySubscriptionDto) {
+    return this.vendors.submitSubscriptionPayment(request.user!.uid, dto.reference);
   }
 
   /** Chiffres de la boutique : articles, ventes, commandes à préparer. */

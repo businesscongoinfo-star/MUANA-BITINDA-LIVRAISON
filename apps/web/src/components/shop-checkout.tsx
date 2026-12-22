@@ -371,7 +371,7 @@ export function ShopCheckout({
             <p className="text-sm font-medium">{t.emptyCatalog}</p>
             <p className="mt-1 text-[11px] text-muted">{t.emptyCatalogHint}</p>
             <Link
-              href="/fournisseur"
+              href="/devenir-fournisseur"
               className="mt-4 inline-block rounded-xl bg-brand px-4 py-2 text-xs font-semibold hover:bg-brand-dark"
             >
               {t.becomeSeller}
@@ -543,7 +543,7 @@ export function ShopCheckout({
                             type="button"
                             onClick={() => add(product)}
                             aria-label={`${t.add} — ${product.name}`}
-                            className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-surface/95 text-lg font-semibold text-brand shadow-md transition hover:bg-surface active:scale-95"
+                            className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-surface/95 text-lg font-semibold text-[var(--shop-accent,#2fe084)] shadow-md transition hover:bg-surface active:scale-95"
                           >
                             {justAdded === product.id ? "✓" : "+"}
                           </button>
@@ -553,7 +553,7 @@ export function ShopCheckout({
                       <div className="flex flex-1 flex-col p-3.5">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {product.category && (
-                            <span className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+                            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--shop-accent,#2fe084)]">
                               {product.category}
                             </span>
                           )}
@@ -579,7 +579,7 @@ export function ShopCheckout({
 
                         <div className="mt-auto pt-3">
                           <div className="flex flex-wrap items-baseline gap-1.5">
-                            <p className="text-base font-semibold text-brand">
+                            <p className="text-base font-semibold text-[var(--shop-accent,#2fe084)]">
                               {money(product.priceCents, product.currency, locale)}
                             </p>
                             {product.compareAtCents &&
@@ -785,7 +785,7 @@ export function ShopCheckout({
 
         <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
           <span className="text-sm font-semibold">{t.total}</span>
-          <span className="text-base font-semibold tabular-nums text-brand">
+          <span className="text-base font-semibold tabular-nums text-[var(--shop-accent,#2fe084)]">
             {money(total, currency, locale)}
           </span>
         </div>

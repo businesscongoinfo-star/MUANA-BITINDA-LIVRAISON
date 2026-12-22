@@ -3770,7 +3770,14 @@ export async function getRecentUploads(
 export async function uploadPhoto(
   file: File,
   input: {
-    folder: "shipments" | "incidents" | "deliveries" | "containers" | "customers" | "shop";
+    folder:
+      | "partners"
+      | "shipments"
+      | "incidents"
+      | "deliveries"
+      | "containers"
+      | "customers"
+      | "shop";
     /** Absent à la création : la photo est rangée sous le brouillon. */
     entityId?: string;
     caption?: string;
@@ -4314,6 +4321,10 @@ export type PublicVendor = {
   slug: string;
   description: string;
   logoUrl: string | null;
+  /** Bannière (photo de couverture) de la vitrine, si la boutique en a une. */
+  bannerUrl?: string | null;
+  /** Accent visuel `#RRGGBB` choisi par la boutique. */
+  accentColor?: string | null;
   city: string;
   country: string | null;
   pickupInfo: string;
@@ -4474,6 +4485,8 @@ export type VendorSession = {
     email: string | null;
     pickupInfo: string;
     logoUrl: string | null;
+    bannerUrl?: string | null;
+    accentColor?: string | null;
   } | null;
   isStaff: boolean;
   canSelfApprove: boolean;
@@ -4644,6 +4657,8 @@ export async function updateVendorShop(
     currency: string;
     open: boolean;
     logoUrl: string;
+    bannerUrl: string;
+    accentColor: string;
   }>,
   session: ApiSession = NO_SESSION,
 ): Promise<VendorRecord> {
@@ -5008,4 +5023,143 @@ export async function markVendorConversationRead(
     { method: "POST", ...json({}, session) },
   );
   return parse<{ unread: number }>(response);
+}
+
+
+/* ------------------------------------------------------------------ *
+ * Partenaires de la page publique (bandeau de l'accueil)              *
+ * ------------------------------------------------------------------ */
+
+export type Partner = {
+  id: string;
+  name: string;
+  country: string;
+  logoUrl: string;
+  active: boolean;
+};
+
+/** Partenaires actifs — ouvert, l'accueil en a besoin pour un anonyme. */
+export async function listPublicPartners(): Promise<Partner[]> {
+  const response = await apiFetch(`${API_URL}/site/partners`, {
+    ...publicRead,
+  });
+  return parse<Partner[]>(response);
+}
+
+/** Liste complète (admin, jeton requis). */
+export async function listAdminPartners(
+  session: ApiSession = NO_SESSION,
+): Promise<Partner[]> {
+  const response = await apiFetch(`${API_URL}/site/partners/all`, {
+    headers: authHeaders(session),
+  });
+  return parse<Partner[]>(response);
+}
+
+/** Remplace la liste entière. */
+export async function savePartnersApi(
+  partners: Partner[],
+  session: ApiSession = NO_SESSION,
+): Promise<Partner[]> {
+  const response = await apiFetch(`${API_URL}/site/partners`, {
+    method: "PUT",
+    headers: {
+      ...authHeaders(session),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ partners }),
+  });
+  return parse<Partner[]>(response);
+}
+
+// ------------------------------------------------------- abonnement manuel
+
+/** Configuration globale de l'abonnement, posée par la direction. */
+export type SubscriptionConfig = {
+  amountCents: number;
+  currency: string;
+  instructions: string;
+  active: boolean;
+};
+
+/** État d'abonnement d'une boutique (vue propriétaire). */
+export type VendorSubscriptionView = {
+  config: SubscriptionConfig;
+  status: "none" | "current" | "due" | "pending";
+  paidUntil?: string;
+  pending?: { reference: string; at: string };
+  history?: { at: string; reference: string; paidUntil: string }[];
+};
+
+/** État de tous les abonnements (vue administration). */
+export type AdminSubscriptionView = {
+  config: SubscriptionConfig;
+  shops: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    status: VendorStatus;
+    ownerEmail: string | null;
+    paidUntil?: string;
+    pending?: { reference: string; at: string };
+  }>;
+};
+
+/** État d'abonnement du vendeur connecté. */
+export async function getVendorSubscription(
+  session: ApiSession = NO_SESSION,
+): Promise<VendorSubscriptionView> {
+  const response = await apiFetch(`${API_URL}/shop/vendor/subscription`, {
+    method: "GET",
+    ...json(undefined, session),
+  });
+  return parse<VendorSubscriptionView>(response);
+}
+
+/** Dépose la référence du paiement (virement ou Mobile Money). */
+export async function payVendorSubscription(
+  reference: string,
+  session: ApiSession = NO_SESSION,
+): Promise<{ status: "pending"; pending: { reference: string; at: string } }> {
+  const response = await apiFetch(`${API_URL}/shop/vendor/subscription/pay`, {
+    method: "POST",
+    ...json({ reference }, session),
+  });
+  return parse<{ status: "pending"; pending: { reference: string; at: string } }>(response);
+}
+
+/** Configuration + boutiques (administration). */
+export async function getAdminSubscription(
+  session: ApiSession = NO_SESSION,
+): Promise<AdminSubscriptionView> {
+  const response = await apiFetch(`${API_URL}/shop/admin/subscription`, {
+    method: "GET",
+    ...json(undefined, session),
+  });
+  return parse<AdminSubscriptionView>(response);
+}
+
+/** Enregistre la configuration globale de l'abonnement. */
+export async function saveAdminSubscriptionConfig(
+  patch: Partial<SubscriptionConfig>,
+  session: ApiSession = NO_SESSION,
+): Promise<SubscriptionConfig> {
+  const response = await apiFetch(`${API_URL}/shop/admin/subscription`, {
+    method: "PATCH",
+    ...json(patch, session),
+  });
+  return parse<SubscriptionConfig>(response);
+}
+
+/** Valide ou refuse un paiement en attente. */
+export async function validateAdminSubscription(
+  vendorId: string,
+  action: "validate" | "reject",
+  session: ApiSession = NO_SESSION,
+): Promise<{ paidUntil?: string }> {
+  const response = await apiFetch(`${API_URL}/shop/admin/subscription/validate`, {
+    method: "POST",
+    ...json({ vendorId, action }, session),
+  });
+  return parse<{ paidUntil?: string }>(response);
 }

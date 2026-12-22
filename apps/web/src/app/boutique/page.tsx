@@ -133,7 +133,7 @@ export default async function ShopPage() {
               <p className="mt-0.5 max-w-xl text-[11px] text-muted">{t.vendorsIntro}</p>
             </div>
             <Link
-              href="/fournisseur"
+              href="/devenir-fournisseur"
               className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold hover:bg-brand-dark"
             >
               {t.becomeSeller}
