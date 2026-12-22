@@ -379,7 +379,7 @@ export function WhatsappSettingsForm({
           type="button"
           onClick={() => void save()}
           disabled={saving}
-          className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+          className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
         >
           {saving ? "Enregistrement…" : text("whatsapp/enregistrer-les-reglages")}
         </button>

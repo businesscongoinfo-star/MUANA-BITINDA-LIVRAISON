@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -57,6 +58,7 @@ export function ShopNav({
     roleLabel: string;
   };
 }) {
+  const text = useAdminText();
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -91,7 +93,7 @@ export function ShopNav({
       className="h-9 w-9 shrink-0 rounded-xl border border-white/20 bg-surface object-cover"
     />
   ) : (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand text-sm font-bold text-white">
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand text-sm font-bold">
       {shopName.slice(0, 1).toUpperCase()}
     </span>
   );
@@ -116,8 +118,8 @@ export function ShopNav({
                     aria-current={active ? "page" : undefined}
                     className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-colors ${
                       active
-                        ? "bg-surface/15 font-semibold text-white"
-                        : "text-slate-300 hover:bg-surface/10 hover:text-white"
+                        ? "bg-surface/15 font-semibold text-foreground"
+                        : "text-muted hover:bg-surface/10 hover:text-foreground"
                     }`}
                   >
                     <span aria-hidden className="w-4 text-center text-sm">
@@ -141,7 +143,7 @@ export function ShopNav({
         target="_blank"
         rel="noreferrer"
         onClick={() => setOpen(false)}
-        className="mt-1 flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-[12px] text-slate-200 hover:bg-surface/10 hover:text-white"
+        className="mt-1 flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-[12px] text-muted hover:bg-surface/10 hover:text-foreground"
       >
         <span aria-hidden>↗</span>
         Voir ma vitrine
@@ -158,7 +160,7 @@ export function ShopNav({
         type="button"
         onClick={() => void signOut()}
         disabled={leaving}
-        className="mt-1.5 w-full rounded-lg border border-white/20 px-2 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-surface/10 hover:text-white disabled:opacity-60"
+        className="mt-1.5 w-full rounded-lg border border-line px-2 py-1.5 text-[11px] font-medium text-muted hover:bg-surface/10 hover:text-foreground disabled:opacity-60"
       >
         {leaving ? "Déconnexion…" : "Se déconnecter"}
       </button>
@@ -173,13 +175,13 @@ export function ShopNav({
   return (
     <>
       {/* Barre du haut, sous `lg`. */}
-      <div className="sticky top-0 z-30 flex items-center gap-3 bg-surface px-3 py-2.5 text-white lg:hidden">
+      <div className="sticky top-0 z-30 flex items-center gap-3 bg-surface px-3 py-2.5 text-foreground lg:hidden">
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-controls="shop-menu-mobile"
-          aria-label="Ouvrir le menu"
+          aria-label={text("fournisseur/ouvrir-le-menu")}
           className="rounded-lg border border-white/20 px-2.5 py-1.5 text-sm"
         >
           ☰
@@ -211,7 +213,7 @@ export function ShopNav({
       {open && (
         <div
           id="shop-menu-mobile"
-          className="border-b border-line bg-surface-2 px-2 py-3 text-white lg:hidden"
+          className="border-b border-line bg-surface-2 px-2 py-3 text-foreground lg:hidden"
         >
           {linkList}
           {accountBlock}
@@ -219,7 +221,7 @@ export function ShopNav({
       )}
 
       {/* Colonne latérale, à partir de `lg` (ordinateur, tablette paysage). */}
-      <aside className="sticky top-0 hidden h-screen w-[236px] shrink-0 flex-col overflow-y-auto border-r border-line bg-surface px-2 pb-4 pt-4 text-white lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-[236px] shrink-0 flex-col overflow-y-auto border-r border-line bg-surface px-2 pb-4 pt-4 text-foreground lg:flex">
         <div className="mb-4 flex items-center gap-2.5 px-2">
           {mark}
           <div className="min-w-0">

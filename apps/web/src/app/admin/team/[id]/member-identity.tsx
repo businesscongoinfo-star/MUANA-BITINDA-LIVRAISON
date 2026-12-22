@@ -101,7 +101,7 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
         <button
           type="submit"
           disabled={pending}
-          className="mt-3 rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+          className="mt-3 rounded-lg bg-brand px-3 py-2 text-xs font-semibold hover:bg-brand-dark disabled:opacity-50"
         >
           {pending ? "Enregistrement…" : text("team-[id]/enregistrer-l-identite")}
         </button>
@@ -159,7 +159,7 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
               className={`rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50 ${
                 member.isActive
                   ? "border border-amber-300 text-amber-300 hover:bg-amber-500/15"
-                  : "bg-brand text-white hover:bg-brand-dark"
+                  : "bg-brand hover:bg-brand-dark"
               }`}
             >
               {statusPending

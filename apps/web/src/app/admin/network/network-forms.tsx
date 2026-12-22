@@ -101,7 +101,7 @@ export function CountryForm({ countries }: { countries: NetworkCountry[] }) {
       <button
         type="submit"
         disabled={pending}
-        className="mt-3 w-full rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+        className="mt-3 w-full rounded-lg bg-brand px-3 py-2 text-sm font-semibold hover:bg-brand-dark disabled:opacity-50"
       >
         {pending ? "Ouverture…" : "Ouvrir le pays"}
       </button>
@@ -241,7 +241,7 @@ export function SiteForm({
       <button
         type="submit"
         disabled={pending}
-        className="mt-3 w-full rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+        className="mt-3 w-full rounded-lg bg-brand px-3 py-2 text-sm font-semibold hover:bg-brand-dark disabled:opacity-50"
       >
         {pending ? text("network/creation") : text("network/creer-le-site")}
       </button>
@@ -295,7 +295,7 @@ export function ZoneForm({
         <label className="text-xs font-medium text-muted">
           Site responsable
           <select name="agencyId" className={inputClass}>
-            <option value="">Aucun</option>
+            <option value="">{text("comm/aucun")}</option>
             {sites.map((site) => (
               <option key={site.id} value={site.id}>
                 {site.code} — {site.city}

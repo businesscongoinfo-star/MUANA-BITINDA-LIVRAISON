@@ -90,7 +90,7 @@ export function IncidentForm() {
           <button
             type="submit"
             disabled={pending}
-            className="rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"
+            className="rounded-lg bg-brand px-3 py-2 text-xs font-semibold disabled:opacity-60"
           >
             {pending ? "Enregistrement…" : text("incidents/declarer-l-incident")}
           </button>

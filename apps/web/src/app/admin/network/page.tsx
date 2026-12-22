@@ -84,7 +84,7 @@ export default async function AdminNetwork() {
       {overview && (
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-line bg-surface p-4">
-            <p className="text-[11px] uppercase tracking-wide text-muted">Pays ouverts</p>
+            <p className="text-[11px] uppercase tracking-wide text-muted">{text("network/pays-ouverts")}</p>
             <p className="mt-1 text-xl font-semibold tabular-nums">
               {overview.countries.active}
               <span className="text-sm font-normal text-muted"> / {overview.countries.total}</span>
@@ -120,7 +120,7 @@ export default async function AdminNetwork() {
         <div className="space-y-4">
           <section className="rounded-xl border border-line bg-surface">
             <header className="flex items-center justify-between border-b border-line px-4 py-3">
-              <h2 className="text-sm font-semibold">Pays d&apos;opération</h2>
+              <h2 className="text-sm font-semibold">{text("network/pays-d-operation")}</h2>
               <span className="text-xs text-muted">{countries.length}</span>
             </header>
             {countries.length === 0 ? (

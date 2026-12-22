@@ -280,7 +280,7 @@ export default async function CustomerDetail({
             )}
             {customer.address && (
               <div className="flex justify-between gap-3">
-                <dt className="text-xs text-muted">Adresse</dt>
+                <dt className="text-xs text-muted">{text("settings/adresse")}</dt>
                 <dd className="text-right">{customer.address}</dd>
               </div>
             )}

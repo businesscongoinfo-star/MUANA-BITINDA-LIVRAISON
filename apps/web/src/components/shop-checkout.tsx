@@ -318,7 +318,7 @@ export function ShopCheckout({
       <div className="mt-8 rounded-2xl border border-brand/25 bg-brand/5 p-6 text-center sm:p-10">
         <span
           aria-hidden
-          className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand text-xl text-white"
+          className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand text-xl"
         >
           ✓
         </span>
@@ -340,7 +340,7 @@ export function ShopCheckout({
               setResult(null);
               setStep("cart");
             }}
-            className="rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-white hover:bg-brand-dark"
+            className="rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold hover:bg-brand-dark"
           >
             {t.continueShopping}
           </button>
@@ -372,7 +372,7 @@ export function ShopCheckout({
             <p className="mt-1 text-[11px] text-muted">{t.emptyCatalogHint}</p>
             <Link
               href="/fournisseur"
-              className="mt-4 inline-block rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark"
+              className="mt-4 inline-block rounded-xl bg-brand px-4 py-2 text-xs font-semibold hover:bg-brand-dark"
             >
               {t.becomeSeller}
             </Link>
@@ -448,7 +448,7 @@ export function ShopCheckout({
                     onClick={() => setCategory("all")}
                     className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
                       category === "all"
-                        ? "bg-brand text-white"
+                        ? "bg-brand"
                         : "border border-line bg-surface text-muted hover:border-brand/50"
                     }`}
                   >
@@ -461,7 +461,7 @@ export function ShopCheckout({
                       onClick={() => setCategory(name)}
                       className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
                         category === name
-                          ? "bg-brand text-white"
+                          ? "bg-brand"
                           : "border border-line bg-surface text-muted hover:border-brand/50"
                       }`}
                     >
@@ -528,7 +528,7 @@ export function ShopCheckout({
                           )}
                         </div>
                         {inCart > 0 && (
-                          <span className="absolute right-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-white shadow">
+                          <span className="absolute right-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold shadow">
                             {inCart}
                           </span>
                         )}
@@ -595,8 +595,8 @@ export function ShopCheckout({
                             onClick={() => add(product)}
                             className={`mt-2.5 w-full rounded-xl px-3 py-2 text-xs font-semibold transition ${
                               justAdded === product.id
-                                ? "bg-emerald-600 text-white"
-                                : "bg-brand text-white hover:bg-brand-dark"
+                                ? "bg-emerald-700 text-white"
+                                : "bg-brand hover:bg-brand-dark"
                             } disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted`}
                           >
                             {!product.available
@@ -642,7 +642,7 @@ export function ShopCheckout({
                 {step === "cart" ? t.cart : t.checkout}
               </h2>
               {articleCount > 0 && (
-                <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold text-white">
+                <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold">
                   {articleCount}
                 </span>
               )}
@@ -660,7 +660,7 @@ export function ShopCheckout({
                     <span
                       className={`flex-1 rounded-full px-2 py-1 text-center font-medium ${
                         active
-                          ? "bg-brand text-white"
+                          ? "bg-brand"
                           : done
                             ? "bg-brand/10 text-brand-dark"
                             : "bg-surface-2/70 text-muted"
@@ -807,7 +807,7 @@ export function ShopCheckout({
                   .getElementById("panier")
                   ?.scrollIntoView({ behavior: "smooth", block: "start" });
               }}
-              className="w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-surface-2"
+              className="w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-surface-2"
             >
               {articleCount > 0
                 ? `${t.checkout} · ${articleCount}`
@@ -895,7 +895,7 @@ export function ShopCheckout({
           <button
             type="submit"
             disabled={sending || lines.length === 0}
-            className="w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-surface-2"
+            className="w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-surface-2"
           >
             {sending ? t.ordering : t.checkout}
           </button>

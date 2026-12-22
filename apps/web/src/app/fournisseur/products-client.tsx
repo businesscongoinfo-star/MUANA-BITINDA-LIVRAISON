@@ -198,7 +198,7 @@ function ProductCard({
             className="aspect-[4/3] w-full bg-surface-2 object-cover"
           />
         ) : (
-          <div className="flex aspect-[4/3] w-full items-center justify-center bg-surface-2 text-2xl text-slate-300">
+          <div className="flex aspect-[4/3] w-full items-center justify-center bg-surface-2 text-2xl text-muted">
             ▦
           </div>
         )}
@@ -209,7 +209,7 @@ function ProductCard({
         )}
         <span
           className={`absolute left-1.5 top-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-            product.published ? "bg-emerald-600 text-white" : "bg-surface/90 text-muted"
+            product.published ? "bg-emerald-700 text-white" : "bg-surface/90 text-muted"
           }`}
         >
           {product.published ? text("fournisseur/publie") : text("fournisseur/brouillon")}
@@ -405,7 +405,7 @@ export function ProductsClient({
             <button
               type="button"
               onClick={() => setAdding((value) => !value)}
-              className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold text-white hover:bg-brand-dark"
+              className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark"
             >
               + {text("fournisseur/nouveau-produit")}
             </button>
@@ -445,7 +445,7 @@ export function ProductsClient({
             onClick={() => setView(id)}
             className={`rounded-full border px-3 py-1.5 text-[11px] font-medium ${
               view === id
-                ? "border-brand bg-brand text-white"
+                ? "border-brand bg-brand"
                 : "border-line bg-surface text-muted hover:border-brand/40"
             }`}
           >

@@ -36,7 +36,7 @@ export function LabelToolbar({
       <button
         type="button"
         onClick={() => window.print()}
-        className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
+        className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-brand-dark"
       >
         Imprimer {count > 1 ? `les ${count} talons` : "le talon"}
       </button>
@@ -46,7 +46,7 @@ export function LabelToolbar({
           href={`${current}?format=label`}
           aria-current={format === "label" ? "page" : undefined}
           className={`px-3 py-2 ${
-            format === "label" ? "bg-brand text-white" : "bg-surface hover:bg-background"
+            format === "label" ? "bg-brand" : "bg-surface hover:bg-background"
           }`}
         >
           Étiquette 100 × 150 mm
@@ -55,7 +55,7 @@ export function LabelToolbar({
           href={`${current}?format=a4`}
           aria-current={format === "a4" ? "page" : undefined}
           className={`border-l border-line px-3 py-2 ${
-            format === "a4" ? "bg-brand text-white" : "bg-surface hover:bg-background"
+            format === "a4" ? "bg-brand" : "bg-surface hover:bg-background"
           }`}
         >
           A4 — 4 par feuille

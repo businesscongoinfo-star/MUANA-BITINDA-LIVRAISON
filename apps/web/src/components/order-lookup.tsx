@@ -83,7 +83,7 @@ export function OrderLookup({
         </label>
         <button
           type="submit"
-          className="mt-auto h-10 rounded-xl bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark"
+          className="mt-auto h-10 rounded-xl bg-brand px-4 text-xs font-semibold hover:bg-brand-dark"
         >
           {t.lookup}
         </button>

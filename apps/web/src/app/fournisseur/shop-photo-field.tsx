@@ -121,7 +121,7 @@ export function ShopPhotoField({
                 <img src={url} alt="" className="aspect-square w-full object-cover" />
               </button>
               {index === 0 && (
-                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-brand/85 py-0.5 text-center text-[9px] font-semibold text-white">
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-brand/85 py-0.5 text-center text-[9px] font-semibold">
                   couverture
                 </span>
               )}

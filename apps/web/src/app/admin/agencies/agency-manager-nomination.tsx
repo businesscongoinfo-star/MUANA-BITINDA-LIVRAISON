@@ -107,14 +107,14 @@ export function AgencyManagerNomination({
           type="button"
           onClick={() => setMode("existing")}
           className={`px-3 py-1.5 ${
-            mode === "existing" ? "bg-brand text-white" : "bg-surface"
+            mode === "existing" ? "bg-brand" : "bg-surface"
           }`}
         >{text("agencies/agent-deja")}</button>
         <button
           type="button"
           onClick={() => setMode("new")}
           className={`border-l border-line px-3 py-1.5 ${
-            mode === "new" ? "bg-brand text-white" : "bg-surface"
+            mode === "new" ? "bg-brand" : "bg-surface"
           }`}
         >
           Nouvelle personne
@@ -176,7 +176,7 @@ export function AgencyManagerNomination({
         <button
           type="submit"
           disabled={pending}
-          className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+          className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-50"
         >
           {pending ? "Enregistrement…" : "Nommer"}
         </button>

@@ -70,7 +70,7 @@ export function OrdersClient({
             onClick={() => setFilter(item.id)}
             className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
               filter === item.id
-                ? "border-brand bg-brand text-white"
+                ? "border-brand bg-brand"
                 : "border-line bg-surface text-muted hover:border-brand/40"
             }`}
           >

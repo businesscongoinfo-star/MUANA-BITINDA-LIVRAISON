@@ -546,7 +546,7 @@ export function QuoteForm({
       <button
         type="submit"
         disabled={state.kind === "sending"}
-        className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+        className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-5 py-3 text-sm font-semibold transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
       >
         {state.kind === "sending" ? f.sending : f.submit}
         <IconArrowRight className="size-4" />

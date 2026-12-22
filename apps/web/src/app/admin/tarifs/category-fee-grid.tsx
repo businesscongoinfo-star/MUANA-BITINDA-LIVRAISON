@@ -149,7 +149,7 @@ export function CategoryFeeGrid({
         <button
           type="submit"
           disabled={saving}
-          className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-50"
+          className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold transition-colors hover:bg-brand-dark disabled:opacity-50"
         >
           {saving ? text("tarifs/saving") : text("tarifs/btn-enregistrer-supplements")}
         </button>

@@ -509,7 +509,7 @@ export default async function Home() {
         {/* ------------------------------------------------------------------ */}
         {/* Héros                                                              */}
         {/* ------------------------------------------------------------------ */}
-        <section className="relative overflow-hidden bg-background text-white">
+        <section className="relative overflow-hidden bg-[#0e1113] text-white">
           <div className="absolute inset-0">
             <Image
               src={PHOTOS["hero-fret"].src}
@@ -520,7 +520,7 @@ export default async function Home() {
               sizes="100vw"
               className="object-cover object-center opacity-70"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-background via-background/90 to-background/40" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0e1113] via-[#0e1113]/90 to-[#0e1113]/40" />
           </div>
 
           <div className="relative mx-auto grid w-full max-w-7xl gap-8 px-4 pb-12 pt-10 sm:px-6 sm:gap-10 sm:pb-14 sm:pt-14 lg:grid-cols-[1fr_0.92fr] lg:items-center lg:gap-8 lg:pb-16 lg:pt-16 xl:grid-cols-[1fr_0.9fr] xl:gap-10">
@@ -546,7 +546,7 @@ export default async function Home() {
               <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
                 <Link
                   href="/#devis"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold uppercase tracking-wide text-brand-dark transition hover:brightness-105"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold uppercase tracking-wide text-[#08130c] transition hover:brightness-105"
                 >
                   {hero.quote}
                   <IconArrowRight className="size-4" />
@@ -768,7 +768,7 @@ export default async function Home() {
               </div>
               <Link
                 href="/#devis"
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-dark"
+                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold transition hover:bg-brand-dark"
               >
                 {t.importExport.cta}
                 <IconArrowRight className="size-4" />
@@ -822,7 +822,7 @@ export default async function Home() {
                 </Link>
                 <a
                   href={telHref(site.phone)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-brand-dark hover:brightness-105"
+                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-[#08130c] hover:brightness-105"
                 >
                   <IconPhone className="size-4" /> {t.delivery.call}
                 </a>
@@ -848,7 +848,7 @@ export default async function Home() {
                   key={step.title}
                   className="relative rounded-2xl border border-line bg-background p-5"
                 >
-                  <span className="grid size-9 place-items-center rounded-xl bg-brand text-sm font-semibold text-white">
+                  <span className="grid size-9 place-items-center rounded-xl bg-brand text-sm font-semibold">
                     {String(index + 1).padStart(2, "0")}
                   </span>
                   <h3 className="mt-3 text-sm font-semibold">{step.title}</h3>
@@ -879,7 +879,7 @@ export default async function Home() {
               <div className="mt-6 flex flex-wrap gap-2.5">
                 <Link
                   href="/destinations"
-                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-brand-dark hover:brightness-105"
+                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-[#08130c] hover:brightness-105"
                 >
                   {t.destinations.seeAll}
                   <IconArrowRight className="size-4" />
@@ -997,7 +997,7 @@ export default async function Home() {
               </ul>
               <Link
                 href="/#contact"
-                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-dark"
+                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold transition hover:bg-brand-dark"
               >
                 {t.companies.cta}
                 <IconArrowRight className="size-4" />
@@ -1324,7 +1324,7 @@ export default async function Home() {
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                 <Link
                   href="/#devis"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-brand-dark transition hover:brightness-105"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-[#08130c] transition hover:brightness-105"
                 >
                   {t.cta.quote}
                   <IconArrowRight className="size-4" />

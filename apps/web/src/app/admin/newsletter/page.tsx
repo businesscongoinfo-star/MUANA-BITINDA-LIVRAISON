@@ -70,7 +70,7 @@ export default async function AdminNewsletter() {
 
       {!problem && customers.length > 0 && (
         <section className="mt-5 rounded-xl border border-line bg-surface p-5">
-          <h2 className="text-sm font-semibold">Nouvelle campagne</h2>
+          <h2 className="text-sm font-semibold">{text("newsletter/nouvelle-campagne")}</h2>
           <p className="mt-1 text-xs text-muted">
             {customers.length} client(s) joignable(s) par e-mail. Les clients
             désinscrits et les adresses invalides sont écartés automatiquement.

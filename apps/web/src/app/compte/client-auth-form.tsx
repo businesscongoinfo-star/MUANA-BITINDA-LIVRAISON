@@ -287,7 +287,7 @@ export function ClientAuthForm({
         <button
           type="submit"
           disabled={busy}
-          className="mt-2 h-11 w-full rounded-xl bg-brand text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-50"
+          className="mt-2 h-11 w-full rounded-xl bg-brand text-sm font-semibold transition-colors hover:bg-brand-dark disabled:opacity-50"
         >
           {busy
             ? t.busy

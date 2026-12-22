@@ -1,3 +1,4 @@
+import { adminText } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
 import { loadVendor } from "../data";
 import { PageHeader } from "../ui";
@@ -20,6 +21,7 @@ export default async function VendorSettingsPage() {
 
   const { vendor } = context;
   const locale = await currentLocale();
+  const text = adminText(locale);
 
   // La fiche publique engage la marque : seul le propriétaire la modifie. Un
   // membre garde son mot de passe, qui est un droit personnel.
@@ -27,8 +29,8 @@ export default async function VendorSettingsPage() {
     return (
       <div className="space-y-3">
         <PageHeader
-          title="Paramètres"
-          description="Identité de la boutique, contacts, retrait et mot de passe."
+          title={text("fournisseur/nav-parametres")}
+          description={text("fournisseur/reglages-identite-contacts-retrait-et-mot-de")}
         />
         <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200">
           Le nom, le logo et l’ouverture de la boutique sont réservés au propriétaire.
@@ -47,8 +49,8 @@ export default async function VendorSettingsPage() {
   return (
     <div className="space-y-3">
       <PageHeader
-        title="Paramètres"
-        description="Identité de la boutique, contacts, retrait et mot de passe."
+        title={text("fournisseur/nav-parametres")}
+        description={text("fournisseur/reglages-identite-contacts-retrait-et-mot-de")}
       />
       <SettingsForm
         locale={locale}

@@ -1,5 +1,6 @@
 "use client";
 
+import { adminText } from "@/lib/i18n/screens";
 import { useActionState, useState } from "react";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 import { saveVendorShop } from "../actions";
@@ -39,6 +40,7 @@ export function SettingsForm({
   open: boolean;
   locale: Locale;
 }) {
+  const text = adminText(locale);
   const [state, save, saving] = useActionState(saveVendorShop, EMPTY_ACTION_STATE);
   const [isOpen, setIsOpen] = useState(open);
 
@@ -50,7 +52,7 @@ export function SettingsForm({
         className="grid gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2"
       >
         <label className="block sm:col-span-2">
-          <span className={label}>Nom de la boutique</span>
+          <span className={label}>{text("fournisseur/nom")}</span>
           <input name="name" defaultValue={shop.name} maxLength={80} className={input} />
         </label>
         {/* Le logo se photographie ou se choisit : plus d'adresse à coller. */}
@@ -66,15 +68,15 @@ export function SettingsForm({
           />
         </label>
         <label className="block">
-          <span className={label}>Ville</span>
+          <span className={label}>{text("settings/ville")}</span>
           <input name="city" maxLength={120} defaultValue={shop.city} className={input} />
         </label>
         <label className="block">
-          <span className={label}>Pays</span>
+          <span className={label}>{text("settings/pays")}</span>
           <input name="country" maxLength={40} defaultValue={shop.country} className={input} />
         </label>
         <label className="block">
-          <span className={label}>Téléphone</span>
+          <span className={label}>{text("agencies/telephone")}</span>
           <input name="phone" maxLength={32} defaultValue={shop.phone} className={input} />
         </label>
         <label className="block">

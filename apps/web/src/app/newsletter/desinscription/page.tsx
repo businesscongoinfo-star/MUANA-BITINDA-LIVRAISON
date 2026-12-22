@@ -76,7 +76,7 @@ export default async function UnsubscribePage({
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <Link
             href="/"
-            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white"
+            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold"
           >
             Retour au site
           </Link>

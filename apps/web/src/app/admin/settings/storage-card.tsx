@@ -117,7 +117,7 @@ export function StorageCard() {
           type="button"
           disabled={busy || !bucket.trim()}
           onClick={() => void save()}
-          className="h-10 rounded-lg bg-brand px-3 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+          className="h-10 rounded-lg bg-brand px-3 text-xs font-semibold hover:bg-brand-dark disabled:opacity-50"
         >
           {busy ? text("settings/verification") : text("settings/tester-et-enregistrer")}
         </button>

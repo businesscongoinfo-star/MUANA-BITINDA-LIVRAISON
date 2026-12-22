@@ -1,3 +1,5 @@
+import { currentLocale } from "@/lib/i18n/server";
+import { adminText } from "@/lib/i18n/screens";
 import Link from "next/link";
 import {
   getVendorStats,
@@ -32,11 +34,12 @@ function roleLabel(role: "MANAGER" | "PREPARER" | "SUPPORT"): string {
  * accessible depuis le menu : un compte sans boutique doit comprendre en une
  * phrase ce qu'on attend de lui.
  */
-function NoShop() {
+async function NoShop() {
+  const text = adminText(await currentLocale());
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div>
-        <h1 className="text-lg font-semibold text-foreground">Ouvrir ma boutique</h1>
+        <h1 className="text-lg font-semibold text-foreground">{text("fournisseur/creer-titre")}</h1>
         <p className="mt-1 text-[12px] text-muted">
           Votre catalogue est visible après validation par NATAPHIL. Les commandes,
           le paiement et la livraison restent gérés par NATAPHIL ; vous préparez les
@@ -57,6 +60,7 @@ function NoShop() {
 
 /** Tableau de bord : ce qu'il y a à faire aujourd'hui, en premier. */
 export default async function VendorHome() {
+  const text = adminText(await currentLocale());
   const context = await loadVendor();
   if (!context) return <NoShop />;
 
@@ -149,14 +153,14 @@ export default async function VendorHome() {
         {context.can.products ? (
           <Link
             href="/fournisseur/produits"
-            className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold text-white hover:bg-brand-dark"
+            className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark"
           >
             + Ajouter un article
           </Link>
         ) : (
           <Link
             href="/fournisseur/commandes"
-            className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold text-white hover:bg-brand-dark"
+            className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark"
           >
             Voir les commandes
           </Link>
@@ -267,7 +271,7 @@ export default async function VendorHome() {
           </div>
           <dl className="mt-2 space-y-1.5 text-[11px]">
             <div className="flex justify-between gap-2">
-              <dt className="text-muted">Ville</dt>
+              <dt className="text-muted">{text("settings/ville")}</dt>
               <dd>{vendor.city || "—"}</dd>
             </div>
             <div className="flex justify-between gap-2">

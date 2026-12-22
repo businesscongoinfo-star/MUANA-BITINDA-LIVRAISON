@@ -215,7 +215,7 @@ export function SiteForm({ site }: { site: SiteSettings }) {
         <button
           type="submit"
           disabled={pending}
-          className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+          className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold transition hover:bg-brand-dark disabled:opacity-50"
         >
           {pending ? text("settings/enregistrement") : text("settings/enregistrer-les-informations")}
         </button>

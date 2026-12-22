@@ -273,7 +273,7 @@ export default async function FinancePage({
                     })}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                       active
-                        ? "bg-brand text-white"
+                        ? "bg-brand"
                         : "border border-line text-muted hover:border-brand hover:text-brand-dark"
                     }`}
                   >
@@ -313,7 +313,7 @@ export default async function FinancePage({
                   defaultValue={params.agency ?? ""}
                   className="ml-2 h-9 rounded-lg border border-line bg-background px-2 text-sm text-foreground outline-none focus:border-brand"
                 >
-                  <option value="">Toutes</option>
+                  <option value="">{text("shipments/toutes")}</option>
                   {agencies.map((agency) => (
                     <option key={agency.id} value={agency.id}>
                       {agency.name} — {agency.city}
@@ -340,7 +340,7 @@ export default async function FinancePage({
               ) : null}
               <button
                 type="submit"
-                className="h-9 rounded-lg bg-brand px-4 text-xs font-semibold text-white transition hover:bg-brand-dark"
+                className="h-9 rounded-lg bg-brand px-4 text-xs font-semibold transition hover:bg-brand-dark"
               >
                 {text("finance/appliquer")}
               </button>

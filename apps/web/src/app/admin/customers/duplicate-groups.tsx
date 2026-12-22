@@ -115,7 +115,7 @@ export function DuplicateGroups({ groups }: { groups: DuplicateGroup[] }) {
                 <button
                   type="submit"
                   disabled={pending}
-                  className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+                  className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
                 >
                   {pending ? "Fusion…" : "Fusionner dans la fiche conservée"}
                 </button>

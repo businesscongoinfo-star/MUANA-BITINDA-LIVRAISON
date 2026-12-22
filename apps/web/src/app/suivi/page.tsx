@@ -86,7 +86,7 @@ export default async function TrackingPage({
           />
           <button
             type="submit"
-            className="h-12 rounded-xl bg-brand px-6 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
+            className="h-12 rounded-xl bg-brand px-6 text-sm font-semibold transition-colors hover:bg-brand-dark"
           >
             {t.trackingPage.search}
           </button>

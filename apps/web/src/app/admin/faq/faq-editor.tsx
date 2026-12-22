@@ -144,7 +144,7 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
           <button
             type="submit"
             disabled={saving}
-            className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+            className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
           >
             {saving ? "Enregistrement…" : "Enregistrer"}
           </button>
@@ -198,7 +198,7 @@ export function FaqCreate() {
       <button
         type="submit"
         disabled={pending}
-        className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+        className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
       >
         {pending ? text("faq/ajout-encours") : text("faq/ajouter-la-question")}
       </button>

@@ -119,7 +119,7 @@ export default async function ClientDashboard() {
             <div className="mt-4 flex flex-wrap gap-3">
               <Link
                 href="/compte"
-                className="rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white"
+                className="rounded-lg bg-brand px-3 py-2 text-xs font-semibold"
               >
                 {t.reconnect}
               </Link>
@@ -456,7 +456,7 @@ export default async function ClientDashboard() {
               )}
               <Link
                 href="/boutique"
-                className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-dark"
+                className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold hover:bg-brand-dark"
               >
                 {t.shopOrders.browse}
               </Link>

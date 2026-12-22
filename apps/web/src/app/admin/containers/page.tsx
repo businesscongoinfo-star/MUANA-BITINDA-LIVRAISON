@@ -84,7 +84,7 @@ export default async function ContainersPage() {
             </div>
             <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
               <div>
-                <dt className="text-muted">Colis</dt>
+                <dt className="text-muted">{text("finance/th-colis")}</dt>
                 <dd className="font-semibold">{container.shipments ?? 0}</dd>
               </div>
               <div>

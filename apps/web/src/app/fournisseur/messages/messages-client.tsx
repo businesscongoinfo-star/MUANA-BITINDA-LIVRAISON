@@ -156,7 +156,7 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
                   <div
                     className={`max-w-[85%] rounded-2xl px-3 py-2 text-[13px] leading-relaxed ${
                       mine
-                        ? "bg-brand text-white"
+                        ? "bg-brand"
                         : "border border-line bg-surface-2 text-foreground"
                     }`}
                   >
@@ -191,7 +191,7 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
                 type="button"
                 onClick={send}
                 disabled={busy || draft.trim().length === 0}
-                className="h-10 shrink-0 rounded-lg bg-brand px-4 text-[11px] font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+                className="h-10 shrink-0 rounded-lg bg-brand px-4 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
               >
                 {busy ? "Envoi…" : "Envoyer"}
               </button>

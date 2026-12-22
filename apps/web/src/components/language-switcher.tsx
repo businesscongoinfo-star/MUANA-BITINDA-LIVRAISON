@@ -83,7 +83,7 @@ export function LanguageSwitcher({
           lang={code}
           className={`rounded-md px-1.5 py-1 text-[11px] font-semibold transition-colors ${
             current === code
-              ? "bg-brand text-white"
+              ? "bg-brand"
               : "text-muted hover:bg-black/[0.04] hover:text-foreground"
           }`}
         >

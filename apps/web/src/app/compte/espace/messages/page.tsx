@@ -77,7 +77,7 @@ export default async function ClientMessagesPage({
           </div>
           <Link
             href="/boutique"
-            className="rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-dark"
+            className="rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold hover:bg-brand-dark"
           >
             Parcourir la boutique
           </Link>
@@ -100,7 +100,7 @@ export default async function ClientMessagesPage({
               </p>
               <Link
                 href="/boutique"
-                className="mt-4 inline-block rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark"
+                className="mt-4 inline-block rounded-xl bg-brand px-4 py-2 text-xs font-semibold hover:bg-brand-dark"
               >
                 Voir les articles
               </Link>

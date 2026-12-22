@@ -221,7 +221,7 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
           <button
             type="submit"
             disabled={pending}
-            className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60"
+            className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold transition hover:bg-brand-dark disabled:opacity-60"
           >
             {pending
               ? text("integrations/enregistrement")

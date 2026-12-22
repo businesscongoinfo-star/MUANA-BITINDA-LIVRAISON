@@ -95,7 +95,7 @@ export default async function ClientSpace({ searchParams }: PageProps<"/client">
             </label>
             <button
               type="submit"
-              className="h-11 self-end rounded-xl bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
+              className="h-11 self-end rounded-xl bg-brand px-5 text-sm font-semibold transition-colors hover:bg-brand-dark"
             >
               {t.submit}
             </button>

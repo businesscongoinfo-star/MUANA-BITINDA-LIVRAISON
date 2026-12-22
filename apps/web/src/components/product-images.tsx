@@ -141,7 +141,7 @@ export function ProductImages({
                   className="size-20 rounded-lg border border-line object-cover"
                 />
                 {index === 0 && (
-                  <span className="absolute left-0 top-0 rounded-br-lg rounded-tl-lg bg-brand px-1.5 py-0.5 text-[9px] font-semibold text-white">
+                  <span className="absolute left-0 top-0 rounded-br-lg rounded-tl-lg bg-brand px-1.5 py-0.5 text-[9px] font-semibold">
                     Principale
                   </span>
                 )}

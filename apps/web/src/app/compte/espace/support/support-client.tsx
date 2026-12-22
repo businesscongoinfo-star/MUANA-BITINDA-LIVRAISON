@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useState, useTransition } from "react";
 import {
   askAssistant,
@@ -212,7 +213,7 @@ function AssistantCard({
   return (
     <section className="overflow-hidden rounded-xl border border-line bg-surface">
       <header className="flex items-center gap-2 border-b border-line bg-brand-soft/50 px-4 py-3">
-        <span className="grid size-7 place-items-center rounded-full bg-brand text-[10px] font-bold text-white">
+        <span className="grid size-7 place-items-center rounded-full bg-brand text-[10px] font-bold">
           NTP
         </span>
         <div>
@@ -254,7 +255,7 @@ function AssistantCard({
           <button
             type="submit"
             disabled={pending || question.trim().length < 2}
-            className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+            className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold transition hover:bg-brand-dark disabled:opacity-50"
           >
             {pending ? "…" : "Demander"}
           </button>
@@ -327,6 +328,7 @@ function ThreadForm({
   onCreated: (thread: SupportThread) => void;
   onCancel?: () => void;
 }) {
+  const text = useAdminText();
   const [state, setState] = useState<SupportActionState>({
     error: null,
     ok: null,
@@ -377,7 +379,7 @@ function ThreadForm({
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold">Nouvelle conversation</h3>
+          <h3 className="text-sm font-semibold">{text("support/nouvelle-conversation")}</h3>
           <p className="mt-1 text-xs text-muted">
             Une question ou une réclamation : l’équipe répond dans ce fil, et
             vous recevez un e-mail à chaque réponse.
@@ -431,7 +433,7 @@ function ThreadForm({
             onChange={(event) => setShipmentId(event.target.value)}
             className={inputClass}
           >
-            <option value="">Aucun colis en particulier</option>
+            <option value="">{text("support/aucun-colis-en-particulier")}</option>
             {shipments.map((shipment) => (
               <option key={shipment.id} value={shipment.id}>
                 {shipment.trackingNumber} — {shipment.destinationCity ?? shipment.destinationCountry}
@@ -496,7 +498,7 @@ function ThreadForm({
       <button
         type="submit"
         disabled={pending}
-        className="mt-4 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+        className="mt-4 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold transition hover:bg-brand-dark disabled:opacity-50"
       >
         {pending ? "Envoi…" : isClaim ? "Envoyer la réclamation" : "Envoyer"}
       </button>
@@ -637,7 +639,7 @@ function ThreadView({ thread }: { thread: SupportThread }) {
               key={message.id}
               className={`max-w-[92%] rounded-xl px-3 py-2 text-sm ${
                 mine
-                  ? "ml-auto bg-brand text-white"
+                  ? "ml-auto bg-brand"
                   : message.author === "ASSISTANT"
                     ? "bg-black/[0.03] text-foreground"
                     : "bg-brand-soft text-brand-dark"
@@ -680,7 +682,7 @@ function ThreadView({ thread }: { thread: SupportThread }) {
           <button
             type="submit"
             disabled={pending || draft.trim().length === 0}
-            className="self-end rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+            className="self-end rounded-lg bg-brand px-3 py-2 text-sm font-semibold transition hover:bg-brand-dark disabled:opacity-50"
           >
             {pending ? "…" : "Envoyer"}
           </button>

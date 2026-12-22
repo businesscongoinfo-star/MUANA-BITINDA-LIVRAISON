@@ -120,7 +120,7 @@ export function TeamMessenger({
             <button
               type="button"
               onClick={() => setComposing(true)}
-              className="rounded-lg bg-brand px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-brand-dark"
+              className="rounded-lg bg-brand px-2.5 py-1 text-[11px] font-semibold hover:bg-brand-dark"
             >
               {text("messages/ecrire")}
             </button>
@@ -152,7 +152,7 @@ export function TeamMessenger({
                     {thread.subject}
                   </span>
                   {thread.unread > 0 && (
-                    <span className="ml-auto rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    <span className="ml-auto rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-semibold">
                       {thread.unread}
                     </span>
                   )}
@@ -294,7 +294,7 @@ function Composer({
   return (
     <form onSubmit={submit} className="p-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold">Nouvelle conversation</h2>
+        <h2 className="text-sm font-semibold">{text("support/nouvelle-conversation")}</h2>
         <button
           type="button"
           onClick={onCancel}
@@ -376,7 +376,7 @@ function Composer({
       <button
         type="submit"
         disabled={pending}
-        className="mt-2 rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+        className="mt-2 rounded-lg bg-brand px-3 py-2 text-xs font-semibold hover:bg-brand-dark disabled:opacity-50"
       >
         {pending ? "Envoi…" : "Envoyer"}
       </button>
@@ -460,7 +460,7 @@ function ThreadView({
             <li
               key={message.id}
               className={`max-w-[88%] rounded-xl px-3 py-2 text-sm ${
-                mine ? "ml-auto bg-brand text-white" : "bg-black/[0.04]"
+                mine ? "ml-auto bg-brand" : "bg-black/[0.04]"
               }`}
             >
               <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide opacity-70">
@@ -495,7 +495,7 @@ function ThreadView({
           <button
             type="submit"
             disabled={pending}
-            className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+            className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold hover:bg-brand-dark disabled:opacity-50"
           >
             {pending ? "Envoi…" : "Envoyer"}
           </button>

@@ -74,7 +74,7 @@ export function CustomerDanger({ customer }: { customer: Customer }) {
               className={`rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50 ${
                 customer.isActive
                   ? "border border-amber-300 text-amber-300 hover:bg-amber-500/15"
-                  : "bg-brand text-white hover:bg-brand-dark"
+                  : "bg-brand hover:bg-brand-dark"
               }`}
             >
               {statusPending

@@ -34,7 +34,7 @@ export function ServiceQuoteLink({
           );
         }
       }}
-      className="group inline-flex items-center gap-1.5 self-start rounded-lg bg-brand px-3.5 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-brand-dark"
+      className="group inline-flex items-center gap-1.5 self-start rounded-lg bg-brand px-3.5 py-2 text-[12px] font-semibold transition-colors hover:bg-brand-dark"
     >
       {label}
       <svg

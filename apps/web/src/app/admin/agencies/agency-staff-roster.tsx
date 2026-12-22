@@ -138,7 +138,7 @@ export function AgencyStaffRoster({
               <button
                 type="submit"
                 disabled={pending}
-                className="rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-dark disabled:opacity-60"
+                className="rounded-lg bg-brand px-3 py-1.5 text-xs font-medium hover:bg-brand-dark disabled:opacity-60"
               >
                 {pending ? text("agencies/affectation-encours") : text("agencies/rattacher-depot")}
               </button>

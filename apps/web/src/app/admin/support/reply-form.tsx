@@ -122,7 +122,7 @@ export function StaffReplyForm({ thread }: { thread: SupportThread }) {
       <button
         type="submit"
         disabled={pending}
-        className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
+        className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold transition hover:bg-brand-dark disabled:opacity-50"
       >
         {pending ? "Envoi…" : text("support/enregistrer-la-reponse")}
       </button>

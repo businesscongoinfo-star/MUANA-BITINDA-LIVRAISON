@@ -236,7 +236,7 @@ export function TeamClient({
           <button
             type="button"
             onClick={() => setMode((value) => (value === "invite" ? "closed" : "invite"))}
-            className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold text-white hover:bg-brand-dark"
+            className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark"
           >
             + {text("fournisseur/equipe-inviter-code")}
           </button>
@@ -246,7 +246,7 @@ export function TeamClient({
       {mode === "invite" && (
         <form action={invite} className="grid gap-2 rounded-xl border border-line bg-surface p-3 sm:grid-cols-2">
           <label className="block">
-            <span className="text-[11px] font-medium text-muted">Nom du collègue</span>
+            <span className="text-[11px] font-medium text-muted">{text("team/nom-du-collegue")}</span>
             <input name="fullName" maxLength={80} placeholder="Chantal Mboungou" className={input} />
           </label>
           <label className="block">

@@ -114,7 +114,7 @@ export default async function AdminQuotes({
           <a
             href="/admin/quotes"
             className={`rounded-lg px-2.5 py-1.5 ring-1 ${
-              status === "" ? "bg-brand text-white ring-brand" : "bg-surface text-muted ring-line hover:ring-brand/40"
+              status === "" ? "bg-brand ring-brand" : "bg-surface text-muted ring-line hover:ring-brand/40"
             }`}
           >
             Toutes ({total})
@@ -125,7 +125,7 @@ export default async function AdminQuotes({
               href={`/admin/quotes?status=${item}`}
               className={`rounded-lg px-2.5 py-1.5 ring-1 ${
                 status === item
-                  ? "bg-brand text-white ring-brand"
+                  ? "bg-brand ring-brand"
                   : "bg-surface text-muted ring-line hover:ring-brand/40"
               }`}
             >

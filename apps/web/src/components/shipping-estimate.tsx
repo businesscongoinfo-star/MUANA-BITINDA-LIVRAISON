@@ -235,7 +235,7 @@ export function ShippingEstimate({
           <button
             type="submit"
             disabled={answer.kind === "loading" || !destination}
-            className="h-10 w-full rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+            className="h-10 w-full rounded-xl bg-brand px-4 text-sm font-semibold hover:bg-brand-dark disabled:opacity-60"
           >
             {answer.kind === "loading" ? t.calculating : t.calculate}
           </button>

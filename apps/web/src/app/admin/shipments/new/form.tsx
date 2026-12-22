@@ -1083,7 +1083,7 @@ export function ShipmentForm({
               ? !staff.find((member) => member.id === senderMemberId)?.phone
               : false)
           }
-          className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           {pending ? "Enregistrement…" : text("shipments-new/enregistrer-l-expedition")}
         </button>

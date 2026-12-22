@@ -109,7 +109,7 @@ export default async function AdminAgencies({
           </p>
         </div>
         <div className="rounded-xl border border-line bg-surface px-4 py-2 text-sm">
-          <span className="text-muted">Total </span>
+          <span className="text-muted">{text("comm/total")}</span>
           <span className="font-semibold tabular-nums">
             {agencies.meta.total}
           </span>

@@ -49,7 +49,7 @@ export default async function NotFound() {
         <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
           <Link
             href="/suivi"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-dark"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand px-5 py-3 text-sm font-semibold transition hover:bg-brand-dark"
           >
             <IconSearch className="size-4" />
             {t.system.trackParcel}

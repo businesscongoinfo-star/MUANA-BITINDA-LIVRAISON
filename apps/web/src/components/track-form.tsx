@@ -58,7 +58,7 @@ export function TrackForm({
       </div>
       <button
         type="submit"
-        className="inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-accent px-4 text-sm font-semibold text-brand-dark transition-colors hover:brightness-105"
+        className="inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-accent px-4 text-sm font-semibold text-[#08130c] transition-colors hover:brightness-105"
       >
         {t.submit}
         <IconArrowRight className="size-4" />

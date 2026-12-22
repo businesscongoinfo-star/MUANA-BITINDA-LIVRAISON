@@ -27,7 +27,7 @@ export default async function VendorMessagesPage() {
         </p>
         <Link
           href="/fournisseur"
-          className="mt-4 inline-block rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold text-white"
+          className="mt-4 inline-block rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold"
         >
           Ouvrir ma boutique
         </Link>

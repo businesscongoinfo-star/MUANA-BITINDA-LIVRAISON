@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 
@@ -59,6 +60,7 @@ function useAlreadyLaunched(): boolean {
 }
 
 export function LaunchScreen() {
+  const text = useAdminText();
   const alreadyLaunched = useAlreadyLaunched();
   const pathname = usePathname();
 
@@ -100,8 +102,8 @@ export function LaunchScreen() {
             height={64}
             className="launch-screen__logo"
           />
-          <p className="launch-screen__welcome">Bienvenue</p>
-          <p className="launch-screen__sub">De l’Afrique au reste du monde</p>
+          <p className="launch-screen__welcome">{text("comm/bienvenue")}</p>
+          <p className="launch-screen__sub">{text("comm/de-l-afrique-au-reste-du-monde")}</p>
           <div className="launch-screen__track">
             <span className="launch-screen__fill" />
           </div>
