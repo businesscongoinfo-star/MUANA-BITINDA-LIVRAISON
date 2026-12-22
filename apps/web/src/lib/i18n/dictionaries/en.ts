@@ -7,6 +7,8 @@ import { adminEn } from "./admin/en";
 /** Textes de la vitrine — anglais. */
 export const en: Dictionary = {
   layout: {
+    announcement: 'Announcement',
+    announcementClose: 'Close',
     title: 'Delivery in Congo, import-export and international freight',
     description: 'Delivery in Brazzaville and Pointe-Noire, imports from China, Turkey and Dubai, exports, air and sea freight, containers and groupage: online quote and parcel tracking.',
     ogTitle: 'Delivery in Congo and international freight',

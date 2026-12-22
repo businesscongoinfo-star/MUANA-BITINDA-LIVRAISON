@@ -30,6 +30,15 @@ export class NewsletterController {
     return this.newsletter.send(dto);
   }
 
+  /**
+   * Dernière annonce publiée : affichée sur le site aux utilisateurs
+   * connectés. Publique — le contenu est une communication, pas une donnée.
+   */
+  @Get('announcement')
+  announcement() {
+    return this.newsletter.announcement();
+  }
+
   /** Désinscription : lien public, aucune authentification (RGPD). */
   @Get('desinscription')
   unsubscribe(

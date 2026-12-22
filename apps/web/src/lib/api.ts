@@ -1808,7 +1808,17 @@ export type NewsletterResult = {
   sent: number;
   failed: number;
   simulated: boolean;
+  /** `true` : l'envoi tourne en tâche de fond, le compte rendu arrive ensuite. */
+  queued?: boolean;
   failures?: { email: string; error: string }[];
+};
+
+/** Dernière campagne publiée : l'annonce affichée sur le site. */
+export type NewsletterAnnouncement = {
+  id: string;
+  subject: string;
+  body: string;
+  createdAt: string | null;
 };
 
 /** Aperçu de l'audience : nombre de clients joignables. */
@@ -1853,6 +1863,13 @@ export async function sendNewsletter(
     ...json(input, session),
   });
   return parse<NewsletterResult>(response);
+}
+
+/** Annonce du site (publique) : dernière campagne réellement publiée. */
+export async function getNewsletterAnnouncement(): Promise<NewsletterAnnouncement | null> {
+  return parse<NewsletterAnnouncement | null>(
+    await apiFetch(`${API_URL}/newsletter/announcement`, { cache: "no-store" }),
+  );
 }
 
 export async function createTeamMember(
