@@ -209,6 +209,30 @@ CANCELLED        → (terminal)
 - `pickedUpAt`, `deliveredAt`, `cancelledAt` sont renseignés automatiquement
 - Chaque changement crée un `TrackingEvent`
 
+#### Avancement automatique (72 heures)
+
+`AutoStatusService` passe une fois par heure et avance d'un cran tout colis sans
+le moindre mouvement depuis **trois jours** :
+
+```
+PENDING → CONFIRMED → PICKED_UP → IN_TRANSIT → OUT_FOR_DELIVERY   ⏸ stop
+```
+
+**La chaîne s'arrête avant les statuts finaux.** `DELIVERED`, `RETURNED` et
+`CANCELLED` ne sont jamais posés par la machine : ce sont des **confirmations**
+(elles closent le dossier, déplacent les compteurs du tableau de bord — livraisons,
+taux, encaissements — et informent le client). Elles requièrent l'action d'une
+personne autorisée, depuis l'écran du colis ou de l'espace bureau
+(`Réceptionner`, `Retrait au guichet`, ou `PATCH /shipments/:id/status`).
+
+Un colis qui dort en cours de livraison reste donc visible dans les rubriques
+« à livrer » jusqu'à confirmation humaine.
+
+- Garde serveur : `updateStatus(..., { automated: true })` sur un statut final →
+  `403`.
+- Désactiver la boucle : `AUTO_STATUS=off` (la boucle ne démarre déjà pas hors
+  production, sauf `AUTO_STATUS=1`).
+
 ### Suivi public
 
 `GET /api/shipments/track/MB-2026-000001` — retourne le statut, les agences

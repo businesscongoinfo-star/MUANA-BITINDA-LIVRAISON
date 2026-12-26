@@ -3,7 +3,7 @@ import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
 import { readAll } from '../firebase/firestore.utils.js';
 import { isDemoMode } from '../common/demo-data.js';
-import type { ShipmentStatus } from '../common/enums.js';
+import { TERMINAL_STATUSES, type ShipmentStatus } from '../common/enums.js';
 import { ShipmentsService } from './shipments.service.js';
 
 /**
@@ -12,7 +12,25 @@ import { ShipmentsService } from './shipments.service.js';
  * Un colis enregistré manuellement par un agent avance d'un cran tout seul
  * quand plus rien ne bouge pendant **72 heures** :
  *
- * `PENDING → CONFIRMED → PICKED_UP → IN_TRANSIT → OUT_FOR_DELIVERY → DELIVERED`
+ * ```
+ * PENDING → CONFIRMED → PICKED_UP → IN_TRANSIT → OUT_FOR_DELIVERY   ⏸ STOP
+ * ```
+ *
+ * **La chaîne s'arrête volontairement à `OUT_FOR_DELIVERY`.** « Livré »,
+ * « Retourné » et « Annulé » sont des statuts **de confirmation** : ils closent
+ * le dossier, font basculer les compteurs du tableau de bord (`Livrés`, taux de
+ * livraison, chiffre d'affaires encaissé) et préviennent le client que son
+ * colis est entre ses mains. Ils ne peuvent donc être posés que par une
+ * personne autorisée — super administrateur, responsable de service, agent ou
+ * livreur — depuis l'écran du colis, **après réception physique** (bouton
+ * « Livré », ou « Réceptionner » dans l'espace bureau).
+ *
+ * Un colis qui dort plus de trois jours en cours de livraison reste donc à
+ * `OUT_FOR_DELIVERY` et continue d'apparaître dans les rubriques « à livrer » :
+ * c'est le signal voulu, rien n'est soldé à la place des équipes.
+ *
+ * `updateStatus` refuse de toute façon un statut final posé par une machine
+ * (`{ automated: true }`) : la règle tient même si cette table est modifiée.
  *
  * Chaque passe horaire traite au plus `BATCH_LIMIT` colis par statut (pas de
  * cascade en rafale), et chaque avancement reprend le chemin normal de
@@ -61,6 +79,10 @@ export class AutoStatusService implements OnModuleInit {
       );
 
       for (const [status, next] of Object.entries(NEXT_STATUS)) {
+        // Double verrou, indépendant de `updateStatus` : une tâche de fond ne
+        // solde jamais un dossier, quels que soient les réglages.
+        if (TERMINAL_STATUSES.has(next)) continue;
+
         const candidates = shipments
           .filter((shipment) => shipment.status === status)
           .filter(
@@ -78,6 +100,7 @@ export class AutoStatusService implements OnModuleInit {
                 note: 'Mise à jour automatique : 3 jours sans activité.',
               },
               null,
+              { automated: true },
             );
             advanced += 1;
           } catch (cause) {
@@ -111,13 +134,19 @@ type Candidate = {
   createdAt?: unknown;
 };
 
-/** Un cran par étape, dans l'ordre de la chaîne de vie. */
-const NEXT_STATUS: Partial<Record<ShipmentStatus, ShipmentStatus>> = {
+/**
+ * Un cran par étape, dans l'ordre de la chaîne de vie.
+ *
+ * Volontairement **borné** : aucune entrée ne mène à un statut final. « Livré »,
+ * « Retourné » et « Annulé » se confirment à la main (voir le commentaire de la
+ * classe) ; la table est contrôlée par un test pour qu'aucune ligne ne soit
+ * ajoutée par inadvertance.
+ */
+export const NEXT_STATUS: Partial<Record<ShipmentStatus, ShipmentStatus>> = {
   PENDING: 'CONFIRMED',
   CONFIRMED: 'PICKED_UP',
   PICKED_UP: 'IN_TRANSIT',
   IN_TRANSIT: 'OUT_FOR_DELIVERY',
-  OUT_FOR_DELIVERY: 'DELIVERED',
 };
 
 /** Colis traités maximum, par statut et par passe. */

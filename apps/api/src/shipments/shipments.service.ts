@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -128,6 +129,23 @@ const ALLOWED_TRANSITIONS: Record<ShipmentStatus, ShipmentStatus[]> = {
   DELIVERED: ['RETURNED'],
   RETURNED: [],
   CANCELLED: [],
+};
+
+/**
+ * Options internes d'un changement de statut — **jamais** liées depuis le corps
+ * d'une requête : seul le code serveur (la passe automatique) les emploie.
+ */
+export type StatusUpdateOptions = {
+  /**
+   * `true` quand la demande vient d'une machine, personne n'a cliqué.
+   *
+   * Une passe automatique peut faire avancer un colis (`PENDING → CONFIRMED →
+   * PICKED_UP → IN_TRANSIT → OUT_FOR_DELIVERY`) mais ne peut **pas** écrire un
+   * statut final : `DELIVERED`, `RETURNED` et `CANCELLED` sont les statuts qui
+   * font basculer les compteurs du tableau de bord et la caisse. Ils exigent la
+   * confirmation d'une personne autorisée, au bureau, à l'arrivée du colis.
+   */
+  automated?: boolean;
 };
 
 type ShipmentEvent = {
@@ -1211,6 +1229,7 @@ export class ShipmentsService {
     id: string,
     dto: UpdateShipmentStatusDto,
     actor?: ShipmentActor | null,
+    opts?: StatusUpdateOptions,
   ) {
     if (isDemoMode()) return this.demoUpdateStatus(id, dto);
 
@@ -1230,6 +1249,19 @@ export class ShipmentsService {
       throw new BadRequestException(
         `Transition ${shipment.status} → ${dto.status} impossible. ` +
           `Statuts autorisés : ${allowed.join(', ') || 'aucun'}`,
+      );
+    }
+
+    // Un statut final se **confirme** : il clôt le dossier, fait basculer les
+    // compteurs du tableau de bord et encaisse le solde. Personne ne doit voir
+    // un colis « livré » tout seul trois jours après un dépôt, sinon le service
+    // croit distribuée une marchandise qui dort encore dans un sac. La passe
+    // automatique s'arrête donc à `OUT_FOR_DELIVERY` ; la suite appartient au
+    // personnel autorisé, au bureau, à l'arrivée réelle du colis.
+    if (opts?.automated && TERMINAL_STATUSES.has(dto.status)) {
+      throw new ForbiddenException(
+        `Le statut ${dto.status} ne peut pas être posé automatiquement : ` +
+          `confirmez-le depuis l'écran du colis après réception physique.`,
       );
     }
 
