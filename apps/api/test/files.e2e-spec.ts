@@ -35,7 +35,7 @@ const TOKENS = {
 /** Aucune fiche de démonstration n'a un rôle sans droit sur les colis. */
 const FINANCE = {
   ...demoUsers()[0],
-  id: '66666666-6666-4666-8666-666666666699',
+  id: '66666666-6666-4666-8666-666666666690',
   email: 'finance@muanabitinda.cd',
   role: Role.FINANCE_MANAGER,
   permissions: [],
