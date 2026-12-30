@@ -792,7 +792,7 @@ export class ShipmentsService {
     // Le client est prévenu **après** l'enregistrement : une panne d'e-mail ou
     // de SMS ne doit jamais empêcher la création du colis.
     if (dto.notifyClient !== false) {
-      void this.notifyCreated(id, record, customers, agencies);
+      void this.notifyCreated(id, record, { sender, recipient }, agencies);
       if (this.queue) {
         void notifyShipmentCreated({
           queue: this.queue,
@@ -1955,14 +1955,12 @@ export class ShipmentsService {
   private async notifyCreated(
     shipmentId: string,
     record: ShipmentDoc,
-    customers: (CustomerLite & { id: string })[],
+    // Les fiches elles-mêmes : un client créé au guichet pendant la saisie est
+    // absent des listes lues avant, et ne recevait alors aucun message.
+    { sender, recipient }: { sender: CustomerLite; recipient: CustomerLite },
     agencies: (AgencyLite & { id: string })[],
   ): Promise<void> {
     try {
-      const recipient = customers.find((c) => c.id === record.recipientId);
-      if (!recipient) return;
-
-      const sender = customers.find((c) => c.id === record.senderId);
       const origin = agencies.find((a) => a.id === record.originAgencyId);
       const destination = agencies.find(
         (a) => a.id === record.destinationAgencyId,
