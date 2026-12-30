@@ -3,8 +3,8 @@ import { adminText } from "@/lib/i18n/screens";
 import { listVendorClients } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { loadVendor } from "../data";
-import { money } from "../format";
-import { PageHeader } from "../ui";
+import { day, money } from "../format";
+import { Notice, PageHeader } from "../ui";
 
 export const instant = false;
 export const metadata = { title: "Clients — ma boutique" };
@@ -25,13 +25,12 @@ function phoneHref(phone: string): string {
  * son historique cumulé. On peut l'appeler d'un geste depuis cette liste.
  */
 export default async function VendorClientsPage() {
-  const text = adminText(await currentLocale());
+  const locale = await currentLocale();
+  const text = adminText(locale);
   const context = await loadVendor();
   if (!context) {
     return (
-      <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[12px] text-amber-200">
-        Ouvrez d&apos;abord votre boutique depuis le tableau de bord.
-      </p>
+      <Notice>{text("vendeur/sans-boutique")}</Notice>
     );
   }
 
@@ -43,21 +42,21 @@ export default async function VendorClientsPage() {
   return (
     <div className="space-y-3">
       <PageHeader
-        title="Clients"
-        description="Les personnes qui ont commandé chez vous, regroupées par téléphone."
+        title={text("fournisseur/nav-clients")}
+        description={text("vendeur/clients-texte")}
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-line bg-surface p-3">
-          <p className="text-[10px] uppercase tracking-wide text-muted">Clients</p>
+          <p className="text-xs text-muted">{text("fournisseur/nav-clients")}</p>
           <p className="text-lg font-semibold text-foreground">{clients.length}</p>
         </div>
         <div className="rounded-xl border border-line bg-surface p-3">
-          <p className="text-[10px] uppercase tracking-wide text-muted">Chiffre d&apos;affaires</p>
-          <p className="text-lg font-semibold text-foreground">{money(total, currency)}</p>
+          <p className="text-xs text-muted">{text("vendeur/clients-ca")}</p>
+          <p className="text-lg font-semibold text-foreground">{money(total, currency, locale)}</p>
         </div>
         <div className="rounded-xl border border-line bg-surface p-3">
-          <p className="text-[10px] uppercase tracking-wide text-muted">Commandes</p>
+          <p className="text-xs text-muted">{text("fournisseur/nav-commandes")}</p>
           <p className="text-lg font-semibold text-foreground">
             {clients.reduce((sum, client) => sum + client.orders, 0)}
           </p>
@@ -65,8 +64,8 @@ export default async function VendorClientsPage() {
       </div>
 
       {clients.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line bg-surface px-4 py-10 text-center text-[11px] text-muted">
-          Aucun client pour le moment : ils apparaîtront ici dès la première commande.
+        <p className="rounded-xl border border-dashed border-line bg-surface px-4 py-10 text-center text-[13px] text-muted">
+          {text("fournisseur/aucun-client")}
         </p>
       ) : (
         <>
@@ -76,30 +75,35 @@ export default async function VendorClientsPage() {
             <li key={client.key} className="rounded-xl border border-line bg-surface p-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate text-[12px] font-semibold text-foreground">{client.fullName}</p>
-                  <a href={phoneHref(client.phone)} className="text-[11px] font-medium text-brand hover:underline">
+                  <p className="truncate text-sm font-semibold text-foreground">{client.fullName}</p>
+                  <a href={phoneHref(client.phone)} className="text-[13px] font-medium text-brand hover:underline">
                     {client.phone}
                   </a>
                 </div>
-                <p className="shrink-0 text-[12px] font-semibold">{money(client.spentCents, client.currency)}</p>
+                <p className="shrink-0 text-sm font-semibold">{money(client.spentCents, client.currency, locale)}</p>
               </div>
-              <p className="mt-1 text-[10px] text-muted">
-                {client.city ?? "—"} · {client.orders} commande(s) · dernière le{" "}
-                {new Date(client.lastOrderAt).toLocaleDateString("fr-FR")}
+              <p className="mt-1 text-xs text-muted">
+                {[
+                  client.city,
+                  text("fournisseur/client-commandes").replace("{count}", String(client.orders)),
+                  day(client.lastOrderAt, locale),
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
               </p>
             </li>
           ))}
         </ul>
 
         <div className="hidden overflow-x-auto rounded-xl border border-line bg-surface md:block">
-          <table className="w-full min-w-[560px] text-left text-[12px]">
-            <thead className="bg-surface-2 text-[10px] uppercase tracking-wide text-muted">
+          <table className="w-full min-w-[560px] text-left text-sm">
+            <thead className="bg-surface-2 text-xs text-muted">
               <tr>
                 <th className="px-3 py-2 font-medium">{text("fournisseur/client")}</th>
                 <th className="px-3 py-2 font-medium">{text("settings/ville")}</th>
-                <th className="px-3 py-2 font-medium text-right">Commandes</th>
+                <th className="px-3 py-2 font-medium text-right">{text("fournisseur/nav-commandes")}</th>
                 <th className="px-3 py-2 font-medium text-right">{text("comm/total")}</th>
-                <th className="px-3 py-2 font-medium">Dernière</th>
+                <th className="px-3 py-2 font-medium">{text("vendeur/clients-derniere")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -109,21 +113,21 @@ export default async function VendorClientsPage() {
                     <p className="font-medium text-foreground">{client.fullName}</p>
                     <a
                       href={phoneHref(client.phone)}
-                      className="text-[11px] font-medium text-brand hover:underline"
+                      className="text-[13px] font-medium text-brand hover:underline"
                     >
                       {client.phone}
                     </a>
-                    {client.email && <p className="text-[10px] text-muted">{client.email}</p>}
+                    {client.email && <p className="text-xs text-muted">{client.email}</p>}
                   </td>
                   <td className="px-3 py-2 text-muted">{client.city ?? "—"}</td>
                   <td className="px-3 py-2 text-right">{client.orders}</td>
                   <td className="px-3 py-2 text-right font-semibold">
-                    {money(client.spentCents, client.currency)}
+                    {money(client.spentCents, client.currency, locale)}
                   </td>
-                  <td className="px-3 py-2 text-[11px] text-muted">
+                  <td className="px-3 py-2 text-[13px] text-muted">
                     <span className="font-mono">{client.lastReference}</span>
                     <br />
-                    {new Date(client.lastOrderAt).toLocaleDateString("fr-FR")}
+                    {day(client.lastOrderAt, locale)}
                   </td>
                 </tr>
               ))}
@@ -132,9 +136,8 @@ export default async function VendorClientsPage() {
         </div>
         </>
       )}
-      <p className="text-[10px] text-muted">
-        Les coordonnées affichées sont celles données lors de la commande : elles
-        servent à préparer le retrait, pas à démarcher.
+      <p className="text-xs text-muted">
+        {text("vendeur/clients-note")}
       </p>
     </div>
   );

@@ -4,14 +4,11 @@ import { useActionState } from "react";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import type { ShopSettings } from "@/lib/api";
+import { button, fieldLabel as label, input } from "@/app/fournisseur/styles";
 import { saveShopSettings } from "./actions";
 
-const input =
-  "mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-xs outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
-
-const label = "text-[11px] font-medium text-muted";
-
-const money = (cents: number) => (cents / 100).toFixed(2);
+/** Centimes → valeur de champ, sans « ,00 » inutile. */
+const money = (cents: number) => (cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2));
 
 /**
  * Réglages de la boutique.
@@ -20,20 +17,24 @@ const money = (cents: number) => (cents / 100).toFixed(2);
  * seuil de gratuité, délai et horaires de retrait). Les enregistrer séparément
  * obligerait à rouvrir cinq écrans pour régler une seule politique.
  */
-export function ShopSettingsForm({ settings }: { settings: ShopSettings }) {
+export function ShopSettingsForm({
+  settings,
+  mobileMoney,
+}: {
+  settings: ShopSettings;
+  /** Mobile Money réellement branché ; `null` si l'API n'a pas répondu. */
+  mobileMoney: boolean | null;
+}) {
   const text = useAdminText();
   const [state, save, saving] = useActionState(saveShopSettings, EMPTY_ACTION_STATE);
 
   return (
-    <form action={save} className="grid gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2">
+    <form action={save} className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface-2 px-3 py-2">
-        <label className="flex items-center gap-2 text-xs font-medium">
+        <label className="flex items-center gap-2 text-[15px] font-medium">
           <input type="checkbox" name="enabled" defaultChecked={settings.enabled} />
           {text("boutique/reglages-boutique-ouverte")}
         </label>
-        <span className="text-[11px] text-muted">
-          {text("boutique/reglages-paiement-inactif")}
-        </span>
       </div>
 
       <label className="block sm:col-span-2">
@@ -70,6 +71,7 @@ export function ShopSettingsForm({ settings }: { settings: ShopSettings }) {
           defaultValue={money(settings.deliveryFeeCents)}
           className={input}
         />
+        <span className="mt-1 block text-[13px] text-muted">{text("boutique/frais-devise")}</span>
       </label>
 
       <label className="block">
@@ -117,16 +119,15 @@ export function ShopSettingsForm({ settings }: { settings: ShopSettings }) {
       </label>
 
       <div className="sm:col-span-2 rounded-lg border border-line p-3">
-        <label className="flex items-center gap-2 text-xs font-medium">
-          <input
-            type="checkbox"
-            name="onlinePaymentEnabled"
-            defaultChecked={settings.onlinePaymentEnabled}
-          />
-          {text("boutique/reglages-paiement-en-ligne")}
-        </label>
-        <p className="mt-1 text-[11px] text-amber-300">
-          {text("boutique/plateformes-sync-note")}
+        <p className="text-[15px] font-medium">{text("boutique/reglages-paiement-en-ligne")}</p>
+        <p className={`mt-1 text-sm ${mobileMoney ? "text-ok" : "text-muted"}`}>
+          {text(
+            mobileMoney === null
+              ? "boutique/momo-inconnu"
+              : mobileMoney
+                ? "boutique/momo-actif"
+                : "boutique/momo-inactif",
+          )}
         </p>
         <label className="mt-2 block">
           <span className={label}>{text("boutique/reglages-paiement-note")}</span>
@@ -135,12 +136,12 @@ export function ShopSettingsForm({ settings }: { settings: ShopSettings }) {
       </div>
 
       {state.error && (
-        <p className="sm:col-span-2 rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300">
+        <p className="sm:col-span-2 rounded-lg bg-rose-500/15 px-3 py-2 text-sm text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="sm:col-span-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-300">
+        <p className="sm:col-span-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-sm text-emerald-300">
           {state.ok}
         </p>
       )}
@@ -149,7 +150,7 @@ export function ShopSettingsForm({ settings }: { settings: ShopSettings }) {
         <button
           type="submit"
           disabled={saving}
-          className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold hover:bg-brand-dark disabled:opacity-60"
+          className={button}
         >
           {saving ? text("boutique/enregistrement") : text("boutique/enregistrer")}
         </button>

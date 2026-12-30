@@ -1,501 +1,580 @@
 "use client";
 
-import { CARGO_LABELS } from "@mb/shared";
-import { useActionState, useMemo, useState } from "react";
-import type { CategoryFee, VendorProduct } from "@/lib/api";
+import type { VendorProduct, CategoryFee } from "@/lib/api";
+import type { CargoCategory } from "@mb/shared";
+import { startTransition, useActionState, useMemo, useState } from "react";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
+import { useLocale } from "@/lib/i18n/client";
+import type { ScreenKey } from "@/lib/i18n/screens";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
+import { cargoText, productPhotos } from "@/lib/shop-format";
 import {
   adjustVendorStock,
   deleteVendorProduct,
   saveVendorProduct,
+  toggleVendorProduct,
 } from "./actions";
 import { money } from "./format";
+import { Icon } from "./icons";
 import { ShopPhotoField } from "./shop-photo-field";
-import { CargoSelect, PageHeader, button, ghost, input } from "./ui";
+import { CargoSelect, FilterTabs, Notice, PageHeader } from "./ui";
+import { button, card, cardTitle, fieldLabel, ghost, input } from "./styles";
 
-/**
- * Images enregistrées d'un article, la couverture en tête.
- *
- * `imageUrl` reste la source de la vignette publique ; `images` en est la
- * liste complète. Les deux peuvent diverger sur d'anciens articles (photo
- * ajoutée à la main), d'où le dédoublonnage.
- */
-function photosOf(product?: VendorProduct): string[] {
-  const list = [product?.imageUrl ?? "", ...(product?.images ?? [])].filter(
-    (url, index, all) => Boolean(url) && all.indexOf(url) === index,
-  );
-  return list as string[];
+/** Centimes → valeur de champ : « 4500 », ou « 12,50 » s'il y a des centimes. */
+function priceField(cents?: number | null): string {
+  if (typeof cents !== "number") return "";
+  return cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2).replace(".", ",");
 }
 
 /** Champs d'un article, partagés par la création et l'édition. */
-function ProductFields({ product }: { product?: VendorProduct }) {
+function ProductFields({
+  product,
+  currency,
+  sections,
+}: {
+  product?: VendorProduct;
+  currency: string;
+  /** Rayons déjà utilisés : proposés à la saisie, pour ne pas créer de doublon. */
+  sections: string[];
+}) {
   const text = useAdminText();
+  const more = Boolean(
+    product && (product.compareAtCents || product.sku || product.weightGrams || product.tags),
+  );
   return (
     <>
-      <ShopPhotoField initial={photosOf(product)} />
+      <ShopPhotoField initial={product ? productPhotos(product) : []} />
       <label className="block sm:col-span-2">
-        <span className="text-[11px] font-medium text-muted">{text("fournisseur/nom-article")}</span>
-        <input name="name" defaultValue={product?.name} required maxLength={120} className={input} />
+        <span className={fieldLabel}>{text("fournisseur/nom-article")}</span>
+        <input
+          name="name"
+          defaultValue={product?.name}
+          required
+          minLength={2}
+          maxLength={120}
+          className={input}
+        />
       </label>
       <label className="block">
-        <span className="text-[11px] font-medium text-muted">{text("fournisseur/prix")}</span>
+        <span className={fieldLabel}>
+          {text("fournisseur/prix")} ({currency})
+        </span>
         <input
           name="price"
-          defaultValue={product ? (product.priceCents / 100).toFixed(2) : ""}
+          defaultValue={priceField(product?.priceCents)}
           required
           inputMode="decimal"
-          placeholder="12,50"
           className={input}
         />
       </label>
       <label className="block">
-        <span className="text-[11px] font-medium text-muted">{text("fournisseur/stock")}</span>
+        <span className={fieldLabel}>{text("vendeur/champ-stock")}</span>
         <input
           name="stock"
-          defaultValue={product?.stock === null || product?.stock === undefined ? "" : String(product.stock)}
+          defaultValue={product?.stock ?? ""}
           inputMode="numeric"
-          placeholder="Laisser vide : stock non suivi"
           className={input}
         />
+        <span className="mt-1 block text-[13px] text-muted">
+          {text("vendeur/champ-stock-aide")}
+        </span>
       </label>
       <label className="block">
-        <span className="text-[11px] font-medium text-muted">{text("fournisseur/rayon")}</span>
-        <input name="category" defaultValue={product?.category ?? ""} maxLength={60} className={input} />
+        <span className={fieldLabel}>{text("fournisseur/rayon")}</span>
+        <input
+          name="category"
+          list="rayons"
+          defaultValue={product?.category ?? ""}
+          maxLength={60}
+          className={input}
+        />
+        <datalist id="rayons">
+          {sections.map((section) => (
+            <option key={section} value={section} />
+          ))}
+        </datalist>
       </label>
       <CargoSelect value={product?.cargoCategory} />
       <label className="block sm:col-span-2">
-        <span className="text-[11px] font-medium text-muted">
-          {text("fournisseur/description-champ")}
-        </span>
+        <span className={fieldLabel}>{text("fournisseur/description-champ")}</span>
         <textarea
           name="description"
-          rows={3}
+          rows={4}
           maxLength={2000}
           defaultValue={product?.description ?? ""}
           className={input}
         />
       </label>
+
+      <details open={more} className="sm:col-span-2">
+        <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-medium underline-offset-4 hover:underline">
+          {text("vendeur/plus-options")}
+        </summary>
+        <div className="grid gap-4 pt-2 sm:grid-cols-2">
+          <label className="block">
+            <span className={fieldLabel}>
+              {text("vendeur/champ-barre")} ({currency})
+            </span>
+            <input
+              name="compareAt"
+              defaultValue={priceField(product?.compareAtCents)}
+              inputMode="decimal"
+              className={input}
+            />
+            <span className="mt-1 block text-[13px] text-muted">
+              {text("vendeur/champ-barre-aide")}
+            </span>
+          </label>
+          <label className="block">
+            <span className={fieldLabel}>{text("vendeur/champ-poids")}</span>
+            <input
+              name="weightGrams"
+              defaultValue={product?.weightGrams ?? ""}
+              inputMode="numeric"
+              className={input}
+            />
+          </label>
+          <label className="block">
+            <span className={fieldLabel}>{text("vendeur/champ-sku")}</span>
+            <input name="sku" defaultValue={product?.sku ?? ""} maxLength={60} className={input} />
+          </label>
+          <label className="block">
+            <span className={fieldLabel}>{text("vendeur/champ-tags")}</span>
+            <input
+              name="tags"
+              defaultValue={product?.tags ?? ""}
+              maxLength={200}
+              className={input}
+            />
+            <span className="mt-1 block text-[13px] text-muted">
+              {text("vendeur/champ-tags-aide")}
+            </span>
+          </label>
+        </div>
+      </details>
     </>
   );
 }
 
-/** Pastille de stock : rupture, presque épuisé, ou normal. */
-function StockBadge({ stock }: { stock: number | null }) {
-  if (stock === null || stock === undefined) {
-    return (
-      <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-medium text-muted">
-        stock libre
-      </span>
-    );
-  }
-  if (stock <= 0) {
-    return (
-      <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
-        en rupture
-      </span>
-    );
-  }
-  if (stock <= 5) {
-    return (
-      <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
-        plus que {stock}
-      </span>
-    );
-  }
+/** Création ou modification d'un article. */
+function ProductForm({
+  product,
+  currency,
+  sections,
+  onDone,
+}: {
+  product?: VendorProduct;
+  currency: string;
+  sections: string[];
+  onDone: () => void;
+}) {
+  const text = useAdminText();
+  const [state, save, saving] = useActionState(saveVendorProduct, EMPTY_ACTION_STATE);
+  const [removeState, remove, removing] = useActionState(deleteVendorProduct, EMPTY_ACTION_STATE);
+  const [confirm, setConfirm] = useState(false);
+  const error = state.error ?? removeState.error;
+
   return (
-    <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
-      {stock} en stock
+    <form
+      // Clé sur le résultat : après un ajout réussi, le formulaire repart à neuf.
+      key={product ? product.id : (state.ok ?? "new")}
+      onSubmit={(event) => {
+        // `onSubmit` : une action vide le formulaire, même quand elle est refusée.
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        startTransition(() => save(data));
+      }}
+      className="grid gap-4 sm:grid-cols-2"
+    >
+      {product && <input type="hidden" name="id" value={product.id} />}
+      <input type="hidden" name="currency" value={product?.currency || currency} />
+      <ProductFields
+        product={product}
+        currency={product?.currency || currency}
+        sections={sections}
+      />
+      <label className="flex min-h-11 items-center gap-3 text-[15px] sm:col-span-2">
+        <input
+          type="checkbox"
+          name="published"
+          defaultChecked={product ? product.published : true}
+          className="size-5 accent-[var(--brand)]"
+        />
+        {text("vendeur/visible")}
+      </label>
+      {error && (
+        <p role="alert" className="rounded-lg bg-rose-500/12 px-4 py-3 text-sm text-danger sm:col-span-2">
+          {error}
+        </p>
+      )}
+      {state.ok && !error && (
+        <div className="sm:col-span-2">
+          <Notice tone="ok">{state.ok}</Notice>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2.5 sm:col-span-2">
+        <button type="submit" disabled={saving} className={button}>
+          {saving
+            ? text("vendeur/enregistrement")
+            : product
+              ? text("fournisseur/enregistrer")
+              : text("fournisseur/ajouter-article")}
+        </button>
+        <button type="button" onClick={onDone} className={ghost}>
+          {text("vendeur/fermer")}
+        </button>
+        {product && (
+          <span className="ml-auto flex flex-wrap gap-2.5">
+            {confirm && (
+              <button type="button" onClick={() => setConfirm(false)} className={ghost}>
+                {text("fournisseur/annuler")}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={removing}
+              onClick={() => {
+                if (!confirm) {
+                  setConfirm(true);
+                  return;
+                }
+                const data = new FormData();
+                data.set("id", product.id);
+                startTransition(() => remove(data));
+              }}
+              className={
+                confirm
+                  ? "min-h-11 rounded-lg bg-rose-600 px-4 text-sm font-semibold text-white hover:bg-rose-700"
+                  : "min-h-11 rounded-lg px-3 text-sm font-medium text-danger underline-offset-4 hover:underline"
+              }
+            >
+              {confirm ? text("vendeur/confirmer-suppr") : text("fournisseur/supprimer")}
+            </button>
+          </span>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function StockLabel({ stock }: { stock: number | null }) {
+  const text = useAdminText();
+  if (stock === null) {
+    return <span className="text-muted">{text("vendeur/stock-libre")}</span>;
+  }
+  if (stock <= 0) return <span className="text-danger">{text("vendeur/f-rupture")}</span>;
+  return stock <= 5 ? (
+    <span className="text-warn">
+      {text("vendeur/stock-reste").replace("{count}", String(stock))}
+    </span>
+  ) : (
+    <span className="text-muted">
+      {text("vendeur/stock-ok").replace("{count}", String(stock))}
     </span>
   );
 }
 
 /**
- * Compteur de stock : deux boutons qui enregistrent tout de suite.
- *
- * Le vendeur qui reçoit une caisse de 12 boîtes ne devrait pas rouvrir la fiche
- * complète pour compter. Les boutons envoient la valeur calculée ; le serveur
- * ne touche qu'au stock (`adjustVendorStock`).
+ * Compteur de stock : deux boutons qui enregistrent tout de suite, sans rouvrir
+ * la fiche pour une caisse reçue. Seul le stock est touché.
  */
 function StockStepper({ product }: { product: VendorProduct }) {
+  const text = useAdminText();
   const [state, save, saving] = useActionState(adjustVendorStock, EMPTY_ACTION_STATE);
-  if (product.stock === null || product.stock === undefined) return null;
+  if (typeof product.stock !== "number") return null;
+  const stock = product.stock;
 
-  const step = (delta: number) => {
-    const next = Math.max(0, product.stock! + delta);
-    return (
-      <form action={save} className="inline">
-        <input type="hidden" name="id" value={product.id} />
-        <input type="hidden" name="stock" value={next} />
-        <button
-          type="submit"
-          disabled={saving}
-          aria-label={delta > 0 ? "Ajouter un exemplaire" : "Retirer un exemplaire"}
-          className="flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-[13px] font-semibold text-muted hover:border-brand/50 disabled:opacity-50"
-        >
-          {delta > 0 ? "+" : "−"}
-        </button>
-      </form>
-    );
-  };
-
-  return (
-    <div className="flex items-center gap-1.5">
-      {step(-1)}
-      <span className="min-w-8 text-center text-[12px] font-semibold text-foreground">
-        {product.stock}
-      </span>
-      {step(1)}
-      {state.error && <span className="text-[10px] text-rose-300">{state.error}</span>}
-      {state.ok && <span className="text-[10px] text-emerald-300">{state.ok}</span>}
-    </div>
-  );
-}
-
-/** Un article : carte avec photo, prix, stock et actions. */
-function ProductCard({
-  product,
-  currency,
-  readOnly = false,
-  publicHref,
-}: {
-  product: VendorProduct;
-  currency: string;
-  readOnly?: boolean;
-  /** Vitrine publique de la boutique, pour le lien « Voir ». */
-  publicHref: string;
-}) {
-  const text = useAdminText();
-  const [editing, setEditing] = useState(false);
-  const [publishState, publish, publishing] = useActionState(saveVendorProduct, EMPTY_ACTION_STATE);
-  const [state, save, saving] = useActionState(saveVendorProduct, EMPTY_ACTION_STATE);
-  const [removeState, remove, removing] = useActionState(deleteVendorProduct, EMPTY_ACTION_STATE);
-  const [confirm, setConfirm] = useState(false);
-
-  const photos = photosOf(product);
-  const cover = photos[0];
-  const payload = {
-    id: product.id,
-    name: product.name,
-    priceCents: product.priceCents,
-    description: product.description ?? undefined,
-    category: product.category ?? undefined,
-    cargoCategory: product.cargoCategory ?? undefined,
-    imageUrl: product.imageUrl ?? undefined,
-    stock: product.stock,
-    currency: product.currency || currency,
-  };
-
-  return (
-    <li className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface">
-      <div className="relative">
-        {cover ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={cover}
-            alt=""
-            loading="lazy"
-            className="aspect-[4/3] w-full bg-surface-2 object-cover"
-          />
-        ) : (
-          <div className="flex aspect-[4/3] w-full items-center justify-center bg-surface-2 text-2xl text-muted">
-            ▦
-          </div>
-        )}
-        {photos.length > 1 && (
-          <span className="absolute right-1.5 top-1.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">
-            {photos.length} photos
-          </span>
-        )}
-        <span
-          className={`absolute left-1.5 top-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-            product.published ? "bg-emerald-700 text-white" : "bg-surface/90 text-muted"
-          }`}
-        >
-          {product.published ? text("fournisseur/publie") : text("fournisseur/brouillon")}
-        </span>
-      </div>
-
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-2.5">
-        <div className="min-w-0">
-          <p className="truncate text-[13px] font-semibold text-foreground">{product.name}</p>
-          <p className="truncate text-[10px] text-muted">
-            {product.category || "sans rayon"}
-            {product.cargoCategory ? ` · ${CARGO_LABELS[product.cargoCategory]}` : ""}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-[13px] font-bold text-foreground">
-            {money(product.priceCents, product.currency || currency)}
-          </span>
-          <StockBadge stock={product.stock ?? null} />
-        </div>
-
-        {readOnly ? null : <StockStepper product={product} />}
-
-        <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
-          {readOnly && (
-            <a
-              href={publicHref}
-              target="_blank"
-              rel="noreferrer"
-              className="text-[11px] font-medium text-brand hover:underline"
-            >
-              Voir en vitrine ↗
-            </a>
-          )}
-          <button type="button" onClick={() => setEditing((v) => !v)} className={ghost}>
-            {editing ? "Fermer" : text("fournisseur/modifier")}
-          </button>
-          <form action={publish}>
-            {Object.entries(payload).map(([key, value]) =>
-              value === undefined || value === null ? null : (
-                <input key={key} type="hidden" name={key} value={String(value)} />
-              ),
-            )}
-            <input type="hidden" name="published" value={product.published ? "" : "on"} />
-            <button type="submit" disabled={publishing} className={ghost}>
-              {product.published ? "Dépublier" : "Publier"}
-            </button>
-          </form>
-          <a
-            href={publicHref}
-            target="_blank"
-            rel="noreferrer"
-            className="ml-auto text-[11px] font-medium text-brand hover:underline"
-          >
-            Voir ↗
-          </a>
-        </div>
-
-        {publishState.error && <p className="text-[11px] text-rose-300">{publishState.error}</p>}
-      </div>
-
-      {editing && (
-        <form action={save} className="grid gap-2 border-t border-line bg-surface-2 p-2.5 sm:grid-cols-2">
-          <input type="hidden" name="id" value={product.id} />
-          <input type="hidden" name="currency" value={product.currency || currency} />
-          <ProductFields product={product} />
-          <label className="flex items-center gap-2 text-[11px] sm:col-span-2">
-            <input type="checkbox" name="published" defaultChecked={product.published} />
-            {text("fournisseur/publie-f")}
-          </label>
-          <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-            <button type="submit" disabled={saving} className={button}>
-              {text("fournisseur/enregistrer")}
-            </button>
-            {confirm ? (
-              <span className="flex items-center gap-1.5">
-                <button
-                  type="submit"
-                  formAction={remove}
-                  disabled={removing}
-                  className="rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
-                >
-                  Confirmer la suppression
-                </button>
-                <button type="button" onClick={() => setConfirm(false)} className={ghost}>
-                  Annuler
-                </button>
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirm(true)}
-                className="rounded-lg border border-rose-500/30 px-2.5 py-1.5 text-[11px] font-medium text-rose-300 hover:bg-rose-500/15"
-              >
-                {text("fournisseur/supprimer")}
-              </button>
-            )}
-          </div>
-          {state.error && <p className="text-[11px] text-rose-300 sm:col-span-2">{state.error}</p>}
-          {removeState.error && (
-            <p className="text-[11px] text-rose-300 sm:col-span-2">{removeState.error}</p>
-          )}
-        </form>
-      )}
-    </li>
-  );
-}
-
-function NewProductForm({ currency, onDone }: { currency: string; onDone: () => void }) {
-  const text = useAdminText();
-  const [state, save, saving] = useActionState(saveVendorProduct, EMPTY_ACTION_STATE);
-  return (
-    <form
-      action={save}
-      className="grid gap-2 rounded-xl border border-line bg-surface p-3 sm:grid-cols-2"
+  const step = (delta: number) => (
+    <button
+      type="submit"
+      name="stock"
+      value={Math.max(0, stock + delta)}
+      disabled={saving || (delta < 0 && stock === 0)}
+      aria-label={`${text(delta > 0 ? "vendeur/stock-plus" : "vendeur/stock-moins")} : ${product.name}`}
+      className="flex size-11 items-center justify-center text-lg hover:bg-surface-2 disabled:opacity-40"
     >
-      <input type="hidden" name="currency" value={currency} />
-      <ProductFields />
-      <label className="flex items-center gap-2 text-[11px] sm:col-span-2">
-        <input type="checkbox" name="published" defaultChecked />
-        {text("fournisseur/publier-tout-de-suite")}
-      </label>
-      <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
-        <button type="submit" disabled={saving} className={button}>
-          {text("fournisseur/ajouter-article")}
-        </button>
-        <button type="button" onClick={onDone} className={ghost}>
-          Fermer
-        </button>
+      {delta > 0 ? "+" : "−"}
+    </button>
+  );
+
+  return (
+    <form action={save} className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="id" value={product.id} />
+      <div className="flex items-center divide-x divide-line rounded-lg border border-line">
+        {step(-1)}
+        <span className="min-w-11 px-1 text-center text-[15px] font-semibold tabular-nums">
+          {stock}
+        </span>
+        {step(1)}
       </div>
-      {state.error && <p className="text-[11px] text-rose-300 sm:col-span-2">{state.error}</p>}
-      {state.ok && (
-        <p className="text-[11px] text-emerald-300 sm:col-span-2">
-          {state.ok} Ajoutez une photo à vos prochains articles pour les rendre plus vendeurs.
-        </p>
+      {state.error && (
+        <span role="alert" className="text-sm text-danger">
+          {state.error}
+        </span>
       )}
     </form>
   );
 }
 
-/**
- * Catalogue du vendeur.
- *
- * Une grille de cartes plutôt qu'une liste de lignes : c'est la photo qui
- * vend un article, et un vendeur doit pouvoir juger d'un coup d'œil ce que le
- * client verra. Sur téléphone, deux colonnes compactes ; sur ordinateur,
- * quatre. Les filtres permettent de retrouver un brouillon ou une rupture sans
- * parcourir cent cartes.
- */
+function ProductRow({
+  product,
+  currency,
+  sections,
+  readOnly,
+}: {
+  product: VendorProduct;
+  currency: string;
+  sections: string[];
+  readOnly: boolean;
+}) {
+  const text = useAdminText();
+  const locale = useLocale();
+  const [editing, setEditing] = useState(false);
+  const [publishState, publish, publishing] = useActionState(
+    toggleVendorProduct,
+    EMPTY_ACTION_STATE,
+  );
+  const photos = productPhotos(product);
+
+  return (
+    <li className="p-4 sm:p-5">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-4">
+        {photos[0] ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={photos[0]}
+            alt=""
+            loading="lazy"
+            className={`size-18 shrink-0 rounded-lg bg-surface-2 object-cover ${product.published ? "" : "opacity-50"}`}
+          />
+        ) : (
+          <span className="flex size-18 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-muted">
+            <Icon name="products" />
+          </span>
+        )}
+        <div className="min-w-0 flex-1 basis-48">
+          <p className="font-semibold leading-snug">{product.name}</p>
+          <p className="mt-0.5 text-sm text-muted">
+            {[
+              product.category || text("vendeur/sans-rayon"),
+              product.cargoCategory && cargoText(product.cargoCategory, locale),
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </p>
+          <p className="mt-1 text-sm">
+            {!product.published && (
+              <span className="mr-2 rounded-md bg-surface-2 px-2 py-0.5 font-medium">
+                {text("vendeur/f-brouillons")}
+              </span>
+            )}
+            <StockLabel stock={product.stock ?? null} />
+          </p>
+        </div>
+        <p className="font-semibold tabular-nums">
+          {money(product.priceCents, product.currency || currency, locale)}
+          {(product.compareAtCents ?? 0) > product.priceCents && (
+            <s className="block text-sm font-normal text-muted">
+              {money(product.compareAtCents ?? 0, product.currency || currency, locale)}
+            </s>
+          )}
+        </p>
+        {!readOnly && <StockStepper product={product} />}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {!readOnly && (
+          <>
+            <button
+              type="button"
+              aria-expanded={editing}
+              onClick={() => setEditing((value) => !value)}
+              className={ghost}
+            >
+              {editing ? text("vendeur/fermer") : text("fournisseur/modifier")}
+            </button>
+            <form action={publish}>
+              <input type="hidden" name="id" value={product.id} />
+              <input type="hidden" name="published" value={String(!product.published)} />
+              <button type="submit" disabled={publishing} className={ghost}>
+                {text(product.published ? "vendeur/depublier" : "vendeur/publier")}
+              </button>
+            </form>
+          </>
+        )}
+        {product.published && (
+          <a
+            href={`/boutique/article/${encodeURIComponent(product.id)}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {text("vendeur/voir-article")}
+            <Icon name="external" className="size-4" />
+          </a>
+        )}
+        {publishState.error && (
+          <span role="alert" className="text-sm text-danger">
+            {publishState.error}
+          </span>
+        )}
+      </div>
+
+      {editing && !readOnly && (
+        <div className="mt-5 border-t border-line pt-5">
+          <ProductForm
+            product={product}
+            currency={currency}
+            sections={sections}
+            onDone={() => setEditing(false)}
+          />
+        </div>
+      )}
+    </li>
+  );
+}
+
+type View = "all" | "published" | "draft" | "out" | "photo";
+
+const VIEWS: { id: View; label: ScreenKey; test: (product: VendorProduct) => boolean }[] = [
+  { id: "all", label: "vendeur/f-tous", test: () => true },
+  { id: "published", label: "vendeur/f-publies", test: (item) => item.published },
+  { id: "draft", label: "vendeur/f-brouillons", test: (item) => !item.published },
+  {
+    id: "out",
+    label: "vendeur/f-rupture",
+    test: (item) => typeof item.stock === "number" && item.stock <= 0,
+  },
+  { id: "photo", label: "vendeur/f-sans-photo", test: (item) => productPhotos(item).length === 0 },
+];
+
+/** Catalogue du vendeur : retrouver, corriger, publier. */
 export function ProductsClient({
   products,
   currency,
   rates,
   readOnly = false,
-  publicHref = "/boutique",
+  startAdding = false,
 }: {
   products: VendorProduct[];
   currency: string;
   rates: Record<string, CategoryFee>;
   /** Lecture seule : le compte n'a pas le droit « articles ». */
   readOnly?: boolean;
-  publicHref?: string;
+  startAdding?: boolean;
 }) {
   const text = useAdminText();
-  const [view, setView] = useState<"all" | "published" | "draft" | "out">("all");
+  const locale = useLocale();
+  const [view, setView] = useState<View>("all");
   const [search, setSearch] = useState("");
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(startAdding && !readOnly);
 
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return products.filter((product) => {
-      if (view === "published" && !product.published) return false;
-      if (view === "draft" && product.published) return false;
-      if (view === "out" && !(product.published && product.stock !== null && product.stock <= 0)) {
-        return false;
-      }
-      if (!term) return true;
-      return `${product.name} ${product.category ?? ""}`.toLowerCase().includes(term);
-    });
+    const test = VIEWS.find((item) => item.id === view)?.test ?? (() => true);
+    return products.filter(
+      (product) =>
+        test(product) &&
+        `${product.name} ${product.category ?? ""} ${product.sku ?? ""}`
+          .toLowerCase()
+          .includes(term),
+    );
   }, [products, view, search]);
-
-  const active = Object.entries(rates).filter(([, fee]) => fee.active);
-  const withoutPhoto = products.filter((product) => photosOf(product).length === 0).length;
+  const sections = useMemo(
+    () =>
+      [...new Set(products.map((item) => item.category?.trim()))]
+        .filter((item): item is string => Boolean(item))
+        .sort(),
+    [products],
+  );
+  const fees = Object.entries(rates).filter(([, fee]) => fee.active);
 
   return (
-    <div className="space-y-3">
+    <div>
       <PageHeader
-        title={text("fournisseur/onglet-articles")}
-        description="Vos articles visibles en vitrine. Un article dépublié reste dans votre catalogue."
+        title={text("fournisseur/nav-articles")}
+        description={text("vendeur/art-texte")}
         action={
-          readOnly ? undefined : (
-            <button
-              type="button"
-              onClick={() => setAdding((value) => !value)}
-              className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark"
-            >
-              + {text("fournisseur/nouveau-produit")}
+          readOnly || adding ? undefined : (
+            <button type="button" onClick={() => setAdding(true)} className={button}>
+              <Icon name="plus" />
+              {text("vendeur/ajouter")}
             </button>
           )
         }
       />
-
-      {adding && !readOnly && (
-        <NewProductForm currency={currency} onDone={() => setAdding(false)} />
+      {readOnly && (
+        <div className="mb-5">
+          <Notice>{text("vendeur/art-lecture")}</Notice>
+        </div>
+      )}
+      {adding && (
+        <section className={`${card} mb-6 p-5`}>
+          <h2 className={`${cardTitle} mb-4`}>{text("fournisseur/nouveau-produit")}</h2>
+          <ProductForm currency={currency} sections={sections} onDone={() => setAdding(false)} />
+        </section>
       )}
 
-      {withoutPhoto > 0 && (
-        <p className="rounded-lg border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200">
-          {withoutPhoto === 1
-            ? "1 article n’a pas de photo : il apparaîtra comme une case vide dans la vitrine."
-            : `${withoutPhoto} articles n’ont pas de photo : modifiez-les pour les rendre visibles.`}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        {(
-          [
-            ["all", `Tous (${products.length})`],
-            ["published", `Publiés (${products.filter((p) => p.published).length})`],
-            ["draft", `Brouillons (${products.filter((p) => !p.published).length})`],
-            [
-              "out",
-              `Rupture (${
-                products.filter((p) => p.published && p.stock !== null && p.stock <= 0).length
-              })`,
-            ],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setView(id)}
-            className={`rounded-full border px-3 py-1.5 text-[11px] font-medium ${
-              view === id
-                ? "border-brand bg-brand"
-                : "border-line bg-surface text-muted hover:border-brand/40"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <FilterTabs
+          value={view}
+          onChange={setView}
+          items={VIEWS.map((item) => ({
+            id: item.id,
+            label: text(item.label),
+            count: products.filter(item.test).length,
+          }))}
+        />
         <input
+          type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder={text("fournisseur/recherche")}
-          className={`${input} mt-0 ml-auto w-full max-w-[220px]`}
+          aria-label={text("fournisseur/recherche")}
+          className={`${input} mt-0 sm:max-w-72`}
         />
       </div>
 
       {visible.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line bg-surface px-4 py-10 text-center text-[11px] text-muted">
-          {text("fournisseur/aucun-article")}
+        <p className="py-16 text-center text-[15px] text-muted">
+          {products.length === 0 ? text("vendeur/etape-article") : text("vendeur/cmd-aucune-art")}
         </p>
       ) : (
-        <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className={`${card} mt-5 divide-y divide-line`}>
           {visible.map((product) => (
-            <ProductCard
+            <ProductRow
               key={product.id}
               product={product}
               currency={currency}
+              sections={sections}
               readOnly={readOnly}
-              publicHref={publicHref}
             />
           ))}
         </ul>
       )}
 
-      <section className="rounded-xl border border-line bg-surface p-3">
-        <h2 className="text-[12px] font-semibold text-foreground">{text("fournisseur/tarifs-titre")}</h2>
-        <p className="mt-0.5 text-[10px] text-muted">{text("fournisseur/tarifs-texte")}</p>
-        <ul className="mt-2 grid gap-1.5 text-[11px] sm:grid-cols-2">
-          {active.map(([code, fee]) => (
-            <li key={code} className="flex items-center justify-between gap-3 rounded-lg bg-surface-2 px-2.5 py-1.5">
-              <span className="truncate text-muted">{CARGO_LABELS[code as keyof typeof CARGO_LABELS]}</span>
-              <span className="shrink-0 font-semibold">
-                +{fee.percent} %
-                {fee.perKgCents ? ` · ${money(fee.perKgCents, currency)}/kg` : ""}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <a href="/tarifs" className="mt-2 inline-block text-[11px] font-medium text-brand hover:underline">
-          Voir la grille publique →
-        </a>
-      </section>
+      {fees.length > 0 && (
+        <section className="mt-10">
+          <h2 className={cardTitle}>{text("fournisseur/tarifs-titre")}</h2>
+          <p className="mt-1 text-sm text-muted">
+            {text("fournisseur/tarifs-texte")}{" "}
+            <a href="/tarifs" className="text-foreground underline underline-offset-4">
+              {text("vendeur/grille")}
+            </a>
+          </p>
+          <ul className="mt-3 grid gap-x-10 text-[15px] sm:grid-cols-2">
+            {fees.map(([code, fee]) => (
+              <li key={code} className="flex justify-between gap-3 border-b border-line py-2.5">
+                {cargoText(code as CargoCategory, locale)}
+                <span className="tabular-nums text-muted">
+                  +{fee.percent} %
+                  {fee.perKgCents ? ` + ${money(fee.perKgCents, currency, locale)}/kg` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

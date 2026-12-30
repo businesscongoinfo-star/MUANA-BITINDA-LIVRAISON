@@ -27,13 +27,17 @@ import { buildInvoicePdf, invoiceNumber } from './shop-invoice-pdf.js';
 import { ShopVendorService } from './shop-vendor.service.js';
 import { ShopMessagesService } from './shop-messages.service.js';
 import {
+  AddVendorMemberDto,
   CreateProductDto,
+  CreateVendorInviteDto,
   ListVendorsQueryDto,
+  MarketplaceSettingsDto,
   PaySubscriptionDto,
   PaySubscriptionOnlineDto,
   ReviewVendorDto,
   UpdateProductDto,
   UpdateVendorDto,
+  UpdateVendorMemberDto,
   VendorApplicationDto,
   VendorReplyDto,
 } from './shop.dto.js';
@@ -49,7 +53,7 @@ import {
  * catalogue d'un autre.
  *
  * Ce qu'un fournisseur ne peut pas faire, et qui reste ici par construction :
- *  - lire une commande complète (nom, téléphone, adresse du client) ;
+ *  - lire une commande qui ne contient aucun article de sa boutique ;
  *  - changer le statut global d'une commande ;
  *  - fixer sa commission ou valider sa propre boutique.
  */
@@ -140,7 +144,7 @@ export class ShopVendorController {
   @Get('stats')
   async stats(@Req() request: AuthenticatedRequest) {
     const { vendor } = await this.vendors.access(request.user!.uid);
-    return this.shop.vendorStats(vendor.id);
+    return this.shop.vendorStats(vendor.id, vendor.currency);
   }
 
   // ------------------------------------------------------------- catalogue
@@ -397,28 +401,13 @@ export class ShopVendorController {
   @Post('team/invites')
   async createTeamInvite(
     @Req() request: AuthenticatedRequest,
-    @Body()
-    body: {
-      email?: string;
-      fullName?: string;
-      role?: 'MANAGER' | 'PREPARER' | 'SUPPORT';
-      canManageProducts?: boolean;
-      canManageOrders?: boolean;
-      canManageSettings?: boolean;
-    },
+    @Body() body: CreateVendorInviteDto,
   ) {
     const { vendor, isOwner } = await this.vendors.access(request.user!.uid);
     if (!isOwner) {
       throw new ForbiddenException('Seul le propriétaire gère l’équipe de la boutique.');
     }
-    return this.vendors.createInvite(vendor.id, {
-      email: body?.email ?? '',
-      fullName: body?.fullName,
-      role: body?.role,
-      canManageProducts: body?.canManageProducts,
-      canManageOrders: body?.canManageOrders,
-      canManageSettings: body?.canManageSettings,
-    });
+    return this.vendors.createInvite(vendor.id, body);
   }
 
   @Delete('team/invites/:id')
@@ -456,57 +445,51 @@ export class ShopVendorController {
   @Post('team')
   async addTeamMember(
     @Req() request: AuthenticatedRequest,
-    @Body()
-    body: {
-      memberId?: string;
-      email?: string;
-      role?: 'MANAGER' | 'PREPARER' | 'SUPPORT';
-      canManageProducts?: boolean;
-      canManageOrders?: boolean;
-      canManageSettings?: boolean;
-      note?: string;
-    },
+    @Body() body: AddVendorMemberDto,
   ) {
     const { vendor, isOwner } = await this.vendors.access(request.user!.uid);
     if (!isOwner) {
       throw new ForbiddenException('Seul le propriétaire gère l’équipe de la boutique.');
     }
-    let memberId = (body?.memberId ?? '').trim();
-    if (!memberId) {
-      const email = (body?.email ?? '').trim().toLowerCase();
-      if (!email) {
-        throw new BadRequestException('Indiquez l’e-mail ou choisissez un membre à rattacher.');
-      }
-      const found = await this.auth.findMemberByEmail(email).catch(() => null);
-      if (!found) {
-        throw new NotFoundException(
-          'Aucun membre du personnel ne correspond à cet e-mail. Demandez-lui de créer son compte, ou contactez l’opérateur.',
-        );
-      }
-      memberId = found.id;
+    const memberId = (body.memberId ?? '').trim();
+    const email = (body.email ?? '').trim().toLowerCase();
+    if (!memberId && !email) {
+      throw new BadRequestException('Indiquez l’e-mail ou choisissez un membre à rattacher.');
     }
-    return this.vendors.addMember(vendor.id, { ...body, memberId });
+    const found = memberId
+      ? await this.auth.findMemberById(memberId).catch(() => null)
+      : await this.auth.findMemberByEmail(email).catch(() => null);
+    if (!found) {
+      throw new NotFoundException(
+        'Aucun compte ne correspond à cette personne. Envoyez-lui plutôt une invitation par code.',
+      );
+    }
+    // L'`uid` de connexion est ce qui ouvre le back-office : sans lui, le
+    // membre figurait dans l'équipe mais ne pouvait pas entrer.
+    if (!found.uid) {
+      throw new BadRequestException(
+        'Cette personne n’a pas encore de compte de connexion. Envoyez-lui une invitation par code.',
+      );
+    }
+    return this.vendors.addMember(vendor.id, {
+      ...body,
+      memberId: found.id,
+      memberUid: found.uid,
+      memberEmail: found.email ?? email,
+    });
   }
 
   @Patch('team/:id')
   async updateTeamMember(
     @Req() request: AuthenticatedRequest,
     @Param('id') id: string,
-    @Body()
-    body: {
-      role?: 'MANAGER' | 'PREPARER' | 'SUPPORT';
-      canManageProducts?: boolean;
-      canManageOrders?: boolean;
-      canManageSettings?: boolean;
-      note?: string;
-      active?: boolean;
-    },
+    @Body() body: UpdateVendorMemberDto,
   ) {
     const { vendor, isOwner } = await this.vendors.access(request.user!.uid);
     if (!isOwner) {
       throw new ForbiddenException('Seul le propriétaire gère l’équipe de la boutique.');
     }
-    return this.vendors.updateMember(vendor.id, id, body ?? {});
+    return this.vendors.updateMember(vendor.id, id, body);
   }
 
   @Delete('team/:id')
@@ -562,6 +545,10 @@ export class ShopVendorController {
             email: vendor.email,
             pickupInfo: vendor.pickupInfo,
             logoUrl: vendor.logoUrl,
+            // Sans ces deux champs, le formulaire les croyait vides et les
+            // effaçait à chaque enregistrement.
+            bannerUrl: vendor.bannerUrl ?? null,
+            accentColor: vendor.accentColor ?? null,
           }
         : null,
       /** Le compte est-il propriétaire, ou simple membre de l'équipe ? */
@@ -727,9 +714,7 @@ export class ShopVendorsAdminController {
    * global ne réécrit pas les contrats déjà acceptés.
    */
   @Patch('settings')
-  updateMarketplaceSettings(
-    @Body() body: { autoApprove?: boolean; defaultCommissionBps?: number },
-  ) {
+  updateMarketplaceSettings(@Body() body: MarketplaceSettingsDto) {
     return this.vendors.updateMarketplaceSettings({
       autoApprove: body.autoApprove,
       defaultCommissionBps: body.defaultCommissionBps,

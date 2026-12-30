@@ -66,6 +66,8 @@ const ISSUER_PREFIX = 'https://securetoken.google.com/';
 
 export type MemberRecord = {
   id: string;
+  /** Compte Firebase lié à la fiche, s'il y en a un. */
+  uid?: string | null;
   role?: string;
   permissions?: string[];
   isActive?: boolean;

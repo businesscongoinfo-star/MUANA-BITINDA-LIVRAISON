@@ -94,14 +94,14 @@ export function ShopPhotoField({
       ))}
 
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-medium text-muted">
+        <span className="text-[13px] font-medium text-muted">
           Photos de l’article
           <span className="ml-1 font-normal text-muted">
             ({photos.length}/{max})
           </span>
         </span>
         {photos.length > 1 && (
-          <span className="text-[10px] text-muted">Touchez une photo pour la mettre en couverture</span>
+          <span className="text-xs text-muted">Touchez une photo pour la mettre en couverture</span>
         )}
       </div>
 
@@ -121,7 +121,7 @@ export function ShopPhotoField({
                 <img src={url} alt="" className="aspect-square w-full object-cover" />
               </button>
               {index === 0 && (
-                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-brand/85 py-0.5 text-center text-[9px] font-semibold">
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-brand/85 py-0.5 text-center text-[11px] font-semibold">
                   couverture
                 </span>
               )}
@@ -129,7 +129,7 @@ export function ShopPhotoField({
                 type="button"
                 onClick={() => remove(index)}
                 aria-label="Retirer cette photo"
-                className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white shadow"
+                className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-[13px] font-bold text-white shadow"
               >
                 ×
               </button>
@@ -143,19 +143,19 @@ export function ShopPhotoField({
           type="button"
           onClick={() => camera.current?.click()}
           disabled={busy > 0 || photos.length >= max}
-          className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40 disabled:opacity-50"
+          className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] font-medium hover:border-brand/40 disabled:opacity-50"
         >
-          📷 Prendre une photo
+          Prendre une photo
         </button>
         <button
           type="button"
           onClick={() => gallery.current?.click()}
           disabled={busy > 0 || photos.length >= max}
-          className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40 disabled:opacity-50"
+          className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] font-medium hover:border-brand/40 disabled:opacity-50"
         >
-          🖼 Choisir dans la galerie
+          Choisir dans la galerie
         </button>
-        {busy > 0 && <span className="self-center text-[11px] text-muted">Envoi…</span>}
+        {busy > 0 && <span className="self-center text-[13px] text-muted">Envoi…</span>}
       </div>
 
       <input
@@ -176,8 +176,8 @@ export function ShopPhotoField({
         onChange={(event) => void send(event.target.files)}
       />
 
-      {error && <p className="mt-1 text-[11px] text-rose-300">{error}</p>}
-      <p className="mt-1 text-[10px] text-muted">
+      {error && <p className="mt-1 text-[13px] text-rose-300">{error}</p>}
+      <p className="mt-1 text-xs text-muted">
         La première photo sert de vignette dans la vitrine et dans les commandes.
       </p>
     </div>
@@ -197,7 +197,7 @@ export function ShopLogoField({
   title = "Logo de la boutique",
   hint = "Une image carrée donne le meilleur rendu (menu, vitrine, facture).",
   previewClass = "h-16 w-16",
-  placeholder = "⌂",
+  placeholder = "",
 }: {
   initial?: string | null;
   name?: string;
@@ -247,37 +247,37 @@ export function ShopLogoField({
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-medium text-muted">{title}</p>
-        <p className="text-[10px] text-muted">{hint}</p>
+        <p className="text-[13px] font-medium text-muted">{title}</p>
+        <p className="text-xs text-muted">{hint}</p>
         <div className="mt-1.5 flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => camera.current?.click()}
             disabled={busy}
-            className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40 disabled:opacity-50"
+            className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] font-medium hover:border-brand/40 disabled:opacity-50"
           >
-            📷 Photographier
+            Photographier
           </button>
           <button
             type="button"
             onClick={() => gallery.current?.click()}
             disabled={busy}
-            className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40 disabled:opacity-50"
+            className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] font-medium hover:border-brand/40 disabled:opacity-50"
           >
-            🖼 Choisir une image
+            Choisir une image
           </button>
           {url && (
             <button
               type="button"
               onClick={() => setUrl("")}
-              className="text-[11px] font-medium text-rose-300 hover:underline"
+              className="text-[13px] font-medium text-rose-300 hover:underline"
             >
               Retirer
             </button>
           )}
-          {busy && <span className="self-center text-[11px] text-muted">Envoi…</span>}
+          {busy && <span className="self-center text-[13px] text-muted">Envoi…</span>}
         </div>
-        {error && <p className="mt-1 text-[11px] text-rose-300">{error}</p>}
+        {error && <p className="mt-1 text-[13px] text-rose-300">{error}</p>}
       </div>
       <input
         ref={camera}
@@ -307,7 +307,7 @@ export function ShopBannerField({ initial }: { initial?: string | null }) {
       title="Bannière de la boutique"
       hint="Photo de couverture large affichée en haut de la vitrine (format paysage)."
       previewClass="h-16 w-28"
-      placeholder="🖼"
+      placeholder=""
     />
   );
 }

@@ -86,16 +86,16 @@ export function ConversationThread({
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{thread.vendorName}</p>
-          <p className="truncate text-[11px] text-muted">
+          <p className="truncate text-[13px] text-muted">
             {thread.productName ? `${thread.productName} · ` : ""}
             {thread.subject}
           </p>
         </div>
         <Link
           href={`/boutique/b/${thread.vendorSlug}`}
-          className="shrink-0 text-[11px] font-medium text-brand hover:underline"
+          className="shrink-0 text-[13px] font-medium text-brand hover:underline"
         >
-          Voir la boutique →
+          Voir la boutique
         </Link>
       </header>
 
@@ -108,7 +108,7 @@ export function ConversationThread({
               className={`flex ${mine ? "justify-end" : "justify-start"}`}
             >
               <div
-                className={`max-w-[85%] rounded-2xl px-3 py-2 text-[13px] leading-relaxed ${
+                className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${
                   mine
                     ? "bg-brand"
                     : "border border-line bg-background text-foreground"
@@ -116,7 +116,7 @@ export function ConversationThread({
               >
                 <p className="whitespace-pre-line break-words">{message.body}</p>
                 <p
-                  className={`mt-1 text-[10px] ${mine ? "text-white/70" : "text-muted"}`}
+                  className={`mt-1 text-xs ${mine ? "opacity-75" : "text-muted"}`}
                 >
                   {mine ? "Vous" : message.authorName} · {when(message.createdAt)}
                 </p>
@@ -128,7 +128,7 @@ export function ConversationThread({
 
       <div className="border-t border-line px-4 py-3">
         {error && (
-          <p role="alert" className="mb-2 text-[11px] text-rose-300">
+          <p role="alert" className="mb-2 text-[13px] text-rose-300">
             {error}
           </p>
         )}
@@ -192,8 +192,8 @@ export function ContactShopButton({
 
   const className =
     variant === "solid"
-      ? "rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold hover:bg-brand-dark"
-      : "rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold hover:border-brand/50";
+      ? "h-11 rounded-lg bg-brand px-4 text-sm font-semibold hover:bg-brand-dark"
+      : "h-11 rounded-lg border border-line bg-surface px-4 text-sm font-semibold hover:border-foreground";
 
   if (conversation) {
     return (
@@ -256,14 +256,14 @@ export function ContactShopButton({
   return (
     <div className="mt-3 rounded-2xl border border-line bg-surface p-4">
       <p className="text-sm font-semibold">Écrire à {vendorName}</p>
-      <p className="mt-0.5 text-[11px] text-muted">
+      <p className="mt-0.5 text-[13px] text-muted">
         {productName
           ? `Votre question part avec l’article « ${productName} ».`
           : "La boutique reçoit votre message et vous répond ici."}
       </p>
 
       {needsLogin ? (
-        <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/15 p-3 text-[12px] text-amber-200">
+        <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/15 p-3 text-sm text-amber-200">
           <p>
             Connectez-vous pour écrire à la boutique : votre conversation et les
             réponses restent dans votre espace client.
@@ -271,13 +271,13 @@ export function ContactShopButton({
           <div className="mt-2 flex flex-wrap gap-2">
             <Link
               href={`/compte?next=${encodeURIComponent(next)}`}
-              className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold"
+              className="rounded-lg bg-brand px-3 py-1.5 text-[13px] font-semibold"
             >
               Se connecter
             </Link>
             <Link
               href={`/compte?inscription=1&next=${encodeURIComponent(next)}`}
-              className="rounded-lg border border-amber-300 px-3 py-1.5 text-[11px] font-semibold"
+              className="rounded-lg border border-amber-300 px-3 py-1.5 text-[13px] font-semibold"
             >
               Créer mon compte
             </Link>
@@ -300,7 +300,7 @@ export function ContactShopButton({
             />
           </label>
           {error && (
-            <p role="alert" className="mt-2 text-[11px] text-rose-300">
+            <p role="alert" className="mt-2 text-[13px] text-rose-300">
               {error}
             </p>
           )}
@@ -363,16 +363,16 @@ export function ClientShopConversations({
                 }`}
               >
                 <span className="flex items-center gap-1.5">
-                  <span className="min-w-0 flex-1 truncate text-[12px] font-semibold">
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">
                     {row.vendorName}
                   </span>
                   {row.unread > 0 && (
-                    <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-semibold text-white">
                       {row.unread}
                     </span>
                   )}
                 </span>
-                <span className="mt-0.5 block truncate text-[11px] text-muted">
+                <span className="mt-0.5 block truncate text-[13px] text-muted">
                   {row.productName ?? row.subject}
                 </span>
               </button>

@@ -60,8 +60,9 @@ async function send(
       return { error: message, ok: null };
     }
 
-    revalidatePath("/fournisseur");
-    revalidatePath("/boutique");
+    // « layout » : les sous-pages aussi (catalogue, commande, fiche publique).
+    revalidatePath("/fournisseur", "layout");
+    revalidatePath("/boutique", "layout");
     return { error: null, ok: success };
   } catch {
     return { error: "L’API ne répond pas : rien n’a été enregistré. Réessayez.", ok: null };
@@ -188,22 +189,74 @@ export async function saveVendorProduct(
   const manualImage = text(formData.get("imageUrl"));
   const cover = images[0] ?? manualImage ?? "";
 
+  const compareAtRaw = text(formData.get("compareAt"));
+  const compareAtCents = compareAtRaw === "" ? null : parsePriceToCents(compareAtRaw);
+  if (compareAtRaw !== "" && compareAtCents === null) {
+    return { error: "Indiquez un prix barré valide, ou laissez le champ vide.", ok: null };
+  }
+  if (compareAtCents !== null && compareAtCents <= priceCents) {
+    return { error: "Le prix barré doit être supérieur au prix de vente.", ok: null };
+  }
+
+  const weightRaw = text(formData.get("weightGrams"));
+  const weightGrams = weightRaw === "" ? null : Number.parseInt(weightRaw, 10);
+  if (weightGrams !== null && (!Number.isFinite(weightGrams) || weightGrams < 0)) {
+    return { error: "Le poids se saisit en grammes, par exemple 500.", ok: null };
+  }
+
+  const cargo = text(formData.get("cargoCategory"));
+  // Un champ vidé part en chaîne vide (ou `null`) : c'est ainsi que l'API sait
+  // qu'il faut l'effacer. `undefined` voulait dire « ne touche à rien », si bien
+  // qu'une description supprimée revenait à la relecture.
   const body: Record<string, unknown> = {
     name,
-    description: text(formData.get("description")) || undefined,
+    description: text(formData.get("description")),
     priceCents,
+    compareAtCents,
     currency: text(formData.get("currency")) || "USD",
-    category: text(formData.get("category")) || undefined,
-    imageUrl: cover || undefined,
+    category: text(formData.get("category")),
+    sku: text(formData.get("sku")),
+    tags: text(formData.get("tags")),
+    weightGrams,
+    imageUrl: cover,
     images,
     stock,
     published: formData.get("published") === "on",
+    // À la création, « non précisée » se dit en n'envoyant rien.
+    ...(cargo ? { cargoCategory: cargo } : id ? { cargoCategory: null } : {}),
   };
 
+  const path = id
+    ? `/shop/vendor/products/${encodeURIComponent(id)}`
+    : "/shop/vendor/products";
+  const state = await send(path, id ? "PATCH" : "POST", body, id ? "Article enregistré." : "Article ajouté.");
+  if (id && state.error && /cargoCategory should not exist/.test(state.error)) {
+    // API pas encore à jour : le reste de la fiche ne doit pas être bloqué.
+    const { cargoCategory: _cargo, ...known } = body;
+    void _cargo;
+    return send(path, "PATCH", known, "Article enregistré.");
+  }
+  return state;
+}
+
+/**
+ * Publie ou retire un article de la vitrine, sans toucher au reste.
+ *
+ * Le bouton repassait par l'enregistrement complet de la fiche : il lui
+ * manquait le prix (refus) et la liste de photos (effacées).
+ */
+export async function toggleVendorProduct(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const id = text(formData.get("id"));
+  if (!id) return { error: "Article inconnu.", ok: null };
+  const published = text(formData.get("published")) === "true";
   return send(
-    id ? `/shop/vendor/products/${encodeURIComponent(id)}` : "/shop/vendor/products",
-    id ? "PATCH" : "POST",
-    body,
+    `/shop/vendor/products/${encodeURIComponent(id)}`,
+    "PATCH",
+    { published },
+    published ? "Article publié." : "Article retiré de la vitrine.",
   );
 }
 
@@ -239,7 +292,12 @@ export async function deleteVendorProduct(
 ): Promise<ActionState> {
   const id = text(formData.get("id"));
   if (!id) return { error: "Article inconnu.", ok: null };
-  return send(`/shop/vendor/products/${encodeURIComponent(id)}`, "DELETE");
+  return send(
+    `/shop/vendor/products/${encodeURIComponent(id)}`,
+    "DELETE",
+    undefined,
+    "Article supprimé.",
+  );
 }
 
 /**

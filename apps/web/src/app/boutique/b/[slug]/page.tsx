@@ -2,21 +2,17 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { getCountry } from "@mb/shared";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import { ShopCheckout } from "@/components/shop-checkout";
 import { ContactShopButton } from "@/components/shop-contact";
-import { AccountEntryCard } from "@/components/shop-account-entry";
-import {
-  getPublicCategoryFees,
-  getPublicOffices,
-  getShopMarketplace,
-  getShopProducts,
-  getShopSettings,
-  getShopVendor,
-} from "@/lib/api";
+import { ShopCatalogue } from "@/components/shop/catalogue";
+import { ClosedNotice, ShopFacts } from "@/components/shop/shop-facts";
+import { VendorMark } from "@/components/shop/vendor-mark";
+import { getPublicCategoryFees, getShopVendor } from "@/lib/api";
 import { currentLocale } from "@/lib/i18n/server";
-import { CARGO_LABELS } from "@mb/shared";
 import { dictionary } from "@/lib/i18n";
+import { loadCatalogue, loadShopSettings, mobileMoneyOpen } from "@/lib/shop-data";
+import { articleCount, cargoText, inkOn, shopMoney } from "@/lib/shop-format";
 
 export const instant = false;
 
@@ -40,6 +36,10 @@ export async function generateMetadata({
   return {
     title: vendor.name,
     description: vendor.description || dict.metaArticles.replace("{name}", vendor.name),
+    alternates: { canonical: `/boutique/b/${vendor.slug}` },
+    ...(vendor.bannerUrl || vendor.logoUrl
+      ? { openGraph: { title: vendor.name, images: [vendor.bannerUrl || (vendor.logoUrl as string)] } }
+      : {}),
   };
 }
 
@@ -55,195 +55,126 @@ export default async function VendorShopPage({
   const vendor = await getShopVendor(slug).catch(() => null);
   if (!vendor) notFound();
 
-  const [catalogue, offices, settings, marketplace, fees] = await Promise.all([
-    getShopProducts().catch(() => ({ products: [], fromCache: false })),
-    getPublicOffices().catch(() => []),
-    getShopSettings().catch(() => null),
-    getShopMarketplace(),
+  const [catalogue, settings, mobileMoney, fees] = await Promise.all([
+    loadCatalogue(),
+    loadShopSettings(),
+    mobileMoneyOpen(),
     // Tarifs d'expédition par nature de marchandise : le client doit les voir
     // sur la page de la boutique, pas seulement sur /tarifs.
     getPublicCategoryFees().catch(() => []),
   ]);
-
-  // Le catalogue public ne contient déjà que les boutiques visibles ; on
-  // refiltre ici pour la page d'une seule boutique.
-  const products = catalogue.products.filter((product) => product.vendorSlug === vendor.slug);
+  const count = catalogue.products.filter((item) => item.vendorSlug === vendor.slug).length;
+  const place = [vendor.city, vendor.country ? (getCountry(vendor.country)?.name ?? vendor.country) : null]
+    .filter(Boolean)
+    .join(", ");
+  const accent = vendor.accentColor || null;
 
   return (
     <>
       <SiteHeader active="boutique" />
       <main
-        className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8"
+        className="mx-auto w-full max-w-7xl px-4 pb-16 pt-4 sm:px-6 sm:pt-6"
         style={
-          {
-            "--shop-accent": vendor.accentColor || "#2fe084",
-          } as CSSProperties
+          accent
+            ? ({ "--shop-accent": accent, "--shop-ink": inkOn(accent) } as CSSProperties)
+            : undefined
         }
       >
-        <nav aria-label={t.breadcrumb} className="mb-3 text-[11px] text-muted">
-          <Link
-            href="/boutique"
-            className="hover:text-[var(--shop-accent,#2fe084)] hover:underline"
-          >
+        <nav aria-label={t.breadcrumb} className="mb-4 text-sm text-muted">
+          <Link href="/boutique" className="underline-offset-4 hover:underline">
             {t.title}
           </Link>
-          <span aria-hidden className="mx-1.5">
-            ›
+          <span aria-hidden className="mx-2">
+            /
           </span>
           <span className="text-foreground">{vendor.name}</span>
         </nav>
 
-        {/* En-tête de la boutique : logo, nom, ce qu'elle vend, et où retirer.
-            Une seule bande, pour que le catalogue commence haut dans la page. */}
-        <section className="overflow-hidden rounded-2xl border border-line bg-surface">
-          <div className="relative h-24 overflow-hidden bg-gradient-to-br from-[#0f2e21] via-[#123a29] to-[#0e1113] sm:h-32">
-            {vendor.bannerUrl ? (
-              <>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={vendor.bannerUrl}
-                  alt=""
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/35 to-black/10" />
-              </>
-            ) : null}
-            <Link
-              href="/boutique"
-              className="absolute right-3 top-3 rounded-lg bg-black/30 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur transition hover:bg-black/50"
-            >{t.allShops}</Link>
-          </div>
-          <div className="px-4 pb-4 sm:px-6 sm:pb-5">
-            {/* Logo en débord de la bannière, nom **sous** lui : posé à côté, le
-                titre passait sur le fond vert et devenait illisible. */}
-            {/* `relative z-10` : la bannière est positionnée, elle passerait
-                sinon par-dessus le logo qui déborde. */}
-            <div className="relative z-10 -mt-10 w-fit sm:-mt-12">
-              {vendor.logoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={vendor.logoUrl}
-                  alt={vendor.name}
-                  className="h-20 w-20 rounded-2xl border-4 border-surface object-cover shadow-md"
-                />
-              ) : (
-                <span className="flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-surface bg-surface text-2xl font-bold text-[var(--shop-accent,#2fe084)] shadow-md">
-                  {vendor.name.slice(0, 1).toUpperCase()}
-                </span>
-              )}
-            </div>
-            <div className="mt-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-                {vendor.name}
-              </h1>
-              <p className="text-[11px] text-muted">
-                {[vendor.city, `${products.length} ${products.length > 1 ? t.articleMany : t.articleOne}`]
+        <header className="mb-8">
+          {vendor.bannerUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={vendor.bannerUrl}
+              alt=""
+              className="mb-5 h-32 w-full rounded-xl object-cover sm:h-52"
+            />
+          ) : accent ? (
+            <div aria-hidden className="mb-5 h-2 rounded-full" style={{ background: accent }} />
+          ) : null}
+          <div className="flex flex-wrap items-start gap-x-5 gap-y-4">
+            <VendorMark
+              name={vendor.name}
+              logoUrl={vendor.logoUrl}
+              className="size-16 text-2xl sm:size-20"
+            />
+            <div className="min-w-0 flex-1 basis-60">
+              <h1 className="text-2xl sm:text-3xl">{vendor.name}</h1>
+              <p className="mt-1 text-sm text-muted">
+                {[place, articleCount(count, t)]
                   .filter(Boolean)
-                  .join(" · ")}
+                  .join(", ")}
               </p>
-            </div>
-            <p className="mt-3 max-w-2xl text-[13px] leading-relaxed text-muted">
-              {vendor.description || t.intro}
-            </p>
-
-            <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
-              {vendor.pickupInfo && (
-                <span className="rounded-full bg-brand-soft px-3 py-1 font-medium text-[var(--shop-accent,#2fe084)]">
-                  {vendor.pickupInfo}
-                </span>
-              )}
-              {settings?.preparationDelay && (
-                <span className="rounded-full border border-line px-3 py-1 text-muted">
-                  {t.preparedIn} {settings.preparationDelay}
-                </span>
-              )}
-              {vendor.country && (
-                <span className="rounded-full border border-line px-3 py-1 text-muted">
-                  {vendor.country}
-                </span>
+              {vendor.description && (
+                <p className="mt-3 max-w-2xl text-[15px] leading-relaxed">{vendor.description}</p>
               )}
             </div>
+            <ContactShopButton
+              vendorSlug={vendor.slug}
+              vendorName={vendor.name}
+              next={`/boutique/b/${vendor.slug}`}
+              label={t.contactShop}
+              variant="ghost"
+            />
           </div>
-        </section>
+        </header>
 
-        <AccountEntryCard compact />
+        {settings?.enabled === false && <ClosedNotice t={t} />}
 
-        {/* Parler à la boutique : la question d'avant-achat, sur la page où
-            elle se pose. Le fil est rattaché à la boutique (pas à un article
-            précis), et arrive dans la messagerie du vendeur. */}
-        <div className="mt-3 rounded-2xl border border-line bg-surface px-4 py-3">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-semibold">{t.askBeforeOrder}</p>
-              <p className="text-[11px] leading-relaxed text-muted">
-                {t.writeIntro} {vendor.name} {t.writeOutro}
-              </p>
-            </div>
-            {/* Deux boutons côte à côte, même en 360 px : le premier ouvre la
-                question, le second mène au back-office du vendeur. */}
-            <div className="flex flex-wrap items-center gap-2">
-              <ContactShopButton
-                vendorSlug={vendor.slug}
-                vendorName={vendor.name}
-                next={`/boutique/b/${vendor.slug}`}
-                label={t.contactShop}
-              />
-              <Link
-                href="/fournisseur"
-                className="rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold hover:border-brand/50"
-              >{t.merchantSpace}</Link>
-            </div>
-          </div>
+        <ShopCatalogue
+          locale={locale}
+          t={t}
+          products={catalogue.products}
+          failed={catalogue.failed}
+          vendorSlug={vendor.slug}
+        />
+
+        <div className="mt-14">
+          <ShopFacts
+            t={t}
+            locale={locale}
+            settings={settings}
+            pickup={vendor.pickupInfo}
+            mobileMoney={mobileMoney}
+          />
         </div>
 
-        {/* Les suppléments d'expédition, là où le client décide d'acheter. */}
         {fees.length > 0 && (
-          <section className="mt-5 rounded-2xl border border-line bg-surface p-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-sm font-semibold">{t.freightTitle}</h2>
-              <Link href="/tarifs" className="text-[11px] font-medium text-brand hover:underline">{t.ratesGridLink}</Link>
+          <section className="mt-12">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h2 className="text-xl">{t.freightTitle}</h2>
+              <Link href="/tarifs" className="text-sm font-medium underline underline-offset-4">
+                {t.ratesGridLink}
+              </Link>
             </div>
-            <p className="mt-1 text-[11px] text-muted">{t.freightIntro}</p>
-            <ul className="mt-3 flex flex-wrap gap-2 text-[11px]">
+            <p className="mt-1 max-w-3xl text-sm text-muted">{t.freightIntro}</p>
+            <dl className="mt-4 grid gap-x-10 border-t border-line text-sm sm:grid-cols-2 lg:grid-cols-3">
               {fees.map((fee) => (
-                <li
+                <div
                   key={fee.code}
-                  className="rounded-full border border-line bg-background px-3 py-1"
+                  className="flex justify-between gap-4 border-b border-line py-2.5"
                   title={fee.note}
                 >
-                  <span className="font-medium">{CARGO_LABELS[fee.code]}</span>
-                  <span className="text-muted">
-                    {" "}
+                  <dt>{cargoText(fee.code, locale)}</dt>
+                  <dd className="shrink-0 tabular-nums text-muted">
                     +{fee.percent} %
                     {fee.perKgCents > 0
-                      ? ` · ${(fee.perKgCents / 100).toFixed(2)}/kg`
+                      ? `, ${shopMoney(fee.perKgCents, fee.currency || "USD", locale)}/kg`
                       : ""}
-                  </span>
-                </li>
+                  </dd>
+                </div>
               ))}
-            </ul>
+            </dl>
           </section>
-        )}
-
-        {products.length === 0 ? (
-          <p className="mt-6 rounded-xl border border-dashed border-line bg-surface px-4 py-10 text-center text-sm text-muted">
-            {t.vendorEmpty}
-          </p>
-        ) : (
-          <ShopCheckout
-            locale={locale}
-            t={t}
-            products={products}
-            vendors={marketplace.vendors}
-            vendorSlug={vendor.slug}
-            fromCache={catalogue.fromCache}
-            settings={settings}
-            offices={offices.map((office) => ({
-              id: office.id,
-              name: office.name,
-              city: office.city,
-            }))}
-          />
         )}
       </main>
       <SiteFooter />

@@ -40,6 +40,20 @@ const QUOTAS: { pattern: RegExp; limit: number; windowMs: number; key: string }[
   // Un visiteur légitime en dépose une ; cinq laissent de la marge aux
   // agences partageant une connexion, sans permettre le pilonnage.
   { pattern: /^\/api\/quotes$/, limit: 5, windowMs: 15 * 60_000, key: 'quotes' },
+  // Dépôt d'une commande boutique : écriture publique qui réserve du stock et
+  // peut déclencher une demande Mobile Money sur un téléphone.
+  { pattern: /^\/api\/shop\/orders\/?$/, limit: 20, windowMs: 10 * 60_000, key: 'shop-order' },
+  // Relecture d'une commande : seuls 4 chiffres la protègent, on borne les essais.
+  {
+    pattern: /^\/api\/shop\/orders\/[^/]+/,
+    limit: 40,
+    windowMs: 15 * 60_000,
+    key: 'shop-order-lookup',
+  },
+  // Attente d'un paiement : l'écran interroge toutes les quelques secondes.
+  { pattern: /^\/api\/payments\/order-status/, limit: 40, windowMs: 60_000, key: 'pay-status' },
+  // Codes d'invitation d'équipe : devinables seulement par essais répétés.
+  { pattern: /^\/api\/shop\/vendor-invites/, limit: 20, windowMs: 10 * 60_000, key: 'shop-invite' },
   // Assistant public : une question est bon marché, mais la route est ouverte
   // sans session. Large assez pour une conversation, borné pour un script.
   {

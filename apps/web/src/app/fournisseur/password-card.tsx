@@ -84,24 +84,24 @@ export function PasswordCard({ locale }: { locale: Locale }) {
   return (
     <form onSubmit={submit} className="grid gap-2 p-4 sm:grid-cols-3">
       <div className="sm:col-span-3">
-        <p className="text-[13px] font-semibold text-foreground">{text("settings/mot-de-passe")}</p>
-        <p className="text-[10px] text-muted">
+        <p className="text-[15px] font-semibold text-foreground">{text("settings/mot-de-passe")}</p>
+        <p className="text-xs text-muted">
           Personne dans l&apos;entreprise ne peut le lire ni vous le redonner.
         </p>
       </div>
       <label className="block">
-        <span className="text-[11px] font-medium text-muted">{text("settings/mot-de-passe-actuel")}</span>
+        <span className="text-[13px] font-medium text-muted">{text("settings/mot-de-passe-actuel")}</span>
         <input
           type="password"
           autoComplete="current-password"
           value={current}
           onChange={(event) => setCurrent(event.target.value)}
           required
-          className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-xs outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+          className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-[15px] outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
         />
       </label>
       <label className="block">
-        <span className="text-[11px] font-medium text-muted">{text("settings/nouveau-mot-de-passe")}</span>
+        <span className="text-[13px] font-medium text-muted">{text("settings/nouveau-mot-de-passe")}</span>
         <input
           type="password"
           autoComplete="new-password"
@@ -109,11 +109,11 @@ export function PasswordCard({ locale }: { locale: Locale }) {
           value={next}
           onChange={(event) => setNext(event.target.value)}
           required
-          className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-xs outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+          className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-[15px] outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
         />
       </label>
       <label className="block">
-        <span className="text-[11px] font-medium text-muted">Confirmer</span>
+        <span className="text-[13px] font-medium text-muted">Confirmer</span>
         <input
           type="password"
           autoComplete="new-password"
@@ -121,25 +121,25 @@ export function PasswordCard({ locale }: { locale: Locale }) {
           value={confirm}
           onChange={(event) => setConfirm(event.target.value)}
           required
-          className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-xs outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+          className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-[15px] outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
         />
       </label>
       <div className="flex items-end">
         <button
           type="submit"
           disabled={busy}
-          className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
+          className="rounded-lg bg-brand px-3 py-2 text-[13px] font-semibold hover:bg-brand-dark disabled:opacity-60"
         >
           {busy ? "Modification…" : "Changer le mot de passe"}
         </button>
       </div>
       {error && (
-        <p className="rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300 sm:col-span-3">
+        <p className="rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-rose-300 sm:col-span-3">
           {error}
         </p>
       )}
       {ok && (
-        <p className="rounded-lg bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-300 sm:col-span-3">
+        <p className="rounded-lg bg-emerald-500/15 px-3 py-2 text-[13px] text-emerald-300 sm:col-span-3">
           {ok}
         </p>
       )}

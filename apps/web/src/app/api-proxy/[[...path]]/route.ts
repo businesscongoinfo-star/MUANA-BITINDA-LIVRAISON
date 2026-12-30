@@ -22,6 +22,10 @@ const API_ORIGIN = (process.env.API_PROXY_TARGET ?? "http://127.0.0.1:3001")
   .trim()
   .replace(/\/+$/, "");
 
+const RELAY_TIMEOUT_MS = 29_000;
+/** Laisse la fonction serveur vivre aussi longtemps que ce délai. */
+export const maxDuration = 30;
+
 async function relay(request: NextRequest, path: string[] | undefined) {
   const target = new URL(`/api${path?.length ? `/${path.join("/")}` : ""}`, API_ORIGIN);
   target.search = request.nextUrl.search;
@@ -35,16 +39,14 @@ async function relay(request: NextRequest, path: string[] | undefined) {
   const body = method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer();
 
   try {
-    // Délai généreux ici : le relais laisse le temps à un transfert de photo,
-    // tout en évitant d'attendre indéfiniment une API éteinte.
-    const response = await apiFetch(target, {
-      method,
-      headers,
-      body,
-      redirect: "manual",
-      cache: "no-store",
-      signal: AbortSignal.timeout(25_000),
-    });
+    // Délai généreux ici : le relais laisse le temps à un transfert de photo ou
+    // à une demande Mobile Money. Il se passe en argument : `apiFetch` coupait
+    // sinon tout à 8 s, quel que soit le signal fourni.
+    const response = await apiFetch(
+      target,
+      { method, headers, body, redirect: "manual", cache: "no-store" },
+      RELAY_TIMEOUT_MS,
+    );
 
     const outHeaders = new Headers(response.headers);
     outHeaders.delete("content-encoding");

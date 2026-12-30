@@ -4,7 +4,8 @@ import { adminText } from "@/lib/i18n/screens";
 import { useActionState, useState } from "react";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 import { saveVendorShop } from "../actions";
-import { button, input } from "../ui";
+import { CountrySelect } from "../ui";
+import { button, fieldLabel as label, input } from "../styles";
 import { PasswordCard } from "../password-card";
 import { ShopBannerField, ShopLogoField } from "../shop-photo-field";
 import { LogoutButton } from "../logout-button";
@@ -24,8 +25,6 @@ export type ShopFields = {
   accentColor: string;
 };
 
-const label = "text-[11px] font-medium text-muted";
-
 /**
  * Paramètres de la boutique.
  *
@@ -44,7 +43,8 @@ export function SettingsForm({
 }) {
   const text = adminText(locale);
   const [state, save, saving] = useActionState(saveVendorShop, EMPTY_ACTION_STATE);
-  const [isOpen, setIsOpen] = useState(open);
+  // Vide = pas de couleur propre : le champ couleur ne sait pas dire « aucune ».
+  const [accent, setAccent] = useState(shop.accentColor);
 
   return (
     <div className="space-y-3">
@@ -60,17 +60,30 @@ export function SettingsForm({
         {/* Le logo se photographie ou se choisit : plus d'adresse à coller. */}
         <ShopLogoField initial={shop.logoUrl} />
         <ShopBannerField initial={shop.bannerUrl} />
-        <label className="block">
-          <span className={label}>Couleur d’accent de la vitrine</span>
-          <input
-            type="color"
-            name="accentColor"
-            defaultValue={shop.accentColor || "#00e575"}
-            className="h-9 w-16 cursor-pointer rounded-lg border border-line bg-surface p-1"
-          />
-        </label>
+        <fieldset className="sm:col-span-2">
+          <legend className={label}>{text("vendeur/couleur")}</legend>
+          <div className="mt-1.5 flex flex-wrap items-center gap-4">
+            <input type="hidden" name="accentColor" value={accent} />
+            <input
+              type="color"
+              aria-label={text("vendeur/couleur")}
+              value={accent || "#2fe084"}
+              onChange={(event) => setAccent(event.target.value)}
+              className="h-11 w-16 cursor-pointer rounded-lg border border-line bg-background p-1"
+            />
+            <label className="flex min-h-11 items-center gap-2.5 text-[15px]">
+              <input
+                type="checkbox"
+                checked={accent === ""}
+                onChange={(event) => setAccent(event.target.checked ? "" : "#2fe084")}
+                className="size-5 accent-[var(--brand)]"
+              />
+              {text("vendeur/couleur-aucune")}
+            </label>
+          </div>
+        </fieldset>
         <label className="block sm:col-span-2">
-          <span className={label}>Description</span>
+          <span className={label}>{text("fournisseur/description")}</span>
           <textarea
             name="description"
             rows={2}
@@ -83,42 +96,39 @@ export function SettingsForm({
           <span className={label}>{text("settings/ville")}</span>
           <input name="city" maxLength={120} defaultValue={shop.city} className={input} />
         </label>
-        <label className="block">
-          <span className={label}>{text("settings/pays")}</span>
-          <input name="country" maxLength={40} defaultValue={shop.country} className={input} />
-        </label>
+        <CountrySelect value={shop.country} label={text("settings/pays")} />
         <label className="block">
           <span className={label}>{text("agencies/telephone")}</span>
           <input name="phone" maxLength={32} defaultValue={shop.phone} className={input} />
         </label>
         <label className="block">
-          <span className={label}>Responsable</span>
+          <span className={label}>{text("fournisseur/contact")}</span>
           <input name="contactName" maxLength={120} defaultValue={shop.contactName} className={input} />
         </label>
         <label className="block sm:col-span-2">
-          <span className={label}>E-mail</span>
+          <span className={label}>{text("fournisseur/email")}</span>
           <input name="email" type="email" maxLength={160} defaultValue={shop.email} className={input} />
         </label>
         <label className="block sm:col-span-2">
-          <span className={label}>Où retirer mes articles</span>
+          <span className={label}>{text("fournisseur/retrait")}</span>
           <input name="pickupInfo" maxLength={400} defaultValue={shop.pickupInfo} className={input} />
         </label>
-        <label className="flex items-center gap-2 text-[11px]">
+        <label className="flex min-h-11 items-center gap-3 text-[15px]">
           <input
             type="checkbox"
             name="open"
             defaultChecked={open}
-            onChange={(event) => setIsOpen(event.target.checked)}
+            className="size-5 accent-[var(--brand)]"
           />
-          {isOpen ? "Boutique ouverte (décocher pour fermer)" : "Boutique fermée (cocher pour ouvrir)"}
+          {text("vendeur/ouverte")}
         </label>
         <div className="flex items-end justify-end">
           <button type="submit" disabled={saving} className={button}>
-            {saving ? "Enregistrement…" : "Enregistrer"}
+            {saving ? text("vendeur/enregistrement") : text("fournisseur/enregistrer")}
           </button>
         </div>
-        {state.error && <p className="sm:col-span-2 text-[11px] text-rose-300">{state.error}</p>}
-        {state.ok && <p className="sm:col-span-2 text-[11px] text-emerald-300">{state.ok}</p>}
+        {state.error && <p className="sm:col-span-2 text-[13px] text-rose-300">{state.error}</p>}
+        {state.ok && <p className="sm:col-span-2 text-[13px] text-emerald-300">{state.ok}</p>}
       </form>
 
       <div className="rounded-xl border border-line bg-surface">
@@ -129,10 +139,9 @@ export function SettingsForm({
           connecté à la boutique du voisin. */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface p-4">
         <div>
-          <p className="text-[13px] font-semibold text-foreground">Quitter cet appareil</p>
-          <p className="text-[10px] text-muted">
-            Ferme la session sur ce téléphone ou cet ordinateur. Les données enregistrées restent
-            intactes.
+          <p className="text-[15px] font-semibold text-foreground">{text("vendeur/quitter")}</p>
+          <p className="text-xs text-muted">
+            {text("vendeur/quitter-texte")}
           </p>
         </div>
         <LogoutButton />

@@ -15,6 +15,14 @@ export type CollectionOutcome = {
   ussdCode: string | null;
 };
 
+/** Statut MonéRails → statut de commande ; `null` tant que rien n'est joué. */
+export function settledStatus(status: string): 'PAID' | 'FAILED' | 'EXPIRED' | null {
+  if (status === 'succeeded') return 'PAID';
+  if (status === 'failed') return 'FAILED';
+  if (status === 'expired') return 'EXPIRED';
+  return null;
+}
+
 type OperatorInfo = { code: string; name: string };
 
 /**
@@ -64,12 +72,17 @@ export class MonerailsService {
     return /^0?5/.test(local) ? 'AIRTEL' : 'MTN';
   }
 
-  /** Normalise en format international sans « + » (24206…). */
+  /**
+   * Normalise en format international sans « + » (24206…).
+   *
+   * Au Congo-Brazzaville, le 0 fait partie du numéro national (+242 06 …) : le
+   * retirer envoyait la demande de paiement à un numéro inexistant dès que le
+   * client saisissait « 06 … » sans indicatif.
+   */
   private normalisePhone(phone: string): string {
-    const digits = phone.replace(/\D/g, '');
+    const digits = phone.replace(/\D/g, '').replace(/^00/, '');
     if (digits.startsWith('242')) return digits;
-    const local = digits.startsWith('0') ? digits.slice(1) : digits;
-    return `242${local}`;
+    return `242${digits.length === 8 ? `0${digits}` : digits}`;
   }
 
   /**

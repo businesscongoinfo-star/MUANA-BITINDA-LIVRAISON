@@ -2,29 +2,115 @@
 
 import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
-import type { ShopOrderStatus, VendorOrder } from "@/lib/api";
-import { vendorInvoiceUrl } from "@/lib/api";
+import { vendorInvoiceUrl, type ShopOrderStatus, type VendorOrder } from "@/lib/api";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
+import { useLocale } from "@/lib/i18n/client";
+import type { ScreenKey } from "@/lib/i18n/screens";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
+import { effectiveStatus } from "@/lib/vendor-sales";
 import { setVendorOrderStatus } from "./actions";
 import { day, money } from "./format";
-import { PageHeader, StatusPill, button, ghost, input } from "./ui";
+import { Icon } from "./icons";
+import { FilterTabs, Notice, PageHeader, StatusPill } from "./ui";
+import { button, ghost, input } from "./styles";
 
-const FILTERS: { id: "all" | ShopOrderStatus; label: string }[] = [
-  { id: "all", label: "Toutes" },
-  { id: "NEW", label: "À valider" },
-  { id: "CONFIRMED", label: "Validées" },
-  { id: "PREPARING", label: "En préparation" },
-  { id: "READY", label: "Prêtes" },
+type Filter = "all" | "NEW" | "CONFIRMED" | "PREPARING" | "READY" | "DONE";
+
+const FILTERS: { id: Filter; label: ScreenKey }[] = [
+  { id: "all", label: "vendeur/filtre-toutes" },
+  { id: "NEW", label: "vendeur/filtre-valider" },
+  { id: "CONFIRMED", label: "vendeur/filtre-validees" },
+  { id: "PREPARING", label: "vendeur/filtre-prep" },
+  { id: "READY", label: "vendeur/filtre-pretes" },
+  { id: "DONE", label: "vendeur/filtre-terminees" },
 ];
 
+const matches = (order: VendorOrder, filter: Filter) => {
+  const status = effectiveStatus(order);
+  if (filter === "all") return true;
+  if (filter === "DONE") return status === "DELIVERED" || status === "CANCELLED";
+  return status === filter;
+};
+
+/** Le geste suivant, et un seul : c'est lui qui porte le bouton principal. */
+const NEXT: Partial<Record<ShopOrderStatus, { status: ShopOrderStatus; label: ScreenKey }>> = {
+  NEW: { status: "CONFIRMED", label: "fournisseur/valider-commande" },
+  CONFIRMED: { status: "PREPARING", label: "vendeur/commencer" },
+  PREPARING: { status: "READY", label: "vendeur/marquer-prete" },
+};
+
+export function NextStep({ order }: { order: Pick<VendorOrder, "id" | "status" | "orderStatus"> }) {
+  const text = useAdminText();
+  const [state, save, saving] = useActionState(setVendorOrderStatus, EMPTY_ACTION_STATE);
+  const next = NEXT[effectiveStatus(order)];
+  if (!next) return null;
+  return (
+    <form action={save} className="flex flex-wrap items-center gap-3">
+      <input type="hidden" name="id" value={order.id} />
+      <input type="hidden" name="status" value={next.status} />
+      <button type="submit" disabled={saving} className={button}>
+        {saving ? text("vendeur/enregistrement") : text(next.label)}
+      </button>
+      {state.error && (
+        <span role="alert" className="text-sm text-danger">
+          {state.error}
+        </span>
+      )}
+    </form>
+  );
+}
+
+export function PaymentLabel({ order }: { order: Pick<VendorOrder, "paymentStatus" | "status" | "orderStatus"> }) {
+  const text = useAdminText();
+  // Remise = encaissée ; annulée = plus rien à encaisser.
+  const status = effectiveStatus(order);
+  if (status === "CANCELLED") return null;
+  if (order.paymentStatus === "PAID") {
+    return <span className="text-sm font-medium text-ok">{text("vendeur/paye")}</span>;
+  }
+  if (status === "DELIVERED") return null;
+  return <span className="text-sm text-muted">{text("vendeur/a-encaisser")}</span>;
+}
+
 /**
- * Liste des commandes, avec les actions qui font avancer une commande.
- *
- * Shopify met les commandes au centre du back-office, avec un filtre par état
- * et une action principale évidente. C'est repris ici : on filtre, on ouvre, on
- * valide. Sur téléphone, chaque ligne s'empile au lieu de déborder.
+ * Export pour le tableur : point-virgule et BOM, le format qu'Excel ouvre
+ * correctement en français. Une cellule commençant par `=`, `+`, `-` ou `@`
+ * serait exécutée comme une formule : elle est neutralisée.
  */
+function toCsv(orders: VendorOrder[]): string {
+  const cell = (value: string | number) => {
+    const raw = String(value);
+    const safe = typeof value === "string" && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
+  const rows = orders.map((order) => [
+    order.reference,
+    day(order.createdAt),
+    effectiveStatus(order),
+    order.paymentStatus ?? "",
+    order.customerName,
+    order.customerPhone,
+    order.city ?? "",
+    order.lines.map((line) => `${line.quantity} x ${line.name}`).join(", "),
+    (order.subtotalCents / 100).toFixed(2).replace(".", ","),
+    order.currency,
+  ]);
+  const head = [
+    "Référence",
+    "Date",
+    "Statut",
+    "Paiement",
+    "Client",
+    "Téléphone",
+    "Ville",
+    "Articles",
+    "Montant",
+    "Devise",
+  ];
+  return `\uFEFF${[head, ...rows].map((row) => row.map(cell).join(";")).join("\r\n")}`;
+}
+
+/** Liste des commandes : filtrer, faire avancer, ouvrir. */
 export function OrdersClient({
   orders,
   readOnly = false,
@@ -34,191 +120,154 @@ export function OrdersClient({
   readOnly?: boolean;
 }) {
   const text = useAdminText();
-  const [filter, setFilter] = useState<"all" | ShopOrderStatus>("all");
+  const locale = useLocale();
+  const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
-  const [state, save, saving] = useActionState(setVendorOrderStatus, EMPTY_ACTION_STATE);
 
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
+    const digits = term.replace(/\D/g, "");
     return orders.filter((order) => {
-      if (filter !== "all" && order.status !== filter) return false;
+      if (!matches(order, filter)) return false;
       if (!term) return true;
-      return `${order.reference} ${order.customerName} ${order.customerPhone} ${order.city ?? ""}`
-        .toLowerCase()
-        .includes(term);
+      return (
+        `${order.reference} ${order.customerName} ${order.city ?? ""}`
+          .toLowerCase()
+          .includes(term) ||
+        (digits.length >= 3 && order.customerPhone.replace(/\D/g, "").includes(digits))
+      );
     });
   }, [orders, filter, search]);
 
-  const counts: Record<string, number> = useMemo(() => {
-    const tally: Record<string, number> = { all: orders.length };
-    for (const order of orders) tally[order.status] = (tally[order.status] ?? 0) + 1;
-    return tally;
-  }, [orders]);
+  function download() {
+    const url = URL.createObjectURL(new Blob([toCsv(visible)], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `commandes-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   return (
-    <div className="space-y-3">
+    <div>
       <PageHeader
-        title="Commandes"
-        description="Validez la commande, préparez-la, marquez-la prête. La facture se télécharge à tout moment."
-      />
-
-      <div className="flex flex-wrap items-center gap-2">
-        {FILTERS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setFilter(item.id)}
-            className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
-              filter === item.id
-                ? "border-brand bg-brand"
-                : "border-line bg-surface text-muted hover:border-brand/40"
-            }`}
-          >
-            {item.label}
-            {counts[item.id] ? ` (${counts[item.id]})` : ""}
+        title={text("fournisseur/nav-commandes")}
+        description={text("vendeur/cmd-texte")}
+        action={
+          <button type="button" onClick={download} disabled={visible.length === 0} className={ghost}>
+            {text("vendeur/exporter")}
           </button>
-        ))}
+        }
+      />
+      {readOnly && (
+        <div className="mb-5">
+          <Notice>{text("vendeur/cmd-lecture")}</Notice>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <FilterTabs
+          value={filter}
+          onChange={setFilter}
+          items={FILTERS.map((item) => ({
+            id: item.id,
+            label: text(item.label),
+            count: orders.filter((order) => matches(order, item.id)).length,
+          }))}
+        />
         <input
+          type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder={text("fournisseur/recherche")}
-          className={`${input} mt-0 ml-auto w-full max-w-[220px]`}
+          placeholder={text("vendeur/cmd-chercher")}
+          aria-label={text("fournisseur/recherche")}
+          className={`${input} mt-0 sm:max-w-72`}
         />
       </div>
 
-      {state.error && (
-        <p className="rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300">{state.error}</p>
-      )}
-      {state.ok && (
-        <p className="rounded-lg bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-300">
-          {state.ok}
-        </p>
-      )}
-
       {visible.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line bg-surface px-4 py-10 text-center text-[11px] text-muted">
-          Aucune commande ne correspond à ce filtre.
+        <p className="py-16 text-center text-[15px] text-muted">
+          {orders.length === 0 ? text("fournisseur/aucune-commande") : text("vendeur/cmd-aucune")}
         </p>
       ) : (
-        <ul className="overflow-hidden rounded-xl border border-line bg-surface">
+        <ul className="mt-5 divide-y divide-line rounded-xl border border-line bg-surface">
           {visible.map((order) => (
-            <li key={order.id} className="border-b border-line last:border-b-0">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 pt-2.5">
-                <Link
-                  href={`/fournisseur/commandes/${order.id}`}
-                  className="font-mono text-[12px] font-semibold text-foreground hover:underline"
-                >
-                  {order.reference}
-                </Link>
-                <StatusPill status={order.status} />
-                <span className="min-w-0 truncate text-[11px] text-muted">
-                  {order.customerName}
-                  {order.city ? ` · ${order.city}` : ""}
-                </span>
-                <span className="text-[11px] text-muted">{day(order.createdAt)}</span>
-                <span className="ml-auto text-[12px] font-semibold text-foreground">
-                  {money(order.subtotalCents, order.currency)}
-                </span>
-              </div>
-
-              {/* Aperçu des articles : la vignette suffit à savoir quoi préparer. */}
-              {order.lines.length > 0 && (
-                <ul className="mt-1.5 flex flex-wrap gap-1.5 px-3">
-                  {order.lines.slice(0, 4).map((line) => (
-                    <li
-                      key={`${order.id}-${line.name}`}
-                      className="flex items-center gap-1.5 rounded-lg bg-surface-2 py-1 pl-1 pr-2"
-                    >
-                      {line.imageUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={line.imageUrl}
-                          alt=""
-                          loading="lazy"
-                          className="h-7 w-7 rounded-md object-cover"
-                        />
-                      ) : (
-                        <span className="flex h-7 w-7 items-center justify-center rounded-md bg-surface text-[10px] text-muted">
-                          ▦
-                        </span>
-                      )}
-                      <span className="max-w-[120px] truncate text-[10px] text-muted">
-                        {line.quantity} × {line.name}
-                      </span>
-                    </li>
-                  ))}
-                  {order.lines.length > 4 && (
-                    <li className="self-center text-[10px] text-muted">
-                      +{order.lines.length - 4} autre(s)
-                    </li>
-                  )}
-                </ul>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5 pt-1.5">
-                {readOnly ? (
-                  <>
-                    <a href={vendorInvoiceUrl(order.id)} target="_blank" rel="noreferrer" className={ghost}>
-                      {text("fournisseur/voir-facture")}
-                    </a>
+            <li key={order.id} className="p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <Link
                       href={`/fournisseur/commandes/${order.id}`}
-                      className="text-[11px] font-medium text-brand hover:underline"
+                      className="font-semibold tabular-nums underline-offset-4 hover:underline"
                     >
-                      Détail →
+                      {order.reference}
                     </Link>
-                  </>
-                ) : (
-                  <>
-                {order.status === "NEW" && (
-                  <form action={save}>
-                    <input type="hidden" name="id" value={order.id} />
-                    <input type="hidden" name="status" value="CONFIRMED" />
-                    <button type="submit" disabled={saving} className={button}>
-                      {text("fournisseur/valider-commande")}
-                    </button>
-                  </form>
+                    <StatusPill status={effectiveStatus(order)} />
+                  </div>
+                  <p className="mt-1 text-sm text-muted">
+                    {[order.customerName, order.city, day(order.createdAt, locale)]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </p>
+                </div>
+                <div className="sm:text-right">
+                  <p className="font-semibold tabular-nums">
+                    {money(order.subtotalCents, order.currency, locale)}
+                  </p>
+                  <PaymentLabel order={order} />
+                </div>
+              </div>
+
+              <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+                {order.lines.slice(0, 4).map((line) => (
+                  <li key={line.productId ?? line.name} className="flex min-w-0 items-center gap-2">
+                    <LineThumb url={line.imageUrl} className="size-9" />
+                    <span className="max-w-52 truncate text-sm">
+                      {line.quantity} × {line.name}
+                    </span>
+                  </li>
+                ))}
+                {order.lines.length > 4 && (
+                  <li className="self-center text-sm text-muted">
+                    {text("vendeur/autres").replace("{count}", String(order.lines.length - 4))}
+                  </li>
                 )}
-                <form action={save}>
-                  <input type="hidden" name="id" value={order.id} />
-                  <button
-                    type="submit"
-                    name="status"
-                    value="PREPARING"
-                    disabled={saving || order.status === "PREPARING"}
-                    className={ghost}
-                  >
-                    {text("fournisseur/en-preparation")}
-                  </button>
-                </form>
-                <form action={save}>
-                  <input type="hidden" name="id" value={order.id} />
-                  <button
-                    type="submit"
-                    name="status"
-                    value="READY"
-                    disabled={saving || order.status === "READY"}
-                    className={button}
-                  >
-                    {text("fournisseur/marquer-prete")}
-                  </button>
-                </form>
-                <a href={vendorInvoiceUrl(order.id)} target="_blank" rel="noreferrer" className={ghost}>
+              </ul>
+
+              <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                {!readOnly && <NextStep order={order} />}
+                <a
+                  href={vendorInvoiceUrl(order.id)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={ghost}
+                >
                   {text("fournisseur/voir-facture")}
                 </a>
-                <Link
-                  href={`/fournisseur/commandes/${order.id}`}
-                  className="text-[11px] font-medium text-brand hover:underline"
-                >
-                  Détail →
-                </Link>
-                  </>
-                )}
               </div>
             </li>
           ))}
         </ul>
       )}
     </div>
+  );
+}
+
+/** Vignette d'un article : on prépare de vue, pas de mémoire. */
+export function LineThumb({ url, className }: { url?: string | null; className: string }) {
+  return url ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={url}
+      alt=""
+      loading="lazy"
+      className={`shrink-0 rounded-lg bg-surface-2 object-cover ${className}`}
+    />
+  ) : (
+    <span
+      className={`flex shrink-0 items-center justify-center rounded-lg bg-surface-2 text-muted ${className}`}
+    >
+      <Icon name="products" className="size-4" />
+    </span>
   );
 }

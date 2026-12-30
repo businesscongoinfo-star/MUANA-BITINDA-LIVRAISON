@@ -226,7 +226,7 @@ describe('boutique — galerie, rayons et flux publicitaire', () => {
 
     expect(feed).toHaveLength(1);
     expect(feed[0].title).toBe('Café 2 kg');
-    expect(feed[0].link).toContain('https://exemple.cg/boutique?article=');
+    expect(feed[0].link).toContain('https://exemple.cg/boutique/article/');
     expect(feed[0].availability).toBe('in_stock');
     // Ni l'épuisé, ni le brouillon ne doivent être poussés en publicité.
     const ids = feed.map((item) => item.id);

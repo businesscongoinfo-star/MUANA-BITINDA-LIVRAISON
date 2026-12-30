@@ -15,6 +15,7 @@ import {
   Matches,
   Min,
   MinLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
@@ -27,6 +28,12 @@ import {
  */
 
 export const SHOP_CURRENCIES = ['USD', 'EUR', 'CDF', 'XAF', 'XOF', 'NGN'] as const;
+
+/**
+ * Un champ vidé dans un formulaire arrive en chaîne vide : il **efface** la
+ * valeur. Sans cette exception, `@IsEmail` refusait tout l'enregistrement.
+ */
+const notEmpty = (_: object, value: unknown): boolean => value !== '';
 
 /** Suites données par l'équipe à une commande. */
 export const ORDER_STATUSES = [
@@ -207,6 +214,11 @@ export class UpdateProductDto {
   @IsString()
   @MaxLength(60)
   category?: string;
+
+  /** Catégorie de marchandise ; `null` = revenir à « non précisée ». */
+  @IsOptional()
+  @IsIn(CARGO_CATEGORIES as unknown as string[])
+  cargoCategory?: CargoCategory | null;
 
   /** Prix barré, pour afficher une promotion (facultatif). */
   @IsOptional()
@@ -416,7 +428,7 @@ export class ShopSettingsDto {
   @IsOptional() @IsString() @MaxLength(32) whatsapp?: string;
 
   /** Adresse de contact boutique (reçus, questions). */
-  @IsOptional() @IsEmail() @MaxLength(160) email?: string;
+  @IsOptional() @ValidateIf(notEmpty) @IsEmail() @MaxLength(160) email?: string;
 
   /** Conditions de vente affichées à la commande. */
   @IsOptional() @IsString() @MaxLength(4000) terms?: string;
@@ -566,19 +578,63 @@ export class VendorApplicationDto {
   @IsOptional() @IsString() @MaxLength(500) logoUrl?: string;
 }
 
+/** Droits d'un membre d'équipe : la liste fermée des champs acceptés. */
+class VendorMemberRightsDto {
+  @IsOptional() @IsIn(SHOP_STAFF_ROLES as unknown as string[]) role?: ShopStaffRole;
+  @IsOptional() @IsBoolean() canManageProducts?: boolean;
+  @IsOptional() @IsBoolean() canManageOrders?: boolean;
+  @IsOptional() @IsBoolean() canManageSettings?: boolean;
+}
+
+/** Invitation d'un collègue par e-mail (code d'accès). */
+export class CreateVendorInviteDto extends VendorMemberRightsDto {
+  @IsEmail({}, { message: 'Indiquez l’adresse e-mail du collègue.' })
+  @MaxLength(160)
+  email!: string;
+
+  @IsOptional() @IsString() @MaxLength(80) fullName?: string;
+}
+
+/** Rattachement d'un compte existant, par e-mail ou par fiche. */
+export class AddVendorMemberDto extends VendorMemberRightsDto {
+  @IsOptional() @IsString() @MaxLength(64) memberId?: string;
+  @IsOptional() @IsString() @MaxLength(160) email?: string;
+  @IsOptional() @IsString() @MaxLength(200) note?: string;
+}
+
+/**
+ * Droits d'un membre déjà rattaché.
+ *
+ * Classe validée, pas un type en ligne : les champs inconnus (`vendorId`,
+ * `memberUid`) sont refusés. Les accepter permettait de déplacer un membre
+ * vers la boutique de quelqu'un d'autre.
+ */
+export class UpdateVendorMemberDto extends VendorMemberRightsDto {
+  @IsOptional() @IsString() @MaxLength(200) note?: string;
+  @IsOptional() @IsBoolean() active?: boolean;
+}
+
+/** Réglages de la place de marché. */
+export class MarketplaceSettingsDto {
+  @IsOptional() @IsBoolean() autoApprove?: boolean;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(10_000)
+  defaultCommissionBps?: number;
+}
+
 /** Réglages qu'un fournisseur modifie lui-même sur sa boutique. */
 export class UpdateVendorDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(80) name?: string;
   @IsOptional() @IsString() @MaxLength(400) description?: string;
   @IsOptional() @IsString() @MaxLength(500) logoUrl?: string;
   @IsOptional() @IsString() @MaxLength(500) bannerUrl?: string;
-  @IsOptional() @Matches(/^#[0-9a-fA-F]{6}$/) accentColor?: string;
+  @IsOptional() @ValidateIf(notEmpty) @Matches(/^#[0-9a-fA-F]{6}$/) accentColor?: string;
   @IsOptional() @IsString() @MaxLength(120) contactName?: string;
   @IsOptional() @IsString() @MaxLength(32) phone?: string;
-  @IsOptional() @IsEmail() @MaxLength(160) email?: string;
+  @IsOptional() @ValidateIf(notEmpty) @IsEmail() @MaxLength(160) email?: string;
   @IsOptional() @IsString() @MaxLength(120) city?: string;
   @IsOptional() @IsString() @MaxLength(40) country?: string;
-  @IsOptional() @IsString() @MaxLength(120) pickupInfo?: string;
+  @IsOptional() @IsString() @MaxLength(400) pickupInfo?: string;
   @IsOptional() @IsIn(SHOP_CURRENCIES) currency?: string;
 
   /** Fermer temporairement sa boutique sans perdre son catalogue. */

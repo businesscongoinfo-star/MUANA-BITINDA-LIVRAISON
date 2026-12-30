@@ -584,7 +584,7 @@ export function AssistantDock({ locale = "fr" }: { locale?: Locale }) {
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label={open ? t.close : t.dockOpen}
-        className="fixed bottom-5 left-4 z-50 flex items-center gap-2 rounded-full bg-[#02578e] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-black/25 transition-transform hover:scale-[1.03] sm:left-6"
+        className="site-fab fixed bottom-5 left-4 z-40 flex items-center gap-2 rounded-full bg-[#02578e] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-black/25 transition-transform hover:scale-[1.03] sm:left-6"
       >
         <span aria-hidden className="grid size-5 place-items-center">
           <svg viewBox="0 0 24 24" className="size-5 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

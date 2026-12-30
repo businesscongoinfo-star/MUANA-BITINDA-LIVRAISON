@@ -1,4 +1,5 @@
 import {
+  getPaymentMethods,
   listShopChannels,
   listShopOrders,
   listShopProducts,
@@ -6,6 +7,7 @@ import {
   listShopStaff,
   listTeamMembers,
 } from "@/lib/api";
+import { siteUrl } from "@/lib/site-url";
 import { readSession } from "@/lib/server-api";
 import { ApiErrorPanel, describeApiProblem, type AdminApiProblem } from "@/components/admin-api-error";
 import { adminText } from "@/lib/i18n/screens";
@@ -39,6 +41,7 @@ export default async function AdminBoutique() {
   let staff: Awaited<ReturnType<typeof listShopStaff>> = [];
   let members: Awaited<ReturnType<typeof listTeamMembers>> = [];
   let channels: Awaited<ReturnType<typeof listShopChannels>> = [];
+  let mobileMoney: boolean | null = null;
   let problem: AdminApiProblem | null = null;
 
   try {
@@ -54,20 +57,21 @@ export default async function AdminBoutique() {
   // ne doit pas vider la liste des articles. Chacun retombe donc sur sa
   // valeur neutre, et la page reste utilisable.
   if (!problem) {
-    [settings, staff, members, channels] = await Promise.all([
+    [settings, staff, members, channels, mobileMoney] = await Promise.all([
       listShopSettings(session).catch(() => null),
       listShopStaff(session).catch(() => []),
       listTeamMembers(session).catch(() => []),
       listShopChannels(session).catch(() => []),
+      getPaymentMethods().then(
+        (methods) => methods.monerails.configured,
+        () => null,
+      ),
     ]);
   }
 
   // Origine publique : le flux doit être copiable tel quel dans une
   // plateforme publicitaire, donc avec le domaine du site.
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL ??
-    "https://muana-bitinda-livraison-web.vercel.app";
-  const feedUrl = `${siteUrl.replace(/\/$/, "")}/boutique/flux.xml`;
+  const feedUrl = `${siteUrl()}/boutique/flux.xml`;
 
   return (
     <div className="space-y-6">
@@ -86,6 +90,7 @@ export default async function AdminBoutique() {
             products={products}
             orders={orders?.data ?? []}
             newCount={orders?.meta.newCount ?? 0}
+            currency={settings?.defaultCurrency ?? "XAF"}
           />
 
           <details className="rounded-xl border border-line bg-surface" open={false}>
@@ -94,9 +99,9 @@ export default async function AdminBoutique() {
             </summary>
             <div className="border-t border-line p-4">
               {settings ? (
-                <ShopSettingsForm settings={settings} />
+                <ShopSettingsForm settings={settings} mobileMoney={mobileMoney} />
               ) : (
-                <p className="text-[11px] text-muted">{text("boutique/aucun-article")}</p>
+                <p className="text-sm text-danger">{text("boutique/reglages-indisponibles")}</p>
               )}
             </div>
           </details>

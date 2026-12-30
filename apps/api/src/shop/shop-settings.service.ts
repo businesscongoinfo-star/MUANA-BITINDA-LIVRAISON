@@ -92,10 +92,10 @@ export const DEFAULT_SHOP_SETTINGS: ShopSettings = {
   whatsapp: '',
   email: '',
   terms: '',
-  // Le paiement en ligne n'est pas branché : la mention le dit clairement.
   onlinePaymentEnabled: false,
+  // Affichée quand le Mobile Money n'est pas ouvert sur ce serveur.
   paymentNote:
-    'Le paiement en ligne et le Mobile Money seront bientôt disponibles. Votre commande est enregistrée et l’équipe vous contacte pour le règlement ; aucun paiement n’est encaissé sur le site.',
+    'Votre commande est enregistrée et l’équipe vous contacte pour le règlement ; aucun paiement n’est encaissé sur le site.',
 };
 
 function text(value: unknown, max: number, fallback = ''): string {

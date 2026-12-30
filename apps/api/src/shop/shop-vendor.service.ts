@@ -32,10 +32,9 @@ import {
  * Le principe : **un fournisseur gère son catalogue, la plateforme garde les
  * commandes**. Une commande reste un document unique dans `shop_orders` ; on y
  * range, par article, l'identifiant de la boutique vendeuse, son nom au moment
- * de l'achat et la part de commission. Le fournisseur ne voit donc jamais la
- * commande elle-même : il reçoit une vue « à préparer », sans le nom, le
- * téléphone ni l'adresse du client (`vendorOrders`). C'est la décision prise
- * pour cette plateforme : toute la relation client passe par l'opérateur.
+ * de l'achat et la part de commission. Le fournisseur ne voit que les commandes
+ * payées (ou à encaisser au retrait) contenant un de ses articles, avec de quoi
+ * joindre le client ; le statut global reste à l'opérateur.
  *
  * Trois garde-fous tenus ici :
  *  - une boutique n'est visible qu'après validation (`status = ACTIVE`) ;
@@ -210,10 +209,17 @@ export type VendorSubscription = {
     reference: string;
     at: string;
     /** D'où vient la tentative : dépôt manuel ou push MonéRails. */
-    source?: 'manual' | 'monerails';
+    source?: 'manual' | 'monerails' | null;
     /** Identifiant de collection MonéRails (pour le webhook). */
-    collectionId?: string;
-  };
+    collectionId?: string | null;
+  } | null;
+  /**
+   * Demandes Mobile Money dont l'issue n'est pas encore connue.
+   *
+   * Un vendeur qui relance la demande, ou dépose une référence entre-temps,
+   * peut quand même valider la première : ce paiement doit être reconnu.
+   */
+  openCollections?: string[] | null;
   /** Dernières validations (les plus récentes en tête, 10 max). */
   history?: { at: string; reference: string; paidUntil: string }[];
 };
@@ -252,6 +258,20 @@ function addOneMonth(iso: string): string {
     base.setUTCDate(0);
   }
   return base.toISOString().slice(0, 10);
+}
+
+/** Un mois de plus, à partir de l'échéance en cours si elle n'est pas passée. */
+function creditMonth(sub: VendorSubscription, reference: string): VendorSubscription {
+  const today = todayIso();
+  const paidUntil = addOneMonth(sub.paidUntil && sub.paidUntil > today ? sub.paidUntil : today);
+  return {
+    ...sub,
+    paidUntil,
+    history: [
+      { at: new Date().toISOString(), reference: reference.slice(0, 80), paidUntil },
+      ...(sub.history ?? []),
+    ].slice(0, 10),
+  };
 }
 
 /** Caractères acceptés dans une adresse de boutique. */
@@ -600,6 +620,8 @@ export class ShopVendorService {
       canManageOrders?: boolean;
       canManageSettings?: boolean;
       note?: string;
+      memberUid?: string | null;
+      memberEmail?: string | null;
     },
   ): Promise<VendorMemberRecord> {
     const memberId = (dto.memberId ?? '').trim();
@@ -616,6 +638,9 @@ export class ShopVendorService {
       id: existing?.id ?? newId(),
       vendorId,
       memberId,
+      memberUid: dto.memberUid ?? existing?.memberUid ?? null,
+      memberEmail: dto.memberEmail?.toLowerCase() ?? existing?.memberEmail ?? null,
+      pendingActivation: false,
       role: dto.role ?? existing?.role ?? 'PREPARER',
       canManageProducts: dto.canManageProducts ?? existing?.canManageProducts ?? true,
       canManageOrders: dto.canManageOrders ?? existing?.canManageOrders ?? true,
@@ -648,9 +673,14 @@ export class ShopVendorService {
       throw new NotFoundException('Membre d’équipe introuvable.');
     }
     const patch: Record<string, unknown> = { updatedAt: new Date() };
-    for (const [key, value] of Object.entries(dto)) {
-      if (value !== undefined) patch[key] = value;
-    }
+    // Liste fermée : recopier l'objet reçu laissait écrire `vendorId` ou
+    // `memberUid`, donc entrer dans la boutique d'un autre.
+    if (dto.role !== undefined) patch.role = dto.role;
+    if (dto.canManageProducts !== undefined) patch.canManageProducts = dto.canManageProducts;
+    if (dto.canManageOrders !== undefined) patch.canManageOrders = dto.canManageOrders;
+    if (dto.canManageSettings !== undefined) patch.canManageSettings = dto.canManageSettings;
+    if (dto.note !== undefined) patch.note = dto.note.slice(0, 200);
+    if (dto.active !== undefined) patch.active = dto.active;
     await this.membersStore.put(id, patch, { merge: true });
     return { ...existing, ...(patch as Partial<VendorMemberRecord>), id };
   }
@@ -755,7 +785,13 @@ export class ShopVendorService {
         : sub.paidUntil && sub.paidUntil >= today
           ? 'current'
           : 'due';
-    return { config, status, paidUntil: sub.paidUntil, pending: sub.pending, history: sub.history };
+    return {
+      config,
+      status,
+      paidUntil: sub.paidUntil,
+      pending: sub.pending ?? undefined,
+      history: sub.history,
+    };
   }
 
   /** Le propriétaire dépose la référence de son paiement. */
@@ -766,8 +802,13 @@ export class ShopVendorService {
     const config = await this.readSubscriptionConfig();
     if (!config.active) throw new BadRequestException('Abonnement non configuré.');
     const vendor = await this.requireOwned(uid);
-    const pending = { reference: reference.trim().slice(0, 80), at: new Date().toISOString() };
-    await this.applyPatch(vendor, { subscription: { ...(vendor.subscription ?? {}), pending } });
+    const pending = {
+      reference: reference.trim().slice(0, 80),
+      at: new Date().toISOString(),
+      source: 'manual' as const,
+      collectionId: null,
+    };
+    await this.writeSubscription(vendor.id, (sub) => ({ ...sub, pending }));
     return { status: 'pending', pending };
   }
 
@@ -795,9 +836,39 @@ export class ShopVendorService {
         status: vendor.status,
         ownerEmail: vendor.ownerEmail,
         paidUntil: vendor.subscription?.paidUntil,
-        pending: vendor.subscription?.pending,
+        pending: vendor.subscription?.pending ?? undefined,
       })),
     };
+  }
+
+  /**
+   * Modifie l'abonnement en une transaction.
+   *
+   * `mutate` renvoie `null` quand il n'y a rien à faire. Les champs effacés
+   * sont écrits à `null` : Firestore fusionne en profondeur, une clé simplement
+   * absente y resterait — un paiement validé redevenait « en attente ».
+   */
+  private async writeSubscription(
+    vendorId: string,
+    mutate: (sub: VendorSubscription) => VendorSubscription | null,
+  ): Promise<VendorSubscription | null> {
+    return this.vendors.transact(vendorId ? [vendorId] : [], (docs) => {
+      const writes = new Map<string, Record<string, unknown>>();
+      const vendor = docs.get(vendorId);
+      const next = vendor ? mutate(vendor.subscription ?? {}) : null;
+      if (next) {
+        writes.set(vendorId, {
+          subscription: {
+            ...(next.paidUntil ? { paidUntil: next.paidUntil } : {}),
+            pending: next.pending ?? null,
+            openCollections: (next.openCollections ?? []).slice(-10),
+            history: (next.history ?? []).slice(0, 10),
+          },
+          updatedAt: new Date(),
+        });
+      }
+      return { writes, result: next };
+    });
   }
 
   /** Validation ou refus d'un paiement en attente. */
@@ -807,11 +878,10 @@ export class ShopVendorService {
     reference?: string,
   ): Promise<{ paidUntil?: string }> {
     const vendor = await this.get(vendorId);
-    const sub = vendor.subscription ?? {};
-    const pending = sub.pending;
+    const pending = vendor.subscription?.pending;
     const config = await this.readSubscriptionConfig();
     if (action === 'reject') {
-      await this.applyPatch(vendor, { subscription: { ...sub, pending: undefined } });
+      await this.writeSubscription(vendorId, (sub) => ({ ...sub, pending: null }));
       this.sendToOwner(
         vendor,
         subscriptionResultEmail({
@@ -827,32 +897,34 @@ export class ShopVendorService {
     if (!pending && !reference) {
       throw new BadRequestException('Aucun paiement en attente pour cette boutique.');
     }
-    const today = todayIso();
-    const base = sub.paidUntil && sub.paidUntil > today ? sub.paidUntil : today;
-    const paidUntil = addOneMonth(base);
-    const history = [
-      {
-        at: new Date().toISOString(),
-        reference: (reference ?? pending?.reference ?? '').slice(0, 80),
-        paidUntil,
-      },
-      ...(sub.history ?? []),
-    ].slice(0, 10);
-    await this.applyPatch(vendor, {
-      subscription: { paidUntil, history, pending: undefined },
+    const next = await this.writeSubscription(vendorId, (sub) => {
+      // Relu dans la transaction : deux clics sur « Valider » ne doivent pas
+      // offrir deux mois.
+      if (pending && sub.pending?.reference !== pending.reference) return null;
+      return { ...creditMonth(sub, reference ?? pending?.reference ?? ''), pending: null };
     });
+    if (!next) throw new ConflictException('Ce paiement vient déjà d’être traité.');
+    this.notifySubscriptionPaid(vendor, next, config, reference ?? pending?.reference);
+    return { paidUntil: next.paidUntil };
+  }
+
+  private notifySubscriptionPaid(
+    vendor: VendorRecord,
+    sub: VendorSubscription,
+    config: SubscriptionConfig,
+    reference: string | undefined,
+  ): void {
     this.sendToOwner(
       vendor,
       subscriptionResultEmail({
         shopName: vendor.name,
         approved: true,
-        paidUntil,
+        paidUntil: sub.paidUntil,
         amountCents: config.amountCents,
         currency: config.currency,
-        reference: reference ?? pending?.reference,
+        reference,
       }),
     );
-    return { paidUntil };
   }
 
   /**
@@ -892,17 +964,16 @@ export class ShopVendorService {
       // Chaque essai a sa clé : un nouvel envoi relance un vrai push.
       idempotencyKey: `sub-${vendor.id}-${newId()}`,
     });
-    await this.applyPatch(vendor, {
-      subscription: {
-        ...(vendor.subscription ?? {}),
-        pending: {
-          reference: collection.id,
-          at: new Date().toISOString(),
-          source: 'monerails',
-          collectionId: collection.id,
-        },
+    await this.writeSubscription(vendor.id, (sub) => ({
+      ...sub,
+      pending: {
+        reference: collection.id,
+        at: new Date().toISOString(),
+        source: 'monerails',
+        collectionId: collection.id,
       },
-    });
+      openCollections: [...(sub.openCollections ?? []), collection.id],
+    }));
     return { status: 'pending', message: collection.message, ussdCode: collection.ussdCode };
   }
 
@@ -918,13 +989,22 @@ export class ShopVendorService {
   ): Promise<void> {
     const vendor = await this.get(vendorId).catch(() => null);
     if (!vendor) return;
-    const sub = vendor.subscription ?? {};
-    // Idempotence : seule la tentative encore en attente compte.
-    if (sub.pending?.collectionId !== collectionId) return;
-    if (status === 'PAID') {
-      await this.validateSubscriptionPayment(vendorId, 'validate', collectionId);
-    } else {
-      await this.applyPatch(vendor, { subscription: { ...sub, pending: undefined } });
+    let credited = false;
+    const next = await this.writeSubscription(vendorId, (sub) => {
+      const isPending = sub.pending?.collectionId === collectionId;
+      // Idempotence : une demande déjà soldée n'est plus dans la liste, un
+      // webhook rejoué ne crédite donc jamais deux fois.
+      if (!isPending && !sub.openCollections?.includes(collectionId)) return null;
+      const settled: VendorSubscription = {
+        ...sub,
+        pending: isPending ? null : sub.pending,
+        openCollections: (sub.openCollections ?? []).filter((id) => id !== collectionId),
+      };
+      credited = status === 'PAID';
+      return credited ? creditMonth(settled, collectionId) : settled;
+    });
+    if (next && credited) {
+      this.notifySubscriptionPaid(vendor, next, await this.readSubscriptionConfig(), collectionId);
     }
   }
 
@@ -1211,29 +1291,6 @@ export class ShopVendorService {
     if (typeof patch.accentColor === 'string') {
       const color = patch.accentColor.trim();
       clean.accentColor = /^#[0-9a-fA-F]{6}$/.test(color) ? color.toLowerCase() : null;
-    }
-    if (patch.subscription && typeof patch.subscription === 'object') {
-      const sub = patch.subscription as VendorSubscription;
-      const history = Array.isArray(sub.history)
-        ? sub.history
-            .filter(
-              (entry) =>
-                entry &&
-                typeof entry.at === 'string' &&
-                typeof entry.reference === 'string' &&
-                typeof entry.paidUntil === 'string',
-            )
-            .slice(0, 10)
-        : undefined;
-      clean.subscription = {
-        ...(typeof sub.paidUntil === 'string' ? { paidUntil: sub.paidUntil } : {}),
-        ...(sub.pending &&
-        typeof sub.pending.reference === 'string' &&
-        typeof sub.pending.at === 'string'
-          ? { pending: sub.pending }
-          : {}),
-        ...(history && history.length ? { history } : {}),
-      };
     }
     if (typeof patch.email === 'string') clean.email = patch.email.trim().toLowerCase() || null;
     if (typeof patch.country === 'string') {

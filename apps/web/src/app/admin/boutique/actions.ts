@@ -54,7 +54,7 @@ async function send(
     }
 
     revalidatePath("/admin/boutique");
-    revalidatePath("/boutique");
+    revalidatePath("/boutique", "layout");
     return { error: null, ok: "Enregistré." };
   } catch {
     return {
@@ -180,19 +180,10 @@ export async function saveShopSettings(
     whatsapp: text(formData.get("whatsapp")),
     email: text(formData.get("email")),
     terms: text(formData.get("terms")),
-    // Le paiement en ligne n'est pas branché : la case peut être cochée, elle
-    // ne déclenche encore aucun encaissement.
-    onlinePaymentEnabled: formData.get("onlinePaymentEnabled") === "on",
     paymentNote: text(formData.get("paymentNote")),
   };
 
-  const cleaned = Object.fromEntries(
-    Object.entries(body).filter(([, value]) => value !== "" && value !== undefined),
-  );
-
-  const state = await send("/shop/admin/settings", "PATCH", cleaned);
-  if (!state.error) revalidatePath("/boutique");
-  return state;
+  return send("/shop/admin/settings", "PATCH", body);
 }
 
 /** Rattache un membre du personnel à la boutique, avec ses droits. */

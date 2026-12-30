@@ -12,7 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
-import { ShopService } from './shop.service.js';
+import { ShopService, deliveryOf, payableStatus, publicLine } from './shop.service.js';
 import { ShopSettingsService } from './shop-settings.service.js';
 import { ShopVendorService } from './shop-vendor.service.js';
 import {
@@ -97,8 +97,10 @@ export class PublicShopController {
     return {
       reference: order.reference,
       status: order.status,
-      lines: order.lines,
+      lines: order.lines.map(publicLine),
       totalCents: order.totalCents,
+      deliveryCents: deliveryOf(order),
+      paymentStatus: payableStatus(order),
       currency: order.currency,
       pickupAgencyId: order.pickupAgencyId,
       createdAt: order.createdAt,
