@@ -96,7 +96,18 @@ export function createFakeFirestore(initial: Record<string, Doc[]> = {}) {
           docs.delete(id);
         },
       }),
-      where: () => ({ get: async () => ({ docs: [] }) }),
+      // Égalité seulement ; les autres opérateurs restent sans résultat.
+      where: (field: string, operator: string, wanted: unknown) => ({
+        get: async () => ({
+          docs: [...docs.values()]
+            .filter((doc) => operator === '==' && doc[field] === wanted)
+            .map((doc) => ({
+              id: doc.id,
+              data: () => doc,
+              get: (name: string) => doc[name],
+            })),
+        }),
+      }),
       get: async () => ({
         docs: [...docs.values()].map((doc) => ({ id: doc.id, data: () => doc })),
       }),

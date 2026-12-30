@@ -12,9 +12,9 @@ import { FirebaseAuthGuard, StaffOnlyGuard, type AuthenticatedRequest } from '..
 import { FirebaseAuthService } from '../firebase/auth.service.js';
 import { FirebaseAccountsService } from '../firebase/firebase-accounts.service.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
+import { canManageStaff } from '../firebase/super-admin.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
 import { Role } from '../common/enums.js';
-import { UsersService } from '../users/users.service.js';
 import { IntegrationsService } from '../site/integrations.service.js';
 import { ALL_PERMISSIONS, effectivePermissions } from '../common/permissions.js';
 import {
@@ -37,7 +37,6 @@ export class AuthController {
     private readonly auth: FirebaseAuthService,
     private readonly accounts: FirebaseAccountsService,
     private readonly firestore: FirestoreService,
-    private readonly users: UsersService,
     private readonly integrations: IntegrationsService,
   ) {}
 
@@ -64,26 +63,13 @@ export class AuthController {
         isActive: true,
         memberId: null,
         availablePermissions: [],
+        canManageStaff: false,
       };
     }
 
-    let member = await this.auth.findMember(user.uid);
-
-    // Fiche absente (compte créé hors de l'application) : on la crée plutôt que
-    // de laisser les Réglages sans identité à éditer.
-    if (!member && user.role !== null) {
-      try {
-        await this.users.ensureSelf({
-          uid: user.uid,
-          email: user.email ?? null,
-          name: user.name ?? null,
-        });
-        member = await this.auth.findMember(user.uid);
-      } catch {
-        // Une fiche impossible à créer ne doit pas empêcher l'affichage du
-        // profil : le rôle du jeton (garde) reste la source de vérité.
-      }
-    }
+    // Jamais de fiche créée ici : le personnel est ajouté par un super
+    // administrateur, pas par le simple fait de se connecter.
+    const member = await this.auth.findMember(user.uid);
 
     const role = (member?.role ?? Role.AGENT) as Role;
     const extras = member?.permissions ?? [];
@@ -104,6 +90,8 @@ export class AuthController {
       isActive: member?.isActive ?? true,
       memberId: member?.id ?? null,
       availablePermissions: ALL_PERMISSIONS,
+      // L'écran Équipe n'affiche l'ajout qu'à ceux que l'API laissera faire.
+      canManageStaff: await canManageStaff(user, this.firestore),
     };
   }
 

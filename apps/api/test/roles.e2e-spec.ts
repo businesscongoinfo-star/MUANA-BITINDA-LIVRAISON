@@ -33,6 +33,7 @@ type Member = ReturnType<typeof demoUsers>[number];
 const app = { current: null as INestApplication | null };
 
 const TOKENS = {
+  SUPER: 'token-super',
   ADMIN: 'token-admin',
   MANAGER: 'token-manager',
   AGENT: 'token-agent',
@@ -41,6 +42,7 @@ const TOKENS = {
 } as const;
 
 const EMAIL_TO_TOKEN: Record<string, string> = {
+  'super@muanabitinda.cd': TOKENS.SUPER,
   'admin@muanabitinda.cd': TOKENS.ADMIN,
   'manager@muanabitinda.cd': TOKENS.MANAGER,
   'agent.lubumbashi@muanabitinda.cd': TOKENS.AGENT,
@@ -450,7 +452,7 @@ describe('ADMIN — créer une agence avec son pays et son responsable', () => {
     const unique = Date.now().toString().slice(-7);
     const res = await http()
       .post('/api/agencies')
-      .set(auth('ADMIN'))
+      .set(auth('SUPER'))
       .send({
         code: `T${unique.slice(-4)}`,
         name: `Agence Test ${unique}`,
@@ -473,7 +475,7 @@ describe('ADMIN — créer une agence avec son pays et son responsable', () => {
     expect(res.body.admin.email).toBe(`responsable.${unique}@muanabitinda.test`);
 
     // La fiche équipe existe, rattachée à la nouvelle agence.
-    const team = await http().get('/api/users?pageSize=100').set(auth('ADMIN')).expect(200);
+    const team = await http().get('/api/users?pageSize=100').set(auth('SUPER')).expect(200);
     const member = listOf(team.body).find(
       (user) => user.email === `responsable.${unique}@muanabitinda.test`,
     );
@@ -507,6 +509,66 @@ describe('ADMIN — créer une agence avec son pays et son responsable', () => {
         admin: { fullName: 'Sans email', email: 'pas-un-email' },
       });
     expect(res.status).toBe(400);
+  });
+});
+
+describe('Personnel — ajouté par le super administrateur, et lui seul', () => {
+  const recruit = (tag: string) => ({
+    email: `recrue.${tag}.${Date.now()}@muanabitinda.test`,
+    fullName: 'Recrue Test',
+    role: 'AGENT',
+    countries: ['CD'],
+  });
+
+  it('refuse l’ajout, le retrait et la remise d’accès à tous les autres rôles', async () => {
+    const target = demoUsers().find((user) => user.role === 'AGENT' && user.isActive)!;
+    for (const role of ['ADMIN', 'MANAGER', 'AGENT', 'COURIER'] as const) {
+      await http().post('/api/users').set(auth(role)).send(recruit(role)).expect(403);
+      await http().delete(`/api/users/${target.id}`).set(auth(role)).expect(403);
+      await http().post(`/api/users/${target.id}/access`).set(auth(role)).expect(403);
+      await http()
+        .post('/api/agencies/11111111-1111-4111-8111-111111111111/manager')
+        .set(auth(role))
+        .send({ fullName: 'Recrue', email: 'recrue@muanabitinda.test' })
+        .expect(403);
+    }
+    await http().post('/api/users').send(recruit('anonyme')).expect(401);
+    expect(demoUsers().some((user) => user.email.startsWith('recrue.'))).toBe(false);
+  });
+
+  it('refuse un responsable glissé dans la création d’une agence', async () => {
+    await http()
+      .post('/api/agencies')
+      .set(auth('ADMIN'))
+      .send({
+        code: 'NOPE1',
+        name: 'Agence sans droit',
+        city: 'Goma',
+        country: 'CD',
+        admin: { fullName: 'Recrue Test', email: 'recrue@muanabitinda.test' },
+      })
+      .expect(403);
+  });
+
+  it('empêche un responsable de s’attribuer un rôle', async () => {
+    const manager = demoUsers().find((user) => user.role === 'MANAGER')!;
+    await http()
+      .patch(`/api/users/${manager.id}`)
+      .set(auth('MANAGER'))
+      .send({ role: 'SUPER_ADMIN' })
+      .expect(403);
+    expect(manager.role).toBe('MANAGER');
+  });
+
+  it('accepte l’ajout par le super administrateur et le signale à l’écran', async () => {
+    const res = await http().post('/api/users').set(auth('SUPER')).send(recruit('ok'));
+    expect(res.status).toBe(201);
+    await http().delete(`/api/users/${res.body.id}`).set(auth('SUPER')).expect(204);
+
+    const me = await http().get('/api/auth/me').set(auth('SUPER')).expect(200);
+    expect(me.body.canManageStaff).toBe(true);
+    const admin = await http().get('/api/auth/me').set(auth('ADMIN')).expect(200);
+    expect(admin.body.canManageStaff).toBe(false);
   });
 });
 

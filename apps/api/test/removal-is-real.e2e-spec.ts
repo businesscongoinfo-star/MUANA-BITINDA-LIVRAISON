@@ -21,9 +21,10 @@ import { demoAudit } from './../src/agencies/agencies.service.js';
  * moitiés de la règle : la fiche quitte la liste et la base ; les colis
  * gardent un nom lisible ; la trace est écrite.
  */
-const TOKENS = { ADMIN: 'token-admin', MANAGER: 'token-manager' } as const;
+const TOKENS = { SUPER: 'token-super', ADMIN: 'token-admin', MANAGER: 'token-manager' } as const;
 
 const EMAIL_TO_TOKEN: Record<string, string> = {
+  'super@muanabitinda.cd': TOKENS.SUPER,
   'admin@muanabitinda.cd': TOKENS.ADMIN,
   'manager@muanabitinda.cd': TOKENS.MANAGER,
 };
@@ -80,7 +81,7 @@ describe('membres de l’équipe', () => {
   it('efface un membre qui n’a traité aucun colis', async () => {
     const created = await http()
       .post('/api/users')
-      .set(auth('ADMIN'))
+      .set(auth('SUPER'))
       .send({
         email: 'stagiaire.a.supprimer@muanabitinda.cd',
         fullName: 'Stagiaire À Supprimer',
@@ -92,12 +93,12 @@ describe('membres de l’équipe', () => {
 
     const id = created.body.id as string;
 
-    await http().delete(`/api/users/${id}`).set(auth('ADMIN')).expect(204);
+    await http().delete(`/api/users/${id}`).set(auth('SUPER')).expect(204);
 
     // La fiche a quitté la liste, et la base.
     const list = await http()
       .get('/api/users?pageSize=100')
-      .set(auth('ADMIN'))
+      .set(auth('SUPER'))
       .expect(200);
     expect(
       (list.body.data ?? []).some((row: { id: string }) => row.id === id),
@@ -108,7 +109,7 @@ describe('membres de l’équipe', () => {
   it('refuse de supprimer un membre cité par un colis', async () => {
     const created = await http()
       .post('/api/users')
-      .set(auth('ADMIN'))
+      .set(auth('SUPER'))
       .send({
         email: 'agent.cite@muanabitinda.cd',
         fullName: 'Agent Cité Par Un Colis',
@@ -139,7 +140,7 @@ describe('membres de l’équipe', () => {
 
     const res = await http()
       .delete(`/api/users/${id}`)
-      .set(auth('ADMIN'));
+      .set(auth('SUPER'));
 
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/ne peut pas être effacé/i);
@@ -147,7 +148,7 @@ describe('membres de l’équipe', () => {
     // La fiche est toujours listée : rien n'a été effacé.
     const after = await http()
       .get('/api/users?pageSize=100')
-      .set(auth('ADMIN'))
+      .set(auth('SUPER'))
       .expect(200);
     expect(
       (after.body.data ?? []).some((row: { id: string }) => row.id === id),

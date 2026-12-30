@@ -134,7 +134,7 @@ export class FirebaseAuthGuard implements CanActivate {
       }
 
       // Amorçage d'un déploiement neuf : sur une base où **aucun** membre réel
-      // n'existe encore, le premier compte à se présenter devient
+      // n'existe encore, le premier compte à se présenter devient super
       // administrateur. Sans cela, plus personne ne pourrait ouvrir l'espace
       // d'administration. Dès qu'un membre est inscrit, la porte se referme :
       // les connexions suivantes ne créent plus jamais de fiche.
@@ -238,7 +238,7 @@ export class FirebaseAuthGuard implements CanActivate {
       email: email ?? null,
       fullName: name ?? email?.split('@')[0] ?? 'Administrateur',
       phone: null,
-      role: 'ADMIN',
+      role: 'SUPER_ADMIN',
       agencyId: null,
       countries: [],
       permissions: [],

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -14,6 +15,12 @@ import {
 } from '@nestjs/common';
 import { AgenciesService } from './agencies.service.js';
 import { FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard, type AuthenticatedRequest } from '../firebase/auth.guard.js';
+import { FirestoreService } from '../firebase/firestore.service.js';
+import {
+  canManageStaff,
+  SUPER_ADMIN_ONLY,
+  SuperAdminGuard,
+} from '../firebase/super-admin.js';
 import type { AgencyActor } from './agencies.service.js';
 import { CreateAgencyDto, ListAgenciesQueryDto, UpdateAgencyDto } from './agency.dto.js';
 import { NominateManagerDto } from './agency-manager.dto.js';
@@ -31,11 +38,19 @@ const actorOf = (
 
 @Controller('agencies')
 export class AgenciesController {
-  constructor(private readonly agencies: AgenciesService) {}
+  constructor(
+    private readonly agencies: AgenciesService,
+    private readonly firestore: FirestoreService,
+  ) {}
 
   @Post()
   @UseGuards(FirebaseAuthGuard, ManagerGuard('agencies.manage'))
-  create(@Body() dto: CreateAgencyDto) {
+  async create(@Body() dto: CreateAgencyDto, @Req() request: AuthenticatedRequest) {
+    // Ouvrir un dépôt ne donne pas le droit d'embaucher : le compte du
+    // responsable suit la même règle que l'écran Équipe.
+    if (dto.admin && !(await canManageStaff(request.user, this.firestore))) {
+      throw new ForbiddenException(SUPER_ADMIN_ONLY);
+    }
     return this.agencies.create(dto);
   }
 
@@ -69,7 +84,7 @@ export class AgenciesController {
    * ou y nommer une nouvelle personne.
    */
   @Post(':id/manager')
-  @UseGuards(FirebaseAuthGuard, ManagerGuard('agencies.manage'))
+  @UseGuards(FirebaseAuthGuard, SuperAdminGuard)
   nominateManager(
     @Param('id') id: string,
     @Body() dto: NominateManagerDto,
