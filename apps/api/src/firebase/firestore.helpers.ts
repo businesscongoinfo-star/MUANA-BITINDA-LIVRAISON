@@ -48,6 +48,7 @@ export const COLLECTIONS = {
    * renvoie en liste, seule la commande qu'on vient de déposer est relue.
    */
   shopOrders: 'shop_orders',
+  shopPayouts: 'shop_payouts',
   /** Réglages de la boutique (un seul document, `shop`). */
   shopSettings: 'shop_settings',
   /** Équipe de la boutique : un document par membre rattaché. */

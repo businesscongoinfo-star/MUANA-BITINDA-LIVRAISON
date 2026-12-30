@@ -44,6 +44,7 @@ export const adminFr = {
       settings: "Réglages",
       contents: "Contenus du site",
       finance: "Gestion financière",
+      payouts: "Décaissements",
     },
     newShipment: "+ Nouvelle expédition",
     shortcuts: "Raccourcis",

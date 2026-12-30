@@ -180,3 +180,18 @@ Firebase est maintenant autorisé).
 | Connexion impossible (« domaine non autorisé ») | étape 3 oubliée | ajouter le domaine Render dans Firebase |
 | Pages vides, données absentes | `NEXT_PUBLIC_API_URL` faux ou site pas rebuild après changement | corriger la variable puis *Manual Deploy* + *Clear build cache* |
 | Erreur CORS dans la console | `CORS_ORIGINS` ne contient pas l'adresse du site | corriger la variable de l'API |
+
+## Paiements MonéRails (encaissement et décaissement)
+
+Variables du service **API** :
+
+- `MONERAIL_KEY` : `mr_test_…` pour les essais, `mr_live_…` pour l'argent réel. Les
+  décaissements exigent une clé créée par un membre Owner, Finance ou Approver.
+- `MONERAIL_WEBHOOK_SECRET` : le `whsec_…` affiché une seule fois à la création du webhook.
+
+Webhook à créer dans MonéRails (Developers › Webhooks, préréglage « Payments ») :
+`https://<adresse de l'API>/api/payments/monerails/webhook`. Les modes test et réel ont
+chacun leur webhook et leur secret.
+
+En mode test, seuls les numéros `242 00000001` (réussi), `242 00000002` (reste en attente) et `242 00000003`
+(échoué) sont acceptés pour le Congo.

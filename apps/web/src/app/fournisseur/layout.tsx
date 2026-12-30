@@ -103,6 +103,10 @@ export default async function VendorLayout({ children }: { children: React.React
           short: text("fournisseur/nav-messages"),
           badge: unreadMessages,
         },
+        // L'argent de la boutique ne regarde que son propriétaire.
+        ...(role === "OWNER"
+          ? [{ href: "/fournisseur/portefeuille", label: text("portefeuille/titre"), icon: "wallet" as const }]
+          : []),
         ...(role === "OWNER"
           ? [{ href: "/fournisseur/equipe", label: text("fournisseur/nav-equipe"), icon: "team" as const, short: text("fournisseur/nav-equipe") }]
           : []),

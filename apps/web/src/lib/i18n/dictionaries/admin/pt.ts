@@ -39,6 +39,7 @@ export const adminPt: AdminDictionary = {
       settings: "Configurações",
       contents: "Conteúdos do site",
       finance: "Gestão financeira",
+      payouts: "Pagamentos",
     },
     newShipment: "+ Nova expedição",
     shortcuts: "Atalhos",

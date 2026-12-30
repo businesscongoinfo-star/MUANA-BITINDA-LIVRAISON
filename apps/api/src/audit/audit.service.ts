@@ -38,6 +38,8 @@ const ACTION_LABELS: Record<string, string> = {
   'user.update': 'Modification de membre',
   'site.update': 'Mise à jour des informations du site',
   'agency.delete': 'Suppression d’une agence',
+  'payout.send': 'Décaissement envoyé',
+  'payout.refuse': 'Décaissement refusé',
 };
 
 export function auditActionLabel(action: string): string {

@@ -37,7 +37,7 @@ export function LogoutButton({ className }: { className?: string }) {
         "rounded-lg border border-line bg-surface px-3 py-2 text-[13px] font-semibold text-rose-300 hover:border-rose-300 hover:bg-rose-500/15 disabled:opacity-60"
       }
     >
-      {busy ? text("vendeur/deconnexion") : text("vendeur/deconnecter")}
+      {busy ? text("vendeur/deconnexion-cours") : text("vendeur/deconnexion")}
     </button>
   );
 }

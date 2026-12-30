@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { MonerailsService, settledStatus } from './monerails.service.js';
+import { PayoutsService } from './payouts.service.js';
 import { ShopService } from '../shop/shop.service.js';
 import { OrderStatusQueryDto } from '../shop/shop.dto.js';
 
@@ -32,6 +33,7 @@ export class MonerailsWebhookController {
   constructor(
     private readonly monerails: MonerailsService,
     private readonly shop: ShopService,
+    private readonly payouts: PayoutsService,
   ) {}
 
   @Post('monerails/webhook')
@@ -55,6 +57,17 @@ export class MonerailsWebhookController {
     }
 
     const event = (raw ? (JSON.parse(raw.toString('utf8')) as MonerailEvent) : _event) ?? {};
+    if (event.type?.startsWith('payout.')) {
+      const payoutId = event.data?.object?.id;
+      if (payoutId) {
+        try {
+          await this.payouts.applyWebhook(payoutId);
+        } catch {
+          throw new ServiceUnavailableException('Décaissement illisible, nouvelle tentative.');
+        }
+      }
+      return { received: true };
+    }
     if (!event.type?.startsWith('collection.')) return { received: true };
 
     const collectionId = event.data?.object?.id;

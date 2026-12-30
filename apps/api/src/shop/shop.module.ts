@@ -12,6 +12,8 @@ import { ClientShopController } from './client-shop.controller.js';
 import { ClientAccountsModule } from '../client-accounts/client-accounts.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
+import { PayoutsService } from '../payments/payouts.service.js';
+import { PayoutsAdminController, VendorWalletController } from '../payments/payouts.controller.js';
 import { MonerailsWebhookController } from '../payments/monerails-webhook.controller.js';
 import {
   ShopVendorController,
@@ -35,13 +37,15 @@ import {
     PublicShopController,
     ShopAdminController,
     ShopMarketplaceController,
+    VendorWalletController,
+    PayoutsAdminController,
     ShopVendorController,
     ShopVendorInviteController,
     ShopVendorsAdminController,
     ClientShopController,
     MonerailsWebhookController,
   ],
-  providers: [ShopService, ShopSettingsService, ShopVendorService, ShopMessagesService],
+  providers: [ShopService, ShopSettingsService, ShopVendorService, ShopMessagesService, PayoutsService],
   exports: [ShopService, ShopVendorService, ShopMessagesService],
 })
 export class ShopModule {}
