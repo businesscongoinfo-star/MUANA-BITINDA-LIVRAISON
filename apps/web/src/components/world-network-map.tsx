@@ -9,9 +9,9 @@ import { IconPin } from "@/components/icons";
 /**
  * Carte du réseau : vraie géographie, vraies agences.
  *
- * Le dessin est en SVG **côté serveur** : aucun JavaScript n'est nécessaire
- * pour voir la carte, et rien ne dépend d'une tuile distante ou d'une clé
- * d'API. Les épingles portent un `<title>` (infobulle native) et un libellé
+ * Le fond (290 tracés) est un fichier à part, chargé quand on descend jusqu'à
+ * lui et gardé par le navigateur ; écrit dans la page, il la faisait peser
+ * 1 Mo. Seules les épingles sont dessinées ici, sans JavaScript. Les épingles portent un `<title>` (infobulle native) et un libellé
  * lisible par les lecteurs d'écran ; la légende sous la carte reprend les mêmes
  * informations en texte, pour qui ne peut pas lire un dessin.
  *
@@ -26,7 +26,7 @@ export function WorldNetworkMap({
   data: NetworkMapModel;
   t: Dictionary;
 }) {
-  const { shapes, points, view, globe } = data;
+  const { points, view, globe } = data;
   if (points.length === 0 && data.unplaced.length === 0) return null;
 
   const frame = viewRectangle(view, globe.view);
@@ -34,18 +34,22 @@ export function WorldNetworkMap({
   return (
     <figure className="m-0">
       <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-[#08211a]">
+        {/* eslint-disable-next-line @next/next/no-img-element -- SVG : rien à optimiser */}
+        <img
+          src="/brand/carte-reseau.svg"
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="absolute inset-0 size-full"
+        />
         <svg
           viewBox={`0 0 100 ${view.height}`}
-          className="block h-auto w-full"
+          className="relative block h-auto w-full"
           role="img"
           aria-label={t.destinations.mapLabel}
           preserveAspectRatio="xMidYMid meet"
         >
           <defs>
-            <radialGradient id="map-sea" cx="50%" cy="40%" r="80%">
-              <stop offset="0%" stopColor="#0f3428" />
-              <stop offset="100%" stopColor="#071d16" />
-            </radialGradient>
             <filter id="pin-glow" x="-80%" y="-80%" width="260%" height="260%">
               <feGaussianBlur stdDeviation="1.1" result="blur" />
               <feMerge>
@@ -55,51 +59,8 @@ export function WorldNetworkMap({
             </filter>
           </defs>
 
-          <rect width="100" height={view.height} fill="url(#map-sea)" />
-
-          {/*
-            Trois niveaux de lecture, du plus discret au plus fort :
-            décor (monde), voisinage (pays proches), réseau (pays desservis).
-            Sans cette hiérarchie, tout se ressemble et la carte ne dit rien.
-          */}
-          {shapes.map((shape) => {
-            if (shape.network) return null;
-            return (
-              <path
-                key={`decor-${shape.name}`}
-                d={shape.path}
-                fill={shape.context ? "#143d2e" : "#0e2f24"}
-                stroke={shape.context ? "#1f5340" : "#163d2e"}
-                strokeWidth="0.12"
-              />
-            );
-          })}
-
-          {shapes.map((shape) =>
-            shape.network ? (
-              <path
-                key={`network-${shape.name}`}
-                d={shape.path}
-                fill="#2f8f68"
-                stroke="#7adeae"
-                strokeWidth="0.28"
-              />
-            ) : null,
-          )}
-
           {/* Médaillon : planisphère de situation, cadre sur la région. */}
           <g opacity="0.9">
-            <rect
-              x="76.5"
-              y="1.5"
-              width="22"
-              height={22 * (globe.view.height / 100) + 1.5}
-              rx="1.6"
-              fill="#06170f"
-              stroke="#ffffff"
-              strokeOpacity="0.14"
-              strokeWidth="0.2"
-            />
             <svg
               x="77.3"
               y="2.3"
@@ -108,15 +69,6 @@ export function WorldNetworkMap({
               viewBox={`0 0 100 ${globe.view.height}`}
               preserveAspectRatio="xMidYMid meet"
             >
-              {globe.shapes.map((shape) => (
-                <path
-                  key={`globe-${shape.name}`}
-                  d={shape.path}
-                  fill={shape.network ? "#2f8f68" : "#1b4a39"}
-                  stroke="#0a241b"
-                  strokeWidth="0.25"
-                />
-              ))}
               <rect
                 {...frame}
                 fill="#f5c542"

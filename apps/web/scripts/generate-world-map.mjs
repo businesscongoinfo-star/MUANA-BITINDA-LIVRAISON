@@ -4,8 +4,9 @@
  * Pourquoi un script et pas un rendu à la demande : le site est servi par des
  * fonctions serverless, où reconstruire 177 pays à chaque affichage coûterait
  * du temps de calcul pour un dessin qui ne change jamais. Les frontières sont
- * donc figées dans `src/data/world-map.ts`, et seules les **épingles** (les
- * agences) sont calculées à l'affichage.
+ * donc figées dans `public/brand/carte-reseau.svg` — un fichier que le
+ * navigateur garde, au lieu d'un dessin recopié dans chaque page — et seules les
+ * **épingles** (les agences) sont calculées à l'affichage.
  *
  * Source : Natural Earth 1:110m, domaine public, livrée par le paquet
  * `world-atlas` (TopoJSON). Aucune clé d'API, aucune tuile distante : la carte
@@ -173,6 +174,33 @@ function boxOf(feature) {
   return [[(box[0][0] + box[1][0]) / 2, (box[0][1] + box[1][1]) / 2]];
 }
 
+/**
+ * Dessine le fond : mer, pays, puis planisphère de situation en médaillon.
+ *
+ * Trois niveaux de lecture, du plus discret au plus fort : décor (monde),
+ * voisinage (pays proches), réseau (pays desservis). Les cotes du médaillon sont
+ * reprises dans `components/world-network-map.tsx`, qui y pose les épingles.
+ */
+function drawBackdrop(shapes, globe) {
+  const h = round(height(VIEW));
+  const gh = round(height(GLOBE));
+  const paths = (list, style) =>
+    list.length ? `<g ${style}>${list.map((s) => `<path d="${s.path}"/>`).join("")}</g>` : "";
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 ${h}">`,
+    `<radialGradient id="m" cy="40%" r="80%"><stop stop-color="#0f3428"/><stop offset="1" stop-color="#071d16"/></radialGradient>`,
+    `<path fill="url(#m)" d="M0 0h100v${h}H0z"/>`,
+    paths(shapes.filter((s) => !s.network && !s.context), 'fill="#0e2f24" stroke="#163d2e" stroke-width=".12"'),
+    paths(shapes.filter((s) => !s.network && s.context), 'fill="#143d2e" stroke="#1f5340" stroke-width=".12"'),
+    paths(shapes.filter((s) => s.network), 'fill="#2f8f68" stroke="#7adeae" stroke-width=".28"'),
+    `<g opacity=".9"><rect x="76.5" y="1.5" width="22" height="${(0.22 * gh + 1.5).toFixed(2)}" rx="1.6" fill="#06170f" stroke="#fff" stroke-opacity=".14" stroke-width=".2"/>`,
+    `<svg x="77.3" y="2.3" width="20.4" height="${(0.204 * gh).toFixed(2)}" viewBox="0 0 100 ${gh}">`,
+    paths(globe.filter((s) => !s.network), 'fill="#1b4a39" stroke="#0a241b" stroke-width=".25"'),
+    paths(globe.filter((s) => s.network), 'fill="#2f8f68" stroke="#0a241b" stroke-width=".25"'),
+    `</svg></g></svg>\n`,
+  ].join("\n");
+}
+
 const main = async () => {
   const here = path.dirname(new URL(import.meta.url).pathname);
   const root = path.join(here, "..");
@@ -191,30 +219,7 @@ const main = async () => {
 
   const globe = buildShapes(collection, GLOBE, { regional: false });
 
-  const type = `export type WorldShape = {
-  /** Code pays ISO quand le pays fait partie du réseau, sinon "XX". */
-  code: string;
-  name: string;
-  /** Tracé SVG dans le repère 0..100 (hauteur = \`WORLD_VIEW.height\`). */
-  path: string;
-  /** Vrai quand ce pays a une agence : il est alors mis en avant. */
-  network: boolean;
-  /** Vrai pour un pays voisin mis en valeur, faux pour le reste du décor. */
-  context?: boolean;
-};
-`;
-
-  const serialize = (list) =>
-    list
-      .map(
-        (shape) =>
-          `  { code: ${JSON.stringify(shape.code)}, name: ${JSON.stringify(
-            shape.name,
-          )}, network: ${shape.network}${
-            shape.context ? ", context: true" : ""
-          }, path: ${JSON.stringify(shape.path)} },`,
-      )
-      .join("\n");
+  const svg = drawBackdrop(shapes, globe);
 
   const file = `/**
  * Fonds de carte — **fichier généré**, ne pas modifier à la main.
@@ -224,7 +229,6 @@ const main = async () => {
  * Régénérer avec \`npm run map:generate\`.
  */
 
-${type}
 /** Fenêtre régionale : Afrique entière, Europe, Proche-Orient. */
 export const WORLD_VIEW = {
   west: ${VIEW.west}, east: ${VIEW.east}, south: ${VIEW.south}, north: ${VIEW.north},
@@ -236,17 +240,10 @@ export const GLOBE_VIEW = {
   west: ${GLOBE.west}, east: ${GLOBE.east}, south: ${GLOBE.south}, north: ${GLOBE.north},
   width: 100, height: ${round(height(GLOBE))},
 } as const;
-
-export const WORLD_SHAPES: WorldShape[] = [
-${serialize(shapes)}
-];
-
-export const GLOBE_SHAPES: WorldShape[] = [
-${serialize(globe)}
-];
 `;
 
   await writeFile(path.join(root, "src/data/world-map.ts"), file, "utf8");
+  await writeFile(path.join(root, "public/brand/carte-reseau.svg"), svg, "utf8");
   console.log(
     `Carte écrite : ${shapes.length} pays régionaux, ${globe.length} au planisphère, ${shapes.filter((s) => s.network).length} du réseau.`,
   );

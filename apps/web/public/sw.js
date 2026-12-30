@@ -2,49 +2,44 @@
  * Service worker de NATAPHIL.
  *
  * Un site de logistique sert souvent sur un téléphone, dans un entrepôt ou sur
- * une route sans réseau. Ce fichier garde donc le site utilisable hors
- * connexion, avec trois règles simples :
+ * une route sans réseau. Ce fichier garde le site ouvrable hors connexion, avec
+ * trois règles :
  *
- *  1. **les pages déjà visitées s'ouvrent encore** (réseau d'abord, cache
- *     ensuite) — un agent qui rouvre un suivi ne voit pas une page blanche ;
- *  2. **les fichiers de l'application** (JS, CSS, polices, images) viennent du
- *     cache quand ils y sont : c'est ce qui rend le rechargement instantané et
- *     fonctionnel sans réseau ;
- *  3. **l'API n'est jamais servie depuis le cache** : une donnée métier périmée
- *     (statut d'un colis, commande) serait pire qu'une erreur. Les écrans qui
- *     peuvent s'en passer ont leur propre repli.
+ *  1. **les pages publiques déjà visitées s'ouvrent encore** (réseau d'abord,
+ *     cache ensuite) ;
+ *  2. **seuls les fichiers de l'application** (JS, CSS, polices, images) viennent
+ *     du cache. Tout le reste passe au réseau sans être touché : l'API, mais
+ *     aussi les données des pages (`?_rsc=…`). Les garder montrait d'anciens
+ *     prix, stocks et commandes à qui revenait sur le site ;
+ *  3. **aucune page personnelle n'est gardée** (administration, espaces client et
+ *     boutique, connexion, suivi) : un téléphone se prête.
  *
- * Une page de secours (`/hors-ligne`) s'affiche si la page demandée n'a jamais
- * été visitée : elle explique la situation au lieu d'une erreur du navigateur.
+ * Changer `VERSION` efface tout ce que les versions précédentes ont gardé.
  */
 
-const VERSION = "mb-v1";
+const VERSION = "mb-v2";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const OFFLINE_URL = "/hors-ligne";
 
-/** Ressources minimales pour que la page hors-ligne s'affiche seule. */
+/** Le minimum pour que la page hors-ligne s'affiche. */
 const PRECACHE = [OFFLINE_URL, "/manifest.webmanifest", "/icon.png"];
 
-/** Pages utiles, préchargées : elles s'ouvrent même jamais visitées. */
-const WARM_PAGES = ["/", "/suivi", "/boutique", "/boutique/panier", "/destinations", "/aide"];
+/** Pages gardées pour une lecture hors connexion : publiques, sans données personnelles. */
+const PUBLIC_PAGES =
+  /^\/(?:$|aide$|boutique(?:$|\/panier$|\/article\/|\/b\/)|conditions$|confidentialite$|destinations$|devenir-fournisseur$|tarifs$)/;
+
+/** Nom unique à chaque version : le contenu ne change jamais. */
+const IMMUTABLE = /^\/_next\/static\//;
+/** Même nom, contenu qui peut changer : servi du cache, puis rafraîchi. */
+const ASSET = /^\/(?:brand|photos)\/|^\/(?:icon\.png|manifest\.webmanifest)$/;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
-      // Chaque ressource est pré-cachée séparément : une icône manquante ne
-      // doit pas empêcher la page hors-ligne d'être disponible.
+      // Séparément : une icône manquante ne doit pas priver de page hors-ligne.
       const cache = await caches.open(STATIC_CACHE);
       await Promise.all(PRECACHE.map((url) => cache.add(url).catch(() => undefined)));
-
-      const pages = await caches.open(PAGE_CACHE);
-      await Promise.all(
-        WARM_PAGES.map((url) =>
-          fetch(url)
-            .then((response) => (response.ok ? pages.put(url, response) : null))
-            .catch(() => null),
-        ),
-      );
       await self.skipWaiting();
     })(),
   );
@@ -52,92 +47,69 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => !key.startsWith(VERSION))
-            .map((key) => caches.delete(key)),
-        ),
-      )
-      .then(() => self.clients.claim()),
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys.filter((key) => !key.startsWith(VERSION)).map((key) => caches.delete(key)),
+      );
+      await self.clients.claim();
+    })(),
   );
 });
 
-/** Une requête vers l'API ou l'administration ne doit jamais venir du cache. */
-function isApiRequest(url) {
-  return (
-    url.pathname.startsWith("/api") ||
-    url.pathname.startsWith("/api-proxy") ||
-    url.pathname.startsWith("/admin")
+/** Garde une copie, sans retarder la réponse ni échouer si l'espace manque. */
+function keep(event, cacheName, response) {
+  if (!response.ok || response.redirected || response.type !== "basic") return;
+  const copy = response.clone();
+  event.waitUntil(
+    caches
+      .open(cacheName)
+      .then((cache) => cache.put(event.request, copy))
+      .catch(() => undefined),
   );
 }
 
-self.addEventListener("fetch", (event) => {
-  const request = event.request;
-  if (request.method !== "GET") return;
+async function page(event, isPublic) {
+  try {
+    const response = await fetch(event.request);
+    if (isPublic) keep(event, PAGE_CACHE, response);
+    return response;
+  } catch {
+    const cached = isPublic ? await caches.match(event.request) : undefined;
+    return (
+      cached ??
+      (await caches.match(OFFLINE_URL)) ??
+      new Response("<h1>Hors connexion</h1>", {
+        status: 503,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      })
+    );
+  }
+}
 
+async function asset(event, immutable) {
+  const cached = await caches.match(event.request);
+  if (cached && immutable) return cached;
+  const fresh = fetch(event.request).then((response) => {
+    keep(event, STATIC_CACHE, response);
+    return response;
+  });
+  if (!cached) return fresh;
+  event.waitUntil(fresh.catch(() => undefined));
+  return cached;
+}
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (isApiRequest(url)) return;
 
-  // Pages : réseau d'abord (contenu à jour), cache ensuite (déjà visitée),
-  // page de secours en dernier recours.
   if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(PAGE_CACHE).then((cache) => cache.put(request, copy));
-          return response;
-        })
-        .catch(async () => {
-          const cached = await caches.match(request);
-          if (cached) return cached;
-          const offline = await caches.match(OFFLINE_URL);
-          return (
-            offline ??
-            new Response("<h1>Hors connexion</h1>", {
-              status: 503,
-              headers: { "content-type": "text/html; charset=utf-8" },
-            })
-          );
-        }),
-    );
-    return;
+    event.respondWith(page(event, PUBLIC_PAGES.test(url.pathname)));
+  } else if (IMMUTABLE.test(url.pathname)) {
+    event.respondWith(asset(event, true));
+  } else if (ASSET.test(url.pathname)) {
+    event.respondWith(asset(event, false));
   }
-
-  // Fichiers statiques : cache d'abord, puis réseau (et on met en cache).
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request)
-        .then((response) => {
-          if (response.ok && response.type === "basic") {
-            const copy = response.clone();
-            caches.open(STATIC_CACHE).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached ?? Response.error());
-    }),
-  );
-});
-
-/** Préchauffe les pages utiles dès que le navigateur est libre. */
-self.addEventListener("message", (event) => {
-  if (event.data !== "warm") return;
-  const pages = ["/", "/suivi", "/boutique", "/boutique/panier", "/destinations", "/aide"];
-  event.waitUntil(
-    caches.open(PAGE_CACHE).then((cache) =>
-      Promise.all(
-        pages.map((page) =>
-          fetch(page)
-            .then((response) => (response.ok ? cache.put(page, response) : null))
-            .catch(() => null),
-        ),
-      ),
-    ),
-  );
 });
