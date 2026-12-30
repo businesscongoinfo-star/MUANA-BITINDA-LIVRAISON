@@ -12,7 +12,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { returnSiteUrl } from '../common/public-site.js';
+import { publicSiteUrl, returnSiteUrl } from '../common/public-site.js';
 import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
 import { ShopService, deliveryOf, payableStatus, publicLine } from './shop.service.js';
 import { ShopSettingsService } from './shop-settings.service.js';
@@ -207,9 +207,7 @@ export class ShopAdminController {
    */
   @Post('channels/:channel/test')
   testChannel(@Param('channel') channel: ShopChannel) {
-    const origin =
-      process.env.PUBLIC_SITE_URL?.trim() ?? 'https://muana-bitinda-livraison-web.vercel.app';
-    return this.settingsService.testChannel(channel, origin);
+    return this.settingsService.testChannel(channel, publicSiteUrl());
   }
 
   @Get('products')

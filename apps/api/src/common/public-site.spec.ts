@@ -9,13 +9,13 @@ import { DEFAULT_PUBLIC_SITE_URL, publicSiteUrl, publicTrackingUrl, returnSiteUr
  */
 describe('adresse publique du site', () => {
   it('pointe par défaut vers l’alias de production, pas vers un déploiement', () => {
-    expect(DEFAULT_PUBLIC_SITE_URL).toBe('https://muanabitindalogistique.vercel.app');
+    expect(DEFAULT_PUBLIC_SITE_URL).toBe('https://muana-bitinda-livraison-2.onrender.com');
     expect(publicSiteUrl()).toBe(DEFAULT_PUBLIC_SITE_URL);
   });
 
   it('produit un lien de suivi absolu et encodé', () => {
     expect(publicTrackingUrl('MB-2026-000042')).toBe(
-      'https://muanabitindalogistique.vercel.app/suivi?numero=MB-2026-000042',
+      'https://muana-bitinda-livraison-2.onrender.com/suivi?numero=MB-2026-000042',
     );
     expect(publicTrackingUrl('MB 42/2026')).toContain('MB%2042%2F2026');
   });

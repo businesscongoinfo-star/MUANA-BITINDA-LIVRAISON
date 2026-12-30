@@ -8,7 +8,7 @@
  * (`…-k3j9x2.vercel.app`), qui change à chaque publication et meurt avec elle.
  *
  * Règle tenue ici : par défaut, on pointe vers **l'alias de production**
- * (`muanabitindalogistique.vercel.app`), qui appartient au projet et reste
+ * (`muana-bitinda-livraison-2.onrender.com`), qui appartient au projet et reste
  * stable d'un déploiement à l'autre. Une URL de déploiement n'est donc jamais
  * produite par le code. Pour basculer sur un domaine propre, il suffit de
  * définir `NEXT_PUBLIC_SITE_URL` (sans redéploiement du code, seulement des
@@ -16,7 +16,7 @@
  */
 
 /** Adresse par défaut : alias de production du projet, pas une URL de déploiement. */
-export const DEFAULT_SITE_URL = "https://muanabitindalogistique.vercel.app";
+export const DEFAULT_SITE_URL = "https://muana-bitinda-livraison-2.onrender.com";
 
 /**
  * Vrai si l'adresse est une URL de déploiement éphémère Vercel.
