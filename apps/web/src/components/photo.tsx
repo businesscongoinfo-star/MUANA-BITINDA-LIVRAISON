@@ -7,16 +7,21 @@ import Image from "next/image";
  * (formats modernes, redimensionnement, chargement différé). Chaque photo
  * porte un texte alternatif descriptif : ce sont des images de contenu, pas
  * des décors.
+ *
+ * Uniquement de vraies prises de vue (ni dessin, ni image générée), sous licence
+ * Pexels : usage commercial libre, sans mention obligatoire. Les personnes
+ * photographiées ne sont pas présentées comme l'équipe ou les clients.
  */
 
 export type PhotoName =
-  | "hero-fret"
-  | "port-conteneurs"
-  | "entrepot-colis"
-  | "camion-livraison"
-  | "fret-aerien"
-  | "marque-atelier"
-  | "agence-brazzaville";
+  | "terminal-conteneurs"
+  | "route-conteneurs"
+  | "avion-chargement"
+  | "livraison-colis"
+  | "livraison-moto"
+  | "magasinier-cartons"
+  | "reunion-travail"
+  | "boutique-wax";
 
 type PhotoMeta = {
   src: string;
@@ -26,47 +31,61 @@ type PhotoMeta = {
 };
 
 export const PHOTOS: Record<PhotoName, PhotoMeta> = {
-  "hero-fret": {
-    src: "/photos/hero-fret.jpg",
-    alt: "Chargement de palettes de fret dans la soute d’un avion-cargo au coucher du soleil",
-    width: 1408,
-    height: 768,
+  // pexels.com/photo/6572534
+  "terminal-conteneurs": {
+    src: "/photos/terminal-conteneurs.jpg",
+    alt: "Terminal à conteneurs vu du ciel : portiques, navire à quai et rangées de conteneurs",
+    width: 2000,
+    height: 1124,
   },
-  "port-conteneurs": {
-    src: "/photos/port-conteneurs.jpg",
-    alt: "Terminal portuaire vu du ciel : portiques et rangées de conteneurs prêts à embarquer",
-    width: 1408,
-    height: 768,
+  // pexels.com/photo/14005602
+  "route-conteneurs": {
+    src: "/photos/route-conteneurs.jpg",
+    alt: "Camion transportant deux conteneurs sur une autoroute en Afrique du Sud",
+    width: 1600,
+    height: 1067,
   },
-  "entrepot-colis": {
-    src: "/photos/entrepot-colis.jpg",
-    alt: "Agent logistique scannant l’étiquette d’un colis dans un entrepôt de groupage",
-    width: 1408,
-    height: 768,
+  // pexels.com/photo/9749472
+  "avion-chargement": {
+    src: "/photos/avion-chargement.jpg",
+    alt: "Palettes de fret chargées dans la soute d’un avion de ligne sur le tarmac",
+    width: 1600,
+    height: 1200,
   },
-  "camion-livraison": {
-    src: "/photos/camion-livraison.jpg",
-    alt: "Remise d’un colis à une cliente devant un camion de livraison, dans une rue commerçante",
-    width: 1408,
-    height: 768,
+  // pexels.com/photo/7363098
+  "livraison-colis": {
+    src: "/photos/livraison-colis.jpg",
+    alt: "Livreur souriant, un carton dans les bras, devant sa camionnette",
+    width: 1600,
+    height: 1067,
   },
-  "fret-aerien": {
-    src: "/photos/fret-aerien.jpg",
-    alt: "Avion-cargo porte avant ouverte, conteneurs aériens alignés sur le tarmac",
-    width: 1408,
-    height: 768,
+  // pexels.com/photo/30661401
+  "livraison-moto": {
+    src: "/photos/livraison-moto.jpg",
+    alt: "Moto chargée d’une caisse de livraison dans une rue de Nairobi",
+    width: 1600,
+    height: 1081,
   },
-  "agence-brazzaville": {
-    src: "/photos/agence-brazzaville.jpg",
-    alt: "Agente pesant un colis au comptoir de l’agence de Brazzaville, devant les rayonnages de colis en attente",
-    width: 1408,
-    height: 768,
+  // pexels.com/photo/8069548
+  "magasinier-cartons": {
+    src: "/photos/magasinier-cartons.jpg",
+    alt: "Magasinier en gilet de sécurité portant un carton devant des piles de marchandises",
+    width: 1600,
+    height: 1107,
   },
-  "marque-atelier": {
-    src: "/photos/marque-atelier.jpg",
-    alt: "Deux membres de l’équipe consultant un manifeste d’expédition dans le bureau de l’entrepôt",
-    width: 1408,
-    height: 768,
+  // pexels.com/photo/9301197
+  "reunion-travail": {
+    src: "/photos/reunion-travail.jpg",
+    alt: "Quatre collègues réunis autour d’un ordinateur portable",
+    width: 1400,
+    height: 1155,
+  },
+  // pexels.com/photo/8655018
+  "boutique-wax": {
+    src: "/photos/boutique-wax.jpg",
+    alt: "Commerçante rangeant des tissus wax sur son étal à Cotonou",
+    width: 1600,
+    height: 1067,
   },
 };
 

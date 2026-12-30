@@ -70,10 +70,10 @@ export async function generateMetadata(): Promise<Metadata> {
       description: t.layout.ogDescription,
       images: [
         {
-          url: "/photos/hero-fret.jpg",
-          width: 1408,
-          height: 768,
-          alt: "Chargement de palettes de fret dans un avion-cargo",
+          url: "/photos/terminal-conteneurs.jpg",
+          width: 2000,
+          height: 1124,
+          alt: "Terminal à conteneurs vu du ciel",
         },
         {
           url: "/brand/logo-plaque.jpg",
@@ -86,7 +86,7 @@ export async function generateMetadata(): Promise<Metadata> {
     twitter: {
       card: "summary_large_image",
       title: `${SITE} (${SIGLE}) — ${t.layout.ogTitle}`,
-      images: ["/photos/hero-fret.jpg"],
+      images: ["/photos/terminal-conteneurs.jpg"],
     },
   };
 }

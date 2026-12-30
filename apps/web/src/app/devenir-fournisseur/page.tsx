@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { Photo } from "@/components/photo";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
@@ -39,14 +39,12 @@ export default async function BecomeVendorPage() {
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t.bvTitle}</h1>
             <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">{t.bvIntro}</p>
           </div>
-          <Image
-            src="/3d/boutique.webp"
-            alt=""
-            width={1200}
-            height={1000}
+          <Photo
+            name="boutique-wax"
+            rounded="rounded-2xl"
             priority
-            unoptimized
-            className="mx-auto w-full max-w-sm md:max-w-none"
+            sizes="(min-width: 768px) 460px, 100vw"
+            className="aspect-3/2 w-full"
           />
         </div>
 
