@@ -62,9 +62,10 @@ function build() {
   const payouts = new PayoutsService(
     asFirestoreService(fake) as never,
     new MonerailsService(),
-    { vendorEarnings: async () => earnings } as never,
+    { vendorEarnings: async () => ({ XAF: earnings, NGN: { available: 90_000, pending: 0 } }) } as never,
   );
-  return { payouts, earnings, gateway, sent, accept, setAnswer: (next: Answer) => (answer = next) };
+  const xaf = async () => (await payouts.wallet('v1')).balances[0];
+  return { xaf, payouts, earnings, gateway, sent, accept, setAnswer: (next: Answer) => (answer = next) };
 }
 
 describe('Décaissements', () => {
@@ -77,22 +78,22 @@ describe('Décaissements', () => {
   });
 
   it('refuse un retrait au-delà du solde, y compris en deux demandes simultanées', async () => {
-    const { payouts } = build();
+    const { xaf, payouts } = build();
     await expect(payouts.request(shop, 'a', ask({ amount: 15_001 }))).rejects.toThrow('dépasse');
     const both = await Promise.allSettled([
       payouts.request(shop, 'a', ask({ clientKey: 'formulaire-1' })),
       payouts.request(shop, 'a', ask({ clientKey: 'formulaire-2' })),
     ]);
     expect(both.filter((item) => item.status === 'fulfilled')).toHaveLength(1);
-    expect((await payouts.wallet('v1')).available).toBe(5_000);
+    expect((await xaf()).available).toBe(5_000);
   });
 
   it('un double envoi du formulaire ne crée qu’une demande', async () => {
-    const { payouts } = build();
+    const { xaf, payouts } = build();
     const first = await payouts.request(shop, 'a', ask({ amount: 5_000 }));
     const second = await payouts.request(shop, 'a', ask({ amount: 5_000 }));
     expect(second.id).toBe(first.id);
-    expect((await payouts.wallet('v1')).inProgress).toBe(5_000);
+    expect((await xaf()).inProgress).toBe(5_000);
   });
 
   it('refuse un numéro incomplet', async () => {
@@ -101,7 +102,7 @@ describe('Décaissements', () => {
   });
 
   it('n’envoie rien avant validation, puis une seule fois malgré deux clics', async () => {
-    const { payouts, sent, gateway } = build();
+    const { xaf, payouts, sent, gateway } = build();
     const { id } = await payouts.request(shop, 'a', ask());
     expect(sent).toHaveLength(0);
     await Promise.allSettled([payouts.send(id, 'chef'), payouts.send(id, 'chef')]);
@@ -113,7 +114,7 @@ describe('Décaissements', () => {
     });
     gateway.get('gw-1')!.status = 'succeeded';
     await payouts.applyWebhook('gw-1');
-    expect(await payouts.wallet('v1')).toMatchObject({
+    expect(await xaf()).toMatchObject({
       paid: 10_000,
       inProgress: 0,
       available: 5_000,
@@ -121,13 +122,13 @@ describe('Décaissements', () => {
   });
 
   it('rend l’argent au solde une seule fois après un échec', async () => {
-    const { payouts, gateway } = build();
+    const { xaf, payouts, gateway } = build();
     const { id } = await payouts.request(shop, 'a', ask());
     await payouts.send(id, 'chef');
     gateway.get('gw-1')!.status = 'failed';
     await payouts.applyWebhook('gw-1');
     await payouts.applyWebhook('gw-1');
-    expect((await payouts.wallet('v1')).available).toBe(15_000);
+    expect((await xaf()).available).toBe(15_000);
     // Le verrou suit : tout le solde redevient retirable, pas davantage.
     await payouts.request(shop, 'a', ask({ amount: 15_000, clientKey: 'formulaire-2' }));
     await expect(
@@ -196,5 +197,36 @@ describe('Décaissements', () => {
     const { payouts, gateway } = build();
     gateway.set('gw-x', { id: 'gw-x', status: 'succeeded', client_reference: 'inv_118' });
     await expect(payouts.applyWebhook('gw-x')).resolves.toBeUndefined();
+  });
+
+  it('verse des nairas par virement, enregistré une seule fois, sans toucher aux francs', async () => {
+    const { xaf, payouts, sent } = build();
+    const bank = {
+      method: 'BANK',
+      currency: 'NGN',
+      amount: 60_000,
+      bankName: 'Access Bank',
+      accountNumber: '0123456789',
+      phone: undefined,
+    };
+    const { id } = await payouts.request(shop, 'a', ask(bank) as never);
+    await expect(payouts.send(id, 'chef')).rejects.toThrow('virement');
+    await expect(
+      payouts.request(shop, 'a', ask({ ...bank, clientKey: 'formulaire-2' }) as never),
+    ).rejects.toThrow('dépasse');
+    const both = await Promise.allSettled([
+      payouts.settle(id, 'chef', 'VIR-1'),
+      payouts.settle(id, 'chef', 'VIR-2'),
+    ]);
+    expect(both.filter((item) => item.status === 'fulfilled')).toHaveLength(1);
+    expect(sent).toHaveLength(0);
+    expect(await xaf()).toMatchObject({ currency: 'XAF', available: 15_000 });
+    const wallet = await payouts.wallet('v1');
+    expect(wallet.balances[1]).toMatchObject({ currency: 'NGN', available: 30_000, paid: 60_000 });
+  });
+
+  it('refuse le Mobile Money dans une autre devise que le franc CFA', async () => {
+    const { payouts } = build();
+    await expect(payouts.request(shop, 'a', ask({ currency: 'NGN' }))).rejects.toThrow('virement');
   });
 });

@@ -1,17 +1,24 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { IntegrationsService } from '../site/integrations.service.js';
+import { toE164 } from '../common/phone-e164.js';
+import { IntegrationsService, type SmsCredentials } from '../site/integrations.service.js';
+
+export type SmsResult = {
+  status: 'sent' | 'skipped' | 'failed';
+  provider: string;
+  error?: string;
+};
+
+const TIMEOUT_MS = 15_000;
 
 /**
  * Envoi de SMS.
  *
- * Transport : **Twilio**, configuré **depuis l'écran Réglages**
- * (`meta/integrations` — voir `IntegrationsService`) ou, en repli, par les
- * variables `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM`.
- * Sans aucun des deux, le message est seulement journalisé
- * (`[sms:dry-run]`) : l'enregistrement d'un colis reste possible en local.
+ * Trois fournisseurs, choisis **depuis l'écran Réglages** : Twilio, Africa's
+ * Talking et Brevo. Les variables `TWILIO_*` servent de repli. Sans aucun, le
+ * message est seulement journalisé (`[sms:dry-run]`) : l'enregistrement d'un
+ * colis reste possible.
  *
- * Les numéros sont normalisés en E.164. Un numéro saisi en local
- * (« 06 123 45 67 » ou « 061234567 ») reçoit l'indicatif configuré par
+ * Un numéro saisi en local (« 06 123 45 67 ») reçoit l'indicatif
  * `SMS_DEFAULT_COUNTRY_CODE` (par défaut `242`, Congo-Brazzaville).
  */
 @Injectable()
@@ -20,114 +27,124 @@ export class SmsService {
 
   constructor(private readonly integrations: IntegrationsService) {}
 
-  /**
-   * Transport disponible (variables d'environnement uniquement) — l'état
-   * complet, y compris les clés saisies dans Réglages, vient de `status()`.
-   */
-  get configured(): boolean {
-    return Boolean(
-      process.env.TWILIO_ACCOUNT_SID &&
-        process.env.TWILIO_AUTH_TOKEN &&
-        process.env.TWILIO_SMS_FROM,
-    );
-  }
-
   /** État pour l'écran Réglages : activation, fournisseur, transport prêt. */
   async status(): Promise<{
     enabled: boolean;
     provider: string | null;
     configured: boolean;
   }> {
-    const state = await this.integrations.readStatus();
-    return {
-      enabled: state.sms.enabled,
-      provider: state.sms.provider,
-      configured: state.sms.configured,
-    };
+    const { enabled, provider, configured } = (await this.integrations.readStatus()).sms;
+    return { enabled, provider, configured };
   }
 
-  /** Numéro au format international (`+242061234567`), ou `null` si invalide. */
   normalize(raw: string | null | undefined): string | null {
-    if (!raw) return null;
-
-    const trimmed = raw.trim();
-    const digits = trimmed.replace(/[^\d+]/g, '');
-
-    if (digits.startsWith('+')) {
-      const clean = `+${digits.slice(1).replace(/\D/g, '')}`;
-      return clean.length >= 9 ? clean : null;
-    }
-
-    const onlyDigits = digits.replace(/\D/g, '');
-    if (onlyDigits.length < 6) return null;
-
-    const code = (process.env.SMS_DEFAULT_COUNTRY_CODE ?? '242').replace(/\D/g, '');
-    // « 061234567 » → on retire le zéro initial avant d'ajouter l'indicatif.
-    const local = onlyDigits.replace(/^0+/, '');
-    return `+${code}${local}`;
+    return toE164(raw, process.env.SMS_DEFAULT_COUNTRY_CODE);
   }
 
   /** Envoie un SMS ; renvoie le résultat au lieu de lever une exception. */
-  async send(
-    to: string,
-    body: string,
-  ): Promise<{ status: 'sent' | 'skipped' | 'failed'; provider: string; error?: string }> {
+  async send(to: string, body: string): Promise<SmsResult> {
     // Clés saisies dans Réglages d'abord, variables d'environnement ensuite.
     const credentials = await this.integrations.smsCredentials();
-
+    const provider = credentials?.provider ?? 'aucun';
     const number = this.normalize(to);
     if (!number) {
-      return {
-        status: 'failed',
-        provider: credentials ? 'twilio' : 'aucun',
-        error: 'Numéro de téléphone inexploitable.',
-      };
+      return { status: 'failed', provider, error: 'Numéro de téléphone inexploitable.' };
     }
-
+    const text = plainSms(body);
     if (!credentials) {
-      this.logger.log(`[sms:dry-run] → ${number} · ${body}`);
-      return { status: 'skipped', provider: 'aucun' };
+      this.logger.log(`[sms:dry-run] → ${number} · ${text}`);
+      return { status: 'skipped', provider };
     }
-
     try {
-      const sid = credentials.accountSid;
-      const token = credentials.authToken;
-      const response = await fetch(
-        `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
-        {
-          method: 'POST',
-          headers: {
-            authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}`,
-            'content-type': 'application/x-www-form-urlencoded',
-          },
-          body: new URLSearchParams({
-            To: number,
-            From: credentials.from,
-            Body: body,
-          }),
-        },
-      );
-
-      if (!response.ok) {
-        const payload = (await response.json().catch(() => null)) as {
-          message?: string;
-        } | null;
-        const detail = payload?.message ?? `Twilio a répondu ${response.status}.`;
-        this.logger.warn(`SMS vers ${number} refusé : ${detail}`);
-        return {
-          status: 'failed',
-          provider: 'twilio',
-          error: payload?.message ?? `Twilio a répondu ${response.status}.`,
-        };
-      }
-
-      return { status: 'sent', provider: 'twilio' };
+      const error = await SENDERS[credentials.provider](credentials, number, text);
+      if (!error) return { status: 'sent', provider };
+      this.logger.warn(`SMS vers ${number} refusé par ${provider} : ${error}`);
+      return { status: 'failed', provider, error };
     } catch (error) {
       return {
         status: 'failed',
-        provider: 'twilio',
+        provider,
         error: error instanceof Error ? error.message : 'Réseau indisponible.',
       };
     }
   }
+}
+
+type Sender = (credentials: SmsCredentials, to: string, text: string) => Promise<string | null>;
+
+/** Chaque fournisseur rend `null` si le SMS est accepté, sinon la raison. */
+const SENDERS: Record<SmsCredentials['provider'], Sender> = {
+  twilio: async ({ accountSid, authToken, from }, to, text) => {
+    const response = await post(
+      `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Messages.json`,
+      {
+        authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString('base64')}`,
+      },
+      new URLSearchParams({ To: to, From: from, Body: text }),
+    );
+    return response.ok ? null : ((response.body.message as string) ?? response.fallback);
+  },
+
+  africastalking: async ({ accountSid, authToken, from }, to, text) => {
+    const params = new URLSearchParams({ username: accountSid, to, message: text });
+    if (from) params.set('from', from);
+    const response = await post(
+      'https://api.africastalking.com/version1/messaging',
+      { apiKey: authToken, accept: 'application/json' },
+      params,
+    );
+    if (!response.ok) return response.fallback;
+    // Le serveur répond 201 même quand le numéro est refusé : c'est le
+    // destinataire qui porte le vrai statut (100 à 102 = accepté).
+    const data = response.body.SMSMessageData as
+      | { Message?: string; Recipients?: { statusCode?: number; status?: string }[] }
+      | undefined;
+    const recipient = data?.Recipients?.[0];
+    const code = Number(recipient?.statusCode);
+    return code >= 100 && code <= 102
+      ? null
+      : (recipient?.status ?? data?.Message ?? response.fallback);
+  },
+
+  brevo: async ({ authToken, from }, to, text) => {
+    const response = await post(
+      'https://api.brevo.com/v3/transactionalSMS/send',
+      { 'api-key': authToken, 'content-type': 'application/json', accept: 'application/json' },
+      JSON.stringify({ sender: from, recipient: to.slice(1), content: text, type: 'transactional' }),
+    );
+    return response.ok ? null : ((response.body.message as string) ?? response.fallback);
+  },
+};
+
+async function post(url: string, headers: Record<string, string>, body: URLSearchParams | string) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers,
+    body,
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  return {
+    ok: response.ok,
+    body: ((await response.json().catch(() => null)) ?? {}) as Record<string, unknown>,
+    fallback: `Le fournisseur a répondu ${response.status}.`,
+  };
+}
+
+/**
+ * Écrit le message dans l'alphabet SMS de base.
+ *
+ * Un seul « → » ou « ê » fait passer tout le message en Unicode : 70 caractères
+ * par SMS au lieu de 160, donc deux à trois fois le prix.
+ */
+export function plainSms(text: string): string {
+  return text
+    .replace(/→/g, '>')
+    .replace(/[—–]/g, '-')
+    .replace(/[’‘]/g, "'")
+    .replace(/«\s*|\s*»|[“”]/g, '"')
+    .replace(/…/g, '...')
+    .replace(/[\u00a0\u202f]/g, ' ')
+    .replace(/[^\x00-\x7Féèàùì£§ÉÆæøØåÅäöüñÄÖÜÑß¿¡]/g, (char) =>
+      char.normalize('NFD').replace(/[\u0300-\u036f]/g, ''),
+    );
 }

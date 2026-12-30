@@ -34,6 +34,14 @@ export type PayoutAttempt =
   | { kind: 'refused'; message: string }
   | { kind: 'unknown'; message: string };
 
+/** Page de paiement hébergée : le client y choisit son opérateur. */
+export type CheckoutOutcome = {
+  id: string;
+  status: string;
+  url: string;
+  clientReference: string | null;
+};
+
 export type MobileOperator = 'MTN' | 'AIRTEL';
 
 /** Refus certains : la requête n'a rien envoyé. 409, 422, 429 et 5xx n'en sont pas. */
@@ -42,12 +50,21 @@ const DEFINITIVE_REFUSALS = new Set([400, 401, 402, 403, 404, 405, 413]);
 /** Au-delà, on considère la réponse perdue. */
 const TIMEOUT_MS = 20_000;
 
+/** Le stock est réservé pendant ce temps : assez pour payer, pas pour bloquer. */
+const CHECKOUT_TTL_MS = 45 * 60_000;
+
 /** Statut MonéRails → statut de commande ; `null` tant que rien n'est joué. */
 export function settledStatus(status: string): 'PAID' | 'FAILED' | 'EXPIRED' | null {
   if (status === 'succeeded') return 'PAID';
   if (status === 'failed') return 'FAILED';
   if (status === 'expired') return 'EXPIRED';
   return null;
+}
+
+/** Même lecture pour une page de paiement hébergée. */
+export function settledCheckout(status: string): 'PAID' | 'EXPIRED' | null {
+  if (status === 'complete') return 'PAID';
+  return status === 'expired' || status === 'canceled' ? 'EXPIRED' : null;
 }
 
 type OperatorInfo = { code: string; name: string };
@@ -246,6 +263,64 @@ export class MonerailsService {
     };
   }
 
+  // ----------------------------------------------- page de paiement hébergée
+
+  /**
+   * Ouvre une page de paiement MonéRails, limitée à un pays.
+   *
+   * Hors du Congo, l'opérateur ne se devine pas au numéro et certains pays
+   * demandent un code par SMS : leur page gère tous ces cas.
+   */
+  async createCheckout(input: {
+    amountMinor: number;
+    currency: string;
+    country: string;
+    title: string;
+    clientReference: string;
+    returnUrl: string;
+    idempotencyKey: string;
+  }): Promise<CheckoutOutcome> {
+    const request = {
+      method: 'POST',
+      headers: { ...this.headers(input.idempotencyKey), 'accept-language': 'fr' },
+      body: JSON.stringify({
+        amount: input.amountMinor,
+        currency: input.currency,
+        countries: [input.country],
+        title: input.title.slice(0, 80),
+        success_url: input.returnUrl,
+        cancel_url: input.returnUrl,
+        client_reference: input.clientReference.slice(0, 64),
+        expires_at: new Date(Date.now() + CHECKOUT_TTL_MS).toISOString(),
+      }),
+    };
+    const post = () =>
+      fetch(`${BASE}/checkout/sessions`, { ...request, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    let res = await post().catch(() => null);
+    if (!res || res.status >= 500) res = await post().catch(() => null);
+    const body = (await res?.json().catch(() => null)) as RawCheckout | null;
+    if (!res?.ok || !body?.id || !body.url) {
+      throw new BadRequestException(
+        `Paiement en ligne indisponible : ${
+          body?.error?.message ?? 'le service ne répond pas. Réessayez ou payez au retrait.'
+        }`,
+      );
+    }
+    return checkoutOf(body);
+  }
+
+  async getCheckout(id: string): Promise<CheckoutOutcome> {
+    const res = await fetch(`${BASE}/checkout/sessions/${encodeURIComponent(id)}`, {
+      headers: this.headers(),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const body = (await res.json().catch(() => null)) as RawCheckout | null;
+    if (!res.ok || !body?.id) {
+      throw new Error(`page de paiement illisible : ${body?.error?.code ?? `HTTP ${res.status}`}`);
+    }
+    return checkoutOf(body);
+  }
+
   // ------------------------------------------------------- décaissements
 
   /** Solde disponible en francs CFA, ou `null` s'il est illisible. */
@@ -389,5 +464,22 @@ function payoutOf(body: RawPayout): PayoutOutcome {
     clientReference: body.client_reference ?? null,
     livemode: body.livemode === true,
     failure: body.failure_message ?? body.failure_code ?? null,
+  };
+}
+
+type RawCheckout = {
+  id?: string;
+  status?: string;
+  url?: string;
+  client_reference?: string | null;
+  error?: { code?: string; message?: string };
+};
+
+function checkoutOf(body: RawCheckout): CheckoutOutcome {
+  return {
+    id: body.id!,
+    status: body.status ?? 'open',
+    url: body.url ?? '',
+    clientReference: body.client_reference ?? null,
   };
 }

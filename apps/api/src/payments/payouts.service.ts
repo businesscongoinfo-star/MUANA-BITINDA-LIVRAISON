@@ -17,7 +17,12 @@ import {
   type MobileOperator,
   type PayoutOutcome,
 } from './monerails.service.js';
-import { MIN_PAYOUT, type CreatePayoutDto, type RequestPayoutDto } from './payouts.dto.js';
+import {
+  MIN_PAYOUT,
+  type CreatePayoutDto,
+  type PayoutMethod,
+  type RequestPayoutDto,
+} from './payouts.dto.js';
 
 /**
  * `REQUESTED` attend la direction, `SENDING` a été remis à MonéRails sans
@@ -38,10 +43,17 @@ export type PayoutRecord = {
   vendorId: string | null;
   vendorName: string | null;
   recipientName: string;
+  /** Absents des premiers décaissements, tous Mobile Money en francs CFA. */
+  currency?: string;
+  method?: PayoutMethod;
+  bankName?: string | null;
+  accountNumber?: string | null;
+  /** Référence du virement, saisie par la direction. */
+  bankReference?: string | null;
   phone: string;
   operator: MobileOperator;
   operatorCode: string | null;
-  /** Francs CFA entiers, reçus en totalité par le bénéficiaire. */
+  /** Unités entières de `currency`, reçues en totalité par le bénéficiaire. */
   amount: number;
   /** Frais MonéRails, à la charge de l'entreprise. */
   fee: number | null;
@@ -61,7 +73,10 @@ export type PayoutRecord = {
 /** Total réservé ou versé par boutique : le verrou qui empêche un double retrait. */
 type LedgerRecord = { id: string; kind: 'LEDGER'; reserved: number };
 
-const ledgerId = (vendorId: string) => `ledger-${vendorId}`;
+const currencyOf = (record: { currency?: string }) => record.currency ?? 'XAF';
+/** Un verrou par boutique et par devise ; celui du franc CFA garde son nom d'origine. */
+const ledgerId = (vendorId: string, currency: string) =>
+  currency === 'XAF' ? `ledger-${vendorId}` : `ledger-${vendorId}-${currency}`;
 const referenceOf = (record: PayoutRecord) => `payout-${record.id}-${record.attempt}`;
 const isOpen = (record: PayoutRecord) =>
   record.status === 'SENDING' || record.status === 'PROCESSING';
@@ -97,24 +112,39 @@ export class PayoutsService {
   async wallet(vendorId: string) {
     const mine = (await this.records()).filter((row) => row.vendorId === vendorId);
     const items = await this.refreshOpen(mine);
-    const { available, pending } = await this.shop.vendorEarnings(vendorId);
-    const sum = (statuses: PayoutStatus[]) =>
-      items
-        .filter((row) => statuses.includes(row.status))
-        .reduce((total, row) => total + row.amount, 0);
-    const inProgress = sum(['REQUESTED', 'SENDING', 'PROCESSING']);
-    const paid = sum(['PAID']);
+    const earnings = await this.shop.vendorEarnings(vendorId);
+    const currencies = [
+      ...new Set([...Object.keys(earnings), ...items.map(currencyOf)]),
+    ].sort((a, b) => Number(b === 'XAF') - Number(a === 'XAF') || a.localeCompare(b));
+    const balances = (currencies.length > 0 ? currencies : ['XAF']).map((currency) => {
+      const sum = (statuses: PayoutStatus[]) =>
+        items
+          .filter((row) => currencyOf(row) === currency && statuses.includes(row.status))
+          .reduce((total, row) => total + row.amount, 0);
+      const { available, pending } = earnings[currency] ?? { available: 0, pending: 0 };
+      const inProgress = sum(['REQUESTED', 'SENDING', 'PROCESSING']);
+      const paid = sum(['PAID']);
+      return {
+        currency,
+        available: Math.max(0, available - inProgress - paid),
+        pending,
+        inProgress,
+        paid,
+      };
+    });
     return {
       configured: this.monerails.configured,
       minimum: MIN_PAYOUT,
-      available: Math.max(0, available - inProgress - paid),
-      pending,
-      inProgress,
-      paid,
+      balances,
       // Le vendeur ne voit ni les frais de l'entreprise, ni qui a traité.
       items: items.slice(0, 50).map((row) => ({
         id: row.id,
         amount: row.amount,
+        currency: currencyOf(row),
+        method: row.method ?? 'MOBILE',
+        bankName: row.bankName ?? null,
+        accountNumber: row.accountNumber ?? null,
+        bankReference: row.bankReference ?? null,
         phone: row.phone,
         operator: row.operator,
         status: row.status,
@@ -162,15 +192,9 @@ export class PayoutsService {
     dto: RequestPayoutDto,
     context: { vendorId: string | null; vendorName: string | null; reason: string; actor: string },
   ): Promise<{ id: string }> {
-    if (!this.monerails.configured) {
-      throw new BadRequestException('Les retraits Mobile Money ne sont pas encore activés.');
-    }
-    const phone = this.monerails.congoPhone(dto.phone);
-    if (!phone) {
-      throw new BadRequestException(
-        'Numéro Mobile Money incomplet : indiquez un numéro du Congo, par exemple 06 123 45 67.',
-      );
-    }
+    const method = dto.method ?? 'MOBILE';
+    const currency = (dto.currency ?? 'XAF').toUpperCase();
+    const phone = method === 'MOBILE' ? this.mobileTarget(dto, currency) : '';
     const id = createHash('sha256')
       .update(`${context.vendorId ?? 'direct'}:${dto.clientKey}`)
       .digest('hex')
@@ -181,6 +205,11 @@ export class PayoutsService {
       vendorId: context.vendorId,
       vendorName: context.vendorName,
       recipientName: dto.recipientName.trim(),
+      currency,
+      method,
+      bankName: method === 'BANK' ? dto.bankName!.trim() : null,
+      accountNumber: method === 'BANK' ? dto.accountNumber!.trim() : null,
+      bankReference: null,
       phone,
       operator: dto.operator ?? this.monerails.hintOf(phone),
       operatorCode: null,
@@ -197,21 +226,80 @@ export class PayoutsService {
       updatedAt: now,
     };
     const vendorId = context.vendorId;
-    const earned = vendorId ? (await this.shop.vendorEarnings(vendorId)).available : 0;
-    await this.store.transact(vendorId ? [id, ledgerId(vendorId)] : [id], (docs) => {
+    const ledger = vendorId ? ledgerId(vendorId, currency) : null;
+    const earned = vendorId
+      ? ((await this.shop.vendorEarnings(vendorId))[currency]?.available ?? 0)
+      : 0;
+    await this.store.transact(ledger ? [id, ledger] : [id], (docs) => {
       const writes = new Map<string, Record<string, unknown>>();
       if (docs.has(id)) return { writes, result: null };
-      if (vendorId) {
-        const reserved = reservedOf(docs.get(ledgerId(vendorId)));
+      if (ledger) {
+        const reserved = reservedOf(docs.get(ledger));
         if (reserved + dto.amount > earned) {
           throw new BadRequestException('Ce montant dépasse votre solde disponible.');
         }
-        writes.set(ledgerId(vendorId), { kind: 'LEDGER', reserved: reserved + dto.amount });
+        writes.set(ledger, { kind: 'LEDGER', reserved: reserved + dto.amount });
       }
       writes.set(id, record);
       return { writes, result: null };
     });
     return { id };
+  }
+
+  /** Mobile Money : Congo, francs CFA, par MonéRails. Rend le numéro vérifié. */
+  private mobileTarget(dto: RequestPayoutDto, currency: string): string {
+    if (currency !== 'XAF') {
+      throw new BadRequestException(
+        'Le Mobile Money ne verse que des francs CFA : choisissez le virement bancaire.',
+      );
+    }
+    if (!this.monerails.configured) {
+      throw new BadRequestException('Les retraits Mobile Money ne sont pas encore activés.');
+    }
+    if (dto.amount < MIN_PAYOUT || dto.amount > 10_000_000) {
+      throw new BadRequestException(
+        `Un envoi Mobile Money va de ${MIN_PAYOUT} à 10 000 000 francs CFA.`,
+      );
+    }
+    const phone = this.monerails.congoPhone(dto.phone);
+    if (!phone) {
+      throw new BadRequestException(
+        'Numéro Mobile Money incomplet : indiquez un numéro du Congo, par exemple 06 123 45 67.',
+      );
+    }
+    return phone;
+  }
+
+  /** Refuse de payer une boutique dont une commande a été annulée depuis. */
+  private async assertCovered(record: PayoutRecord): Promise<void> {
+    if (!record.vendorId) return;
+    const currency = currencyOf(record);
+    const [earnings, ledger] = await Promise.all([
+      this.shop.vendorEarnings(record.vendorId),
+      this.store.get(ledgerId(record.vendorId, currency)),
+    ]);
+    if (reservedOf(ledger) > (earnings[currency]?.available ?? 0)) {
+      throw new ConflictException(
+        'Le solde de cette boutique ne couvre plus ses retraits : une commande a été annulée. Refusez cette demande.',
+      );
+    }
+  }
+
+  /** Enregistre un virement déjà fait par la banque, avec sa référence. */
+  async settle(id: string, actor: string, reference: string): Promise<PayoutRecord> {
+    const record = await this.get(id);
+    if (record.method !== 'BANK') {
+      throw new BadRequestException('Seul un virement bancaire s’enregistre à la main.');
+    }
+    await this.assertCovered(record);
+    await this.close(record, ['REQUESTED'], {
+      status: 'PAID',
+      bankReference: reference.trim(),
+      reviewedBy: actor,
+      fee: 0,
+    });
+    void this.trace('payout.settle', record, actor);
+    return this.get(id);
   }
 
   /**
@@ -222,19 +310,13 @@ export class PayoutsService {
    */
   async send(id: string, actor: string): Promise<PayoutRecord> {
     const current = await this.get(id);
+    if (current.method === 'BANK') {
+      throw new BadRequestException('Ce versement se fait par virement, pas par MonéRails.');
+    }
     if (!this.monerails.configured) {
       throw new BadRequestException('Aucune clé MonéRails configurée sur le serveur.');
     }
-    if (current.vendorId) {
-      // Une commande a pu être annulée depuis la demande.
-      const { available } = await this.shop.vendorEarnings(current.vendorId);
-      const ledger = await this.store.get(ledgerId(current.vendorId));
-      if (reservedOf(ledger) > available) {
-        throw new ConflictException(
-          'Le solde de cette boutique ne couvre plus ses retraits : une commande a été annulée. Refusez cette demande.',
-        );
-      }
-    }
+    await this.assertCovered(current);
     const operatorCode = await this.monerails.operatorCode(current.operator);
     const claimed = await this.store.transact([id], (docs) => {
       const row = docs.get(id) as PayoutRecord | undefined;
@@ -309,7 +391,7 @@ export class PayoutsService {
         action,
         target: record.vendorName ?? record.recipientName,
         fields: [],
-        detail: `${record.amount} XAF, ${record.phone}`,
+        detail: `${record.amount} ${currencyOf(record)}, ${record.phone || record.accountNumber}`,
         actorId: null,
         actorName: actor,
         actorRole: null,
@@ -406,7 +488,7 @@ export class PayoutsService {
     from: PayoutStatus[],
     patch: Partial<PayoutRecord>,
   ): Promise<void> {
-    const ledger = record.vendorId ? ledgerId(record.vendorId) : null;
+    const ledger = record.vendorId ? ledgerId(record.vendorId, currencyOf(record)) : null;
     await this.store.transact(ledger ? [record.id, ledger] : [record.id], (docs) => {
       const row = docs.get(record.id) as PayoutRecord | undefined;
       if (!row || !from.includes(row.status) || row.attempt !== record.attempt) {

@@ -9,7 +9,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { MonerailsService, settledStatus } from './monerails.service.js';
+import { MonerailsService, settledCheckout, settledStatus } from './monerails.service.js';
 import { PayoutsService } from './payouts.service.js';
 import { ShopService } from '../shop/shop.service.js';
 import { OrderStatusQueryDto } from '../shop/shop.dto.js';
@@ -65,6 +65,18 @@ export class MonerailsWebhookController {
         } catch {
           throw new ServiceUnavailableException('Décaissement illisible, nouvelle tentative.');
         }
+      }
+      return { received: true };
+    }
+    if (event.type?.startsWith('checkout.session.')) {
+      const sessionId = event.data?.object?.id;
+      if (!sessionId) return { received: true };
+      const session = await this.monerails.getCheckout(sessionId).catch(() => {
+        throw new ServiceUnavailableException('Paiement illisible, nouvelle tentative.');
+      });
+      const settled = settledCheckout(session.status);
+      if (settled) {
+        await this.shop.applyPaymentOutcome(session.clientReference ?? '', sessionId, settled);
       }
       return { received: true };
     }

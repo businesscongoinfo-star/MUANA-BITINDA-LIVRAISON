@@ -75,6 +75,8 @@ export function normalizeWhatsappNumber(
     // En dessous, c'est une saisie incomplète : mieux vaut la refuser ici que
     // faire partir un message vers une ligne inexistante.
     if (digits.length < 9) return null;
+    // Au-delà de dix chiffres, l'indicatif est déjà là, sans son « + ».
+    if (digits.length > 10) return digits.length > 15 ? null : `+${digits}`;
     // On garde le zéro du numéro national : au Congo comme au Cameroun, la
     // forme internationale s'écrit `+242 06 000 00 01`. Le retirer produirait
     // deux écritures du même client, et un message sur deux partirait d'une

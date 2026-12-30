@@ -5,6 +5,7 @@ import {
   ShopMarketplaceController,
 } from './shop.controller.js';
 import { ShopService } from './shop.service.js';
+import { ShopTasksService } from './shop-tasks.service.js';
 import { ShopSettingsService } from './shop-settings.service.js';
 import { ShopVendorService } from './shop-vendor.service.js';
 import { ShopMessagesService } from './shop-messages.service.js';
@@ -45,7 +46,7 @@ import {
     ClientShopController,
     MonerailsWebhookController,
   ],
-  providers: [ShopService, ShopSettingsService, ShopVendorService, ShopMessagesService, PayoutsService],
+  providers: [ShopService, ShopSettingsService, ShopVendorService, ShopMessagesService, PayoutsService, ShopTasksService],
   exports: [ShopService, ShopVendorService, ShopMessagesService],
 })
 export class ShopModule {}

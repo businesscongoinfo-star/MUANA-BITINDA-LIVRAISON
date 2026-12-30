@@ -10,9 +10,13 @@ import { FirestoreService } from '../firebase/firestore.service.js';
 import { FirebaseAccountsService } from '../firebase/firebase-accounts.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
 import { MailerService } from '../notifications/mailer.service.js';
+import { publicSiteUrl } from '../common/public-site.js';
+import { FxService } from '../payments/fx.service.js';
+import { toGatewayMinor } from '../payments/gateway-countries.js';
 import { MonerailsService } from '../payments/monerails.service.js';
 import {
   shopReviewEmail,
+  subscriptionReminderEmail,
   subscriptionResultEmail,
   vendorInviteEmail,
 } from '../notifications/notification-templates.js';
@@ -70,6 +74,8 @@ export type VendorRecord = {
   accentColor: string | null;
   /** Abonnement manuel (échéance, paiement en attente, historique). */
   subscription?: VendorSubscription;
+  /** Dernier rappel envoyé (`échéance:étape`). */
+  subscriptionReminder?: string | null;
   /** Motif de la dernière décision de la direction. */
   reviewNote: string;
   reviewedAt: Date | null;
@@ -233,6 +239,12 @@ export type SubscriptionConfig = {
   instructions: string;
   /** Faux = l'abonnement n'est pas encore demandé (carte masquée). */
   active: boolean;
+  /** Ferme la vitrine d'une boutique impayée ; elle rouvre au paiement. */
+  enforce: boolean;
+  trialDays: number;
+  graceDays: number;
+  /** Jour d'activation : les boutiques déjà là ont l'essai à partir de lui. */
+  since: string | null;
 };
 
 export const DEFAULT_SUBSCRIPTION_CONFIG: SubscriptionConfig = {
@@ -240,10 +252,39 @@ export const DEFAULT_SUBSCRIPTION_CONFIG: SubscriptionConfig = {
   currency: 'USD',
   instructions: '',
   active: false,
+  enforce: false,
+  trialDays: 30,
+  graceDays: 5,
+  since: null,
 };
+
+/** Où en est une boutique : échéance, fermeture, et si elle est déjà fermée. */
+export function subscriptionTerms(
+  vendor: Pick<VendorRecord, 'createdAt' | 'subscription'>,
+  config: SubscriptionConfig,
+  today = todayIso(),
+): { trial: boolean; dueOn: string; closesOn: string; blocked: boolean } {
+  const paidUntil = vendor.subscription?.paidUntil;
+  const created = new Date(vendor.createdAt).toISOString().slice(0, 10);
+  const start = config.since && config.since > created ? config.since : created;
+  const dueOn = paidUntil ?? addDays(start, config.trialDays);
+  const closesOn = addDays(dueOn, config.graceDays);
+  return {
+    trial: !paidUntil && today <= dueOn,
+    dueOn,
+    closesOn,
+    blocked: config.active && config.enforce && config.amountCents > 0 && today > closesOn,
+  };
+}
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
+}
+
+function addDays(iso: string, days: number): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
 
 /** Ajoute un mois à une date ISO, en restant sur le même jour du mois. */
@@ -306,6 +347,7 @@ export class ShopVendorService {
     @Optional() private readonly mailer?: MailerService,
     /** Passerelle Mobile Money (MonéRails) pour l'abonnement en ligne. */
     @Optional() private readonly monerails?: MonerailsService,
+    @Optional() private readonly fx?: FxService,
   ) {}
 
   private get vendors() {
@@ -748,6 +790,10 @@ export class ShopVendorService {
       instructions:
         typeof stored?.instructions === 'string' ? stored.instructions.slice(0, 600) : '',
       active: stored?.active === true,
+      enforce: stored?.enforce === true,
+      trialDays: stored?.trialDays ?? DEFAULT_SUBSCRIPTION_CONFIG.trialDays,
+      graceDays: stored?.graceDays ?? DEFAULT_SUBSCRIPTION_CONFIG.graceDays,
+      since: stored?.since ?? null,
     };
   }
 
@@ -761,7 +807,14 @@ export class ShopVendorService {
       currency: patch.currency ?? current.currency,
       instructions: (patch.instructions ?? current.instructions).slice(0, 600),
       active: patch.active ?? current.active,
+      enforce: patch.enforce ?? current.enforce,
+      trialDays: patch.trialDays ?? current.trialDays,
+      graceDays: patch.graceDays ?? current.graceDays,
+      since: current.since,
     };
+    // Activer (ou réactiver) la fermeture ne doit surprendre personne : l'essai
+    // des boutiques existantes part de ce jour-là, pas de leur création.
+    if (next.active && next.enforce && !(current.active && current.enforce)) next.since = todayIso();
     await this.subscriptionStore.put('subscription', { ...next, updatedAt: new Date() }, { merge: true });
     return next;
   }
@@ -770,6 +823,7 @@ export class ShopVendorService {
   async subscriptionForOwner(uid: string): Promise<{
     config: SubscriptionConfig;
     status: 'none' | 'current' | 'due' | 'pending';
+    terms: ReturnType<typeof subscriptionTerms>;
     paidUntil?: string;
     pending?: NonNullable<VendorSubscription['pending']>;
     history?: { at: string; reference: string; paidUntil: string }[];
@@ -788,6 +842,7 @@ export class ShopVendorService {
     return {
       config,
       status,
+      terms: subscriptionTerms(vendor, config),
       paidUntil: sub.paidUntil,
       pending: sub.pending ?? undefined,
       history: sub.history,
@@ -821,6 +876,8 @@ export class ShopVendorService {
       slug: string;
       status: VendorStatus;
       ownerEmail: string | null;
+      dueOn: string;
+      blocked: boolean;
       paidUntil?: string;
       pending?: NonNullable<VendorSubscription['pending']>;
     }>;
@@ -835,6 +892,8 @@ export class ShopVendorService {
         slug: vendor.slug,
         status: vendor.status,
         ownerEmail: vendor.ownerEmail,
+        dueOn: subscriptionTerms(vendor, config).dueOn,
+        blocked: subscriptionTerms(vendor, config).blocked,
         paidUntil: vendor.subscription?.paidUntil,
         pending: vendor.subscription?.pending ?? undefined,
       })),
@@ -935,35 +994,25 @@ export class ShopVendorService {
   async paySubscriptionOnline(
     uid: string,
     phone: string,
-  ): Promise<{ status: 'pending'; message: string | null; ussdCode: string | null }> {
+    country = 'CG',
+  ): Promise<{
+    status: 'pending';
+    message: string | null;
+    ussdCode: string | null;
+    url: string | null;
+  }> {
     const config = await this.readSubscriptionConfig();
     if (!config.active) throw new BadRequestException('Abonnement non configuré.');
-    if (config.currency !== 'XAF') {
-      throw new BadRequestException(
-        'Le paiement Mobile Money de l’abonnement n’est ouvert qu’en francs CFA (XAF). Déposez une référence de virement en secours.',
-      );
-    }
     if (!this.monerails?.configured) {
       throw new BadRequestException(
         'Paiement Mobile Money indisponible pour le moment : déposez la référence manuellement.',
       );
     }
-    const amountMinor = Math.round(config.amountCents / 100);
-    if (amountMinor < 1) {
+    if (config.amountCents < 100) {
       throw new BadRequestException('Le montant de l’abonnement n’est pas encore défini.');
     }
     const vendor = await this.requireOwned(uid);
-    const collection = await this.monerails.createCollection({
-      amountMinor,
-      currency: 'XAF',
-      phone: phone.trim(),
-      customerName: vendor.name,
-      description: `Abonnement ${vendor.name}`.slice(0, 500),
-      clientReference: `sub-${vendor.id}`.slice(0, 64),
-      metadata: { vendor_id: vendor.id },
-      // Chaque essai a sa clé : un nouvel envoi relance un vrai push.
-      idempotencyKey: `sub-${vendor.id}-${newId()}`,
-    });
+    const collection = await this.requestSubscriptionPayment(vendor, config, phone.trim(), country);
     await this.writeSubscription(vendor.id, (sub) => ({
       ...sub,
       pending: {
@@ -974,7 +1023,58 @@ export class ShopVendorService {
       },
       openCollections: [...(sub.openCollections ?? []), collection.id],
     }));
-    return { status: 'pending', message: collection.message, ussdCode: collection.ussdCode };
+    return {
+      status: 'pending',
+      message: collection.message,
+      ussdCode: collection.ussdCode,
+      url: collection.url,
+    };
+  }
+
+  /** Même règle que les commandes : téléphone au Congo, page de paiement ailleurs. */
+  private async requestSubscriptionPayment(
+    vendor: VendorRecord,
+    config: SubscriptionConfig,
+    phone: string,
+    country: string,
+  ): Promise<{ id: string; message: string | null; ussdCode: string | null; url: string | null }> {
+    if (!this.fx && config.currency !== 'XAF') {
+      throw new BadRequestException(
+        'Le paiement Mobile Money de l’abonnement n’est ouvert qu’en francs CFA (XAF). Déposez une référence de virement en secours.',
+      );
+    }
+    const quote = this.fx
+      ? await this.fx.quote(config.amountCents, config.currency, country)
+      : { country: 'CG', currency: 'XAF', amount: Math.round(config.amountCents / 100) };
+    const clientReference = `sub-${vendor.id}`.slice(0, 64);
+    // Chaque essai a sa clé : un nouvel envoi relance une vraie demande.
+    const idempotencyKey = `sub-${vendor.id}-${newId()}`;
+    if (quote.country !== 'CG') {
+      const session = await this.monerails!.createCheckout({
+        amountMinor: toGatewayMinor(quote.amount, quote.currency),
+        currency: quote.currency,
+        country: quote.country,
+        title: `Abonnement ${vendor.name}`,
+        clientReference,
+        returnUrl: `${publicSiteUrl()}/fournisseur/reglages`,
+        idempotencyKey,
+      });
+      return { id: session.id, message: null, ussdCode: null, url: session.url };
+    }
+    if (phone.length < 6) {
+      throw new BadRequestException('Indiquez votre numéro Mobile Money pour payer maintenant.');
+    }
+    const collection = await this.monerails!.createCollection({
+      amountMinor: quote.amount,
+      currency: quote.currency,
+      phone,
+      customerName: vendor.name,
+      description: `Abonnement ${vendor.name}`.slice(0, 500),
+      clientReference,
+      metadata: { vendor_id: vendor.id },
+      idempotencyKey,
+    });
+    return { ...collection, url: null };
   }
 
   /**
@@ -1104,9 +1204,7 @@ export class ShopVendorService {
 
   /** Boutiques visibles sur la vitrine : validées et ouvertes. */
   async publicVendors(): Promise<PublicVendor[]> {
-    const items = await this.vendors.list().catch(() => [] as VendorRecord[]);
-    return items
-      .filter((item) => item.status === 'ACTIVE' && item.open !== false)
+    return (await this.selling())
       .sort((a, b) => a.name.localeCompare(b.name))
       .map(toPublicVendor);
   }
@@ -1115,31 +1213,82 @@ export class ShopVendorService {
   async publicVendorBySlug(slug: string): Promise<PublicVendor | null> {
     const wanted = normaliseSlug(slug);
     if (!wanted) return null;
-    const items = await this.vendors.list().catch(() => [] as VendorRecord[]);
-    const match = items.find(
-      (item) => item.slug === wanted && item.status === 'ACTIVE' && item.open !== false,
-    );
+    const match = (await this.selling()).find((item) => item.slug === wanted);
     return match ? { ...toPublicVendor(match), email: match.email ?? null } : null;
   }
 
   /** Une boutique publique par identifiant (utilisé par la messagerie). */
   async publicVendorById(id: string): Promise<PublicVendor | null> {
     if (!id) return null;
-    const items = await this.vendors.list().catch(() => [] as VendorRecord[]);
-    const match = items.find(
-      (item) => item.id === id && item.status === 'ACTIVE' && item.open !== false,
-    );
+    const match = (await this.selling()).find((item) => item.id === id);
     return match ? { ...toPublicVendor(match), email: match.email ?? null } : null;
   }
 
   /** Identifiants des boutiques visibles : borne du catalogue public. */
   async visibleVendorIds(): Promise<Set<string>> {
-    const items = await this.vendors.list().catch(() => [] as VendorRecord[]);
-    return new Set(
-      items
-        .filter((item) => item.status === 'ACTIVE' && item.open !== false)
-        .map((item) => item.id),
+    return new Set((await this.selling()).map((item) => item.id));
+  }
+
+  /** Boutiques qui vendent : validées, ouvertes, abonnement en règle. */
+  private async selling(): Promise<VendorRecord[]> {
+    const [items, config] = await Promise.all([
+      this.vendors.list().catch(() => [] as VendorRecord[]),
+      this.readSubscriptionConfig(),
+    ]);
+    return items.filter(
+      (item) =>
+        item.status === 'ACTIVE' &&
+        item.open !== false &&
+        !subscriptionTerms(item, config).blocked,
     );
+  }
+
+  /**
+   * Rappels d'abonnement : cinq jours avant l'échéance, le jour même, puis à la
+   * fermeture. Chaque étape n'est écrite qu'une fois par échéance.
+   */
+  async remindSubscriptions(): Promise<number> {
+    const config = await this.readSubscriptionConfig();
+    if (!config.active || config.amountCents <= 0) return 0;
+    const today = todayIso();
+    let sent = 0;
+    for (const vendor of await this.vendors.list()) {
+      if (vendor.status !== 'ACTIVE') continue;
+      const terms = subscriptionTerms(vendor, config, today);
+      const stage = terms.blocked
+        ? 'closed'
+        : today >= terms.dueOn
+          ? 'due'
+          : today >= addDays(terms.dueOn, -5)
+            ? 'soon'
+            : null;
+      if (!stage) continue;
+      const mark = `${terms.dueOn}:${stage}`;
+      // Marqué avant l'envoi : deux serveurs ne relancent pas deux fois.
+      const fresh = await this.vendors.transact([vendor.id], (docs) => {
+        const isNew = docs.get(vendor.id)?.subscriptionReminder !== mark;
+        return {
+          writes: new Map<string, Record<string, unknown>>(
+            isNew ? [[vendor.id, { subscriptionReminder: mark }]] : [],
+          ),
+          result: isNew,
+        };
+      });
+      if (!fresh) continue;
+      this.sendToOwner(
+        vendor,
+        subscriptionReminderEmail({
+          shopName: vendor.name,
+          stage,
+          dueOn: terms.dueOn,
+          closesOn: config.enforce ? terms.closesOn : null,
+          amountCents: config.amountCents,
+          currency: config.currency,
+        }),
+      );
+      sent += 1;
+    }
+    return sent;
   }
 
   // ----------------------------------------------------------- inscription

@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { FieldValue } from 'firebase-admin/firestore';
-import { phoneDigits } from '../common/phone.js';
+import { phoneDigits, samePhone } from '../common/phone.js';
 import { ShipmentStatus, TERMINAL_STATUSES } from '../common/enums.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import {
@@ -823,6 +823,9 @@ export class ShipmentsService {
           prefs:
             (recipient as unknown as { notificationPrefs?: { email?: boolean; sms?: boolean } })
               .notificationPrefs ?? null,
+          // Sans autre adresse, le reçu PDF part déjà au destinataire : pas
+          // deux e-mails pour le même colis.
+          emailed: [record.ownerEmail ?? record.sender?.email ?? sender.email ?? recipient.email],
           agencyId: dto.destinationAgencyId,
           createdById: actor?.memberId ?? null,
         });
@@ -2022,6 +2025,15 @@ export class ShipmentsService {
         },
         {
           owner,
+          // Le destinataire est prévenu par la file ; ici, c'est l'expéditeur.
+          ...(this.queue
+            ? {
+                smsTo:
+                  sender && !samePhone(sender.phone, recipient.phone)
+                    ? { fullName: sender.fullName, email: null, phone: sender.phone }
+                    : null,
+              }
+            : {}),
           // Le reçu PDF accompagne l'e-mail d'enregistrement dans tous les cas :
           // c'est la pièce que le client imprime ou archive.
           receipt: {

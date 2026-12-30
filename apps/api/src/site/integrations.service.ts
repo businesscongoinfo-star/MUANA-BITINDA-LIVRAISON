@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
+  IsIn,
   IsOptional,
   IsString,
   MaxLength,
@@ -31,18 +32,21 @@ import { COLLECTIONS } from '../firebase/firestore.helpers.js';
 
 const DOC = 'integrations';
 
+export const SMS_PROVIDERS = ['twilio', 'africastalking', 'brevo'] as const;
+export type SmsProvider = (typeof SMS_PROVIDERS)[number];
+
 export class SmsIntegrationDto {
   @IsOptional() @IsBoolean() enabled?: boolean;
 
-  @IsOptional() @IsString() @MaxLength(40) provider?: string;
+  @IsOptional() @IsIn(SMS_PROVIDERS) provider?: SmsProvider;
 
-  /** Account SID Twilio (ou identifiant équivalent). */
+  /** Account SID Twilio, ou nom d'utilisateur Africa's Talking. */
   @IsOptional() @IsString() @MaxLength(200) accountSid?: string;
 
   /** Auth token — jamais renvoyé par l'API. */
   @IsOptional() @IsString() @MaxLength(300) authToken?: string;
 
-  /** Numéro d'expéditeur, format international (`+242…`). */
+  /** Numéro (`+242…`) ou nom d'expéditeur, selon le fournisseur. */
   @IsOptional() @IsString() @MaxLength(40) from?: string;
 }
 
@@ -91,7 +95,30 @@ export type IntegrationsStatus = {
 };
 
 /** Credentials réels, uniquement pour l'envoi côté serveur. */
-export type SmsCredentials = { accountSid: string; authToken: string; from: string };
+export type SmsCredentials = {
+  provider: SmsProvider;
+  accountSid: string;
+  authToken: string;
+  from: string;
+};
+
+/**
+ * Clés utilisables, ou `null` s'il en manque une. Brevo n'a pas d'identifiant ;
+ * l'expéditeur est facultatif chez Africa's Talking.
+ */
+function credentialsOf(sms: StoredSms | null | undefined): SmsCredentials | null {
+  if (!sms?.authToken) return null;
+  // « bulk » : ancien choix de l'écran, qui passait en réalité par Twilio.
+  const provider = SMS_PROVIDERS.find((item) => item === sms.provider) ?? 'twilio';
+  if (provider !== 'brevo' && !sms.accountSid) return null;
+  if (provider !== 'africastalking' && !sms.from) return null;
+  return {
+    provider,
+    accountSid: sms.accountSid ?? '',
+    authToken: sms.authToken,
+    from: sms.from ?? '',
+  };
+}
 
 @Injectable()
 export class IntegrationsService {
@@ -131,18 +158,7 @@ export class IntegrationsService {
    */
   async smsCredentials(): Promise<SmsCredentials | null> {
     const stored = await this.readDoc();
-    const sms = stored.sms;
-    if (sms?.accountSid && sms?.authToken && sms?.from) {
-      return { accountSid: sms.accountSid, authToken: sms.authToken, from: sms.from };
-    }
-    const env = this.envSms();
-    return env
-      ? {
-          accountSid: env.accountSid as string,
-          authToken: env.authToken as string,
-          from: env.from as string,
-        }
-      : null;
+    return credentialsOf(stored.sms) ?? credentialsOf(this.envSms());
   }
 
   /** État affiché dans Réglages — **aucun secret** ne sort d'ici. */
@@ -150,12 +166,12 @@ export class IntegrationsService {
     const stored = await this.readDoc();
     const sms = stored.sms ?? {};
     const env = this.envSms();
-    const configured = Boolean((sms.accountSid && sms.authToken && sms.from) || env);
+    const active = credentialsOf(sms) ?? credentialsOf(env);
     return {
       sms: {
         enabled: sms.enabled ?? process.env.NOTIFY_SMS === '1',
-        provider: sms.provider ?? (env ? 'twilio' : null),
-        configured,
+        provider: active?.provider ?? sms.provider ?? null,
+        configured: active !== null,
         from: sms.from ?? env?.from ?? null,
         accountSidSet: Boolean(sms.accountSid),
         authTokenSet: Boolean(sms.authToken),
@@ -187,17 +203,21 @@ export class IntegrationsService {
       const incoming: StoredSms = {};
       for (const [key, value] of Object.entries(dto.sms)) {
         if (value === undefined || value === '') continue;
-        incoming[key as keyof StoredSms] = value;
+        Object.assign(incoming, { [key]: value });
       }
-      const merged: StoredSms = { ...stored.sms, ...incoming };
+      // Changer de fournisseur : les clés de l'ancien ne valent rien chez le nouveau.
+      const changed = incoming.provider && stored.sms?.provider !== incoming.provider;
+      const merged: StoredSms = changed
+        ? { accountSid: '', authToken: '', from: '', ...incoming }
+        : { ...stored.sms, ...incoming };
 
       if (merged.enabled) {
-        if (!merged.accountSid || !merged.authToken || !merged.from) {
+        merged.provider ??= 'twilio';
+        if (!credentialsOf(merged)) {
           throw new BadRequestException(
-            "Pour activer les SMS, renseignez l'identifiant, la clé secrète et le numéro d'expéditeur.",
+            'Pour activer les SMS, remplissez tous les champs demandés par le fournisseur choisi.',
           );
         }
-        if (!merged.provider) merged.provider = 'twilio';
       }
       stored.sms = merged;
     }

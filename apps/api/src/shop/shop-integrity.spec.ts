@@ -365,10 +365,10 @@ describe('espace vendeur — cloisonnement et formulaires', () => {
     await order('cle-attente', true);
     await shop.applyPaymentOutcome(paid.reference, 'col-1', 'PAID');
     await shop.updateOrder(cash.id!, { status: 'DELIVERED' });
-    expect(await shop.vendorEarnings(vendor.id)).toEqual({ available: 0, pending: 1_900 });
+    expect(await shop.vendorEarnings(vendor.id)).toEqual({ XAF: { available: 0, pending: 1_900 } });
     await shop.updateOrder(paid.id!, { status: 'DELIVERED' });
-    expect(await shop.vendorEarnings(vendor.id)).toEqual({ available: 1_900, pending: 0 });
+    expect(await shop.vendorEarnings(vendor.id)).toEqual({ XAF: { available: 1_900, pending: 0 } });
     await shop.updateOrder(paid.id!, { status: 'CANCELLED' });
-    expect(await shop.vendorEarnings(vendor.id)).toEqual({ available: 0, pending: 0 });
+    expect(await shop.vendorEarnings(vendor.id)).toEqual({});
   });
 });

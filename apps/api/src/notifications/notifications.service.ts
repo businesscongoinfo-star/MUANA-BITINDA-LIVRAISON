@@ -122,6 +122,8 @@ export class NotificationsService {
        */
       owner?: NotificationTarget | null;
       receipt?: ReceiptData | null;
+      /** Qui reçoit le SMS ; `null` = personne ici, la file s'en charge. */
+      smsTo?: ClientContact | null;
     } = {},
   ): Promise<NotificationReport> {
     return this.dispatch(
@@ -131,6 +133,7 @@ export class NotificationsService {
       options.force,
       options.owner,
       options.receipt,
+      options.smsTo === undefined ? recipient : options.smsTo,
     );
   }
 
@@ -195,6 +198,7 @@ export class NotificationsService {
     force?: 'email' | 'sms' | 'both',
     owner?: NotificationTarget | null,
     receipt?: ReceiptData | null,
+    smsTarget: ClientContact | null = recipient,
   ): Promise<NotificationReport> {
     const report: NotificationReport = {};
 
@@ -244,9 +248,9 @@ export class NotificationsService {
       });
     }
 
-    if (wantsSms) {
-      const body = shipmentSms(shipment, recipient);
-      const result = await this.sms.send(recipient.phone, body);
+    if (wantsSms && smsTarget) {
+      const body = shipmentSms(shipment, smsTarget);
+      const result = await this.sms.send(smsTarget.phone, body);
       report.sms = {
         channel: 'sms',
         status: result.status,
@@ -257,8 +261,8 @@ export class NotificationsService {
         shipmentId: shipment.id,
         trackingNumber: shipment.trackingNumber,
         channel: 'sms',
-        recipient: recipient.phone,
-        recipientName: recipient.fullName,
+        recipient: smsTarget.phone,
+        recipientName: smsTarget.fullName,
         template,
         body,
         outcome: report.sms,

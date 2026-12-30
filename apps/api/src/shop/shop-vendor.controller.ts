@@ -137,7 +137,7 @@ export class ShopVendorController {
     @Req() request: AuthenticatedRequest,
     @Body() dto: PaySubscriptionOnlineDto,
   ) {
-    return this.vendors.paySubscriptionOnline(request.user!.uid, dto.phone);
+    return this.vendors.paySubscriptionOnline(request.user!.uid, dto.phone ?? '', dto.country);
   }
 
   /** Chiffres de la boutique : articles, ventes, commandes à préparer. */

@@ -669,6 +669,49 @@ export function subscriptionResultEmail(options: {
   };
 }
 
+/** Rappel d'abonnement : bientôt dû, dû, ou vitrine fermée. */
+export function subscriptionReminderEmail(options: {
+  shopName: string;
+  stage: 'soon' | 'due' | 'closed';
+  dueOn: string;
+  closesOn: string | null;
+  amountCents: number;
+  currency: string;
+}): { subject: string; text: string; html: string } {
+  const day = (iso: string) => iso.split('-').reverse().join('/');
+  const amount = money(options.amountCents, options.currency);
+  const [title, intro] = {
+    soon: [
+      `Abonnement à régler le ${day(options.dueOn)}`,
+      `L’abonnement de « ${options.shopName} » arrive à échéance le ${day(options.dueOn)}.`,
+    ],
+    due: [
+      'Abonnement à régler',
+      `L’abonnement de « ${options.shopName} » est arrivé à échéance.${
+        options.closesOn ? ` Sans paiement, la vitrine fermera après le ${day(options.closesOn)}.` : ''
+      }`,
+    ],
+    closed: [
+      'Votre vitrine est fermée',
+      `L’abonnement de « ${options.shopName} » n’est pas réglé : la vitrine n’est plus visible. Elle rouvre dès le paiement, avec tous vos articles.`,
+    ],
+  }[options.stage];
+  const link = `${SITE}/fournisseur/reglages`;
+  return {
+    subject: title,
+    text: ['Bonjour,', '', intro, `Montant : ${amount}`, `Payer : ${link}`, '', BRAND].join('\n'),
+    html: accountEmailLayout({
+      title,
+      intro,
+      rows: [
+        { label: 'Boutique', value: options.shopName },
+        { label: 'Montant', value: amount },
+      ],
+      button: { label: 'Payer mon abonnement', href: link },
+    }),
+  };
+}
+
 /** Invitation d'un membre d'équipe : code d'accès de première connexion. */
 export function vendorInviteEmail(options: {
   fullName: string;
