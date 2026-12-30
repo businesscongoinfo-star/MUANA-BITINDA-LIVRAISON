@@ -99,7 +99,7 @@ export function CountrySelect({
               🌍
             </span>
             <span className="truncate">{anyLabel ?? text("comm/tous-les-pays")}</span>
-            <span className="ml-auto shrink-0 font-mono text-[10px] text-muted">*</span>
+            <span className="ml-auto shrink-0 font-mono text-xs text-muted">*</span>
           </>
         ) : selected ? (
           <>
@@ -107,7 +107,7 @@ export function CountrySelect({
               {flag(selected.code)}
             </span>
             <span className="truncate">{selected.name}</span>
-            <span className="ml-auto shrink-0 font-mono text-[10px] text-muted">
+            <span className="ml-auto shrink-0 font-mono text-xs text-muted">
               {selected.code}
             </span>
           </>
@@ -150,13 +150,13 @@ export function CountrySelect({
                     🌍
                   </span>
                   <span className="truncate">{anyLabel ?? text("comm/tous-les-pays")}</span>
-                  <span className="ml-auto shrink-0 font-mono text-[10px] text-muted">*</span>
+                  <span className="ml-auto shrink-0 font-mono text-xs text-muted">*</span>
                   {value === "*" && <IconCheck className="size-4 shrink-0 text-brand" />}
                 </button>
               </li>
             )}
             {showPriority && (
-              <li className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted">
+              <li className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted">
                 Réseau prioritaire
               </li>
             )}
@@ -175,7 +175,7 @@ export function CountrySelect({
             ))}
 
             {showPriority && (
-              <li className="mt-1 border-t border-line px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted">
+              <li className="mt-1 border-t border-line px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted">
                 Tous les pays ({COUNTRIES.length})
               </li>
             )}
@@ -228,7 +228,7 @@ function Option({
         {flag(country.code)}
       </span>
       <span className="truncate">{country.name}</span>
-      <span className="ml-auto shrink-0 font-mono text-[10px] text-muted">
+      <span className="ml-auto shrink-0 font-mono text-xs text-muted">
         {country.phone}
       </span>
       {selected && <IconCheck className="size-4 shrink-0 text-brand" />}
@@ -327,7 +327,7 @@ export function CountryMultiSelect({
                 >
                   <span aria-hidden>{flag(country.code)}</span>
                   <span className="truncate">{country.name}</span>
-                  <span className="ml-auto font-mono text-[10px] text-muted">
+                  <span className="ml-auto font-mono text-xs text-muted">
                     {country.code}
                   </span>
                 </button>
@@ -342,7 +342,7 @@ export function CountryMultiSelect({
         </div>
       )}
       {value.length === 0 && (
-        <p className="mt-1 text-[11px] text-muted">
+        <p className="mt-1 text-[13px] text-muted">
           Aucun pays = accès à tous les pays.
         </p>
       )}

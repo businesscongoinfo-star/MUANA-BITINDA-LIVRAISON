@@ -20,6 +20,12 @@ const ROLES = [
   { id: "SUPPORT", key: "fournisseur/role-support" as const },
 ];
 
+/** « Préparateur » plutôt que `PREPARER`, dans la langue de l'écran. */
+const roleLabel = (id: string, text: ReturnType<typeof useAdminText>) => {
+  const role = ROLES.find((item) => item.id === id);
+  return role ? text(role.key) : id;
+};
+
 /** Une personne de l'équipe, avec ses droits. */
 function TeamRow({ member }: { member: VendorTeamMember }) {
   const text = useAdminText();
@@ -35,19 +41,19 @@ function TeamRow({ member }: { member: VendorTeamMember }) {
           <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
             {member.fullName ?? member.memberEmail ?? member.memberId}
             {member.pendingActivation && (
-              <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-xs font-semibold text-amber-200">
-                code non utilisé
+              <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-xs font-semibold text-warn">
+                {text("vendeur/eq-code-non-utilise")}
               </span>
             )}
             {!member.active && !member.pendingActivation && (
               <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-xs text-muted">
-                désactivé
+                {text("vendeur/eq-desactive")}
               </span>
             )}
           </p>
           <p className="truncate text-[13px] text-muted">
             {member.memberEmail || member.email || "—"}
-            {member.note ? ` · ${member.note}` : ""}
+            {member.note ? `, ${member.note}` : ""}
           </p>
           <div className="mt-1 flex flex-wrap gap-3 text-[13px]">
             <label className="flex items-center gap-1.5">
@@ -79,8 +85,8 @@ function TeamRow({ member }: { member: VendorTeamMember }) {
             {text("fournisseur/enregistrer")}
           </button>
         </div>
-        {state.error && <p className="text-[13px] text-rose-300 sm:col-span-3">{state.error}</p>}
-        {state.ok && <p className="text-[13px] text-emerald-300 sm:col-span-3">{state.ok}</p>}
+        {state.error && <p className="text-[13px] text-danger sm:col-span-3">{state.error}</p>}
+        {state.ok && <p className="text-[13px] text-ok sm:col-span-3">{state.ok}</p>}
       </form>
 
       <div className="mt-2 flex items-center gap-2">
@@ -93,23 +99,23 @@ function TeamRow({ member }: { member: VendorTeamMember }) {
                 disabled={removing}
                 className="rounded-lg bg-rose-600 px-2.5 py-1.5 text-[13px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
               >
-                Confirmer le retrait
+                {text("vendeur/eq-confirmer-retrait")}
               </button>
             </form>
             <button type="button" onClick={() => setConfirm(false)} className={ghost}>
-              Annuler
+              {text("boutique/annuler")}
             </button>
           </>
         ) : (
           <button
             type="button"
             onClick={() => setConfirm(true)}
-            className="text-[13px] font-medium text-rose-300 hover:underline"
+            className="text-[13px] font-medium text-danger hover:underline"
           >
             {text("fournisseur/equipe-retirer")}
           </button>
         )}
-        {removeState.error && <p className="text-[13px] text-rose-300">{removeState.error}</p>}
+        {removeState.error && <p className="text-[13px] text-danger">{removeState.error}</p>}
       </div>
     </li>
   );
@@ -123,6 +129,7 @@ function TeamRow({ member }: { member: VendorTeamMember }) {
  * bouton copie le code seul, sans phrase autour.
  */
 function InviteCard({ invite }: { invite: VendorInvite }) {
+  const text = useAdminText();
   const [state, cancel, cancelling] = useActionState(cancelVendorInvite, EMPTY_ACTION_STATE);
   const [copied, setCopied] = useState(false);
   const expires = new Date(invite.expiresAt);
@@ -136,11 +143,13 @@ function InviteCard({ invite }: { invite: VendorInvite }) {
             {invite.fullName || invite.email}
           </p>
           <p className="truncate text-[13px] text-muted">
-            {invite.email} · {invite.role}
+            {invite.email}, {roleLabel(invite.role, text)}
           </p>
         </div>
         <span className="shrink-0 text-xs text-muted">
-          {days > 0 ? `valable ${days} j` : "expire aujourd’hui"}
+          {days > 0
+            ? text("vendeur/eq-valable").replace("{days}", String(days))
+            : text("vendeur/eq-expire")}
         </span>
       </div>
 
@@ -163,20 +172,20 @@ function InviteCard({ invite }: { invite: VendorInvite }) {
           }}
           className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] font-medium hover:border-brand/40"
         >
-          {copied ? "Copié " : "Copier"}
+          {copied ? text("vendeur/eq-copie") : text("vendeur/eq-copier")}
         </button>
         <form action={cancel} className="ml-auto">
           <input type="hidden" name="id" value={invite.id} />
           <button
             type="submit"
             disabled={cancelling}
-            className="text-[13px] font-medium text-rose-300 hover:underline disabled:opacity-50"
+            className="text-[13px] font-medium text-danger hover:underline disabled:opacity-50"
           >
-            Annuler le code
+            {text("vendeur/eq-annuler-code")}
           </button>
         </form>
       </div>
-      {state.error && <p className="w-full text-[13px] text-rose-300">{state.error}</p>}
+      {state.error && <p className="w-full text-[13px] text-danger">{state.error}</p>}
     </li>
   );
 }
@@ -209,8 +218,8 @@ export function TeamClient({
     return (
       <div className="space-y-3">
         <PageHeader title={text("fournisseur/equipe-titre")} description={text("fournisseur/equipe-texte")} />
-        <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[13px] text-amber-200">
-          Seul le propriétaire de la boutique gère l’équipe et les codes d’accès.
+        <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[13px] text-warn">
+          {text("vendeur/eq-reserve")}
         </p>
         {team.length > 0 && (
           <ul className="rounded-xl border border-line bg-surface">
@@ -218,7 +227,8 @@ export function TeamClient({
               <li key={member.id} className="border-b border-line px-3 py-2.5 text-sm last:border-b-0">
                 <p className="font-medium text-foreground">{member.fullName ?? member.memberEmail ?? member.memberId}</p>
                 <p className="text-[13px] text-muted">
-                  {member.role} · {member.memberEmail ?? "—"}
+                  {roleLabel(member.role, text)}
+                  {member.memberEmail ? `, ${member.memberEmail}` : ""}
                 </p>
               </li>
             ))}
@@ -232,14 +242,14 @@ export function TeamClient({
     <div className="space-y-3">
       <PageHeader
         title={text("fournisseur/equipe-titre")}
-        description="Invitez un collègue : il reçoit un code d’accès, choisit son mot de passe, et arrive sur son propre tableau de bord."
+        description={text("vendeur/eq-intro")}
         action={
           <button
             type="button"
             onClick={() => setMode((value) => (value === "invite" ? "closed" : "invite"))}
-            className="rounded-lg bg-brand px-3 py-2 text-[13px] font-semibold hover:bg-brand-dark"
+            className={button}
           >
-            + {text("fournisseur/equipe-inviter-code")}
+            {text("fournisseur/equipe-inviter-code")}
           </button>
         }
       />
@@ -282,18 +292,17 @@ export function TeamClient({
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
             <button type="submit" disabled={inviting} className={button}>
-              {inviting ? "Création…" : "Créer le code d’accès"}
+              {inviting ? text("vendeur/eq-creation") : text("vendeur/eq-creer-code")}
             </button>
             <button type="button" onClick={() => setMode("closed")} className={ghost}>
-              Fermer
+              {text("vendeur/fermer")}
             </button>
           </div>
           <p className="text-xs text-muted sm:col-span-2">
-            Le code s’affiche une fois, valable 7 jours. Le collègue l’utilise sur{" "}
-            <span className="font-mono">/acces-boutique</span> pour choisir son mot de passe.
+            {text("vendeur/eq-code-aide").replace("{page}", "/acces-boutique")}
           </p>
-          {state.error && <p className="text-[13px] text-rose-300 sm:col-span-2">{state.error}</p>}
-          {state.ok && <p className="text-[13px] text-emerald-300 sm:col-span-2">{state.ok}</p>}
+          {state.error && <p className="text-[13px] text-danger sm:col-span-2">{state.error}</p>}
+          {state.ok && <p className="text-[13px] text-ok sm:col-span-2">{state.ok}</p>}
         </form>
       )}
 
@@ -326,7 +335,7 @@ export function TeamClient({
         {mode === "attach" ? (
           <form action={attach} className="grid gap-2 sm:grid-cols-2">
             <p className="text-sm font-semibold text-foreground sm:col-span-2">
-              Rattacher un collègue déjà inscrit
+              {text("vendeur/eq-rattacher-titre")}
             </p>
             <label className="block">
               <span className="text-[13px] font-medium text-muted">
@@ -356,30 +365,29 @@ export function TeamClient({
             </div>
             <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
               <button type="submit" disabled={attaching} className={button}>
-                Rattacher
+                {text("vendeur/eq-rattacher")}
               </button>
               <button type="button" onClick={() => setMode("closed")} className={ghost}>
-                Annuler
+                {text("boutique/annuler")}
               </button>
             </div>
             {attachState.error && (
-              <p className="text-[13px] text-rose-300 sm:col-span-2">{attachState.error}</p>
+              <p className="text-[13px] text-danger sm:col-span-2">{attachState.error}</p>
             )}
             {attachState.ok && (
-              <p className="text-[13px] text-emerald-300 sm:col-span-2">{attachState.ok}</p>
+              <p className="text-[13px] text-ok sm:col-span-2">{attachState.ok}</p>
             )}
           </form>
         ) : (
           <p className="text-[13px] text-muted">
-            La personne a déjà un compte NATAPHIL ?{" "}
+            {text("vendeur/eq-deja-compte")}{" "}
             <button
               type="button"
               onClick={() => setMode("attach")}
               className="font-medium text-brand hover:underline"
             >
-              Rattachez-la par son e-mail
+              {text("vendeur/eq-rattacher-lien")}
             </button>
-            .
           </p>
         )}
       </section>

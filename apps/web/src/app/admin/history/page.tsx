@@ -69,7 +69,7 @@ export default async function AdminHistory({
           name="search"
           defaultValue={search}
           placeholder={text("history/numero-de-suivi-membre-champ-modifie")}
-          className="h-11 flex-1 rounded-xl border border-line bg-surface px-4 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
+          className="h-11 min-h-11 flex-1 rounded-xl border border-line bg-surface px-4 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
         />
         <button
           type="submit"
@@ -141,7 +141,7 @@ export default async function AdminHistory({
                     <td className="px-3 py-3 font-mono text-xs">
                       {entry.target ?? "—"}
                       {entry.detail && (
-                        <span className="mt-0.5 block font-sans text-[11px] text-muted">
+                        <span className="mt-0.5 block font-sans text-[13px] text-muted">
                           {entry.detail}
                         </span>
                       )}

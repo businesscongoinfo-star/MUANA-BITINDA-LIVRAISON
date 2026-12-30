@@ -24,7 +24,7 @@ export type RateRow = {
 
 const input =
   "mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
-const label = "block text-[11px] font-medium text-muted";
+const label = "block text-[13px] font-medium text-muted";
 
 /** Nom lisible d'un pays de corridor ; `*` reste « tous les pays ». */
 function countryLabel(code: string, text: (key: string) => string): string {
@@ -138,12 +138,12 @@ export function RateGrid({ rates }: { rates: RateRow[] }) {
         </div>
 
         {state.error && (
-          <p className="rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300 sm:col-span-3 lg:col-span-4">
+          <p className="rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-rose-300 sm:col-span-3 lg:col-span-4">
             {state.error}
           </p>
         )}
         {state.ok && (
-          <p className="rounded-lg bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-300 sm:col-span-3 lg:col-span-4">
+          <p className="rounded-lg bg-emerald-500/15 px-3 py-2 text-[13px] text-emerald-300 sm:col-span-3 lg:col-span-4">
             {state.ok}
           </p>
         )}
@@ -151,7 +151,7 @@ export function RateGrid({ rates }: { rates: RateRow[] }) {
 
       <div className="overflow-x-auto rounded-xl border border-line bg-surface">
         <table className="w-full text-left text-xs">
-          <thead className="bg-background text-[11px] uppercase tracking-wide text-muted">
+          <thead className="bg-background text-[13px] uppercase tracking-wide text-muted">
             <tr>
               <th className="px-3 py-2">{text("tarifs/corridor")}</th>
               <th className="px-3 py-2">{text("tarifs/au-kilo")}</th>
@@ -172,7 +172,7 @@ export function RateGrid({ rates }: { rates: RateRow[] }) {
                 <td className="px-3 py-2 font-medium">
                   {countryLabel(rate.fromCountry, text)} → {countryLabel(rate.toCountry, text)}
                   {!rate.active && (
-                    <span className="ml-2 rounded bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted">{text("tarifs/inactif")}</span>
+                    <span className="ml-2 rounded bg-surface-2 px-1.5 py-0.5 text-xs text-muted">{text("tarifs/inactif")}</span>
                   )}
                 </td>
                 <td className="px-3 py-2 tabular-nums">
@@ -205,7 +205,7 @@ function RemoveRate({ id }: { id: string }) {
       type="button"
       disabled={pending}
       onClick={() => start(() => void removeRate(id))}
-      className="text-[11px] text-muted underline-offset-2 hover:text-red-700 hover:underline disabled:opacity-50"
+      className="text-[13px] text-muted underline-offset-2 hover:text-red-700 hover:underline disabled:opacity-50"
     >{text("integrations/retirer")}</button>
   );
 }

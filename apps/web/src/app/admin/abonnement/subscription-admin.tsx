@@ -11,7 +11,7 @@ import {
   validateSubscriptionRowAction,
 } from "./actions";
 
-const label = "text-[11px] font-medium text-muted";
+const label = "text-[13px] font-medium text-muted";
 const CURRENCIES = ["USD", "EUR", "XAF", "XOF", "CDF", "NGN", "GHS", "KES"];
 
 function RowActions({
@@ -26,7 +26,7 @@ function RowActions({
   const text = adminText(locale);
   const [state, run, busy] = useActionState(validateSubscriptionRowAction, EMPTY_ACTION_STATE);
   if (!pending) {
-    return <span className="text-[11px] text-muted">—</span>;
+    return <span className="text-[13px] text-muted">—</span>;
   }
   return (
     <div className="space-y-1">
@@ -34,20 +34,20 @@ function RowActions({
         <form action={run}>
           <input type="hidden" name="vendorId" value={vendorId} />
           <input type="hidden" name="action" value="validate" />
-          <button type="submit" disabled={busy} className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2 py-1 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50">
+          <button type="submit" disabled={busy} className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2 py-1 text-[13px] font-medium text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50">
             {text("abonnement/valider")}
           </button>
         </form>
         <form action={run}>
           <input type="hidden" name="vendorId" value={vendorId} />
           <input type="hidden" name="action" value="reject" />
-          <button type="submit" disabled={busy} className="rounded-lg border border-rose-500/40 bg-rose-500/15 px-2 py-1 text-[11px] font-medium text-rose-200 hover:bg-rose-500/25 disabled:opacity-50">
+          <button type="submit" disabled={busy} className="rounded-lg border border-rose-500/40 bg-rose-500/15 px-2 py-1 text-[13px] font-medium text-rose-200 hover:bg-rose-500/25 disabled:opacity-50">
             {text("abonnement/refuser")}
           </button>
         </form>
       </div>
-      {state.error && <p className="text-[10px] text-rose-300">{state.error}</p>}
-      {state.ok && <p className="text-[10px] text-emerald-300">{state.ok}</p>}
+      {state.error && <p className="text-xs text-rose-300">{state.error}</p>}
+      {state.ok && <p className="text-xs text-emerald-300">{state.ok}</p>}
     </div>
   );
 }
@@ -114,7 +114,7 @@ export function SubscriptionAdmin({
             className={input}
           />
         </label>
-        <label className="flex items-center gap-2 text-[12px]">
+        <label className="flex items-center gap-2 text-[13px]">
           <input
             type="checkbox"
             checked={active}
@@ -124,8 +124,8 @@ export function SubscriptionAdmin({
           {text("abonnement/actif")}
         </label>
         <div className="flex items-center gap-3 sm:justify-end">
-          {state.error && <p className="text-[11px] text-rose-300">{state.error}</p>}
-          {state.ok && <p className="text-[11px] text-emerald-300">{state.ok}</p>}
+          {state.error && <p className="text-[13px] text-rose-300">{state.error}</p>}
+          {state.ok && <p className="text-[13px] text-emerald-300">{state.ok}</p>}
           <button type="submit" disabled={saving} className={button}>
             {saving ? "…" : text("abonnement/enregistrer")}
           </button>
@@ -134,8 +134,8 @@ export function SubscriptionAdmin({
 
       {/* ------------------------------------------------------ boutiques */}
       <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-        <table className="w-full min-w-[640px] text-left text-[12px]">
-          <thead className="border-b border-line text-[11px] text-muted">
+        <table className="w-full min-w-[640px] text-left text-[13px]">
+          <thead className="border-b border-line text-[13px] text-muted">
             <tr>
               <th className="px-3 py-2 font-medium">{text("abonnement/boutique")}</th>
               <th className="px-3 py-2 font-medium">{text("abonnement/statut")}</th>
@@ -148,11 +148,11 @@ export function SubscriptionAdmin({
               <tr key={shop.id} className="border-b border-line/60 last:border-0">
                 <td className="px-3 py-2">
                   <p className="font-medium">{shop.name}</p>
-                  <p className="text-[10px] text-muted">/{shop.slug}</p>
+                  <p className="text-xs text-muted">/{shop.slug}</p>
                 </td>
                 <td className="px-3 py-2">
                   <span
-                    className={`rounded-full border px-2 py-0.5 text-[10px] ${
+                    className={`rounded-full border px-2 py-0.5 text-xs ${
                       shop.status === "ACTIVE"
                         ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
                         : shop.status === "PENDING"
@@ -171,7 +171,7 @@ export function SubscriptionAdmin({
                 <td className="px-3 py-2">
                   {shop.pending ? (
                     <div className="space-y-1">
-                      <p className="text-[11px] text-amber-200">
+                      <p className="text-[13px] text-amber-200">
                         {shop.pending.reference}
                       </p>
                       <RowActions vendorId={shop.id} pending locale={locale} />
@@ -191,7 +191,7 @@ export function SubscriptionAdmin({
             )}
           </tbody>
         </table>
-        <p className="border-t border-line px-3 py-2 text-[10px] text-muted">
+        <p className="border-t border-line px-3 py-2 text-xs text-muted">
           {due} boutique(s) ACTIVE(S) sur {view.shops.length}.
         </p>
       </div>

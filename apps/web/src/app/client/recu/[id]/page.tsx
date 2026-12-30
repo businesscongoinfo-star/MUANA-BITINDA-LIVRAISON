@@ -140,7 +140,7 @@ export default async function ReceiptPage({
           </tbody>
         </table>
 
-        <footer className="mt-6 border-t border-line pt-4 text-[11px] leading-relaxed text-muted">
+        <footer className="mt-6 border-t border-line pt-4 text-[13px] leading-relaxed text-muted">
           {t.keepAndTrack}{" "}
           <span className="font-mono">{shipment.trackingNumber}</span>.
           <br />
@@ -160,7 +160,7 @@ function Block({
 }) {
   return (
     <div>
-      <p className="text-[11px] uppercase tracking-wider text-muted">{title}</p>
+      <p className="text-[13px] uppercase tracking-wider text-muted">{title}</p>
       <div className="mt-1">{children}</div>
     </div>
   );

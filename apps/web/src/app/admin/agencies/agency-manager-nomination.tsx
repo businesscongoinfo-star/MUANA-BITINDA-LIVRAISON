@@ -42,7 +42,7 @@ export function AgencyManagerNomination({
   // Un responsable déjà nommé : on n'affiche que le retrait, sans encombrer.
   if (manager && !open) {
     return (
-      <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-background px-3 py-2 text-[11px]">
+      <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-background px-3 py-2 text-[13px]">
         <span className="text-muted">
           Responsable :{" "}
           <span className="font-medium text-foreground">{manager.fullName}</span>
@@ -75,7 +75,7 @@ export function AgencyManagerNomination({
 
   if (!open) {
     return (
-      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200">
+      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[13px] text-amber-200">
         <span>
           Aucun responsable : personne ne peut enregistrer de colis dans «{" "}
           {agencyName} ».
@@ -94,15 +94,15 @@ export function AgencyManagerNomination({
   return (
     <div className="mt-3 rounded-lg border border-line bg-background p-3">
       <div className="flex items-center justify-between">
-        <p className="text-[11px] font-semibold">Responsable de « {agencyName} »</p>
+        <p className="text-[13px] font-semibold">Responsable de « {agencyName} »</p>
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="text-[11px] text-muted hover:text-foreground"
+          className="text-[13px] text-muted hover:text-foreground"
         >{text("faq/fermer")}</button>
       </div>
 
-      <div className="mt-2 flex overflow-hidden rounded-lg border border-line text-[11px] font-medium">
+      <div className="mt-2 flex overflow-hidden rounded-lg border border-line text-[13px] font-medium">
         <button
           type="button"
           onClick={() => setMode("existing")}
@@ -125,7 +125,7 @@ export function AgencyManagerNomination({
         <input type="hidden" name="id" value={agencyId} />
 
         {mode === "existing" ? (
-          <label className="block text-[11px] font-medium text-muted">
+          <label className="block text-[13px] font-medium text-muted">
             Membre de l’équipe
             {candidates.length === 0 ? (
               <p className="mt-1 text-amber-300">{text("agencies/aucun-agent")}</p>
@@ -146,25 +146,25 @@ export function AgencyManagerNomination({
           </label>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
-            <label className="block text-[11px] font-medium text-muted">{text("agencies/nom-complet")}<input
+            <label className="block text-[13px] font-medium text-muted">{text("agencies/nom-complet")}<input
                 name="fullName"
                 required
                 className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2 text-sm"
               />
             </label>
-            <label className="block text-[11px] font-medium text-muted">{text("agencies/adresse-e-mail")}<input
+            <label className="block text-[13px] font-medium text-muted">{text("agencies/adresse-e-mail")}<input
                 name="email"
                 type="email"
                 required
                 className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2 text-sm"
               />
             </label>
-            <label className="block text-[11px] font-medium text-muted">{text("agencies/telephone-facultatif")}<input
+            <label className="block text-[13px] font-medium text-muted">{text("agencies/telephone-facultatif")}<input
                 name="phone"
                 className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2 text-sm"
               />
             </label>
-            <label className="block text-[11px] font-medium text-muted">{text("agencies/mot-de-passe-sinon")}<input
+            <label className="block text-[13px] font-medium text-muted">{text("agencies/mot-de-passe-sinon")}<input
                 name="password"
                 type="text"
                 className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2 text-sm"
@@ -176,16 +176,16 @@ export function AgencyManagerNomination({
         <button
           type="submit"
           disabled={pending}
-          className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-50"
+          className="rounded-lg bg-brand px-3 py-1.5 text-[13px] font-semibold hover:bg-brand-dark disabled:opacity-50"
         >
           {pending ? "Enregistrement…" : "Nommer"}
         </button>
 
         {state.error && (
-          <p className="text-[11px] text-red-700">{state.error}</p>
+          <p className="text-[13px] text-red-700">{state.error}</p>
         )}
         {state.ok && (
-          <p className="text-[11px] text-emerald-300">{state.ok}</p>
+          <p className="text-[13px] text-emerald-300">{state.ok}</p>
         )}
       </form>
     </div>

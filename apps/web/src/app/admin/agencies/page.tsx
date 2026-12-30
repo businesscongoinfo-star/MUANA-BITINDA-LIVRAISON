@@ -182,13 +182,13 @@ export default async function AdminAgencies({
                         const managers = managerOf(agency.id);
                         if (managers.length === 0) {
                           return (
-                            <p className="mt-1 text-[11px] text-amber-300">
+                            <p className="mt-1 text-[13px] text-amber-300">
                               {text("agencies/aucun-responsable-personne-ne-gere-encore-cett")}
                             </p>
                           );
                         }
                         return (
-                          <p className="mt-1 text-[11px] text-muted">
+                          <p className="mt-1 text-[13px] text-muted">
                             Responsable :{" "}
                             <Link
                               href={`/admin/team/${managers[0].id}`}
@@ -206,7 +206,7 @@ export default async function AdminAgencies({
                     </div>
                   </div>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                    className={`rounded-full px-2 py-0.5 text-[13px] font-medium ${
                       agency.isActive
                         ? "bg-emerald-500/15 text-emerald-300"
                         : "bg-surface-2 text-muted"
@@ -221,7 +221,7 @@ export default async function AdminAgencies({
                     <p className="text-lg font-semibold tabular-nums">
                       {outgoing}
                     </p>
-                    <p className="text-[11px] uppercase tracking-wide text-muted">
+                    <p className="text-[13px] uppercase tracking-wide text-muted">
                       {text("agencies/departs")}
                     </p>
                   </div>
@@ -229,7 +229,7 @@ export default async function AdminAgencies({
                     <p className="text-lg font-semibold tabular-nums">
                       {incoming}
                     </p>
-                    <p className="text-[11px] uppercase tracking-wide text-muted">
+                    <p className="text-[13px] uppercase tracking-wide text-muted">
                       {text("agencies/arrivees")}
                     </p>
                   </div>
@@ -237,7 +237,7 @@ export default async function AdminAgencies({
                     <p className="text-lg font-semibold tabular-nums">
                       {total}
                     </p>
-                    <p className="text-[11px] uppercase tracking-wide text-muted">
+                    <p className="text-[13px] uppercase tracking-wide text-muted">
                       Total
                     </p>
                   </div>

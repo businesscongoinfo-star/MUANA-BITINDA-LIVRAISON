@@ -81,29 +81,26 @@ export default async function PublicRatesPage() {
     <>
       <SiteHeader active="tarifs" />
       <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
-        <p className="text-xs font-semibold uppercase tracking-wider text-brand">{t.ratesH1}</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{t.ratesEyebrow}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t.ratesEyebrow}</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted">{t.ratesLead}</p>
 
         {/* Le calculateur d'abord : c'est la question du client (« 10 kg vers
             Pointe-Noire, ça coûte combien ? »). La grille complète, filtrable
             par pays et par devise, vient juste après. */}
         {countries.length > 0 && (
-          <section className="mt-6 rounded-2xl border border-line bg-surface p-4 sm:p-5">
-            <ShippingEstimate
+          <ShippingEstimate
               locale={locale}
               t={t}
               countries={countries}
               from={countries[0]?.code}
               categories={categories}
             />
-          </section>
         )}
 
         <section className="mt-8">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-base font-semibold">{t.ratesLanesTitle}</h2>
-            <p className="text-[11px] text-muted">{t.ratesLanesHint}</p>
+            <p className="text-[13px] text-muted">{t.ratesLanesHint}</p>
           </div>
           <p className="mt-1 max-w-2xl text-sm text-muted">{t.ratesLanesExplain}</p>
 

@@ -102,11 +102,11 @@ export default async function MemberDetail({
               <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
                 {member.fullName}
               </h1>
-              <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-medium text-brand-dark">
+              <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[13px] font-medium text-brand-dark">
                 {t.admin.roles[member.role]}
               </span>
               <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                className={`rounded-full px-2 py-0.5 text-[13px] font-medium ${
                   member.isActive
                     ? "bg-emerald-500/15 text-emerald-300"
                     : "bg-surface-2 text-muted"
@@ -163,7 +163,7 @@ export default async function MemberDetail({
                   >
                     <span aria-hidden>{flag(code)}</span>
                     {countryName(code)}
-                    <span className="ml-auto font-mono text-[10px] text-muted">
+                    <span className="ml-auto font-mono text-xs text-muted">
                       {code}
                     </span>
                   </li>
@@ -182,7 +182,7 @@ export default async function MemberDetail({
                 >
                   <span>{PERMISSION_LABELS[permission]}</span>
                   <span
-                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                    className={`rounded px-1.5 py-0.5 font-mono text-xs ${
                       extra.includes(permission)
                         ? "bg-violet-50 text-violet-700"
                         : "bg-black/[0.04] text-muted"
@@ -213,7 +213,7 @@ export default async function MemberDetail({
                         <p className="font-mono text-xs font-semibold text-brand">
                           {shipment.trackingNumber}
                         </p>
-                        <p className="text-[11px] text-muted">
+                        <p className="text-[13px] text-muted">
                           {shipment.originCity ?? "—"} →{" "}
                           {shipment.destinationCity ?? "—"}
                         </p>
@@ -234,7 +234,7 @@ export default async function MemberDetail({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-line bg-surface p-4">
-      <p className="text-[11px] text-muted">{label}</p>
+      <p className="text-[13px] text-muted">{label}</p>
       <p className="mt-1 truncate text-sm font-semibold sm:text-base">
         {value}
       </p>

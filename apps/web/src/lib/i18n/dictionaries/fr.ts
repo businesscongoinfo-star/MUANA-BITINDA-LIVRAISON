@@ -611,7 +611,7 @@ export const fr = {
     verifyResendDone: 'Code renvoyé — vérifiez votre boîte mail.',
 
     firebaseMissing:
-      'La connexion n’est pas encore activée sur ce site (configuration Firebase manquante). Contactez l’agence.',
+      'La connexion n’est pas encore activée sur ce site pour le moment. Contactez l’agence.',
     resetSent:
       'Si un compte existe pour cette adresse, un e-mail de réinitialisation vient d’être envoyé.',
     needName: 'Indiquez votre nom complet.',
@@ -658,13 +658,13 @@ export const fr = {
     'too-many-requests': 'Trop de tentatives. Réessayez dans quelques minutes.',
     'network-request-failed': 'Connexion impossible. Vérifiez votre réseau.',
     'operation-not-allowed':
-      'La connexion e-mail / mot de passe n’est pas activée dans Firebase.',
+      'La connexion est momentanément indisponible. Contactez l’agence.',
     'unauthorized-domain':
-      'Ce domaine n’est pas autorisé dans la console Firebase.',
+      'La connexion est momentanément indisponible. Contactez l’agence.',
     'configuration-not-found':
-      'Firebase Authentication n’est pas encore activé pour ce projet.',
+      'La connexion est momentanément indisponible. Contactez l’agence.',
     fallback:
-      'Connexion impossible. Vérifiez vos identifiants et la configuration Firebase.',
+      'Connexion impossible. Vérifiez votre e-mail et votre mot de passe, puis réessayez.',
   },
   clientSpace: {
     kicker: 'Espace client NATAPHIL',
@@ -858,7 +858,7 @@ export const fr = {
   },
   estimate: {
     title: 'Estimer le prix d\'un envoi',
-    hint: 'Tarif de la grille, calculé par le serveur — sans engagement.',
+    hint: 'Tarif de la grille, sans engagement.',
     from: 'Pays de départ',
     to: 'Pays d\'arrivée',
     weight: 'Poids (kg)',
@@ -1165,7 +1165,7 @@ export const fr = {
     unavailable: 'Les questions fréquentes sont momentanément indisponibles. Écrivez-nous, nous répondons.',
     eyebrow: 'Questions fréquentes',
     title: 'Ce que les clients demandent le plus',
-    intro: 'Les réponses viennent de la FAQ administrable : elles sont mises à jour par l’équipe, pas figées dans le code.',
+    intro: 'Prix, délais, documents, remise : l’essentiel avant de nous confier un envoi.',
     all: 'Toutes les questions',
   },
   companies: {
@@ -1193,7 +1193,7 @@ export const fr = {
     agenciesCard: { title: 'Agences', text: 'Retrait et dépôt des colis aux adresses ci-dessus.' },
     eyebrow: 'Contact',
     title: 'Nos agences et nos horaires',
-    intro: 'Les numéros affichés sont ceux publiés depuis l’administration : une agence déménagée ou un numéro changé apparaît ici immédiatement.',
+    intro: 'Passez nous voir, appelez ou écrivez : un conseiller vous répond aux horaires d’ouverture.',
     call: 'Appeler',
     whatsapp: 'WhatsApp',
     hours: 'Horaires',
@@ -1323,6 +1323,7 @@ export const fr = {
     quote: 'Demander un devis',
   },
   trackingPage: {
+    title: 'Suivre un colis',
     backHome: '← Retour à l’accueil',
     search: 'Rechercher',
     prompt: 'Saisissez un numéro de suivi pour commencer.',
@@ -1346,8 +1347,8 @@ export const fr = {
     lastSeparator: 'et',
     // Singulier et pluriel écrits séparément : « 1 pays desservis » se lisait
     // mal, et composer la phrase à la volée donnerait le même défaut en anglais.
-    badgeOne: '1 pays desservi · réseau administrable',
-    badgeMany: '{count} pays desservis · réseau administrable',
+    badgeOne: '1 pays desservi',
+    badgeMany: '{count} pays desservis',
     title: 'Là où nous',
     titleAccent: 'livrons vraiment.',
     intro: 'Nos dépôts de Brazzaville et Pointe-Noire desservent {countries}, dans les deux sens. Un seul numéro de suivi, de l’enlèvement à la remise.',

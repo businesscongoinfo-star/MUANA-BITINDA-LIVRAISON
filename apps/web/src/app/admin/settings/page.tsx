@@ -176,7 +176,7 @@ function SiteSettingsReadOnly({
       <dl className="mt-4 grid gap-2 text-xs sm:grid-cols-2">
         {rows.map(([label, value]) => (
           <div key={label} className="flex flex-col gap-0.5">
-            <dt className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+            <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
               {label}
             </dt>
             <dd className={value ? "" : "text-muted"}>{value || "—"}</dd>
@@ -184,7 +184,7 @@ function SiteSettingsReadOnly({
         ))}
       </dl>
 
-      <h3 className="mt-4 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+      <h3 className="mt-4 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
         {text("settings/bureaux-et-numeros")}
       </h3>
       <ul className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
@@ -331,7 +331,7 @@ function StatusRow({
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-semibold">{title}</p>
         <span
-          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+          className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
             active
               ? "bg-brand-soft text-brand-dark"
               : "bg-amber-500/15 text-amber-300"
@@ -340,8 +340,8 @@ function StatusRow({
           {active ? "Actif" : "Inactif"}
         </span>
       </div>
-      <p className="mt-1 break-words text-[11px] text-muted">{detail}</p>
-      {note && <p className="mt-1 text-[11px] text-muted/80">{note}</p>}
+      <p className="mt-1 break-words text-[13px] text-muted">{detail}</p>
+      {note && <p className="mt-1 text-[13px] text-muted/80">{note}</p>}
     </div>
   );
 }
@@ -360,25 +360,25 @@ function AccountCard({
       <h2 className="text-sm font-semibold">{text("settings/compte")}</h2>
       <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
         <div>
-          <dt className="text-[11px] uppercase tracking-wide text-muted">
+          <dt className="text-[13px] uppercase tracking-wide text-muted">
             {text("settings/adresse-de-connexion")}
           </dt>
           <dd className="mt-0.5">{profile.email ?? "—"}</dd>
         </div>
         <div>
-          <dt className="text-[11px] uppercase tracking-wide text-muted">
+          <dt className="text-[13px] uppercase tracking-wide text-muted">
             {text("settings/role")}
           </dt>
           <dd className="mt-0.5">{profile.role}</dd>
         </div>
         <div>
-          <dt className="text-[11px] uppercase tracking-wide text-muted">
+          <dt className="text-[13px] uppercase tracking-wide text-muted">
             {text("settings/authentification")}
           </dt>
           <dd className="mt-0.5">Firebase ({settings.account.provider})</dd>
         </div>
         <div>
-          <dt className="text-[11px] uppercase tracking-wide text-muted">
+          <dt className="text-[13px] uppercase tracking-wide text-muted">
             {text("settings/pays-de-travail")}
           </dt>
           <dd className="mt-0.5">
@@ -388,7 +388,7 @@ function AccountCard({
           </dd>
         </div>
       </dl>
-      <p className="mt-3 text-[11px] text-muted">
+      <p className="mt-3 text-[13px] text-muted">
         {text("settings/l-adresse-e-mail-et-le-role-se-modifient-dep")}
       </p>
     </section>

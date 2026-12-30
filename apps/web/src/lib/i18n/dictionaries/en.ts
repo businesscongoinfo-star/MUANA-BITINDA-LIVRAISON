@@ -595,7 +595,7 @@ export const en: Dictionary = {
     verifyResendDone: 'Code resent — check your inbox.',
 
     firebaseMissing:
-      'Sign-in is not enabled on this site yet (missing Firebase configuration). Contact the agency.',
+      'Sign-in is not enabled on this site yet. Contact the agency.',
     resetSent:
       'If an account exists for this address, a reset email has just been sent.',
     needName: 'Enter your full name.',
@@ -642,12 +642,12 @@ export const en: Dictionary = {
     'too-many-requests': 'Too many attempts. Try again in a few minutes.',
     'network-request-failed': 'Cannot connect. Check your network.',
     'operation-not-allowed':
-      'Email / password sign-in is not enabled in Firebase.',
-    'unauthorized-domain': 'This domain is not allowed in the Firebase console.',
+      'Sign-in is temporarily unavailable. Contact the agency.',
+    'unauthorized-domain': 'Sign-in is temporarily unavailable. Contact the agency.',
     'configuration-not-found':
-      'Firebase Authentication is not enabled for this project yet.',
+      'Sign-in is temporarily unavailable. Contact the agency.',
     fallback:
-      'Cannot connect. Check your credentials and the Firebase configuration.',
+      'Cannot connect. Check your email and password, then try again.',
   },
   clientSpace: {
     kicker: 'NATAPHIL customer area',
@@ -1145,7 +1145,7 @@ export const en: Dictionary = {
     unavailable: 'Frequently asked questions are temporarily unavailable. Write to us and we will answer.',
     eyebrow: 'Frequently asked questions',
     title: 'What customers ask most',
-    intro: 'Answers come from the managed FAQ: the team updates them, they are not frozen in the code.',
+    intro: 'Prices, lead times, documents, hand-over: the essentials before you send anything with us.',
     all: 'All questions',
   },
   companies: {
@@ -1173,7 +1173,7 @@ export const en: Dictionary = {
     agenciesCard: { title: 'Agencies', text: 'Parcel drop-off and collection at the addresses above.' },
     eyebrow: 'Contact',
     title: 'Our agencies and opening hours',
-    intro: 'The numbers shown are published from the administration: a relocated agency or a changed number appears here immediately.',
+    intro: 'Visit, call or write: an adviser answers during opening hours.',
     call: 'Call',
     whatsapp: 'WhatsApp',
     hours: 'Opening hours',
@@ -1303,6 +1303,7 @@ export const en: Dictionary = {
     quote: 'Request a quote',
   },
   trackingPage: {
+    title: 'Track a parcel',
     backHome: '← Back to home',
     search: 'Search',
     prompt: 'Enter a tracking number to start.',

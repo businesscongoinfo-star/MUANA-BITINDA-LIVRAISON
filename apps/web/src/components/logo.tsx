@@ -81,7 +81,7 @@ export function LogoLockup({
         <span className="text-sm font-semibold tracking-tight">
           {BRAND_SHORT}
         </span>
-        <span className="text-[10px] uppercase tracking-[0.14em] text-muted">
+        <span className="text-[11px] uppercase tracking-[0.08em] text-muted">
           {subtitle}
         </span>
       </span>

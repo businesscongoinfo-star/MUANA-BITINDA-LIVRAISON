@@ -597,7 +597,7 @@ export const pt: Dictionary = {
     verifyResendDone: 'Código reenviado — verifique a sua caixa de entrada.',
 
     firebaseMissing:
-      'O início de sessão ainda não está ativo neste site (configuração Firebase em falta). Contacte a agência.',
+      'O início de sessão ainda não está ativo neste site. Contacte a agência.',
     resetSent:
       'Se existir uma conta para este endereço, foi agora enviado um e-mail de recuperação.',
     needName: 'Indique o seu nome completo.',
@@ -644,13 +644,13 @@ export const pt: Dictionary = {
     'too-many-requests': 'Demasiadas tentativas. Tente novamente dentro de minutos.',
     'network-request-failed': 'Não foi possível ligar. Verifique a sua rede.',
     'operation-not-allowed':
-      'O início de sessão por e-mail / palavra-passe não está ativo no Firebase.',
+      'O início de sessão está temporariamente indisponível. Contacte a agência.',
     'unauthorized-domain':
-      'Este domínio não está autorizado na consola do Firebase.',
+      'O início de sessão está temporariamente indisponível. Contacte a agência.',
     'configuration-not-found':
-      'O Firebase Authentication ainda não está ativo neste projeto.',
+      'O início de sessão está temporariamente indisponível. Contacte a agência.',
     fallback:
-      'Não foi possível iniciar sessão. Verifique os dados e a configuração do Firebase.',
+      'Não foi possível iniciar sessão. Verifique o e-mail e a palavra-passe e tente novamente.',
   },
   clientSpace: {
     kicker: 'Área de cliente NATAPHIL',
@@ -1148,7 +1148,7 @@ export const pt: Dictionary = {
     unavailable: 'As perguntas frequentes estão momentaneamente indisponíveis. Escreva-nos e responderemos.',
     eyebrow: 'Perguntas frequentes',
     title: 'O que os clientes mais perguntam',
-    intro: 'As respostas vêm das perguntas frequentes administráveis: são atualizadas pela equipa, não fixadas no código.',
+    intro: 'Preços, prazos, documentos, entrega: o essencial antes de nos confiar um envio.',
     all: 'Todas as perguntas',
   },
   companies: {
@@ -1176,7 +1176,7 @@ export const pt: Dictionary = {
     agenciesCard: { title: 'Agências', text: 'Entrega e recolha de volumes nos endereços acima.' },
     eyebrow: 'Contacto',
     title: 'As nossas agências e horários',
-    intro: 'Os números apresentados são publicados a partir da administração: uma agência mudada ou um número alterado aparece aqui imediatamente.',
+    intro: 'Visite-nos, ligue ou escreva: um consultor responde no horário de abertura.',
     call: 'Ligar',
     whatsapp: 'WhatsApp',
     hours: 'Horário',
@@ -1306,6 +1306,7 @@ export const pt: Dictionary = {
     quote: 'Pedir orçamento',
   },
   trackingPage: {
+    title: 'Seguir uma encomenda',
     backHome: '← Voltar ao início',
     search: 'Pesquisar',
     prompt: 'Introduza um número de seguimento para começar.',

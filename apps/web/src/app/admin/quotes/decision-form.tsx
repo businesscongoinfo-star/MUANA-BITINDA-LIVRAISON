@@ -45,18 +45,18 @@ export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
       <input type="hidden" name="id" value={quote.id} />
 
       {state.error && (
-        <p className="mb-2 rounded-lg bg-rose-500/15 p-2 text-[11px] text-rose-300">
+        <p className="mb-2 rounded-lg bg-rose-500/15 p-2 text-[13px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="mb-2 rounded-lg bg-emerald-500/15 p-2 text-[11px] text-emerald-300">
+        <p className="mb-2 rounded-lg bg-emerald-500/15 p-2 text-[13px] text-emerald-300">
           {state.ok}
         </p>
       )}
 
       <div className="grid gap-2 sm:grid-cols-2">
-        <label className="text-[11px] font-medium text-muted">
+        <label className="text-[13px] font-medium text-muted">
           Statut
           <select
             name="status"
@@ -74,7 +74,7 @@ export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
 
         {withAmount && (
           <div className="grid grid-cols-[1fr_auto] gap-2">
-            <label className="text-[11px] font-medium text-muted">
+            <label className="text-[13px] font-medium text-muted">
               {text("quotes/montant-propose")}
               <input
                 name="quotedAmount"
@@ -85,7 +85,7 @@ export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
                 className={inputClass}
               />
             </label>
-            <label className="text-[11px] font-medium text-muted">
+            <label className="text-[13px] font-medium text-muted">
               {text("finance/devise")}
               <select
                 name="currency"
@@ -103,7 +103,7 @@ export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
         )}
       </div>
 
-      <label className="mt-2 block text-[11px] font-medium text-muted">
+      <label className="mt-2 block text-[13px] font-medium text-muted">
         {text("quotes/responsable-du-dossier")}
         <input
           name="assignedTo"
@@ -113,7 +113,7 @@ export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
         />
       </label>
 
-      <label className="mt-2 block text-[11px] font-medium text-muted">
+      <label className="mt-2 block text-[13px] font-medium text-muted">
         {text("quotes/note-interne-client")}
         <textarea
           name="internalNote"
@@ -126,7 +126,7 @@ export function QuoteDecisionForm({ quote }: { quote: QuoteRecord }) {
       <button
         type="submit"
         disabled={pending}
-        className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
+        className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-[13px] font-semibold hover:bg-brand-dark disabled:opacity-60"
       >
         {pending ? "Enregistrement…" : text("quotes/enregistrer-la-decision")}
       </button>

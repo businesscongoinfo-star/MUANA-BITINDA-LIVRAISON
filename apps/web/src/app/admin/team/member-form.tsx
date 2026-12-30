@@ -85,7 +85,7 @@ export function MemberForm({ agencies }: { agencies: Agency[] }) {
               </option>
             ))}
           </select>
-          <span className="mt-1 block text-[11px] font-normal text-muted">
+          <span className="mt-1 block text-[13px] font-normal text-muted">
             Le colis enregistré par ce membre est visible par les agents de ce
             service et par le bureau de destination. Sans rattachement, il ne
             voit que les colis qu&apos;il a saisis lui-même.

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { SiteFooter, SiteHeader, FloatingWhatsapp } from "@/components/site-chrome";
 import { PartnersBand } from "@/components/partners-band";
 import { AssistantDock } from "@/components/assistant-panel";
-import { PHOTOS, Photo, type PhotoName } from "@/components/photo";
+import { PHOTOS, Photo } from "@/components/photo";
 import { Logo } from "@/components/logo";
 import { QuoteForm } from "@/components/quote-form";
 import { ServiceQuoteLink } from "@/components/service-quote-link";
@@ -75,32 +75,22 @@ const dateLabel = (value: string | Date, locale: Locale) =>
     month: "short",
   });
 
-/** Titre de section réutilisé partout (filet doré, sur-titre, chapô). */
+/** Titre de section réutilisé partout : le titre, puis son chapô. */
 function SectionHead({
-  eyebrow,
   title,
   intro,
   align = "left",
   tone = "light",
 }: {
-  eyebrow: string;
   title: string;
   intro?: string;
   align?: "left" | "center";
   tone?: "light" | "dark";
 }) {
   return (
-    <div className={align === "center" ? "mx-auto max-w-2xl text-center" : "max-w-2xl sm:max-w-3xl"}>
-      <p
-        className={`flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] ${
-          align === "center" ? "justify-center" : ""
-        } ${tone === "dark" ? "text-accent" : "text-brand"}`}
-      >
-        <span className="h-px w-6 bg-accent" aria-hidden />
-        {eyebrow}
-      </p>
+    <div className={align === "center" ? "mx-auto max-w-2xl text-center" : "max-w-2xl"}>
       <h2
-        className={`mt-3 text-2xl font-semibold tracking-tight sm:text-3xl ${
+        className={`text-balance text-2xl font-semibold tracking-tight sm:text-3xl ${
           tone === "dark" ? "text-white" : "text-foreground"
         }`}
       >
@@ -108,8 +98,8 @@ function SectionHead({
       </h2>
       {intro && (
         <p
-          className={`mt-3 text-sm leading-relaxed sm:text-[15px] ${
-            tone === "dark" ? "text-white/75" : "text-muted"
+          className={`mt-3 text-[15px] leading-relaxed sm:text-base ${
+            tone === "dark" ? "text-white/80" : "text-muted"
           }`}
         >
           {intro}
@@ -117,35 +107,6 @@ function SectionHead({
       )}
     </div>
   );
-}
-
-type Service = {
-  id: string;
-  title: string;
-  text: string;
-  points: string[];
-  action: { label: string; href: string };
-  photo: PhotoName;
-};
-
-/**
- * Les sept métiers, dans un ordre fixe.
- *
- * Seuls les textes viennent du dictionnaire : l'ordre, les ancres et les
- * photos sont décidés ici, pour qu'une traduction ne puisse pas réordonner la
- * page ni casser un lien interne.
- */
-function services(t: Dictionary): Service[] {
-  const s = t.services.items;
-  return [
-    { id: "livraison-locale", ...s.local, action: { label: t.services.discover, href: "/#livraison" }, photo: "camion-livraison" },
-    { id: "importation", ...s.import, action: { label: t.services.importGoods, href: "/#devis" }, photo: "port-conteneurs" },
-    { id: "exportation", ...s.export, action: { label: t.services.requestShipment, href: "/#devis" }, photo: "fret-aerien" },
-    { id: "maritime", ...s.maritime, action: { label: t.services.maritimeQuote, href: "/#devis" }, photo: "port-conteneurs" },
-    { id: "aerien", ...s.air, action: { label: t.services.airQuote, href: "/#devis" }, photo: "fret-aerien" },
-    { id: "stockage", ...s.storage, action: { label: t.services.warehousesLink, href: "/#destinations" }, photo: "entrepot-colis" },
-    { id: "assistance-achats", ...s.sourcing, action: { label: t.services.assistance, href: "/#contact" }, photo: "marque-atelier" },
-  ];
 }
 
 /** Quatre étapes numérotées ; les textes seulement sont traduits. */
@@ -232,15 +193,15 @@ function DestinationCard({
           </p>
           <h3 className="mt-1.5 text-base font-semibold">{country.name}</h3>
         </div>
-        <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-dark">
+        <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[13px] font-semibold text-brand-dark">
           {t.destinations.open}
         </span>
       </div>
       <p className="mt-2 text-xs text-muted">
-        {cities.map((city) => city.name).join(" · ") ||
+        {cities.map((city) => city.name).join(", ") ||
           t.destinations.servedCity}
       </p>
-      <div className="mt-3 flex flex-wrap gap-1.5 text-[10px] text-brand-dark">
+      <div className="mt-3 flex flex-wrap gap-1.5 text-xs text-brand-dark">
         {warehouse && (
           <span className="rounded bg-accent-soft px-1.5 py-0.5 font-medium">
             {t.destinations.warehouse}
@@ -297,15 +258,15 @@ function TrackingPanel({
           <div className="flex flex-wrap items-center justify-between gap-2">
             {/* Le texte du héros est blanc : sans couleur explicite, le
                 numéro s'écrivait en blanc sur la carte blanche. */}
-            <p className="font-mono text-[11px] font-semibold tracking-wide text-foreground">
+            <p className="font-mono text-[13px] font-semibold tracking-wide text-foreground">
               {latest.trackingNumber}
             </p>
-            <span className="text-[10px] uppercase tracking-wide text-muted">
+            <span className="text-[13px] text-muted">
               {t.track.lastActivity}
             </span>
           </div>
           {origin && destination && (
-            <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted">
+            <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted">
               {origin} <span aria-hidden>→</span> {destination}
             </p>
           )}
@@ -320,7 +281,7 @@ function TrackingPanel({
               </li>
             ))}
           </ol>
-          <p className="mt-2 text-[11px] text-muted">
+          <p className="mt-2 text-[13px] text-muted">
             {latest.expectedAt
               ? `${t.track.estimated} ${dateLabel(latest.expectedAt, locale)}`
               : t.track.estimatedUnknown}
@@ -344,25 +305,25 @@ function ContactCard({
     <article className="rounded-2xl border border-line bg-surface p-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+          <p className="text-sm font-semibold text-brand">
             {office.code}
           </p>
-          <h3 className="mt-1 text-sm font-semibold">
-            {office.countryName} · {office.city}
+          <h3 className="mt-1 text-base font-semibold">
+            {office.city}, {office.countryName}
           </h3>
         </div>
         <IconPin className="size-4 shrink-0 text-accent" />
       </div>
-      <ul className="mt-2 space-y-1 text-xs text-muted">
+      <ul className="mt-2 space-y-1.5 text-[15px] text-muted">
         {office.address && <li>{office.address}</li>}
         {office.hours && <li>{office.hours}</li>}
         {!office.hours && hours && <li>{hours}</li>}
       </ul>
-      <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-medium">
+      <div className="mt-3 flex flex-wrap gap-2 text-sm font-medium">
         {office.phone && (
           <a
             href={telHref(office.phone)}
-            className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 hover:border-brand"
+            className="inline-flex items-center gap-1 inline-flex min-h-10 items-center rounded-lg border border-line px-3 hover:border-brand"
           >
             <IconPhone className="size-3" /> {office.phone}
           </a>
@@ -370,7 +331,7 @@ function ContactCard({
         {office.email && (
           <a
             href={`mailto:${office.email}`}
-            className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 hover:border-brand"
+            className="inline-flex items-center gap-1 inline-flex min-h-10 items-center rounded-lg border border-line px-3 hover:border-brand"
           >
             <IconMail className="size-3" /> {write}
           </a>
@@ -535,10 +496,11 @@ export default async function Home() {
 
           <div className="relative mx-auto grid w-full max-w-7xl gap-8 px-4 pb-12 pt-10 sm:px-6 sm:gap-10 sm:pb-14 sm:pt-14 lg:grid-cols-[1fr_0.92fr] lg:items-center lg:gap-8 lg:pb-16 lg:pt-16 xl:grid-cols-[1fr_0.9fr] xl:gap-10">
             <div className="rise">
-              <p className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
-                <span className="size-1.5 rounded-full bg-accent-red" aria-hidden />
-                {hero.eyebrow}
-              </p>
+              {/* Le sur-titre d'origine répète la seconde ligne du titre : il ne
+                  s'affiche que s'il a été réécrit depuis l'administration. */}
+              {hero.eyebrow.trim().toLowerCase() !== hero.titleHighlight.trim().toLowerCase() && (
+                <p className="text-sm font-semibold text-accent">{hero.eyebrow}</p>
+              )}
               {/*
                * Titre sur deux lignes pleines : la première nomme le métier,
                * la seconde — en jaune — dit la portée. Le retour à la ligne
@@ -556,20 +518,20 @@ export default async function Home() {
               <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
                 <Link
                   href="/#devis"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold uppercase tracking-wide text-[#08130c] transition hover:brightness-105"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-[#08130c] transition hover:brightness-105"
                 >
                   {hero.quote}
                   <IconArrowRight className="size-4" />
                 </Link>
                 <Link
                   href="/suivi"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-surface/5 px-5 py-3 text-sm font-semibold uppercase tracking-wide text-white backdrop-blur transition hover:bg-surface/15"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-surface/5 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-surface/15"
                 >
                   {hero.track}
                 </Link>
               </div>
 
-              <ul className="mt-7 grid max-w-md grid-cols-1 gap-x-4 gap-y-2.5 text-[12px] text-white/85 sm:grid-cols-2">
+              <ul className="mt-7 grid max-w-md grid-cols-1 gap-x-4 gap-y-2.5 text-[13px] text-white/85 sm:grid-cols-2">
                 {[
                   { icon: IconTruck, label: t.hero.badges.local },
                   { icon: IconGlobe, label: t.hero.badges.international },
@@ -595,152 +557,94 @@ export default async function Home() {
         {/* ------------------------------------------------------------------ */}
         {/* Services                                                           */}
         {/* ------------------------------------------------------------------ */}
-        <section id="services" className="mx-auto w-full max-w-7xl scroll-mt-20 px-4 py-14 sm:px-6 lg:py-20">
-          <SectionHead
-            eyebrow={t.services.eyebrow}
-            title={t.services.title}
-            intro={t.services.intro}
-          />
-
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {services(t).map((service) => (
-              <article
-                key={service.id}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-lg"
-              >
-                <Photo
-                  name={service.photo}
-                  rounded="rounded-none"
-                  sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                  className="h-36 w-full"
-                />
-                <div className="flex flex-1 flex-col p-5">
-                  <h3 className="text-base font-semibold">{service.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-muted">
-                    {service.text}
-                  </p>
-                  <ul className="mt-3 grid grid-cols-1 gap-1 text-[12px] text-muted sm:grid-cols-2">
-                    {service.points.map((point) => (
-                      <li key={point} className="flex items-start gap-1.5">
-                        <IconCheck className="mt-0.5 size-3.5 shrink-0 text-brand-light" />
-                        {point}
-                      </li>
-                    ))}
-                  </ul>
-                  <Link
-                    href={service.action.href}
-                    className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-brand hover:text-brand-dark"
-                  >
-                    {service.action.label}
-                    <IconArrowRight className="size-3.5 transition group-hover:translate-x-0.5" />
-                  </Link>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        {/* ------------------------------------------------------------------ */}
-        {/* Services expliqués un par un                                       */}
-        {/* ------------------------------------------------------------------ */}
         {/*
-         * « Sept métiers » dit *quoi* ; cette section dit *comment*.
-         *
-         * Chaque fiche répond aux trois questions qu'un client pose au
-         * téléphone : qu'est-ce qui est couvert, en combien de temps, et que
-         * dois-je fournir ? Le bouton ouvre le devis pré-rempli plutôt qu'un
-         * formulaire vide, pour éviter l'aller-retour « quel mode ? ».
+         * Un métier par ligne, à ouvrir. Les sept services étaient présentés
+         * deux fois de suite (vignettes, puis fiches) : le visiteur relisait
+         * la même liste avant d'atteindre le devis. Chaque ligne répond aux
+         * trois questions posées au téléphone — ce qui est couvert, en combien
+         * de temps, ce qu'il faut fournir — puis ouvre un devis pré-rempli.
          */}
-        <section
-          id="services-detail"
-          className="scroll-mt-20 border-y border-line bg-surface"
-        >
-          <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
-            <SectionHead
-              eyebrow={t.serviceGuide.eyebrow}
-              title={t.serviceGuide.title}
-              intro={t.serviceGuide.intro}
-            />
+        <section id="services" className="mx-auto w-full max-w-7xl scroll-mt-20 px-4 py-14 sm:px-6 lg:py-20">
+          <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
+            <div className="lg:sticky lg:top-24 lg:self-start">
+              <SectionHead title={t.services.title} intro={t.services.intro} />
+              <Photo
+                name="fret-aerien"
+                rounded="rounded-2xl"
+                sizes="(min-width: 1024px) 38vw, 100vw"
+                className="mt-6 hidden aspect-4/3 w-full lg:block"
+              />
+            </div>
 
-            <div className="mt-8 grid gap-4 lg:grid-cols-2">
-              {SERVICE_GUIDE.map((entry) => {
+            <div className="border-t border-line">
+              {SERVICE_GUIDE.map((entry, index) => {
                 const item = t.serviceGuide.items[entry.id];
+                const summary = t.services.items[entry.id];
                 const Icon = entry.icon;
                 return (
-                  <article
+                  <details
                     key={entry.id}
                     id={`service-${entry.anchor}`}
-                    className="flex h-full scroll-mt-24 flex-col rounded-2xl border border-line bg-background p-5 sm:p-6"
+                    name="services"
+                    open={index === 0}
+                    className="group scroll-mt-24 border-b border-line"
                   >
-                    <div className="flex items-start gap-3">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-dark">
-                        <Icon className="size-5" />
+                    <summary className="flex cursor-pointer list-none items-start gap-4 py-5 [&::-webkit-details-marker]:hidden">
+                      <Icon className="mt-0.5 size-6 shrink-0 text-brand-dark" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-lg font-semibold leading-snug">
+                          {summary.title}
+                        </span>
+                        <span className="mt-1 block text-[15px] leading-relaxed text-muted">
+                          {summary.text}
+                        </span>
                       </span>
-                      <div className="min-w-0">
-                        <h3 className="text-base font-semibold leading-snug">
-                          {item.title}
-                        </h3>
-                        <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-                          {item.text}
-                        </p>
-                      </div>
-                    </div>
+                      <span
+                        aria-hidden
+                        className="mt-0.5 grid size-7 shrink-0 place-items-center text-xl text-muted transition group-open:rotate-45"
+                      >
+                        +
+                      </span>
+                    </summary>
 
-                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                      <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
-                          {t.serviceGuide.coversLabel}
-                        </p>
-                        <ul className="mt-2 space-y-1.5 text-[12px] text-muted">
-                          {item.covers.map((line) => (
-                            <li key={line} className="flex items-start gap-1.5">
-                              <IconCheck className="mt-0.5 size-3.5 shrink-0 text-brand-light" />
-                              {line}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <div className="flex flex-col gap-3">
-                        <div className="rounded-xl border border-line bg-surface p-3">
-                          <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
-                            <IconClock className="size-3.5" />
-                            {t.serviceGuide.delaysLabel}
-                          </p>
-                          <p className="mt-1 text-[12px] leading-relaxed text-foreground/80">
-                            {item.delays}
-                          </p>
-                        </div>
+                    <div className="pb-7 sm:pl-10">
+                      <p className="flex items-start gap-2 text-[15px]">
+                        <IconClock className="mt-0.5 size-5 shrink-0 text-brand-dark" />
+                        <span>
+                          <span className="font-semibold">{t.serviceGuide.delaysLabel}</span>
+                          <span className="block text-muted">{item.delays}</span>
+                        </span>
+                      </p>
+                      <div className="mt-5 grid gap-5 sm:grid-cols-2">
                         <div>
-                          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted">
-                            {t.serviceGuide.needsLabel}
-                          </p>
-                          <ul className="mt-1.5 space-y-1 text-[12px] text-muted">
-                            {item.needs.map((line) => (
-                              <li key={line} className="flex items-start gap-1.5">
-                                <span
-                                  className="mt-1.5 size-1 shrink-0 rounded-full bg-brand"
-                                  aria-hidden
-                                />
+                          <p className="text-[15px] font-semibold">{t.serviceGuide.coversLabel}</p>
+                          <ul className="mt-2 space-y-1.5 text-[15px] text-muted">
+                            {item.covers.map((line) => (
+                              <li key={line} className="flex items-start gap-2">
+                                <IconCheck className="mt-1 size-4 shrink-0 text-brand-dark" />
                                 {line}
                               </li>
                             ))}
                           </ul>
                         </div>
+                        <div>
+                          <p className="text-[15px] font-semibold">{t.serviceGuide.needsLabel}</p>
+                          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[15px] text-muted marker:text-muted">
+                            {item.needs.map((line) => (
+                              <li key={line}>{line}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                      <div className="mt-6">
+                        <ServiceQuoteLink
+                          mode={entry.presetMode}
+                          description={t.serviceGuide.presets[entry.id]}
+                          label={t.serviceGuide.startLabel}
+                        />
                       </div>
                     </div>
-
-                    {/* Le bouton tombe en bas de carte : sur une grille à
-                        deux colonnes, des cartes de hauteurs différentes
-                        laissaient les appels à l'action flotter au milieu. */}
-                    <div className="mt-auto pt-4">
-                      <ServiceQuoteLink
-                        mode={entry.presetMode}
-                        description={t.serviceGuide.presets[entry.id]}
-                        label={t.serviceGuide.startLabel}
-                      />
-                    </div>
-                  </article>
+                  </details>
                 );
               })}
             </div>
@@ -754,13 +658,12 @@ export default async function Home() {
           <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:items-center lg:py-20">
             <div>
               <SectionHead
-                eyebrow={t.importExport.eyebrow}
                 title={t.importExport.title}
                 intro={t.importExport.intro}
               />
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-2xl border border-line bg-background p-4">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+                  <p className="text-sm font-semibold text-brand">
                     {t.importExport.toCongo}
                   </p>
                   <p className="mt-1.5 text-sm text-muted">
@@ -768,7 +671,7 @@ export default async function Home() {
                   </p>
                 </div>
                 <div className="rounded-2xl border border-line bg-background p-4">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+                  <p className="text-sm font-semibold text-brand">
                     {t.importExport.fromCongo}
                   </p>
                   <p className="mt-1.5 text-sm text-muted">
@@ -811,7 +714,6 @@ export default async function Home() {
             </div>
             <div>
               <SectionHead
-                eyebrow={t.delivery.eyebrow}
                 title={t.delivery.title}
                 intro={t.delivery.text}
               />
@@ -848,7 +750,6 @@ export default async function Home() {
           <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
             <SectionHead
               align="center"
-              eyebrow={t.steps.eyebrow}
               title={t.steps.title}
               intro={t.steps.intro}
             />
@@ -859,10 +760,10 @@ export default async function Home() {
                   className="relative rounded-2xl border border-line bg-background p-5"
                 >
                   <span className="grid size-9 place-items-center rounded-xl bg-brand text-sm font-semibold">
-                    {String(index + 1).padStart(2, "0")}
+                    {index + 1}
                   </span>
-                  <h3 className="mt-3 text-sm font-semibold">{step.title}</h3>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+                  <h3 className="mt-3 text-base font-semibold">{step.title}</h3>
+                  <p className="mt-1.5 text-[15px] leading-relaxed text-muted">
                     {step.text}
                   </p>
                 </li>
@@ -875,35 +776,14 @@ export default async function Home() {
         {/* Destinations                                                       */}
         {/* ------------------------------------------------------------------ */}
         <section id="destinations" className="band-forest scroll-mt-20 text-white">
-          <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:items-start lg:py-20">
+          <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-2 lg:items-center lg:py-20">
             <div>
               <SectionHead
                 tone="dark"
-                eyebrow={t.destinations.eyebrow}
                 title={t.destinations.title}
                 intro={t.destinations.intro}
               />
               <div className="mt-6">
-                <WorldNetworkMap data={networkMap} t={t} />
-              </div>
-              <div className="mt-6 flex flex-wrap gap-2.5">
-                <Link
-                  href="/destinations"
-                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-[#08130c] hover:brightness-105"
-                >
-                  {t.destinations.seeAll}
-                  <IconArrowRight className="size-4" />
-                </Link>
-                <Link
-                  href="/#devis"
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-5 py-3 text-sm font-semibold text-white hover:bg-surface/10"
-                >
-                  {t.destinations.checkRoute}
-                </Link>
-              </div>
-            </div>
-
-            <div>
               {servedCountries.length > 0 ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   {servedCountries.map((country) => (
@@ -919,7 +799,7 @@ export default async function Home() {
                       est publiée. */}
                   <article className="flex flex-col justify-between rounded-2xl border border-dashed border-white/25 bg-surface/5 p-4 text-white">
                     <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-accent">
+                      <p className="text-sm font-semibold text-accent">
                         {t.destinations.otherDestination}
                       </p>
                       <p className="mt-1.5 text-sm font-semibold">
@@ -955,11 +835,31 @@ export default async function Home() {
               )}
 
               {originCountries.length > 0 && (
-                <p className="mt-4 text-[11px] text-white/60">
+                <p className="mt-4 text-[13px] text-white/60">
                   {t.destinations.linkedCountries}{" "}
-                  {originCountries.map((country) => country.name).join(" · ")}
+                  {originCountries.map((country) => country.name).join(", ")}
                 </p>
               )}
+              </div>
+              <div className="mt-6 flex flex-wrap gap-2.5">
+                <Link
+                  href="/destinations"
+                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-[#08130c] hover:brightness-105"
+                >
+                  {t.destinations.seeAll}
+                  <IconArrowRight className="size-4" />
+                </Link>
+                <Link
+                  href="/#devis"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-5 py-3 text-sm font-semibold text-white hover:bg-surface/10"
+                >
+                  {t.destinations.checkRoute}
+                </Link>
+              </div>
+            </div>
+
+            <div className="mx-auto w-full max-w-[560px]">
+              <WorldNetworkMap data={networkMap} t={t} />
             </div>
           </div>
         </section>
@@ -969,7 +869,6 @@ export default async function Home() {
         {/* ------------------------------------------------------------------ */}
         <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
           <SectionHead
-            eyebrow={t.commitments.eyebrow}
             title={t.commitments.title}
             intro={t.commitments.intro}
           />
@@ -979,8 +878,8 @@ export default async function Home() {
                 <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand-dark">
                   <item.icon className="size-5" />
                 </span>
-                <h3 className="mt-3 text-sm font-semibold">{item.title}</h3>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{item.text}</p>
+                <h3 className="mt-3 text-base font-semibold">{item.title}</h3>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-muted">{item.text}</p>
               </article>
             ))}
           </div>
@@ -993,7 +892,6 @@ export default async function Home() {
           <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_0.9fr] lg:items-center lg:py-20">
             <div>
               <SectionHead
-                eyebrow={t.companies.eyebrow}
                 title={t.companies.title}
                 intro={t.companies.text}
               />
@@ -1025,7 +923,7 @@ export default async function Home() {
         </section>
 
         {/* ------------------------------------------------------------------ */}
-        {/* Partenaires + présence54 pays                                      */}
+        {/* Partenaires + présence dans les 54 pays                                      */}
         {/* ------------------------------------------------------------------ */}
         <PartnersBand
           partners={
@@ -1042,7 +940,6 @@ export default async function Home() {
           <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:items-start lg:py-20">
             <div>
               <SectionHead
-                eyebrow={t.quote.eyebrow}
                 title={t.quote.title}
                 intro={t.quote.intro}
               />
@@ -1090,20 +987,19 @@ export default async function Home() {
         <section id="contact" className="scroll-mt-20 border-t border-line bg-surface">
           <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
             <SectionHead
-              eyebrow={t.contact.eyebrow}
               title={t.contact.title}
               intro={t.contact.intro}
             />
 
             <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <article className="rounded-2xl border border-line bg-background p-5">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+                <p className="text-sm font-semibold text-brand">
                   {t.contact.headquarters}
                 </p>
-                <h3 className="mt-1 text-sm font-semibold">
+                <h3 className="mt-1 text-base font-semibold">
                   {site.city}, {site.country}
                 </h3>
-                <ul className="mt-2 space-y-1 text-xs text-muted">
+                <ul className="mt-2 space-y-1.5 text-[15px] text-muted">
                   <li>{site.address}</li>
                   <li>{site.contacts[0]?.hours || site.hours}</li>
                   <li>
@@ -1117,20 +1013,20 @@ export default async function Home() {
                     </a>
                   </li>
                 </ul>
-                <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-medium">
+                <div className="mt-3 flex flex-wrap gap-2 text-sm font-medium">
                   {site.whatsapp && (
                     <a
                       href={whatsappHref(site.whatsapp)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-md border border-line px-2 py-1 hover:border-brand"
+                      className="inline-flex min-h-10 items-center rounded-lg border border-line px-3 hover:border-brand"
                     >
                       WhatsApp
                     </a>
                   )}
                   <a
                     href={telHref(site.phone)}
-                    className="rounded-md border border-line px-2 py-1 hover:border-brand"
+                    className="inline-flex min-h-10 items-center rounded-lg border border-line px-3 hover:border-brand"
                   >
                     {t.contact.call}
                   </a>
@@ -1144,14 +1040,14 @@ export default async function Home() {
                   key={`${entry.label}-${index}`}
                   className="rounded-2xl border border-line bg-background p-5"
                 >
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+                  <p className="text-sm font-semibold text-brand">
                     {t.contact.branch}
                   </p>
-                  <h3 className="mt-1 text-sm font-semibold">
+                  <h3 className="mt-1 text-base font-semibold">
                     {entry.label}
                     {entry.location ? `, ${entry.location}` : ""}
                   </h3>
-                  <ul className="mt-2 space-y-1 text-xs text-muted">
+                  <ul className="mt-2 space-y-1.5 text-[15px] text-muted">
                     <li>{entry.hours || site.hours}</li>
                     <li>
                       <a
@@ -1165,7 +1061,7 @@ export default async function Home() {
                       <li>WhatsApp : {PHONE_DISPLAY(entry.whatsapp)}</li>
                     )}
                   </ul>
-                  <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-medium">
+                  <div className="mt-3 flex flex-wrap gap-2 text-sm font-medium">
                     <a
                       href={whatsappHref(
                         entry.whatsapp || entry.phone,
@@ -1173,13 +1069,13 @@ export default async function Home() {
                       )}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-md border border-line px-2 py-1 hover:border-brand"
+                      className="inline-flex min-h-10 items-center rounded-lg border border-line px-3 hover:border-brand"
                     >
                       WhatsApp
                     </a>
                     <a
                       href={telHref(entry.phone)}
-                      className="rounded-md border border-line px-2 py-1 hover:border-brand"
+                      className="inline-flex min-h-10 items-center rounded-lg border border-line px-3 hover:border-brand"
                     >
                       {t.contact.call}
                     </a>
@@ -1229,7 +1125,6 @@ export default async function Home() {
         <section className="mx-auto w-full max-w-4xl px-4 py-14 sm:px-6 lg:py-20">
           <SectionHead
             align="center"
-            eyebrow={t.faq.eyebrow}
             title={t.faq.title}
             intro={t.faq.intro}
           />
@@ -1264,23 +1159,22 @@ export default async function Home() {
               />
             </div>
             <div>
-              <div className="flex items-center gap-3">
+              <div className="mb-6 flex items-center gap-3">
                 <Logo size="md" />
                 <div>
                   <p className="text-sm font-semibold">NATAPHIL GLOBAL LOGISTICS</p>
-                  <p className="text-[10px] uppercase tracking-[0.14em] text-muted">
+                  <p className="text-[13px] text-muted">
                     {t.about.intlLogistics}
                   </p>
                 </div>
               </div>
               <SectionHead
-                eyebrow={t.about.eyebrow}
                 title={t.about.title}
                 intro={t.about.intro}
               />
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-line bg-background p-4">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+                  <p className="text-sm font-semibold text-brand">
                     {t.about.ourJob}
                   </p>
                   <p className="mt-1 text-xs text-muted">
@@ -1288,14 +1182,14 @@ export default async function Home() {
                   </p>
                 </div>
                 <div className="rounded-xl border border-line bg-background p-4">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">
+                  <p className="text-sm font-semibold text-brand">
                     {t.about.ourHubs}
                   </p>
                   <p className="mt-1 text-xs text-muted">
                     {site.contacts
                       .map((entry) => entry.label)
                       .filter(Boolean)
-                      .join(" • ")}
+                      .join(", ")}
                   </p>
                 </div>
               </div>
@@ -1331,7 +1225,7 @@ export default async function Home() {
                 sizes="100vw"
                 className="object-cover object-center"
               />
-              <div className="absolute inset-0 bg-gradient-to-r from-brand-dark/95 via-brand-dark/85 to-brand-dark/50" />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#0b2419] via-[#0b2419]/90 to-[#0b2419]/50" />
             </div>
             <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
               <div className="max-w-xl">

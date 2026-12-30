@@ -195,7 +195,7 @@ export function AssistantPanel({
                 {turn.answer.answer}
               </p>
               {turn.answer.sources.length > 0 && (
-                <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
+                <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[13px]">
                   {turn.answer.sources.map((source) => (
                     <Link
                       key={source.href}
@@ -234,7 +234,7 @@ export function AssistantPanel({
                     ? setMode("ticket")
                     : ask(suggestion)
                 }
-                className="rounded-full border border-line px-2.5 py-1 text-[11px] text-muted transition hover:border-brand hover:text-brand-dark"
+                className="rounded-full border border-line px-2.5 py-1 text-[13px] text-muted transition hover:border-brand hover:text-brand-dark"
               >
                 {suggestion}
               </button>
@@ -242,7 +242,7 @@ export function AssistantPanel({
             <button
               type="button"
               onClick={() => setMode("ticket")}
-              className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-[#08130c]"
+              className="rounded-full bg-accent px-2.5 py-1 text-[13px] font-semibold text-[#08130c]"
             >
               {t.createTicket}
             </button>
@@ -260,7 +260,7 @@ export function AssistantPanel({
                 key={starter}
                 type="button"
                 onClick={() => ask(starter)}
-                className="rounded-full border border-line px-2.5 py-1 text-[11px] text-muted transition hover:border-brand hover:text-brand-dark"
+                className="rounded-full border border-line px-2.5 py-1 text-[13px] text-muted transition hover:border-brand hover:text-brand-dark"
               >
                 {starter}
               </button>
@@ -292,7 +292,7 @@ export function AssistantPanel({
             {t.send}
           </button>
         </form>
-        <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10px] leading-relaxed text-muted">
+        <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-relaxed text-muted">
           <span>{t.autoAnswers}</span>
           {/* Sortie de secours toujours visible : sans elle, il fallait poser
               une question avant de voir le bouton « Créer un ticket ». */}
@@ -338,12 +338,12 @@ function Header({
           ←
         </button>
       )}
-      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-[10px] font-bold">
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-xs font-bold">
         NTP
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold leading-tight">{labels.title}</p>
-        <p className="truncate text-[11px] text-muted">{subtitle}</p>
+        <p className="truncate text-[13px] text-muted">{subtitle}</p>
       </div>
       {onClose && (
         <button
@@ -445,7 +445,7 @@ function TicketForm({
         {t.formIntro}
       </p>
 
-      <label className="block text-[11px] font-medium text-muted">
+      <label className="block text-[13px] font-medium text-muted">
         {t.fullName} *
         <input
           value={fullName}
@@ -458,7 +458,7 @@ function TicketForm({
       </label>
 
       <div className="grid gap-2.5 sm:grid-cols-2">
-        <label className="block text-[11px] font-medium text-muted">
+        <label className="block text-[13px] font-medium text-muted">
           {t.email} *
           <input
             type="email"
@@ -470,7 +470,7 @@ function TicketForm({
             className={inputClass}
           />
         </label>
-        <label className="block text-[11px] font-medium text-muted">
+        <label className="block text-[13px] font-medium text-muted">
           {t.phone}
           <input
             value={phone}
@@ -482,7 +482,7 @@ function TicketForm({
         </label>
       </div>
 
-      <label className="block text-[11px] font-medium text-muted">
+      <label className="block text-[13px] font-medium text-muted">
         {t.subject} *
         <input
           value={subject}
@@ -494,7 +494,7 @@ function TicketForm({
         />
       </label>
 
-      <label className="block text-[11px] font-medium text-muted">
+      <label className="block text-[13px] font-medium text-muted">
         {t.category}
         <select
           value={topic}
@@ -509,7 +509,7 @@ function TicketForm({
         </select>
       </label>
 
-      <label className="block text-[11px] font-medium text-muted">
+      <label className="block text-[13px] font-medium text-muted">
         {t.message} *
         <textarea
           value={message}
@@ -584,14 +584,13 @@ export function AssistantDock({ locale = "fr" }: { locale?: Locale }) {
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label={open ? t.close : t.dockOpen}
-        className="site-fab fixed bottom-5 left-4 z-40 flex items-center gap-2 rounded-full bg-[#02578e] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-black/25 transition-transform hover:scale-[1.03] sm:left-6"
+        className="site-fab site-fab--chat fixed bottom-5 right-4 z-40 flex size-12 items-center justify-center rounded-full bg-[#02578e] text-white shadow-lg shadow-black/25 transition-transform hover:scale-[1.03] sm:right-6"
       >
         <span aria-hidden className="grid size-5 place-items-center">
           <svg viewBox="0 0 24 24" className="size-5 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.4 9 9 0 0 1-3.9-.9L3 21l1.9-5.3A8.4 8.4 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z" />
           </svg>
         </span>
-        <span className="hidden sm:inline">{t.dockLabel}</span>
       </button>
     </>
   );

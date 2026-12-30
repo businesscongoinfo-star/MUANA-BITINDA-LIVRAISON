@@ -127,7 +127,7 @@ export function MemberEditor({
                   />
                   {PERMISSION_LABELS[permission]}
                   {inheritedPermission && (
-                    <span className="rounded bg-black/[0.04] px-1 text-[10px]">
+                    <span className="rounded bg-black/[0.04] px-1 text-xs">
                       {text("team-[id]/role-inherite")}
                     </span>
                   )}
@@ -135,7 +135,7 @@ export function MemberEditor({
               );
             })}
           </div>
-          <p className="mt-1 text-[11px] text-muted">
+          <p className="mt-1 text-[13px] text-muted">
             {text("team-[id]/les-permissions-grisees-sont-heritees-du-role")}
           </p>
         </fieldset>
@@ -145,7 +145,7 @@ export function MemberEditor({
             <span className="block text-xs font-medium">
               {active ? "Compte actif" : "Compte suspendu"}
             </span>
-            <span className="block text-[11px] text-muted">
+            <span className="block text-[13px] text-muted">
               {text("team-[id]/un-compte-suspendu-ne-peut-plus-se-connecter-n")}
             </span>
           </span>

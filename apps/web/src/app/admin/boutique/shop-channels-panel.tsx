@@ -58,23 +58,23 @@ export function ShopChannelsPanel({
     <div className="space-y-5">
       <div>
         <h2 className="text-sm font-semibold">{text("boutique/plateformes-titre")}</h2>
-        <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-muted">
+        <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted">
           {text("boutique/plateformes-sous-titre")}
         </p>
       </div>
 
       <div className="rounded-xl border border-brand/30 bg-brand-soft p-4">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-dark">
+        <p className="text-[13px] font-semibold uppercase tracking-wider text-brand-dark">
           {text("boutique/plateformes-flux")}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <code className="min-w-0 flex-1 overflow-x-auto rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[11px]">
+          <code className="min-w-0 flex-1 overflow-x-auto rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[13px]">
             {feedUrl}
           </code>
           <button
             type="button"
             onClick={() => void copy()}
-            className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark"
+            className="rounded-lg bg-brand px-3 py-2 text-[13px] font-semibold hover:bg-brand-dark"
           >
             {copied ? text("boutique/plateformes-flux-copie") : text("boutique/plateformes-flux-copier")}
           </button>
@@ -82,12 +82,12 @@ export function ShopChannelsPanel({
             href={feedUrl}
             target="_blank"
             rel="noreferrer"
-            className="rounded-lg border border-line bg-surface px-3 py-2 text-[11px] font-medium hover:border-brand"
+            className="rounded-lg border border-line bg-surface px-3 py-2 text-[13px] font-medium hover:border-brand"
           >
             XML
           </a>
         </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-muted">
+        <p className="mt-2 text-[13px] leading-relaxed text-muted">
           {text("boutique/plateformes-flux-aide")}
         </p>
       </div>
@@ -134,7 +134,7 @@ function ChannelCard({
     <li className="rounded-xl border border-line bg-surface p-4">
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-semibold">{label}</p>
-        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${badge.className}`}>
+        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${badge.className}`}>
           {badge.text}
         </span>
       </div>
@@ -144,25 +144,25 @@ function ChannelCard({
         <input type="hidden" name="feedUrl" value={channel?.feedUrl || feedUrl} />
 
         <label className="block">
-          <span className="text-[10px] font-medium text-muted">
+          <span className="text-xs font-medium text-muted">
             {text("boutique/plateformes-boutique")}
           </span>
           <input name="shopId" defaultValue={channel?.shopId ?? ""} className={input} />
         </label>
 
         <label className="block">
-          <span className="text-[10px] font-medium text-muted">
+          <span className="text-xs font-medium text-muted">
             {text("boutique/plateformes-compte")}
           </span>
           <input name="accountName" defaultValue={channel?.accountName ?? ""} className={input} />
         </label>
 
         <label className="block sm:col-span-2">
-          <span className="text-[10px] font-medium text-muted">
+          <span className="text-xs font-medium text-muted">
             {text("boutique/plateformes-jeton")}
           </span>
           <input name="token" type="password" className={input} placeholder="••••" />
-          <span className="mt-0.5 block text-[10px] text-muted">
+          <span className="mt-0.5 block text-xs text-muted">
             {channel?.hasToken
               ? text("boutique/plateformes-jeton-present")
               : text("boutique/plateformes-note")}
@@ -170,11 +170,11 @@ function ChannelCard({
         </label>
 
         <label className="block sm:col-span-2">
-          <span className="text-[10px] font-medium text-muted">{text("boutique/plateformes-note")}</span>
+          <span className="text-xs font-medium text-muted">{text("boutique/plateformes-note")}</span>
           <input name="note" defaultValue={channel?.note ?? ""} className={input} />
         </label>
 
-        <div className="sm:col-span-2 flex flex-wrap items-center gap-3 text-[11px]">
+        <div className="sm:col-span-2 flex flex-wrap items-center gap-3 text-[13px]">
           <label className="flex items-center gap-1.5">
             <input type="checkbox" name="enabled" defaultChecked={channel?.enabled ?? true} />
             {text("boutique/plateformes-activer")}
@@ -188,7 +188,7 @@ function ChannelCard({
           <button
             type="submit"
             disabled={saving}
-            className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
+            className="rounded-lg bg-brand px-3 py-2 text-[13px] font-semibold hover:bg-brand-dark disabled:opacity-60"
           >
             {text("boutique/plateformes-enregistrer")}
           </button>
@@ -196,20 +196,20 @@ function ChannelCard({
             type="submit"
             formAction={test}
             disabled={testing || !channel}
-            className="rounded-lg border border-line px-3 py-2 text-[11px] font-medium hover:border-brand disabled:opacity-50"
+            className="rounded-lg border border-line px-3 py-2 text-[13px] font-medium hover:border-brand disabled:opacity-50"
           >
             {text("boutique/plateformes-tester")}
           </button>
         </div>
 
         {(state.error || testState.error) && (
-          <p className="sm:col-span-2 text-[11px] text-rose-300">
+          <p className="sm:col-span-2 text-[13px] text-rose-300">
             {state.error ?? testState.error}
           </p>
         )}
       </form>
 
-      <p className="mt-2 text-[10px] leading-relaxed text-muted">
+      <p className="mt-2 text-xs leading-relaxed text-muted">
         {channel?.lastCheckMessage
           ? `${
               channel.lastCheckAt

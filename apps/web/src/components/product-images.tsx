@@ -103,7 +103,7 @@ export function ProductImages({
 
   return (
     <div className="sm:col-span-2">
-      <span className="block text-[11px] font-medium text-muted">Photos de l’article</span>
+      <span className="block text-[13px] font-medium text-muted">Photos de l’article</span>
 
       {/* Les deux champs réellement enregistrés par l'action serveur. */}
       <input type="hidden" name="imageUrl" value={main} />
@@ -127,7 +127,7 @@ export function ProductImages({
         }`}
       >
         {images.length === 0 ? (
-          <p className="text-center text-[11px] text-muted">
+          <p className="text-center text-[13px] text-muted">
             Aucune photo. Ajoutez-en une depuis l’appareil ou un dossier.
           </p>
         ) : (
@@ -141,7 +141,7 @@ export function ProductImages({
                   className="size-20 rounded-lg border border-line object-cover"
                 />
                 {index === 0 && (
-                  <span className="absolute left-0 top-0 rounded-br-lg rounded-tl-lg bg-brand px-1.5 py-0.5 text-[9px] font-semibold">
+                  <span className="absolute left-0 top-0 rounded-br-lg rounded-tl-lg bg-brand px-1.5 py-0.5 text-xs font-semibold">
                     Principale
                   </span>
                 )}
@@ -151,7 +151,7 @@ export function ProductImages({
                     aria-label="Déplacer à gauche"
                     onClick={() => move(index, index - 1)}
                     disabled={index === 0}
-                    className="rounded border border-line px-1 text-[10px] text-muted disabled:opacity-30"
+                    className="rounded border border-line px-1 text-xs text-muted disabled:opacity-30"
                   >
                     ←
                   </button>
@@ -160,7 +160,7 @@ export function ProductImages({
                     aria-label="Déplacer à droite"
                     onClick={() => move(index, index + 1)}
                     disabled={index === images.length - 1}
-                    className="rounded border border-line px-1 text-[10px] text-muted disabled:opacity-30"
+                    className="rounded border border-line px-1 text-xs text-muted disabled:opacity-30"
                   >
                     →
                   </button>
@@ -168,9 +168,9 @@ export function ProductImages({
                     type="button"
                     aria-label="Retirer la photo"
                     onClick={() => setImages((current) => current.filter((_, i) => i !== index))}
-                    className="rounded border border-rose-500/30 px-1 text-[10px] text-rose-300"
+                    className="rounded border border-rose-500/30 px-1 text-xs text-rose-300"
                   >
-                    ✕
+                    ×
                   </button>
                 </div>
               </li>
@@ -185,7 +185,7 @@ export function ProductImages({
             onClick={() => camera.current?.click()}
             className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-medium hover:border-brand disabled:opacity-50"
           >
-            📷 Prendre une photo
+            Prendre une photo
           </button>
           <button
             type="button"
@@ -193,10 +193,10 @@ export function ProductImages({
             onClick={() => files.current?.click()}
             className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-medium hover:border-brand disabled:opacity-50"
           >
-            🖼️ Choisir dans la galerie
+            Choisir dans la galerie
           </button>
-          {busy && <span className="text-[11px] text-muted">Envoi en cours…</span>}
-          <span className="text-[11px] text-muted">
+          {busy && <span className="text-[13px] text-muted">Envoi en cours…</span>}
+          <span className="text-[13px] text-muted">
             {images.length}/{MAX_IMAGES} · glisser-déposer accepté
           </span>
         </div>
@@ -231,7 +231,7 @@ export function ProductImages({
           value={manual}
           onChange={(event) => setManual(event.target.value)}
           placeholder="https://… (adresse d’une photo en ligne)"
-          className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] outline-none focus:border-brand"
+          className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] outline-none focus:border-brand"
         />
         <button
           type="button"
@@ -241,14 +241,14 @@ export function ProductImages({
             setImages((current) => [...current, url].slice(0, MAX_IMAGES));
             setManual("");
           }}
-          className="rounded-lg border border-line px-2.5 py-1.5 text-[11px] font-medium hover:border-brand"
+          className="rounded-lg border border-line px-2.5 py-1.5 text-[13px] font-medium hover:border-brand"
         >
           Ajouter l’adresse
         </button>
       </div>
 
-      {error && <p className="mt-1 text-[11px] text-rose-300">{error}</p>}
-      <p className="mt-1 text-[11px] text-muted">
+      {error && <p className="mt-1 text-[13px] text-rose-300">{error}</p>}
+      <p className="mt-1 text-[13px] text-muted">
         JPEG, PNG ou WEBP, 6 Mo maximum par photo. La première photo sert de vignette dans le
         catalogue.
       </p>

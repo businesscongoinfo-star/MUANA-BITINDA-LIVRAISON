@@ -19,14 +19,14 @@ const inputClass =
 function Feedback({ state }: { state: ActionState }) {
   if (state.error) {
     return (
-      <p className="mt-2 rounded-lg bg-red-50 px-2 py-1 text-[11px] text-red-700">
+      <p className="mt-2 rounded-lg bg-red-50 px-2 py-1 text-[13px] text-red-700">
         {state.error}
       </p>
     );
   }
   if (state.message) {
     return (
-      <p className="mt-2 rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] text-emerald-300">
+      <p className="mt-2 rounded-lg bg-emerald-500/15 px-2 py-1 text-[13px] text-emerald-300">
         {state.message}
       </p>
     );
@@ -61,7 +61,7 @@ export function ReceiveForm({
       <input type="hidden" name="trackingNumber" value={trackingNumber} />
 
       <div>
-        <label htmlFor={`weight-${id}`} className="text-[11px] text-muted">
+        <label htmlFor={`weight-${id}`} className="text-[13px] text-muted">
           Poids pesé (kg){expectedWeight !== null ? ` — attendu ${expectedWeight}` : ""}
         </label>
         <input
@@ -73,7 +73,7 @@ export function ReceiveForm({
         />
       </div>
       <div>
-        <label htmlFor={`cond-${id}`} className="text-[11px] text-muted">
+        <label htmlFor={`cond-${id}`} className="text-[13px] text-muted">
           {text("incoming/etat-constate")}
         </label>
         <select id={`cond-${id}`} name="condition" className={inputClass}>
@@ -84,7 +84,7 @@ export function ReceiveForm({
         </select>
       </div>
       <div>
-        <label htmlFor={`courier-${id}`} className="text-[11px] text-muted">
+        <label htmlFor={`courier-${id}`} className="text-[13px] text-muted">
           {text("incoming/affecter-a-la-livraison-locale")}
         </label>
         <select id={`courier-${id}`} name="courierId" className={inputClass}>
@@ -106,13 +106,13 @@ export function ReceiveForm({
         />
       </div>
       <div className="sm:col-span-2">
-        <label htmlFor={`note-${id}`} className="text-[11px] text-muted">
+        <label htmlFor={`note-${id}`} className="text-[13px] text-muted">
           Observation
         </label>
         <input id={`note-${id}`} name="note" className={inputClass} />
       </div>
 
-      <label className="flex items-center gap-2 text-[11px] text-muted sm:col-span-2">
+      <label className="flex items-center gap-2 text-[13px] text-muted sm:col-span-2">
         <input type="checkbox" name="available" value="1" defaultChecked />
         {text("incoming/colis-disponible-au-retrait-des-maintenant")}
       </label>
@@ -160,10 +160,10 @@ export function QuickAction({
       <button
         type="submit"
         disabled={pending}
-        className={`mt-2 rounded-lg px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60 ${
+        className={`mt-2 rounded-lg px-3 py-1.5 text-[13px] font-semibold disabled:opacity-60 ${
           kind === "pickup"
             ? "bg-emerald-700 text-white"
-            : "border border-line bg-surface text-ink"
+            : "border border-line bg-surface text-foreground"
         }`}
       >
         {pending
@@ -207,7 +207,7 @@ export function TransferForm({
       <button
         type="submit"
         disabled={pending}
-        className="rounded-lg border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60"
+        className="rounded-lg border border-line bg-surface px-3 py-1.5 text-[13px] font-semibold disabled:opacity-60"
       >
         {pending ? "…" : "Transmettre au bureau"}
       </button>

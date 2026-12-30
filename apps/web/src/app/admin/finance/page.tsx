@@ -47,7 +47,8 @@ function resolveRange(params: SearchParams): { from?: string; to?: string } {
     return { from: params.from || undefined, to: params.to || undefined };
   }
   const today = new Date();
-  switch (params.period) {
+  // Le filtre affiché par défaut est « 30 jours » : les montants le suivent.
+  switch (params.period ?? "30") {
     case "today":
       return { from: iso(today), to: iso(today) };
     case "7": {
@@ -104,7 +105,7 @@ function PaymentBadge({
           ? text("finance/badge-rembourse")
           : text("finance/badge-impaye");
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${style}`}>
+    <span className={`rounded-full px-2 py-0.5 text-[13px] font-semibold ${style}`}>
       {label}
     </span>
   );
@@ -218,7 +219,7 @@ export default async function FinancePage({
         {
           label: text("finance/kpi-colis"),
           value: String(finance.totals.parcels),
-          hint: `${rate}% ${text("finance/pct-pays")}`,
+          hint: `${rate} ${text("finance/pct-pays")}`,
         },
         {
           label: text("finance/kpi-taux"),
@@ -346,7 +347,7 @@ export default async function FinancePage({
               </button>
             </form>
 
-            <p className="mt-2 text-[11px] text-muted">
+            <p className="mt-2 text-[13px] text-muted">
               {text("finance/perimetre")}{" "}
               {finance.range.from && finance.range.to
                 ? `${text("finance/du").toLowerCase()} ${finance.range.from} ${text("finance/au").toLowerCase()} ${finance.range.to}`
@@ -375,23 +376,23 @@ export default async function FinancePage({
                 key={kpi.label}
                 className="rounded-xl border border-line bg-surface p-4"
               >
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                <p className="text-[13px] font-semibold uppercase tracking-wider text-muted">
                   {kpi.label}
                 </p>
                 <p className="mt-1 text-xl font-extrabold tracking-tight text-foreground">
                   {kpi.value}
                 </p>
-                <p className="mt-0.5 text-[11px] text-muted">{kpi.hint}</p>
+                <p className="mt-0.5 text-[13px] text-muted">{kpi.hint}</p>
               </div>
             ))}
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <section className="rounded-xl border border-line bg-surface p-5">
               <h2 className="text-sm font-semibold">
                 {text("finance/saisie-titre")}
               </h2>
-              <p className="mt-1 text-[11px] text-muted">
+              <p className="mt-1 text-[13px] text-muted">
                 {text("finance/saisie-texte")}
               </p>
               <EntryForm agencies={agencies} currency={currency} />
@@ -400,7 +401,7 @@ export default async function FinancePage({
               <h2 className="text-sm font-semibold">
                 {text("finance/encaisser-titre")}
               </h2>
-              <p className="mt-1 text-[11px] text-muted">
+              <p className="mt-1 text-[13px] text-muted">
                 {text("finance/encaisser-texte")}
               </p>
               <PaymentForm />
@@ -411,19 +412,19 @@ export default async function FinancePage({
             <EntriesList entries={finance.entries} />
           )}
 
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             {/* ————————————————— Journalier ————————————————— */}
             <section className="rounded-xl border border-line bg-surface p-5">
               <h2 className="text-sm font-semibold">
                 {text("finance/journalier")}
               </h2>
-              <p className="mt-0.5 text-[11px] text-muted">
+              <p className="mt-0.5 text-[13px] text-muted">
                 {text("finance/journalier-texte")}
               </p>
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[420px] text-sm">
                   <thead>
-                    <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-muted">
+                    <tr className="border-b border-line text-left text-[13px] uppercase tracking-wider text-muted">
                       <th className="py-2 pr-3 font-semibold">
                         {text("finance/th-jour")}
                       </th>
@@ -481,13 +482,13 @@ export default async function FinancePage({
               <h2 className="text-sm font-semibold">
                 {text("finance/par-agence")}
               </h2>
-              <p className="mt-0.5 text-[11px] text-muted">
+              <p className="mt-0.5 text-[13px] text-muted">
                 {text("finance/par-agence-texte")}
               </p>
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[420px] text-sm">
                   <thead>
-                    <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-muted">
+                    <tr className="border-b border-line text-left text-[13px] uppercase tracking-wider text-muted">
                       <th className="py-2 pr-3 font-semibold">
                         {text("finance/th-agence")}
                       </th>
@@ -548,7 +549,7 @@ export default async function FinancePage({
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[420px] text-sm">
                   <thead>
-                    <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-muted">
+                    <tr className="border-b border-line text-left text-[13px] uppercase tracking-wider text-muted">
                       <th className="py-2 pr-3 font-semibold">
                         {text("finance/th-mois")}
                       </th>
@@ -592,13 +593,13 @@ export default async function FinancePage({
             <h2 className="text-sm font-semibold">
               {text("finance/historique")}
             </h2>
-            <p className="mt-0.5 text-[11px] text-muted">
+            <p className="mt-0.5 text-[13px] text-muted">
               {finance.rows.length} {text("finance/derniers-colis")}
             </p>
             <div className="mt-3 overflow-x-auto">
               <table className="w-full min-w-[640px] text-sm">
                 <thead>
-                  <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-muted">
+                  <tr className="border-b border-line text-left text-[13px] uppercase tracking-wider text-muted">
                     <th className="py-2 pr-3 font-semibold">
                       {text("finance/th-suivi")}
                     </th>

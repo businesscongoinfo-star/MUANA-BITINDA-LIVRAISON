@@ -170,7 +170,7 @@ export async function SiteHeader({
               key={item.label}
               href={item.href}
               title={item.hint}
-              className={`whitespace-nowrap rounded-lg px-2 py-2 text-[13px] font-medium transition-colors ${navVisibility(
+              className={`whitespace-nowrap rounded-lg px-1.5 py-2 text-[13px] xl:px-[7px] font-medium transition-colors ${navVisibility(
                 item.key,
               )} ${
                 active === item.key
@@ -202,7 +202,7 @@ export async function SiteHeader({
             aria-label={`${t.nav.call} ${PHONE_DISPLAY(contact.phone)}`}
             // L'icône seule : le numéro écrit en entier poussait la navigation
             // hors de sa place, et le premier onglet s'affichait coupé.
-            className="hidden items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-left text-[11px] font-medium leading-tight text-muted transition-colors hover:border-brand hover:text-brand-dark xl:flex"
+            className="hidden items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-left text-[13px] font-medium leading-tight text-muted transition-colors hover:border-brand hover:text-brand-dark xl:flex"
           >
             <IconPhone className="size-4 shrink-0" />
           </a>
@@ -224,7 +224,7 @@ export async function SiteHeader({
                 href="/suivi"
                 title={t.nav.track}
                 aria-label={t.nav.track}
-                className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-brand/25 bg-brand-soft px-2.5 py-2 text-[12px] font-semibold text-brand-dark transition-colors hover:border-brand min-[360px]:flex sm:px-3 sm:text-[13px]"
+                className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-brand/25 bg-brand-soft px-2.5 py-2 text-[13px] font-semibold text-brand-dark transition-colors hover:border-brand min-[360px]:flex sm:px-3 sm:text-[13px]"
               >
                 <IconSearch className="size-4" />
                 <span className="hidden lg:inline">{t.nav.track}</span>
@@ -322,7 +322,7 @@ export function DemoBanner({
 }) {
   return (
     <div className="border-b border-amber-500/30 bg-amber-500/15">
-      <div className="mx-auto w-full max-w-7xl px-4 py-2 text-[11px] leading-relaxed text-amber-200 sm:px-6 sm:text-xs">
+      <div className="mx-auto w-full max-w-7xl px-4 py-2 text-[13px] leading-relaxed text-amber-200 sm:px-6 sm:text-xs">
         <span className="mr-1.5 inline-flex items-center rounded-full bg-amber-200/70 px-2 py-0.5 font-semibold uppercase tracking-wide">
           {text("demo/bandeau-titre")}
         </span>
@@ -378,12 +378,11 @@ export function FloatingWhatsapp({
       target="_blank"
       rel="noopener noreferrer"
       aria-label={t.whatsappLabel}
-      className="site-fab fixed bottom-5 right-4 z-40 flex items-center gap-2 rounded-full bg-[#128c4b] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-black/20 transition-transform hover:scale-[1.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:right-6"
+      className="site-fab fixed site-fab--whatsapp bottom-5 right-4 z-40 flex items-center gap-2 rounded-full bg-[#128c4b] size-12 justify-center text-white shadow-lg shadow-black/20 transition-transform hover:scale-[1.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:right-6"
     >
       <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 fill-current">
         <path d="M17.5 14.4c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.3-.6.1-.3-.2-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.5-.6c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.6 0-.2-.7-1.7-.9-2.3-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.6s1.1 3 1.3 3.2c.2.2 1.9 3 4.7 4.1 2.3.9 2.8.7 3.3.7.5 0 1.6-.6 1.8-1.3.2-.6.2-1.2.2-1.3-.1-.2-.3-.2-.6-.4zM12 2a10 10 0 0 0-8.5 15.3L2 22l4.8-1.4A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3.1.9.9-3-.2-.3A8.2 8.2 0 1 1 12 20.2z" />
       </svg>
-      <span className="hidden sm:inline">WhatsApp</span>
     </a>
   );
 }
@@ -429,7 +428,7 @@ export async function SiteFooter({
     return (
       <footer className="mt-auto border-t border-line bg-surface">
         <div aria-hidden className="speed-stripes h-1.5 w-full" />
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-1.5 px-4 py-4 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-1.5 px-4 py-4 text-[13px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>
             © {new Date().getFullYear()} NATAPHIL GLOBAL LOGISTICS —{" "}
             {t.common.internalWorkspace}
@@ -464,7 +463,7 @@ export async function SiteFooter({
             <Logo size="sm" />
             <span className="flex flex-col leading-tight">
               <span className="text-sm font-semibold">NATAPHIL</span>
-              <span className="text-[10px] uppercase tracking-[0.14em] text-muted">
+              <span className="text-[11px] uppercase tracking-[0.08em] text-muted">
                 Global Logistics
               </span>
             </span>
@@ -475,7 +474,7 @@ export async function SiteFooter({
           {/* La langue doit rester changeable partout : sur téléphone, la
               barre du haut ne propose plus le sélecteur, le pied de page si. */}
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+            <span className="text-sm font-semibold">
               {t.nav.language}
             </span>
             <LanguageSwitcher
@@ -536,7 +535,7 @@ export async function SiteFooter({
         </div>
 
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+          <p className="text-sm font-semibold">
             {t.common.services}
           </p>
           <ul className="mt-3 space-y-2 text-sm">
@@ -574,7 +573,7 @@ export async function SiteFooter({
         </div>
 
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+          <p className="text-sm font-semibold">
             {t.common.information}
           </p>
           <ul className="mt-3 space-y-2 text-sm">
@@ -622,7 +621,7 @@ export async function SiteFooter({
         </div>
 
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+          <p className="text-sm font-semibold">
             {t.common.legal}
           </p>
           <ul className="mt-3 space-y-2 text-sm">
@@ -648,7 +647,7 @@ export async function SiteFooter({
             </li>
           </ul>
 
-          <p className="mt-5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+          <p className="mt-5 text-sm font-semibold">
             {t.common.contactColumn}
           </p>
           <ul className="mt-3 space-y-1.5 text-sm text-muted">
@@ -660,8 +659,8 @@ export async function SiteFooter({
                 >
                   {PHONE_DISPLAY(entry.phone)}
                 </a>
-                <span className="text-[11px] text-muted">
-                  · {entry.label}
+                <span className="text-[13px] text-muted">
+                  {entry.label}
                   {entry.location && entry.location !== entry.label
                     ? `, ${entry.location}`
                     : ""}
@@ -674,7 +673,9 @@ export async function SiteFooter({
               </a>
             </li>
             <li>
-              {contact.city} · {contact.address}
+              {contact.address.includes(contact.city)
+                ? contact.address
+                : `${contact.address}, ${contact.city}`}
             </li>
             <li>{contact.hours}</li>
             {shown.map((office) => (
@@ -687,7 +688,7 @@ export async function SiteFooter({
       </div>
 
       <div className="border-t border-line">
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-1 px-4 py-4 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-1 px-4 py-4 text-[13px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span>© NATAPHIL GLOBAL LOGISTICS — {t.common.rights}</span>
           <span className="flex flex-wrap gap-x-3 gap-y-1">
             <Link href="/aide" className="hover:text-brand-dark">

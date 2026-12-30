@@ -52,7 +52,7 @@ export function CategoryFeeGrid({
           horizontalement au lieu d'être rogné par un `overflow-hidden`. */}
       <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full min-w-[640px] text-sm">
-          <thead className="bg-black/[0.03] text-[11px] uppercase tracking-wide text-muted">
+          <thead className="bg-black/[0.03] text-[13px] uppercase tracking-wide text-muted">
             <tr>
               <th className="px-3 py-2 text-left font-semibold">{text("tarifs/categorie")}</th>
               <th className="px-3 py-2 text-left font-semibold">{text("tarifs/majoration")}</th>
@@ -153,7 +153,7 @@ export function CategoryFeeGrid({
         >
           {saving ? text("tarifs/saving") : text("tarifs/btn-enregistrer-supplements")}
         </button>
-        <p className="text-[11px] text-muted">{text("tarifs/supplement-note")}</p>
+        <p className="text-[13px] text-muted">{text("tarifs/supplement-note")}</p>
       </div>
     </form>
   );

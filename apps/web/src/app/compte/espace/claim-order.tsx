@@ -57,7 +57,7 @@ export function ClaimOrderForm() {
 
   if (!open) {
     return (
-      <p className="mt-3 text-[11px] text-muted">
+      <p className="mt-3 text-[13px] text-muted">
         Commandé avant la création de votre compte ?{" "}
         <button
           type="button"
@@ -80,15 +80,15 @@ export function ClaimOrderForm() {
       onSubmit={submit}
       className="mt-3 rounded-xl border border-line bg-surface p-3"
     >
-      <p className="text-[12px] font-semibold">Rattacher une ancienne commande</p>
-      <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+      <p className="text-[13px] font-semibold">Rattacher une ancienne commande</p>
+      <p className="mt-0.5 text-[13px] leading-relaxed text-muted">
         Indiquez la référence du reçu et les 4 derniers chiffres du téléphone
         utilisé pour la commande. Elle apparaîtra ensuite dans votre historique.
       </p>
 
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         <label className="block">
-          <span className="mb-1 block text-[11px] font-medium text-muted">
+          <span className="mb-1 block text-[13px] font-medium text-muted">
             Référence
           </span>
           <input
@@ -100,7 +100,7 @@ export function ClaimOrderForm() {
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[11px] font-medium text-muted">
+          <span className="mb-1 block text-[13px] font-medium text-muted">
             4 derniers chiffres du téléphone
           </span>
           <input
@@ -115,12 +115,12 @@ export function ClaimOrderForm() {
       </div>
 
       {error && (
-        <p role="alert" className="mt-2 text-[11px] text-rose-300">
+        <p role="alert" className="mt-2 text-[13px] text-rose-300">
           {error}
         </p>
       )}
       {done && (
-        <p className="mt-2 text-[11px] font-medium text-emerald-300">
+        <p className="mt-2 text-[13px] font-medium text-emerald-300">
           Commande {done} rattachée à votre compte.
         </p>
       )}
@@ -129,7 +129,7 @@ export function ClaimOrderForm() {
         <button
           type="submit"
           disabled={busy}
-          className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
+          className="rounded-lg bg-brand px-3 py-1.5 text-[13px] font-semibold hover:bg-brand-dark disabled:opacity-60"
         >
           {busy ? "Vérification…" : "Rattacher"}
         </button>
@@ -139,7 +139,7 @@ export function ClaimOrderForm() {
             setOpen(false);
             setError(null);
           }}
-          className="rounded-lg border border-line px-3 py-1.5 text-[11px] font-medium text-muted"
+          className="rounded-lg border border-line px-3 py-1.5 text-[13px] font-medium text-muted"
         >
           Annuler
         </button>

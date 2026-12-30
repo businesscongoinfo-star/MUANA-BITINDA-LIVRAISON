@@ -149,7 +149,7 @@ export default async function WhatsappAdminPage({
               className={`rounded-lg border px-2.5 py-1.5 ${
                 item.value === status
                   ? "border-brand bg-brand/10 font-semibold text-brand-dark"
-                  : "border-line bg-surface text-muted hover:text-ink"
+                  : "border-line bg-surface text-muted hover:text-foreground"
               }`}
             >
               {item.label}
@@ -164,7 +164,7 @@ export default async function WhatsappAdminPage({
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="min-w-full text-left text-xs">
-              <thead className="bg-black/[0.02] text-[10px] uppercase tracking-wide text-muted">
+              <thead className="bg-black/[0.02] text-xs uppercase tracking-wide text-muted">
                 <tr>
                   <th className="px-3 py-2">{text("finance/th-colis")}</th>
                   <th className="px-3 py-2">{text("whatsapp/etape")}</th>
@@ -192,14 +192,14 @@ export default async function WhatsappAdminPage({
                     </td>
                     <td className="px-3 py-2">
                       {message.event}
-                      <span className="block text-[10px] text-muted">
+                      <span className="block text-xs text-muted">
                         {message.mode === "MANUAL" ? "manuel" : "automatique"}
                       </span>
                     </td>
                     <td className="px-3 py-2">
                       {message.recipientName ?? "—"}
                     </td>
-                    <td className="px-3 py-2 font-mono text-[11px]">
+                    <td className="px-3 py-2 font-mono text-[13px]">
                       {message.recipient ?? "—"}
                     </td>
                     <td className="px-3 py-2 text-muted">
@@ -210,7 +210,7 @@ export default async function WhatsappAdminPage({
                     </td>
                     <td className="px-3 py-2">
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                           STATUS_STYLES[message.status] ??
                           "bg-surface-2 text-muted"
                         }`}
@@ -218,7 +218,7 @@ export default async function WhatsappAdminPage({
                         {WHATSAPP_STATUS_LABELS[message.status]}
                       </span>
                       {message.lastError && (
-                        <p className="mt-1 max-w-[16rem] text-[10px] text-red-600">
+                        <p className="mt-1 max-w-[16rem] text-xs text-red-600">
                           {message.lastError}
                         </p>
                       )}

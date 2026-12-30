@@ -35,19 +35,19 @@ export function DuplicateGroups({ groups }: { groups: DuplicateGroup[] }) {
             ? ` sur ${groups.length} numéros de téléphone`
             : " sur un numéro de téléphone"}
         </p>
-        <p className="text-[11px] text-amber-300">
+        <p className="text-[13px] text-amber-300">
           Même numéro, deux dossiers : les colis du client sont répartis entre
           eux.
         </p>
       </div>
 
       {state.ok && (
-        <p className="mt-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-200">
+        <p className="mt-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-[13px] text-emerald-200">
           {state.ok}
         </p>
       )}
       {state.error && (
-        <p className="mt-2 rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300">
+        <p className="mt-2 rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-rose-300">
           {state.error}
         </p>
       )}
@@ -65,11 +65,11 @@ export function DuplicateGroups({ groups }: { groups: DuplicateGroup[] }) {
                 <div className="min-w-0">
                   <p className="text-sm font-medium">
                     {group.keep.fullName}
-                    <span className="ml-2 font-mono text-[11px] font-normal text-muted">
+                    <span className="ml-2 font-mono text-[13px] font-normal text-muted">
                       {group.keep.phone}
                     </span>
                   </p>
-                  <p className="mt-0.5 text-[11px] text-muted">
+                  <p className="mt-0.5 text-[13px] text-muted">
                     Fiche conservée · {group.keep.shipments} colis
                     {group.keep.city ? ` · ${group.keep.city}` : ""}
                     {group.keep.email ? ` · ${group.keep.email}` : ""}
@@ -77,7 +77,7 @@ export function DuplicateGroups({ groups }: { groups: DuplicateGroup[] }) {
                 </div>
                 <Link
                   href={`/admin/customers/${group.keep.id}`}
-                  className="text-[11px] font-medium text-brand hover:underline"
+                  className="text-[13px] font-medium text-brand hover:underline"
                 >
                   Ouvrir
                 </Link>
@@ -87,7 +87,7 @@ export function DuplicateGroups({ groups }: { groups: DuplicateGroup[] }) {
                 {group.merge.map((item) => (
                   <label
                     key={item.id}
-                    className="flex items-start gap-2 text-[11px]"
+                    className="flex items-start gap-2 text-[13px]"
                   >
                     <input
                       type="checkbox"
@@ -115,11 +115,11 @@ export function DuplicateGroups({ groups }: { groups: DuplicateGroup[] }) {
                 <button
                   type="submit"
                   disabled={pending}
-                  className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
+                  className="rounded-lg bg-brand px-3 py-1.5 text-[13px] font-semibold hover:bg-brand-dark disabled:opacity-60"
                 >
                   {pending ? "Fusion…" : "Fusionner dans la fiche conservée"}
                 </button>
-                <span className="text-[11px] text-muted">
+                <span className="text-[13px] text-muted">
                   Les colis des fiches cochées rejoignent la fiche conservée ;
                   aucun n&apos;est supprimé.
                 </span>

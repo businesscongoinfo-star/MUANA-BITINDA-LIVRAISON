@@ -159,7 +159,7 @@ export default async function AdminSupport({
       >
         <h2 className="text-sm font-semibold">
           Tickets sans compte
-          <span className="ml-2 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-brand-dark">
+          <span className="ml-2 rounded-full bg-brand-soft px-2 py-0.5 text-[13px] font-medium text-brand-dark">
             {publicTickets.length}
           </span>
         </h2>
@@ -184,26 +184,26 @@ export default async function AdminSupport({
                 className="rounded-xl border border-line bg-surface p-4"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[11px] text-muted">
+                  <span className="font-mono text-[13px] text-muted">
                     {ticket.reference}
                   </span>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${
+                    className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
                       STATUS_STYLES[ticket.status] ?? ""
                     }`}
                   >
                     {SUPPORT_STATUS_LABELS[ticket.status] ?? ticket.status}
                   </span>
-                  <span className="rounded-full bg-black/[0.04] px-2 py-0.5 text-[10px] font-medium text-muted">
+                  <span className="rounded-full bg-black/[0.04] px-2 py-0.5 text-xs font-medium text-muted">
                     Sans compte
                   </span>
-                  <span className="ml-auto text-[11px] text-muted">
+                  <span className="ml-auto text-[13px] text-muted">
                     {formatDate(ticket.createdAt)}
                   </span>
                 </div>
 
                 <h3 className="mt-1.5 text-sm font-semibold">{ticket.subject}</h3>
-                <p className="text-[11px] text-muted">
+                <p className="text-[13px] text-muted">
                   {ticket.fullName} ·{" "}
                   <a href={`mailto:${ticket.email}`} className="hover:text-brand">
                     {ticket.email}
@@ -215,7 +215,7 @@ export default async function AdminSupport({
                 </p>
 
                 {ticket.question && (
-                  <p className="mt-1 rounded bg-surface-2 px-2 py-1 text-[11px] text-muted">
+                  <p className="mt-1 rounded bg-surface-2 px-2 py-1 text-[13px] text-muted">
                     Question posée à l’assistant : « {ticket.question} »
                   </p>
                 )}
@@ -232,7 +232,7 @@ export default async function AdminSupport({
                             : "bg-brand-soft text-brand-dark"
                       }`}
                     >
-                      <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide opacity-70">
+                      <span className="mr-1 text-xs font-semibold uppercase tracking-wide opacity-70">
                         {message.author === "CLIENT"
                           ? ticket.fullName
                           : message.author === "INTERNAL"
@@ -253,7 +253,7 @@ export default async function AdminSupport({
 
       <h2 className="mt-8 text-sm font-semibold">
         {text("support/conversations-des-clients-connectes")}
-        <span className="ml-2 rounded-full bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-muted">
+        <span className="ml-2 rounded-full bg-black/[0.04] px-2 py-0.5 text-[13px] font-medium text-muted">
           {threads.length}
         </span>
       </h2>
@@ -270,28 +270,28 @@ export default async function AdminSupport({
               className="rounded-xl border border-line bg-surface p-4"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[11px] text-muted">
+                <span className="font-mono text-[13px] text-muted">
                   {thread.reference}
                 </span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${
+                  className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
                     STATUS_STYLES[thread.status] ?? ""
                   }`}
                 >
                   {SUPPORT_STATUS_LABELS[thread.status] ?? thread.status}
                 </span>
                 {thread.claim && (
-                  <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-medium text-rose-300">
+                  <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-300">
                     {text("support/reclamation")}
                   </span>
                 )}
-                <span className="ml-auto text-[11px] text-muted">
+                <span className="ml-auto text-[13px] text-muted">
                   {formatDate(thread.createdAt)}
                 </span>
               </div>
 
               <h2 className="mt-1.5 text-sm font-semibold">{thread.subject}</h2>
-              <p className="text-[11px] text-muted">
+              <p className="text-[13px] text-muted">
                 {thread.customerName} ·{" "}
                 {SUPPORT_TOPIC_LABELS[thread.topic] ?? thread.topic}
                 {thread.trackingNumber ? ` · ${thread.trackingNumber}` : ""}
@@ -311,7 +311,7 @@ export default async function AdminSupport({
                             : "bg-brand-soft text-brand-dark"
                     }`}
                   >
-                    <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide opacity-70">
+                    <span className="mr-1 text-xs font-semibold uppercase tracking-wide opacity-70">
                       {message.author === "CLIENT"
                         ? thread.customerName
                         : message.author === "ASSISTANT"

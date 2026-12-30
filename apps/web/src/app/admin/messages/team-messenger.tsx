@@ -113,14 +113,14 @@ export function TeamMessenger({
             <button
               type="button"
               onClick={() => void refresh()}
-              className="rounded-lg px-2 py-1 text-[11px] text-muted hover:bg-black/[0.04]"
+              className="rounded-lg px-2 py-1 text-[13px] text-muted hover:bg-black/[0.04]"
             >
               Actualiser
             </button>
             <button
               type="button"
               onClick={() => setComposing(true)}
-              className="rounded-lg bg-brand px-2.5 py-1 text-[11px] font-semibold hover:bg-brand-dark"
+              className="rounded-lg bg-brand px-2.5 py-1 text-[13px] font-semibold hover:bg-brand-dark"
             >
               {text("messages/ecrire")}
             </button>
@@ -152,16 +152,16 @@ export function TeamMessenger({
                     {thread.subject}
                   </span>
                   {thread.unread > 0 && (
-                    <span className="ml-auto rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-semibold">
+                    <span className="ml-auto rounded-full bg-brand px-1.5 py-0.5 text-xs font-semibold">
                       {thread.unread}
                     </span>
                   )}
                 </span>
-                <span className="mt-0.5 block truncate text-[11px] text-muted">
+                <span className="mt-0.5 block truncate text-[13px] text-muted">
                   {thread.lastAuthorName ? `${thread.lastAuthorName} : ` : ""}
                   {thread.messages.at(-1)?.body ?? ""}
                 </span>
-                <span className="mt-1 flex items-center gap-1.5 text-[10px] text-muted">
+                <span className="mt-1 flex items-center gap-1.5 text-xs text-muted">
                   {thread.direct
                     ? text("messages/direct")
                     : `${thread.participants.length} ${text(thread.participants.length > 1 ? "messages/membres" : "messages/membre")}`}
@@ -298,7 +298,7 @@ function Composer({
         <button
           type="button"
           onClick={onCancel}
-          className="text-[11px] text-muted hover:text-foreground"
+          className="text-[13px] text-muted hover:text-foreground"
         >{text("messages/annuler")}</button>
       </div>
 
@@ -439,16 +439,16 @@ function ThreadView({
       <header className="border-b border-line px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-sm font-semibold">{thread.subject}</h2>
-          <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px]">
+          <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-xs">
             {KIND_LABELS[thread.kind]}
           </span>
           {thread.trackingNumber && (
-            <span className="font-mono text-[10px] text-muted">
+            <span className="font-mono text-xs text-muted">
               {thread.trackingNumber}
             </span>
           )}
         </div>
-        <p className="mt-0.5 text-[11px] text-muted">
+        <p className="mt-0.5 text-[13px] text-muted">
           {thread.participants.map((person) => person.fullName).join(", ")}
         </p>
       </header>
@@ -463,11 +463,11 @@ function ThreadView({
                 mine ? "ml-auto bg-brand" : "bg-black/[0.04]"
               }`}
             >
-              <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide opacity-70">
+              <p className="mb-0.5 text-xs font-semibold uppercase tracking-wide opacity-70">
                 {mine ? "Vous" : message.authorName}
               </p>
               <p className="whitespace-pre-line leading-relaxed">{message.body}</p>
-              <p className="mt-1 text-[10px] opacity-60">
+              <p className="mt-1 text-xs opacity-60">
                 {new Date(message.createdAt).toLocaleString("fr-FR", {
                   dateStyle: "short",
                   timeStyle: "short",
@@ -489,7 +489,7 @@ function ThreadView({
           className="w-full rounded-lg border border-line px-2.5 py-2 text-sm outline-none focus:border-brand"
         />
         <div className="mt-1.5 flex items-center justify-between">
-          <span className="text-[10px] text-muted">
+          <span className="text-xs text-muted">
             {text("messages/reste-dans-la-plateforme-le-dossier-et-la-repo")}
           </span>
           <button

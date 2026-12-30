@@ -115,7 +115,7 @@ export function ActivateForm() {
     return (
       <form onSubmit={check} className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
         <label className="block">
-          <span className="text-[11px] font-medium text-muted">Code d’accès</span>
+          <span className="text-[13px] font-medium text-muted">Code d’accès</span>
           <input
             value={code}
             onChange={(event) => setCode(event.target.value.toUpperCase())}
@@ -135,8 +135,8 @@ export function ActivateForm() {
         >
           {busy ? "Vérification…" : "Continuer"}
         </button>
-        {error && <p className="mt-2 text-[12px] text-rose-300">{error}</p>}
-        <p className="mt-3 text-center text-[11px] text-muted">
+        {error && <p className="mt-2 text-[13px] text-rose-300">{error}</p>}
+        <p className="mt-3 text-center text-[13px] text-muted">
           Pas de code ?{" "}
           <Link href="/fournisseur" className="font-medium text-brand hover:underline">
             Demandez-en un au responsable de la boutique
@@ -149,7 +149,7 @@ export function ActivateForm() {
 
   return (
     <form onSubmit={activate} className="space-y-3 rounded-2xl border border-line bg-surface p-4 shadow-sm">
-      <div className="rounded-xl bg-emerald-500/15 px-3 py-2.5 text-[12px] text-emerald-200">
+      <div className="rounded-xl bg-emerald-500/15 px-3 py-2.5 text-[13px] text-emerald-200">
         <p className="font-semibold">
           Bienvenue{preview.fullName ? `, ${preview.fullName}` : ""} !
         </p>
@@ -165,11 +165,11 @@ export function ActivateForm() {
       </div>
 
       <label className="block">
-        <span className="text-[11px] font-medium text-muted">Votre e-mail</span>
+        <span className="text-[13px] font-medium text-muted">Votre e-mail</span>
         <input value={preview.email} readOnly className={`${input} bg-surface-2 text-muted`} />
       </label>
       <label className="block">
-        <span className="text-[11px] font-medium text-muted">Choisissez un mot de passe</span>
+        <span className="text-[13px] font-medium text-muted">Choisissez un mot de passe</span>
         <input
           type="password"
           value={password}
@@ -181,7 +181,7 @@ export function ActivateForm() {
         />
       </label>
       <label className="block">
-        <span className="text-[11px] font-medium text-muted">Confirmez le mot de passe</span>
+        <span className="text-[13px] font-medium text-muted">Confirmez le mot de passe</span>
         <input
           type="password"
           value={confirm}
@@ -199,7 +199,7 @@ export function ActivateForm() {
       >
         {busy ? "Création du compte…" : "Ouvrir mon espace"}
       </button>
-      {error && <p className="text-[12px] text-rose-300">{error}</p>}
+      {error && <p className="text-[13px] text-rose-300">{error}</p>}
       <button
         type="button"
         onClick={() => {
@@ -207,7 +207,7 @@ export function ActivateForm() {
           setPassword("");
           setConfirm("");
         }}
-        className="w-full text-[11px] font-medium text-muted hover:underline"
+        className="w-full text-[13px] font-medium text-muted hover:underline"
       >
         Utiliser un autre code
       </button>

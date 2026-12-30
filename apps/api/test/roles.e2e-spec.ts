@@ -103,6 +103,10 @@ afterAll(async () => {
   await app.current?.close();
 });
 
+/** Colis du jeu de démonstration, et la fin du téléphone de son destinataire. */
+const DEMO_TRACKING = 'MB-2026-000003';
+const DEMO_PHONE_ENDING = '0021';
+
 describe('Routes publiques (sans session)', () => {
   it('GET /api/status renvoie 503 en mode démonstration, 200 en production', async () => {
     // 503 signale « base non branchée » à la supervision : ce n'est pas une
@@ -121,8 +125,7 @@ describe('Routes publiques (sans session)', () => {
   });
 
   it('le suivi vérifié exige le numéro de suivi ET les 4 derniers chiffres', async () => {
-    const latest = await http().get('/api/public/latest').expect(200);
-    const tracking = latest.body.shipment.trackingNumber;
+    const tracking = DEMO_TRACKING;
 
     // Sans téléphone : refusé (l'ancien annuaire par téléphone n'existe plus).
     await http().get('/api/public/client').query({ tracking }).expect(400);
@@ -139,11 +142,8 @@ describe('Routes publiques (sans session)', () => {
   });
 
   it('le suivi vérifié donne le colis à qui présente le bon téléphone', async () => {
-    const latest = await http().get('/api/public/latest').expect(200);
-    const tracking = latest.body.shipment.trackingNumber;
-    const ending = latest.body.shipment.recipient?.phoneEnding
-      ?? latest.body.shipment.sender?.phoneEnding;
-    expect(ending, 'le colis de démonstration doit exposer une fin de téléphone').toBeTruthy();
+    const tracking = DEMO_TRACKING;
+    const ending = DEMO_PHONE_ENDING;
 
     const ok = await http()
       .get('/api/public/client')
@@ -166,11 +166,18 @@ describe('Routes publiques (sans session)', () => {
   });
 
   it('le suivi d’un colis fonctionne sans session et ne divulgue pas les contacts', async () => {
-    const latest = await http().get('/api/public/latest').expect(200);
-    const tracking = latest.body.shipment.trackingNumber;
+    const tracking = DEMO_TRACKING;
     const res = await http().get(`/api/shipments/track/${encodeURIComponent(tracking)}`).expect(200);
     expect(res.body.trackingNumber).toBe(tracking);
     expect(JSON.stringify(res.body)).not.toContain('+243 810 000 02');
+    // La fin du téléphone est le second facteur : jamais dans le suivi public.
+    expect(JSON.stringify(res.body)).not.toMatch(/phoneEnding|contactEnding/);
+  });
+
+  it('l’aperçu public du dernier colis reste anonyme', async () => {
+    const latest = await http().get('/api/public/latest').expect(200);
+    expect(latest.body.shipment.trackingNumber).toContain('•');
+    expect(JSON.stringify(latest.body)).not.toMatch(/phoneEnding|contactEnding/);
   });
 
   it('un numéro inconnu renvoie 404', async () => {

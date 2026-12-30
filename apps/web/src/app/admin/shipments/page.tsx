@@ -112,7 +112,7 @@ export default async function AdminShipments({
           name="search"
           defaultValue={search}
           placeholder={text("shipments/numero-contenu-client")}
-          className="h-11 flex-1 rounded-xl border border-line bg-surface px-4 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
+          className="h-11 min-h-11 flex-1 rounded-xl border border-line bg-surface px-4 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
         />
         {status && <input type="hidden" name="status" value={status} />}
         {agency && <input type="hidden" name="agency" value={agency} />}
@@ -120,7 +120,7 @@ export default async function AdminShipments({
         <div className="flex gap-2">
           <button
             type="submit"
-            className="h-11 flex-1 rounded-xl bg-brand px-5 text-sm font-semibold hover:bg-brand-dark sm:flex-none"
+            className="h-11 min-h-11 flex-1 rounded-xl bg-brand px-5 text-sm font-semibold hover:bg-brand-dark sm:flex-none"
           >
             {text("shipments/rechercher")}
           </button>
@@ -230,7 +230,7 @@ export default async function AdminShipments({
                               {flag(shipment.destinationCountry)}
                             </span>
                             <PriorityBadge priority={shipment.priority} />
-                            <span className="truncate text-[11px] text-muted">
+                            <span className="truncate text-[13px] text-muted">
                               {shipment.description ?? "—"}
                             </span>
                           </div>
@@ -284,7 +284,7 @@ export default async function AdminShipments({
                         </div>
                         <StatusBadge status={shipment.status} />
                       </div>
-                      <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-2.5 text-[11px] text-muted">
+                      <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-2.5 text-[13px] text-muted">
                         <span className="truncate">{route(shipment)}</span>
                         <span className="shrink-0">
                           {shipment.recipient?.fullName ?? "—"}

@@ -97,7 +97,7 @@ function SenderFields({
               key={value}
               type="button"
               onClick={() => onMode(value)}
-              className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              className={`rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors ${
                 mode === value
                   ? "bg-surface text-foreground shadow-sm"
                   : "text-muted hover:text-foreground"
@@ -144,10 +144,10 @@ function SenderFields({
             </select>
           </div>
           {selected && !selected.phone && (
-            <p className="rounded-lg border border-amber-500/30 bg-amber-500/15 p-2 text-[11px] text-amber-200 sm:col-span-2">{text("shipments-new/aide-tel-agent")}</p>
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/15 p-2 text-[13px] text-amber-200 sm:col-span-2">{text("shipments-new/aide-tel-agent")}</p>
           )}
           {selected && (
-            <p className="text-[11px] text-muted sm:col-span-2">
+            <p className="text-[13px] text-muted sm:col-span-2">
               {[selected.agency?.name, selected.agency?.city]
                 .filter(Boolean)
                 .join(" · ") || text("shipments-new/aucune-agence")}
@@ -236,7 +236,7 @@ function RecipientFields({
       <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{text("shipments-new/destinataire-titre")}</h3>
 
       {phone.trim() !== "" && matching.length > 0 && (
-        <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/15 p-3 text-[11px] text-amber-200">
+        <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/15 p-3 text-[13px] text-amber-200">
           <p>{text("shipments-new/numero-existant")}<strong>{matching.map((c) => c.fullName).join(", ")}</strong>{text("shipments-new/aide-fiche-reutilisee")}</p>
         </div>
       )}
@@ -295,7 +295,7 @@ function RecipientFields({
             className={inputClass}
           />
         </div>
-        <p className="text-[11px] text-muted sm:col-span-2">{text("shipments-new/aide-fiche-client")}</p>
+        <p className="text-[13px] text-muted sm:col-span-2">{text("shipments-new/aide-fiche-client")}</p>
       </div>
     </div>
   );
@@ -470,7 +470,7 @@ export function ShipmentForm({
             placeholder="client@exemple.com"
             className={inputClass}
           />
-          <p className="mt-1 text-[11px] text-muted">{text("shipments-new/aide-email-recu")}</p>
+          <p className="mt-1 text-[13px] text-muted">{text("shipments-new/aide-email-recu")}</p>
         </div>
 
         {isSameParty(
@@ -485,7 +485,7 @@ export function ShipmentForm({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{text("shipments-new/trajet-titre")}</h2>
           <span
-            className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
+            className={`rounded-full px-2.5 py-1 text-[13px] font-medium ${
               international
                 ? "bg-sky-50 text-sky-700"
                 : "bg-surface-2 text-muted"
@@ -550,7 +550,7 @@ export function ShipmentForm({
                     key={agency.id}
                     type="button"
                     onClick={() => setOriginCity(agency.city)}
-                    className="rounded bg-black/[0.04] px-1.5 py-0.5 text-[10px] text-muted hover:bg-brand/10 hover:text-brand-dark"
+                    className="rounded bg-black/[0.04] px-1.5 py-0.5 text-xs text-muted hover:bg-brand/10 hover:text-brand-dark"
                   >
                     {agency.city}
                   </button>
@@ -575,7 +575,7 @@ export function ShipmentForm({
                     key={agency.id}
                     type="button"
                     onClick={() => setDestinationCity(agency.city)}
-                    className="rounded bg-black/[0.04] px-1.5 py-0.5 text-[10px] text-muted hover:bg-brand/10 hover:text-brand-dark"
+                    className="rounded bg-black/[0.04] px-1.5 py-0.5 text-xs text-muted hover:bg-brand/10 hover:text-brand-dark"
                   >
                     {agency.city}
                   </button>
@@ -615,7 +615,7 @@ export function ShipmentForm({
                   </option>
                 ))}
             </select>
-            <p className="mt-1 text-[11px] text-muted">{text("shipments-new/aide-bureau-attache")}</p>
+            <p className="mt-1 text-[13px] text-muted">{text("shipments-new/aide-bureau-attache")}</p>
           </div>
           <div>
             <Label htmlFor="destinationAgencyId">{text("shipments-new/bureau-destination")}</Label>
@@ -643,7 +643,7 @@ export function ShipmentForm({
                   </option>
                 ))}
             </select>
-            <p className="mt-1 text-[11px] text-muted">
+            <p className="mt-1 text-[13px] text-muted">
               {text("shipments-new/le-dossier-devient-immediatement-visible-dans")}
             </p>
           </div>
@@ -668,7 +668,7 @@ export function ShipmentForm({
                   </option>
                 ))}
             </select>
-            <p className="mt-1 text-[11px] text-muted">{text("shipments-new/aide-transit-ordre")}</p>
+            <p className="mt-1 text-[13px] text-muted">{text("shipments-new/aide-transit-ordre")}</p>
           </div>
           <div>
             <Label htmlFor="transportMode">{text("shipments-new/mode-transport")}</Label>
@@ -729,7 +729,7 @@ export function ShipmentForm({
               className={inputClass}
             />
           </div>
-          <div className="sm:col-span-3">
+          <div className="sm:col-span-2">
             {/* Photo choisie dans l'appareil ou la galerie : plus aucun lien à
                 coller. Le champ caché `photoUrl` part avec le formulaire. */}
             <PhotoField folder="shipments" draftId={photoDraftId} />
@@ -745,7 +745,7 @@ export function ShipmentForm({
             {getCountry(destinationCountry)?.name}
           </span>
           {international && (
-            <span className="ml-auto text-[11px] text-muted">
+            <span className="ml-auto text-[13px] text-muted">
               Indicatifs : {dialCode(originCountry)} /{" "}
               {dialCode(destinationCountry)}
             </span>
@@ -848,7 +848,7 @@ export function ShipmentForm({
                 </option>
               ))}
             </select>
-            <p className="mt-1 text-[11px] text-muted">{text("shipments-new/aide-supplement")}</p>
+            <p className="mt-1 text-[13px] text-muted">{text("shipments-new/aide-supplement")}</p>
           </div>
           <div>
             <Label htmlFor="declaredValue">{text("shipments-new/valeur-declaree")}</Label>
@@ -884,7 +884,7 @@ export function ShipmentForm({
               type="button"
               onClick={askQuote}
               disabled={quoting}
-              className="mt-1 block text-[11px] font-medium text-brand hover:text-brand-dark disabled:opacity-60"
+              className="mt-1 block text-[13px] font-medium text-brand hover:text-brand-dark disabled:opacity-60"
             >
               {quoting ? text("shipments-new/calcul") : text("shipments-new/prix-grille")}
             </button>
@@ -892,7 +892,7 @@ export function ShipmentForm({
               <button
                 type="button"
                 onClick={() => setPrice(estimate)}
-                className="text-[11px] text-muted underline hover:text-brand-dark"
+                className="text-[13px] text-muted underline hover:text-brand-dark"
               >
                 {text("shipments-new/utiliser")} {estimate} {estimateCurrency}
                 {quote?.available && quote.leadTime ? ` · ${quote.leadTime}` : ""}
@@ -904,7 +904,7 @@ export function ShipmentForm({
               </button>
             )}
             {quote?.available === false && (
-              <p className="mt-1 rounded-lg bg-amber-500/15 px-2 py-1 text-[11px] text-amber-200">
+              <p className="mt-1 rounded-lg bg-amber-500/15 px-2 py-1 text-[13px] text-amber-200">
                 {quote.reason}
               </p>
             )}

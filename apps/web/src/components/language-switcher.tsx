@@ -81,7 +81,7 @@ export function LanguageSwitcher({
           onClick={() => apply(code)}
           aria-pressed={current === code}
           lang={code}
-          className={`rounded-md px-1.5 py-1 text-[11px] font-semibold transition-colors ${
+          className={`rounded-md px-1.5 py-1 text-[13px] font-semibold transition-colors ${
             current === code
               ? "bg-brand"
               : "text-muted hover:bg-black/[0.04] hover:text-foreground"

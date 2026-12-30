@@ -131,7 +131,7 @@ export function CountryFields({
             </option>
           ))}
         </select>
-        <span className="mt-1 block text-[10px] text-muted">
+        <span className="mt-1 block text-xs text-muted">
           Avis de dépôt, reçus et messages.
         </span>
       </label>
@@ -152,7 +152,7 @@ export function CountryFields({
           className={input}
         />
         {dial && phone && !phone.trim().startsWith("+") && (
-          <span className="mt-1 block text-[10px] text-muted">
+          <span className="mt-1 block text-xs text-muted">
             Sera enregistré : <span className="font-mono">{hintedPhone}</span>
           </span>
         )}

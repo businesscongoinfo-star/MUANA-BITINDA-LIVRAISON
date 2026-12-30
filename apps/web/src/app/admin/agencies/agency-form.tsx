@@ -62,7 +62,7 @@ export function AgencyForm() {
             placeholder={text("agencies/choisir-pays")}
             required
           />
-          <p className="mt-1 text-[11px] font-normal text-muted">
+          <p className="mt-1 text-[13px] font-normal text-muted">
             {country
               ? text("agencies/agence-au").replace("{country}", getCountry(country)?.name ?? country)
               : text("agencies/sans-pays-l-agence-ne-peut-pas-etre-situee-sur")}
@@ -93,7 +93,7 @@ export function AgencyForm() {
           Responsable de l&apos;agence{" "}
           <span className="font-normal text-muted">(facultatif)</span>
         </h3>
-        <p className="mt-1 text-[11px] text-muted">
+        <p className="mt-1 text-[13px] text-muted">
           {text("agencies/il-recoit-un-acces-de-connexion-avec-le-role-r")}
         </p>
 

@@ -457,7 +457,7 @@ export function QuoteForm({
 
         <div className="sm:col-span-2">
           <span className={label}>{f.fields.attachments}</span>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+          <p className="mt-0.5 text-[13px] leading-relaxed text-muted">
             {f.fields.attachmentsHint}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -484,7 +484,7 @@ export function QuoteForm({
             {attachments.map((file) => (
               <span
                 key={file.url}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-[11px] text-brand-dark"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-[13px] text-brand-dark"
               >
                 <IconCheck className="size-3.5" />
                 {file.name}
@@ -504,7 +504,7 @@ export function QuoteForm({
             ))}
           </div>
           {uploadError && (
-            <p role="status" className="mt-2 text-[11px] text-accent-red">
+            <p role="status" className="mt-2 text-[13px] text-accent-red">
               {uploadError}
             </p>
           )}
@@ -526,7 +526,7 @@ export function QuoteForm({
         </label>
       </div>
 
-      <p className="mt-4 text-[11px] leading-relaxed text-muted">
+      <p className="mt-4 text-[13px] leading-relaxed text-muted">
         {f.required} {f.privacyBefore}{" "}
         <Link href="/confidentialite" className="underline underline-offset-2">
           {f.privacyLink}
@@ -553,7 +553,7 @@ export function QuoteForm({
       </button>
 
       {summary && (
-        <p className="mt-2 text-[11px] text-muted">
+        <p className="mt-2 text-[13px] text-muted">
           {fill(f.route, { route: summary })}
         </p>
       )}

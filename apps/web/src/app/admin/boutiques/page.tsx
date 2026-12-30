@@ -65,7 +65,7 @@ export default async function AdminVendors() {
           <MarketplaceSummary
             vendors={stats?.vendors ?? vendors.length}
             pending={stats?.pendingVendors ?? pending}
-            commissionCents={stats?.commissionCents ?? 0}
+            commissions={stats?.commissions ?? {}}
           />
 
           <details className="rounded-xl border border-line bg-surface">
@@ -76,7 +76,7 @@ export default async function AdminVendors() {
               {settings ? (
                 <MarketplaceSettingsForm settings={settings} />
               ) : (
-                <p className="text-[11px] text-muted">{text("boutique/place-aucune")}</p>
+                <p className="text-[13px] text-muted">{text("boutique/place-aucune")}</p>
               )}
             </div>
           </details>

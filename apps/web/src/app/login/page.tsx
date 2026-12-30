@@ -69,7 +69,7 @@ export default async function LoginPage({
             <div className="flex items-center gap-3">
               <Logo size="md" priority />
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
+                <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-brand">
                   NATAPHIL GLOBAL LOGISTICS
                 </p>
                 <h1 className="text-lg font-semibold tracking-tight">
@@ -126,13 +126,13 @@ export default async function LoginPage({
                   <ClientLoginForm next={next} locale={locale} />
                 </Suspense>
 
-                <div className="mt-4 rounded-xl border border-line bg-background p-3 text-[11px] leading-relaxed text-muted">
+                <div className="mt-4 rounded-xl border border-line bg-background p-3 text-[13px] leading-relaxed text-muted">
                   {t.clientNote}
                 </div>
 
                 {/* Entrée de l'équipe d'une boutique : le code vient du
                     propriétaire, pas de l'opérateur. */}
-                <p className="mt-3 text-[11px] text-muted">
+                <p className="mt-3 text-[13px] text-muted">
                   Vous rejoignez l’équipe d’une boutique avec un code d’accès ?{" "}
                   <Link href="/acces-boutique" className="font-medium text-brand hover:underline">
                     Activer mon code
@@ -154,7 +154,7 @@ export default async function LoginPage({
               </>
             )}
 
-            <p className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[11px] text-muted">
+            <p className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[13px] text-muted">
               <Link href="/" className="hover:text-foreground">
                 {t.backToSite}
               </Link>

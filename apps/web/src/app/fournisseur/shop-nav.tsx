@@ -255,7 +255,7 @@ export function ShopNav({
                 <Icon name={item.icon} className="size-6" />
                 {item.short ?? item.label}
                 {typeof item.badge === "number" && item.badge > 0 && (
-                  <span className="absolute right-1/4 top-1 rounded-full bg-amber-400 px-1 text-[11px] font-bold text-amber-950">
+                  <span className="absolute right-1/4 top-1 rounded-full bg-amber-400 px-1 text-[13px] font-bold text-amber-950">
                     {item.badge}
                   </span>
                 )}

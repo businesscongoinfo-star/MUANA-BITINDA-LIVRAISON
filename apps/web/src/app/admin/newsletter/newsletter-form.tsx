@@ -56,7 +56,7 @@ export function NewsletterForm({ customers }: { customers: Customer[] }) {
           }
           className={`${inputClass} px-3 py-2 leading-relaxed`}
         />
-        <p className="mt-1 text-[11px] text-muted">
+        <p className="mt-1 text-[13px] text-muted">
           {text("newsletter/une-ligne-vide-cree-un-nouveau-paragraphe-le-l")}
         </p>
       </div>

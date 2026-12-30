@@ -1,6 +1,8 @@
 import { listVendorInvites, listVendorTeam } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { loadVendor } from "../data";
+import { currentLocale } from "@/lib/i18n/server";
+import { adminText } from "@/lib/i18n/screens";
 import { TeamClient } from "../team-client";
 
 export const instant = false;
@@ -10,8 +12,8 @@ export default async function VendorTeamPage() {
   const context = await loadVendor();
   if (!context) {
     return (
-      <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-sm text-amber-200">
-        Ouvrez d&apos;abord votre boutique depuis le tableau de bord.
+      <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-sm text-warn">
+        {adminText(await currentLocale())("vendeur/eq-ouvrir")}
       </p>
     );
   }

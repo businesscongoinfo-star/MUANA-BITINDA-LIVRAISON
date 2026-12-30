@@ -78,7 +78,7 @@ async function Row({
             <span aria-hidden>{flag(shipment.destinationCountry)}</span>
             {shipment.destinationCity ?? "—"}
             {shipment.transportMode && (
-              <span className="rounded bg-black/[0.04] px-1.5 py-0.5 text-[10px]">
+              <span className="rounded bg-black/[0.04] px-1.5 py-0.5 text-xs">
                 {shipment.transportMode === "AIR"
                   ? text("incoming/aerien")
                   : shipment.transportMode === "SEA"
@@ -89,7 +89,7 @@ async function Row({
               </span>
             )}
             {shipment.overdue && (
-              <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-300">{text("incoming/eta-depasse")}</span>
+              <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-300">{text("incoming/eta-depasse")}</span>
             )}
           </p>
           <p className="mt-1 text-xs text-muted">
@@ -101,7 +101,7 @@ async function Row({
         <div className="flex flex-col items-end gap-1">
           <StatusBadge status={shipment.status} />
           <PaymentBadge status={shipment.paymentStatus} />
-          <span className="text-[10px] uppercase tracking-wide text-muted">
+          <span className="text-xs uppercase tracking-wide text-muted">
             {stop
               ? stop.status === "ANNOUNCED"
                 ? text("incoming/transmis-non-recu")
@@ -120,7 +120,7 @@ async function Row({
           {shipment.buckets.map((bucket) => (
             <span
               key={bucket}
-              className="rounded-full bg-black/[0.04] px-2 py-0.5 text-[10px] text-muted"
+              className="rounded-full bg-black/[0.04] px-2 py-0.5 text-xs text-muted"
             >
               {(() => {
                 const found = BUCKETS.find((item) => item.value === bucket);
@@ -244,7 +244,7 @@ export default async function IncomingPage({
         </div>
         {inbox && (
           <div className="rounded-xl border border-line bg-surface px-3 py-2 text-xs">
-            <span className="font-semibold text-ink">
+            <span className="font-semibold text-foreground">
               {inbox.unread}
             </span>{" "}
             nouvelle(s) transmission(s)
@@ -273,11 +273,11 @@ export default async function IncomingPage({
               className={`rounded-lg border px-2.5 py-1.5 text-xs ${
                 active
                   ? "border-brand bg-brand/10 font-semibold text-brand-dark"
-                  : "border-line bg-surface text-muted hover:text-ink"
+                  : "border-line bg-surface text-muted hover:text-foreground"
               }`}
             >
               {text(item.labelKey)}
-              <span className="ml-1 rounded bg-black/[0.05] px-1 text-[10px]">
+              <span className="ml-1 rounded bg-black/[0.05] px-1 text-xs">
                 {count}
               </span>
             </Link>
@@ -422,7 +422,7 @@ export default async function IncomingPage({
         </section>
       )}
 
-      <p className="text-[11px] text-muted">
+      <p className="text-[13px] text-muted">
         Statuts : {Object.values(STATUS_LABELS).join(" · ")}
       </p>
     </div>

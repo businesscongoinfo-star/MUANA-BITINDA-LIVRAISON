@@ -158,7 +158,7 @@ export function ClientAuthForm({
   return (
     <div>
       {!isFirebaseConfigured && (
-        <p className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/15 p-3 text-[11px] leading-relaxed text-amber-200">
+        <p className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/15 p-3 text-[13px] leading-relaxed text-amber-200">
           {t.notConfigured}
         </p>
       )}
@@ -269,7 +269,7 @@ export function ClientAuthForm({
                 placeholder={t.countryPlaceholder}
                 required
               />
-              <span className="mt-1 block text-[11px] font-normal text-muted">
+              <span className="mt-1 block text-[13px] font-normal text-muted">
                 {t.countryHint}
               </span>
             </div>
@@ -285,7 +285,7 @@ export function ClientAuthForm({
                 placeholder="+242 06 000 00 00"
                 className={inputClass}
               />
-              <span className="mt-1 block text-[11px] font-normal text-muted">
+              <span className="mt-1 block text-[13px] font-normal text-muted">
                 {t.phoneHint}
               </span>
             </label>
@@ -334,7 +334,7 @@ export function ClientAuthForm({
                 className={inputClass}
               />
               {country && (
-                <span className="mt-1 block text-[11px] font-normal text-muted">
+                <span className="mt-1 block text-[13px] font-normal text-muted">
                   {getCountry(country)?.name} · {dialCode(country)}
                 </span>
               )}

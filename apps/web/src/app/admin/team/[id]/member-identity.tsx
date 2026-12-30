@@ -111,7 +111,7 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{text("team-[id]/acces-au-compte")}</h2>
           <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+            className={`rounded-full px-2 py-0.5 text-xs font-medium ${
               member.isActive
                 ? "bg-emerald-500/15 text-emerald-300"
                 : member.countries.length === 0
@@ -199,7 +199,7 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
             <p className="text-xs text-emerald-300">{removeState.ok}</p>
             <Link
               href="/admin/team"
-              className="mt-1 inline-block text-[11px] font-semibold text-emerald-200 underline"
+              className="mt-1 inline-block text-[13px] font-semibold text-emerald-200 underline"
             >
               Retour à l&apos;équipe
             </Link>

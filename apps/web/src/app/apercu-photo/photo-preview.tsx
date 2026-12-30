@@ -73,7 +73,7 @@ export function PhotoPreview() {
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
+      <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-brand">
         Vérification de la photo de colis
       </p>
       <h1 className="mt-1 text-2xl font-semibold tracking-tight">

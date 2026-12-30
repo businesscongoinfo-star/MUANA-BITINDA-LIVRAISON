@@ -120,7 +120,7 @@ export default async function ClientShipmentDetail({
           {steps.map((step) => (
             <li
               key={step.label}
-              className={`rounded-full px-3 py-1 text-[11px] font-medium ${
+              className={`rounded-full px-3 py-1 text-[13px] font-medium ${
                 step.done
                   ? "bg-brand"
                   : "border border-line text-muted"

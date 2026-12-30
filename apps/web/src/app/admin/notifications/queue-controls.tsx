@@ -57,12 +57,12 @@ export function RetryButton({ id }: { id: string }) {
       <button
         type="submit"
         disabled={pending}
-        className="rounded-lg border border-line px-2 py-1 text-[10px] font-medium disabled:opacity-60"
+        className="rounded-lg border border-line px-2 py-1 text-xs font-medium disabled:opacity-60"
       >
         {pending ? "…" : "Relancer"}
       </button>
       {state.error && (
-        <p className="mt-1 text-[10px] text-red-600">{state.error}</p>
+        <p className="mt-1 text-xs text-red-600">{state.error}</p>
       )}
     </form>
   );

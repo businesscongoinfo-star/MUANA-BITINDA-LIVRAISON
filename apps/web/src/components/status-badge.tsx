@@ -76,7 +76,7 @@ export function PaymentBadge({
   const active = locale ?? contextLocale;
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${PAYMENT_STYLES[status]}`}
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[13px] font-medium ring-1 ring-inset ${PAYMENT_STYLES[status]}`}
     >
       {dictionary(active).payment[status]}
     </span>
@@ -100,7 +100,7 @@ export function PriorityBadge({
   const item = map[priority] ?? map.STANDARD;
   return (
     <span
-      className={`inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-semibold ${item.className}`}
+      className={`inline-flex items-center rounded px-1.5 py-0.5 text-[13px] font-semibold ${item.className}`}
     >
       {item.label}
     </span>

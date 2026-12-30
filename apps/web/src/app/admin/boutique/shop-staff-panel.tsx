@@ -44,7 +44,7 @@ export function ShopStaffPanel({
     <div className="space-y-4">
       <div>
         <h2 className="text-sm font-semibold">{text("boutique/equipe-titre")}</h2>
-        <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-muted">
+        <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted">
           {text("boutique/equipe-sous-titre")}
         </p>
       </div>
@@ -54,7 +54,7 @@ export function ShopStaffPanel({
         className="grid gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2"
       >
         <label className="block">
-          <span className="text-[11px] font-medium text-muted">
+          <span className="text-[13px] font-medium text-muted">
             {text("boutique/equipe-membre")}
           </span>
           <select name="memberId" required className={input} defaultValue="">
@@ -71,7 +71,7 @@ export function ShopStaffPanel({
         </label>
 
         <label className="block">
-          <span className="text-[11px] font-medium text-muted">{text("boutique/equipe-role")}</span>
+          <span className="text-[13px] font-medium text-muted">{text("boutique/equipe-role")}</span>
           <select name="role" className={input} defaultValue="PREPARER">
             {ROLES.map((role) => (
               <option key={role.value} value={role.value}>
@@ -82,10 +82,10 @@ export function ShopStaffPanel({
         </label>
 
         <fieldset className="sm:col-span-2">
-          <legend className="text-[11px] font-medium text-muted">
+          <legend className="text-[13px] font-medium text-muted">
             {text("boutique/equipe-acces")}
           </legend>
-          <div className="mt-1 flex flex-wrap gap-4 text-[11px]">
+          <div className="mt-1 flex flex-wrap gap-4 text-[13px]">
             <label className="flex items-center gap-1.5">
               <input type="checkbox" name="canManageProducts" defaultChecked />
               {text("boutique/equipe-articles")}
@@ -102,12 +102,12 @@ export function ShopStaffPanel({
         </fieldset>
 
         <label className="block sm:col-span-2">
-          <span className="text-[11px] font-medium text-muted">{text("boutique/equipe-note")}</span>
+          <span className="text-[13px] font-medium text-muted">{text("boutique/equipe-note")}</span>
           <input name="note" className={input} />
         </label>
 
         {state.error && (
-          <p className="sm:col-span-2 text-[11px] text-rose-300">{state.error}</p>
+          <p className="sm:col-span-2 text-[13px] text-rose-300">{state.error}</p>
         )}
 
         <div className="sm:col-span-2">
@@ -159,11 +159,11 @@ function StaffRow({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-semibold">{name}</p>
-          {email && <p className="text-[11px] text-muted">{email}</p>}
-          {entry.note && <p className="mt-1 text-[11px] italic text-muted">{entry.note}</p>}
+          {email && <p className="text-[13px] text-muted">{email}</p>}
+          {entry.note && <p className="mt-1 text-[13px] italic text-muted">{entry.note}</p>}
         </div>
         <span
-          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${
+          className={`rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${
             entry.active
               ? "bg-emerald-500/15 text-emerald-300 ring-emerald-200"
               : "bg-surface-2 text-muted ring-slate-200"
@@ -176,7 +176,7 @@ function StaffRow({
       <form action={save} className="mt-3 flex flex-wrap items-end gap-3">
         <input type="hidden" name="id" value={entry.id} />
         <label className="block">
-          <span className="text-[10px] font-medium text-muted">{text("boutique/equipe-role")}</span>
+          <span className="text-xs font-medium text-muted">{text("boutique/equipe-role")}</span>
           <select name="role" defaultValue={entry.role} className={input}>
             {ROLES.map((role) => (
               <option key={role.value} value={role.value}>
@@ -186,7 +186,7 @@ function StaffRow({
           </select>
         </label>
 
-        <div className="flex flex-wrap gap-3 text-[11px]">
+        <div className="flex flex-wrap gap-3 text-[13px]">
           <label className="flex items-center gap-1.5">
             <input
               type="checkbox"
@@ -209,7 +209,7 @@ function StaffRow({
           </label>
         </div>
 
-        <label className="flex items-center gap-1.5 text-[11px]">
+        <label className="flex items-center gap-1.5 text-[13px]">
           <input type="hidden" name="active" value="false" />
           <input
             type="checkbox"
@@ -223,11 +223,11 @@ function StaffRow({
         <button
           type="submit"
           disabled={saving}
-          className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
+          className="rounded-lg bg-brand px-3 py-2 text-[13px] font-semibold hover:bg-brand-dark disabled:opacity-60"
         >
           {text("boutique/enregistrer")}
         </button>
-        {state.error && <p className="basis-full text-[11px] text-rose-300">{state.error}</p>}
+        {state.error && <p className="basis-full text-[13px] text-rose-300">{state.error}</p>}
       </form>
 
       <form action={remove} className="mt-2">
@@ -235,7 +235,7 @@ function StaffRow({
         <button
           type="submit"
           disabled={removing}
-          className="text-[11px] text-rose-300 underline-offset-2 hover:underline disabled:opacity-50"
+          className="text-[13px] text-rose-300 underline-offset-2 hover:underline disabled:opacity-50"
         >
           {text("boutique/equipe-retirer")}
         </button>

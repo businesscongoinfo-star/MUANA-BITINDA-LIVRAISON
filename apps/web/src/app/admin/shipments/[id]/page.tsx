@@ -188,7 +188,7 @@ export default async function ShipmentDetail({
                         }`}
                       />
                       <span
-                        className={`mt-1.5 block text-[11px] leading-tight ${
+                        className={`mt-1.5 block text-[13px] leading-tight ${
                           done ? "font-medium" : "text-muted"
                         }`}
                       >
@@ -466,7 +466,7 @@ function ItinerarySection({
       <ol className="mt-3 space-y-3">
         {stops.map((stop, index) => (
           <li key={stop.id} className="flex gap-3 text-sm">
-            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-black/[0.06] text-[10px] font-semibold">
+            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-black/[0.06] text-xs font-semibold">
               {index + 1}
             </span>
             <div className="min-w-0">
@@ -486,7 +486,7 @@ function ItinerarySection({
                     : ""}
               </p>
               {stop.receivedByName && (
-                <p className="text-[11px] text-muted">
+                <p className="text-[13px] text-muted">
                   Contrôlé par {stop.receivedByName}
                   {stop.weightKg !== null ? ` · ${stop.weightKg} kg` : ""}
                   {stop.condition && stop.condition !== "GOOD"
@@ -553,11 +553,11 @@ function QueueSection({
                 {formatDate(entry.createdAt)}
               </p>
               {entry.lastError && (
-                <p className="text-[11px] text-red-600">{entry.lastError}</p>
+                <p className="text-[13px] text-red-600">{entry.lastError}</p>
               )}
             </div>
             <span
-              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] ${
+              className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${
                 entry.status === "SENT" || entry.status === "DELIVERED"
                   ? "bg-emerald-500/15 text-emerald-300"
                   : entry.status === "FAILED"
