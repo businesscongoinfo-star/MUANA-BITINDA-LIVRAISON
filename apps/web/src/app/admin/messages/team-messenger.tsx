@@ -463,7 +463,7 @@ function ThreadView({
                 mine ? "ml-auto bg-brand" : "bg-black/[0.04]"
               }`}
             >
-              <p className="mb-0.5 text-xs font-semibold uppercase tracking-wide opacity-70">
+              <p className="mb-0.5 text-xs font-semibold opacity-70">
                 {mine ? "Vous" : message.authorName}
               </p>
               <p className="whitespace-pre-line leading-relaxed">{message.body}</p>

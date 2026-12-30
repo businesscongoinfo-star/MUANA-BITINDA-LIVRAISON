@@ -376,7 +376,7 @@ export default async function FinancePage({
                 key={kpi.label}
                 className="rounded-xl border border-line bg-surface p-4"
               >
-                <p className="text-[13px] font-semibold uppercase tracking-wider text-muted">
+                <p className="text-[13px] font-semibold text-muted">
                   {kpi.label}
                 </p>
                 <p className="mt-1 text-xl font-extrabold tracking-tight text-foreground">
@@ -424,7 +424,7 @@ export default async function FinancePage({
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[420px] text-sm">
                   <thead>
-                    <tr className="border-b border-line text-left text-[13px] uppercase tracking-wider text-muted">
+                    <tr className="border-b border-line text-left text-[13px] text-muted">
                       <th className="py-2 pr-3 font-semibold">
                         {text("finance/th-jour")}
                       </th>
@@ -488,7 +488,7 @@ export default async function FinancePage({
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[420px] text-sm">
                   <thead>
-                    <tr className="border-b border-line text-left text-[13px] uppercase tracking-wider text-muted">
+                    <tr className="border-b border-line text-left text-[13px] text-muted">
                       <th className="py-2 pr-3 font-semibold">
                         {text("finance/th-agence")}
                       </th>
@@ -549,7 +549,7 @@ export default async function FinancePage({
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[420px] text-sm">
                   <thead>
-                    <tr className="border-b border-line text-left text-[13px] uppercase tracking-wider text-muted">
+                    <tr className="border-b border-line text-left text-[13px] text-muted">
                       <th className="py-2 pr-3 font-semibold">
                         {text("finance/th-mois")}
                       </th>
@@ -599,7 +599,7 @@ export default async function FinancePage({
             <div className="mt-3 overflow-x-auto">
               <table className="w-full min-w-[640px] text-sm">
                 <thead>
-                  <tr className="border-b border-line text-left text-[13px] uppercase tracking-wider text-muted">
+                  <tr className="border-b border-line text-left text-[13px] text-muted">
                     <th className="py-2 pr-3 font-semibold">
                       {text("finance/th-suivi")}
                     </th>

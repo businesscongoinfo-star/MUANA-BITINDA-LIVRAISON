@@ -73,7 +73,7 @@ export default async function AdminFaq() {
       <div className="mt-4 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-3">
           {stored.length > 0 && (
-            <p className="text-[13px] font-semibold uppercase tracking-wider text-muted">{text("faq/publiees")}</p>
+            <p className="text-[13px] font-semibold text-muted">{text("faq/publiees")}</p>
           )}
           {stored.map((entry) => (
             <FaqEditor key={entry.id} entry={entry} />
@@ -81,7 +81,7 @@ export default async function AdminFaq() {
 
           {seeded.length > 0 && (
             <>
-              <p className="pt-2 text-[13px] font-semibold uppercase tracking-wider text-muted">{text("faq/demarrage")}</p>
+              <p className="pt-2 text-[13px] font-semibold text-muted">{text("faq/demarrage")}</p>
               {seeded.map((entry) => (
                 <FaqEditor key={entry.id} entry={entry} />
               ))}

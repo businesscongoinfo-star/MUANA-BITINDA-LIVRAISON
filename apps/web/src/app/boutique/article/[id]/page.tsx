@@ -104,7 +104,8 @@ export default async function ProductPage({ params }: Props) {
     ? others.filter((item) => item.category === product.category)
     : [];
   const sameShop = others.filter((item) => product.vendorId && item.vendorId === product.vendorId);
-  const related = (sameSection.length > 0 ? sameSection : sameShop).slice(0, 4);
+  // Quatre articles : ceux du rayon d'abord, puis la même boutique.
+  const related = [...new Set([...sameSection, ...sameShop])].slice(0, 4);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -270,7 +271,7 @@ export default async function ProductPage({ params }: Props) {
 
         {related.length > 0 && (
           <section className="mt-16">
-            <h2 className="text-xl">{sameSection.length > 0 ? t.related : t.relatedShop}</h2>
+            <h2 className="text-xl">{sameSection.length >= related.length ? t.related : t.relatedShop}</h2>
             <ProductGrid products={related} locale={locale} t={t} />
           </section>
         )}

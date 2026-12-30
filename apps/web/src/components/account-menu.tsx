@@ -23,7 +23,7 @@ const MARQUE = "/brand/marque.svg";
  */
 export function AccountMenu({ locale = "fr" }: { locale?: Locale }) {
   const { user, loading, configured } = useSession();
-  const t = dictionary(locale).account;
+  const { account: t, admin } = dictionary(locale);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -122,9 +122,9 @@ export function AccountMenu({ locale = "fr" }: { locale?: Locale }) {
           <div className="border-b border-line px-3.5 py-3">
             <p className="truncate text-sm font-semibold">{label}</p>
             <p className="truncate text-[13px] text-muted">{user.email}</p>
-            {profile && (
-              <span className="mt-1.5 inline-flex rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-brand-dark">
-                {profile.role}
+            {profile?.memberId && (
+              <span className="mt-1.5 inline-flex rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand-dark">
+                {admin.roles[profile.role as keyof typeof admin.roles] ?? profile.role}
               </span>
             )}
           </div>
@@ -148,12 +148,15 @@ export function AccountMenu({ locale = "fr" }: { locale?: Locale }) {
             >
               {t.shopSpace}
             </Link>
-            <Link
-              href="/admin"
-              className="block rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-black/[0.04] hover:text-foreground"
-            >
-              {t.admin}
-            </Link>
+            {/* Réservé au personnel : un client n'a rien à y faire. */}
+            {profile?.memberId && (
+              <Link
+                href="/admin"
+                className="block rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-black/[0.04] hover:text-foreground"
+              >
+                {t.admin}
+              </Link>
+            )}
             <Link
               href="/suivi"
               className="block rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-black/[0.04] hover:text-foreground"

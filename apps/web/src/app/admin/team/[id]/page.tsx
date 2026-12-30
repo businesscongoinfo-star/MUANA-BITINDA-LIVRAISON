@@ -12,6 +12,7 @@ import { StatusBadge } from "@/components/status-badge";
 import {
   formatDate,
   formatRelative,
+  getProfile,
   getTeamMember,
   listAgencies,
   listShipments,
@@ -42,16 +43,23 @@ export default async function MemberDetail({
   let agencies: Awaited<ReturnType<typeof listAgencies>> | null = null;
   let assigned: Awaited<ReturnType<typeof listShipments>> | null = null;
   let problem: AdminApiProblem | null = null;
+  let canManage = false;
+  let isSelf = false;
 
   try {
     member = await getTeamMember(id, session);
     if (member) {
-      [agencies, assigned] = await Promise.all([
+      const [allAgencies, shipments, profile] = await Promise.all([
         listAgencies({ pageSize: 100 }, session),
         listShipments({ courierId: id, pageSize: 50 }, session).catch(
           () => null,
         ),
+        getProfile(session).catch(() => null),
       ]);
+      agencies = allAgencies;
+      assigned = shipments;
+      canManage = profile?.canManageStaff === true;
+      isSelf = profile?.memberId === member.id;
     }
   } catch (cause) {
     problem = await describeApiProblem(cause);
@@ -142,8 +150,17 @@ export default async function MemberDetail({
 
       <div className="mt-6 grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
         <div className="space-y-4">
-          <MemberEditor member={member} agencies={agencies?.data ?? []} />
-          <MemberIdentity member={member} />
+          {canManage ? (
+            <MemberEditor member={member} agencies={agencies?.data ?? []} />
+          ) : (
+            <section className="rounded-xl border border-line bg-surface p-5">
+              <h2 className="text-base normal-case">{text("team/super-titre")}</h2>
+              <p className="mt-1 text-sm leading-relaxed text-muted">
+                {text("team/super-texte")}
+              </p>
+            </section>
+          )}
+          <MemberIdentity member={member} canManage={canManage} isSelf={isSelf} />
         </div>
 
         <div className="space-y-4">

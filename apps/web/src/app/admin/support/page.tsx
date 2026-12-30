@@ -232,7 +232,7 @@ export default async function AdminSupport({
                             : "bg-brand-soft text-brand-dark"
                       }`}
                     >
-                      <span className="mr-1 text-xs font-semibold uppercase tracking-wide opacity-70">
+                      <span className="mr-1 text-xs font-semibold opacity-70">
                         {message.author === "CLIENT"
                           ? ticket.fullName
                           : message.author === "INTERNAL"
@@ -311,7 +311,7 @@ export default async function AdminSupport({
                             : "bg-brand-soft text-brand-dark"
                     }`}
                   >
-                    <span className="mr-1 text-xs font-semibold uppercase tracking-wide opacity-70">
+                    <span className="mr-1 text-xs font-semibold opacity-70">
                       {message.author === "CLIENT"
                         ? thread.customerName
                         : message.author === "ASSISTANT"

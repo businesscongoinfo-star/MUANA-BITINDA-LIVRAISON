@@ -302,7 +302,7 @@ export class UsersService {
   async assertCanUpdate(
     id: string,
     dto: UpdateUserDto,
-    actor: { memberId: string | null; superAdmin: boolean },
+    actor: { memberId: string | null; superAdmin: boolean; canAssign?: boolean },
   ): Promise<void> {
     const raw = isDemoMode()
       ? demoUsers().find((user) => user.id === id)
@@ -328,7 +328,9 @@ export class UsersService {
       (dto.role !== undefined && dto.role !== target.role) ||
       (dto.email !== undefined &&
         dto.email.trim().toLowerCase() !== target.email.toLowerCase()) ||
-      (dto.agencyId !== undefined && (dto.agencyId ?? null) !== target.agencyId) ||
+      (dto.agencyId !== undefined &&
+        (dto.agencyId ?? null) !== target.agencyId &&
+        !actor.canAssign) ||
       !same(dto.countries?.map((code) => code.toUpperCase()), target.countries) ||
       !same(dto.permissions, target.permissions) ||
       (dto.isActive === true && !target.isActive);

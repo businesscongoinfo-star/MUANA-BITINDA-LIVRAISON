@@ -176,7 +176,7 @@ function SiteSettingsReadOnly({
       <dl className="mt-4 grid gap-2 text-xs sm:grid-cols-2">
         {rows.map(([label, value]) => (
           <div key={label} className="flex flex-col gap-0.5">
-            <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+            <dt className="text-xs font-semibold text-muted">
               {label}
             </dt>
             <dd className={value ? "" : "text-muted"}>{value || "—"}</dd>
@@ -184,7 +184,7 @@ function SiteSettingsReadOnly({
         ))}
       </dl>
 
-      <h3 className="mt-4 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+      <h3 className="mt-4 text-xs font-semibold text-muted">
         {text("settings/bureaux-et-numeros")}
       </h3>
       <ul className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
@@ -360,25 +360,25 @@ function AccountCard({
       <h2 className="text-sm font-semibold">{text("settings/compte")}</h2>
       <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
         <div>
-          <dt className="text-[13px] uppercase tracking-wide text-muted">
+          <dt className="text-[13px] text-muted">
             {text("settings/adresse-de-connexion")}
           </dt>
           <dd className="mt-0.5">{profile.email ?? "—"}</dd>
         </div>
         <div>
-          <dt className="text-[13px] uppercase tracking-wide text-muted">
+          <dt className="text-[13px] text-muted">
             {text("settings/role")}
           </dt>
           <dd className="mt-0.5">{profile.role}</dd>
         </div>
         <div>
-          <dt className="text-[13px] uppercase tracking-wide text-muted">
+          <dt className="text-[13px] text-muted">
             {text("settings/authentification")}
           </dt>
           <dd className="mt-0.5">Firebase ({settings.account.provider})</dd>
         </div>
         <div>
-          <dt className="text-[13px] uppercase tracking-wide text-muted">
+          <dt className="text-[13px] text-muted">
             {text("settings/pays-de-travail")}
           </dt>
           <dd className="mt-0.5">

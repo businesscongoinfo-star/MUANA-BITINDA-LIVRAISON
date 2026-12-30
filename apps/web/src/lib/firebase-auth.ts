@@ -90,7 +90,8 @@ export async function signUp(
     await updateProfile(credential.user, { displayName: fullName.trim() });
   }
 
-  setSessionCookie(await credential.user.getIdToken());
+  // Jeton renouvelé quand un nom vient d'être posé : le premier ne le porte pas.
+  setSessionCookie(await credential.user.getIdToken(Boolean(fullName?.trim())));
   return credential.user;
 }
 

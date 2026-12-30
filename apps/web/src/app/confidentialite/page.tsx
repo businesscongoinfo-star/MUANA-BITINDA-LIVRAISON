@@ -30,7 +30,7 @@ export default async function PrivacyPage() {
       <SiteHeader />
 
       <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
-        <p className="text-[13px] font-semibold uppercase tracking-[0.2em] text-brand">
+        <p className="text-[13px] font-semibold text-brand">
           {privacy.kicker}
         </p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">

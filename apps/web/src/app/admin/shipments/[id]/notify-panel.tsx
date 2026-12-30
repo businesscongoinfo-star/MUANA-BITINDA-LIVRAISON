@@ -196,7 +196,7 @@ export function NotifyPanel({
         <ul className="mt-4 divide-y divide-line border-t border-line pt-2 text-[13px]">
           {history.slice(0, 5).map((entry) => (
             <li key={entry.id} className="flex items-center gap-2 py-1.5">
-              <span className="font-medium uppercase tracking-wide text-muted">
+              <span className="font-medium text-muted">
                 {entry.channel === "email" ? "E-mail" : "SMS"}
               </span>
               <span className="min-w-0 flex-1 truncate">{entry.recipient}</span>

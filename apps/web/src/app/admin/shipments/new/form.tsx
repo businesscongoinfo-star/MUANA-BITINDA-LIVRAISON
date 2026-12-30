@@ -85,7 +85,7 @@ function SenderFields({
   return (
     <div className="mt-4 rounded-lg border border-line/70 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{text("shipments-new/expediteur-titre")}</h3>
+        <h3 className="text-xs font-semibold text-muted">{text("shipments-new/expediteur-titre")}</h3>
         <div className="flex gap-1 rounded-lg bg-black/[0.04] p-0.5">
           {(
             [
@@ -233,7 +233,7 @@ function RecipientFields({
 
   return (
     <div className="mt-4 rounded-lg border border-line/70 p-3">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{text("shipments-new/destinataire-titre")}</h3>
+      <h3 className="text-xs font-semibold text-muted">{text("shipments-new/destinataire-titre")}</h3>
 
       {phone.trim() !== "" && matching.length > 0 && (
         <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/15 p-3 text-[13px] text-amber-200">
@@ -957,7 +957,7 @@ export function ShipmentForm({
         {/* ————— Frais additionnels : calcul automatique du total ————— */}
         <div className="mt-4 rounded-xl border border-line bg-background/60 p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+            <p className="text-xs font-semibold text-muted">
               {text("shipments-new/frais-titre")}
             </p>
             <button

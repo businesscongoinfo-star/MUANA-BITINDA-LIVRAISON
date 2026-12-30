@@ -587,6 +587,29 @@ export function newOrderVendorEmail(options: {
   };
 }
 
+/** Accusé de réception à l'ouverture d'une boutique. */
+export function shopReceivedEmail(options: {
+  name: string;
+  approved: boolean;
+}): { subject: string; text: string; html: string } {
+  const intro = options.approved
+    ? `Votre boutique « ${options.name} » est ouverte. Ajoutez vos articles pour commencer à vendre.`
+    : `Nous avons bien reçu votre boutique « ${options.name} ». Préparez vos articles dès maintenant : ils seront visibles après la validation, que nous vous annoncerons par e-mail.`;
+  const link = `${SITE}/fournisseur/produits`;
+  return {
+    subject: options.approved
+      ? `Votre boutique « ${options.name} » est ouverte`
+      : `Votre boutique « ${options.name} » est bien enregistrée`,
+    text: ['Bonjour,', '', intro, '', link, '', `${BRAND} — Brazzaville & Pointe-Noire`].join('\n'),
+    html: accountEmailLayout({
+      title: options.approved ? 'Boutique ouverte' : 'Boutique enregistrée',
+      intro,
+      rows: [{ label: 'Boutique', value: options.name }],
+      button: { label: 'Ajouter mes articles', href: link },
+    }),
+  };
+}
+
 /** Décision de la direction sur une boutique (validation ou suspension). */
 export function shopReviewEmail(options: {
   name: string;

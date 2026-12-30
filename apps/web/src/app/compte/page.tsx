@@ -8,6 +8,7 @@ import { readSession } from "@/lib/server-api";
 import { ClientAuthForm } from "./client-auth-form";
 import { currentLocale } from "@/lib/i18n/server";
 import { dictionary } from "@/lib/i18n";
+import { isShopPath, SHOP_OPEN } from "@/lib/shop-account";
 
 export const instant = false;
 export const metadata = { title: "Mon compte client" };
@@ -33,6 +34,9 @@ export default async function AccountEntry({
     requested.startsWith("/") && !requested.startsWith("//")
       ? requested
       : "/compte/espace";
+
+  // Une boutique n'ouvre pas un compte client : elle a son propre parcours.
+  if (isShopPath(next)) redirect(SHOP_OPEN);
 
   // `?inscription=1` (lien « Créer mon compte » du site) ouvre directement le
   // formulaire d'inscription, sans repasser par la connexion.

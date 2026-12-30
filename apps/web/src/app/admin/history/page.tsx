@@ -114,7 +114,7 @@ export default async function AdminHistory({
 
           <div className="mt-3 overflow-x-auto rounded-xl border border-line bg-surface">
             <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="border-b border-line text-xs uppercase tracking-wider text-muted">
+              <thead className="border-b border-line text-xs text-muted">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">Quand</th>
                   <th className="px-3 py-2.5 font-medium">Action</th>

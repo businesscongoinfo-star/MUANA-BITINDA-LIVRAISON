@@ -164,7 +164,7 @@ export default async function WhatsappAdminPage({
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="min-w-full text-left text-xs">
-              <thead className="bg-black/[0.02] text-xs uppercase tracking-wide text-muted">
+              <thead className="bg-black/[0.02] text-xs text-muted">
                 <tr>
                   <th className="px-3 py-2">{text("finance/th-colis")}</th>
                   <th className="px-3 py-2">{text("whatsapp/etape")}</th>

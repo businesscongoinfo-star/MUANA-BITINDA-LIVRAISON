@@ -71,7 +71,7 @@ export default async function TrackingPage({
             required
             placeholder="MB-2026-000001"
             spellCheck={false}
-            className="h-12 min-h-12 flex-1 rounded-xl border border-line bg-surface px-4 font-mono text-sm uppercase tracking-wide outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+            className="h-12 min-h-12 flex-1 rounded-xl border border-line bg-surface px-4 font-mono text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
           />
           <button
             type="submit"

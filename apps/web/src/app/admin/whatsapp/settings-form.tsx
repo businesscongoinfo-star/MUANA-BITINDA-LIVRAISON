@@ -404,7 +404,7 @@ export function WhatsappSettingsForm({
                 key={String(label)}
                 className="rounded-lg border border-line px-3 py-2"
               >
-                <dt className="text-xs uppercase tracking-wide text-muted">
+                <dt className="text-xs text-muted">
                   {label}
                 </dt>
                 <dd className="text-base font-semibold">{value}</dd>
@@ -416,7 +416,7 @@ export function WhatsappSettingsForm({
             <strong>{Math.round(stats.deliveryRate * 100)} %</strong> {text("whatsapp/calcule-sur-les-accuses-reels-de-meta-pas-sur")}
           </p>
 
-          <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">
+          <h3 className="mt-4 text-xs font-semibold text-muted">
             Échecs récents ({stats.recentFailures.length})
           </h3>
           {stats.recentFailures.length === 0 ? (

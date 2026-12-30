@@ -645,7 +645,7 @@ function ThreadView({ thread }: { thread: SupportThread }) {
                     : "bg-brand-soft text-brand-dark"
               }`}
             >
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wide opacity-70">
+              <p className="mb-1 text-xs font-semibold opacity-70">
                 {mine
                   ? "Vous"
                   : message.author === "ASSISTANT"

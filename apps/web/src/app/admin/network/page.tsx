@@ -84,18 +84,18 @@ export default async function AdminNetwork() {
       {overview && (
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-line bg-surface p-4">
-            <p className="text-[13px] uppercase tracking-wide text-muted">{text("network/pays-ouverts")}</p>
+            <p className="text-[13px] text-muted">{text("network/pays-ouverts")}</p>
             <p className="mt-1 text-xl font-semibold tabular-nums">
               {overview.countries.active}
               <span className="text-sm font-normal text-muted"> / {overview.countries.total}</span>
             </p>
           </div>
           <div className="rounded-xl border border-line bg-surface p-4">
-            <p className="text-[13px] uppercase tracking-wide text-muted">Villes</p>
+            <p className="text-[13px] text-muted">Villes</p>
             <p className="mt-1 text-xl font-semibold tabular-nums">{overview.cities}</p>
           </div>
           <div className="rounded-xl border border-line bg-surface p-4">
-            <p className="text-[13px] uppercase tracking-wide text-muted">Sites</p>
+            <p className="text-[13px] text-muted">Sites</p>
             <p className="mt-1 text-xl font-semibold tabular-nums">{overview.sites.total}</p>
             <p className="text-[13px] text-muted">
               {(Object.keys(SITE_TYPE_LABELS) as SiteType[])
@@ -105,7 +105,7 @@ export default async function AdminNetwork() {
             </p>
           </div>
           <div className="rounded-xl border border-line bg-surface p-4">
-            <p className="text-[13px] uppercase tracking-wide text-muted">Zones</p>
+            <p className="text-[13px] text-muted">Zones</p>
             <p className="mt-1 text-xl font-semibold tabular-nums">{overview.zones}</p>
             {overview.agenciesWithoutManager > 0 && (
               <p className="text-[13px] text-amber-300">
@@ -210,7 +210,7 @@ export default async function AdminNetwork() {
             </header>
             <div className="grid gap-4 px-4 py-3 sm:grid-cols-2">
               <div>
-                <p className="text-[13px] font-semibold uppercase tracking-wider text-muted">
+                <p className="text-[13px] font-semibold text-muted">
                   Villes
                 </p>
                 <ul className="mt-2 space-y-1 text-sm">
@@ -234,7 +234,7 @@ export default async function AdminNetwork() {
                 </ul>
               </div>
               <div>
-                <p className="text-[13px] font-semibold uppercase tracking-wider text-muted">
+                <p className="text-[13px] font-semibold text-muted">
                   Zones
                 </p>
                 <ul className="mt-2 space-y-1 text-sm">

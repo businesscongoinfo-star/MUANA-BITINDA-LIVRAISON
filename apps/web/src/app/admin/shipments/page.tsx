@@ -192,7 +192,7 @@ export default async function AdminShipments({
               {/* Ordinateur / tablette : tableau */}
               <div className="mt-3 hidden overflow-x-auto rounded-xl border border-line bg-surface md:block">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-line text-xs uppercase tracking-wider text-muted">
+                  <thead className="border-b border-line text-xs text-muted">
                     <tr>
                       <th className="px-4 py-2.5 font-medium">{text("shipments/numero")}</th>
                       <th className="px-3 py-2.5 font-medium">{text("shipments/trajet")}</th>

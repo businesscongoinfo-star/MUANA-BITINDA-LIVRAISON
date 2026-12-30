@@ -1886,6 +1886,18 @@ export async function createTeamMember(
   );
 }
 
+/** Nouveau mot de passe initial d'un membre (super administrateur). */
+export async function renewTeamAccess(
+  id: string,
+  session: ApiSession = NO_SESSION,
+): Promise<{ email: string; initialPassword: string }> {
+  const response = await apiFetch(`${API_URL}/users/${encodeURIComponent(id)}/access`, {
+    method: "POST",
+    ...json({}, session),
+  });
+  return parse(response);
+}
+
 export async function updateTeamMember(
   id: string,
   input: Record<string, unknown>,
@@ -1940,6 +1952,8 @@ export type Profile = {
   isActive: boolean;
   memberId: string | null;
   availablePermissions: string[];
+  /** Vrai pour qui peut ajouter du personnel et distribuer les droits. */
+  canManageStaff?: boolean;
 };
 
 /** Libellés de devise, du plus courant au plus rare au guichet. */

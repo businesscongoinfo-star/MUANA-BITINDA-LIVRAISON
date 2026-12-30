@@ -36,7 +36,7 @@ export default async function NotFound() {
       <SiteHeader />
 
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-4 py-16 sm:px-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">
+        <p className="text-xs font-semibold text-brand">
           {t.system.notFoundKicker}
         </p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">

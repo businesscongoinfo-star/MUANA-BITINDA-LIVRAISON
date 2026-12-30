@@ -9,6 +9,7 @@ import { readSession } from "@/lib/server-api";
 import { getProfile, internalUnreadCount } from "@/lib/api";
 import { AdminNav } from "./admin-nav";
 import { AccessGate } from "./access-notice";
+import { NotStaff } from "./not-staff";
 
 export const instant = false;
 
@@ -29,6 +30,13 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   // l'API (source de vérité). Une API indisponible ne doit pas bloquer la page :
   // chaque écran affiche déjà son propre diagnostic.
   const profile = await getProfile(session).catch(() => null);
+
+  // Compte authentique, mais pas du personnel : un client ou une boutique. Lui
+  // montrer le tableau de bord ne ferait qu'aligner des refus.
+  if (profile && !profile.memberId) {
+    return <NotStaff email={user.email ?? ""} />;
+  }
+
   // Pastille « Messages » : compteur non bloquant (une API muette ne doit pas
   // empêcher la page de s'afficher).
   const unread = await internalUnreadCount(session).catch(() => 0);

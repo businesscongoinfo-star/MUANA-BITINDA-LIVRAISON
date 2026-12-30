@@ -55,7 +55,7 @@ export default async function ReceiptPage({
             </div>
           </div>
           <div className="text-right">
-            <p className="text-xs uppercase tracking-wider text-muted">
+            <p className="text-xs text-muted">
               {t.title}
             </p>
             <p className="font-mono text-sm font-semibold">
@@ -160,7 +160,7 @@ function Block({
 }) {
   return (
     <div>
-      <p className="text-[13px] uppercase tracking-wider text-muted">{title}</p>
+      <p className="text-[13px] text-muted">{title}</p>
       <div className="mt-1">{children}</div>
     </div>
   );

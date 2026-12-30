@@ -12,6 +12,8 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Role } from '../common/enums.js';
+import { effectivePermissions } from '../common/permissions.js';
 import { UsersService } from './users.service.js';
 import {
   FirebaseAuthGuard,
@@ -59,9 +61,10 @@ export class UsersController {
   /**
    * Modifie une fiche.
    *
-   * Un responsable corrige un nom ou un téléphone et peut suspendre un accès ;
-   * tout ce qui donne des droits (rôle, permissions, agence, pays, adresse de
-   * connexion, réactivation) reste au super administrateur.
+   * Un responsable corrige un nom ou un téléphone, affecte à un dépôt s'il gère
+   * les agences, et peut suspendre un accès ; tout ce qui donne des droits
+   * (rôle, permissions, pays, adresse de connexion, réactivation) reste au
+   * super administrateur.
    */
   @Patch(':id')
   @UseGuards(FirebaseAuthGuard, ManagerGuard('users.manage'))
@@ -73,6 +76,10 @@ export class UsersController {
     await this.users.assertCanUpdate(id, dto, {
       memberId: request.user?.memberId ?? null,
       superAdmin: await canManageStaff(request.user, this.firestore),
+      canAssign: effectivePermissions(
+        request.user?.role as Role,
+        request.user?.permissions,
+      ).includes('agencies.manage'),
     });
     return this.users.update(id, dto);
   }

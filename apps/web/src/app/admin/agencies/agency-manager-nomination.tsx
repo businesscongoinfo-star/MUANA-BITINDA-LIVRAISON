@@ -25,7 +25,10 @@ export function AgencyManagerNomination({
   agencyName,
   manager,
   candidates,
+  canManage,
 }: {
+  /** Nommer quelqu'un donne des droits : super administrateur seul. */
+  canManage: boolean;
   agencyId: string;
   agencyName: string;
   manager: { id: string; fullName: string; email: string | null } | null;
@@ -38,6 +41,14 @@ export function AgencyManagerNomination({
     nominateAgencyManager,
     { error: null, ok: null },
   );
+
+  if (!canManage) {
+    return manager ? (
+      <p className="mt-3 rounded-lg border border-line bg-background px-3 py-2 text-[13px] text-muted">
+        Responsable : <span className="font-medium text-foreground">{manager.fullName}</span>
+      </p>
+    ) : null;
+  }
 
   // Un responsable déjà nommé : on n'affiche que le retrait, sans encombrer.
   if (manager && !open) {

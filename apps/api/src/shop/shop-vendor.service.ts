@@ -19,6 +19,7 @@ import {
   settledStatus,
 } from '../payments/monerails.service.js';
 import {
+  shopReceivedEmail,
   shopReviewEmail,
   subscriptionReminderEmail,
   subscriptionResultEmail,
@@ -1379,7 +1380,12 @@ export class ShopVendorService {
 
     const id = newId();
     await this.vendors.put(id, record as unknown as Record<string, unknown>, { merge: false });
-    return { id, ...record };
+    const created = { id, ...record };
+    this.sendToOwner(
+      created,
+      shopReceivedEmail({ name: created.name, approved: created.status === 'ACTIVE' }),
+    );
+    return created;
   }
 
   /** Mise à jour par le propriétaire : jamais le statut ni la commission. */

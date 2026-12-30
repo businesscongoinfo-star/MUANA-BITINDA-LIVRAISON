@@ -158,6 +158,10 @@ describe('UsersService — lecture tolérante des fiches', () => {
     // Un responsable corrige un téléphone et suspend un accès…
     await service.assertCanUpdate('u2', { phone: '+242060000000' }, manager);
     await service.assertCanUpdate('u2', { isActive: false }, manager);
+    await service.assertCanUpdate('u2', { agencyId: 'a1' } as never, {
+      ...manager,
+      canAssign: true,
+    });
     // … mais ne distribue ni rôle, ni permission, et ne touche pas à la direction.
     for (const dto of [
       { role: 'SUPER_ADMIN' },

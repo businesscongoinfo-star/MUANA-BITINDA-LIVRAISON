@@ -435,7 +435,7 @@ export function AdminNav({
           <nav className="mt-2 space-y-4">
             {groups.map((group) => (
               <div key={group.section}>
-                <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+                <p className="px-3 pb-1 text-xs font-semibold text-muted">
                   {group.label}
                 </p>
                 <div className="space-y-0.5">
@@ -505,7 +505,7 @@ export function AdminNav({
 
           {(name || email) && (
             <div className="mt-4 rounded-lg border border-line bg-surface p-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+              <p className="text-xs font-semibold text-muted">
                 {t.admin.nav.signedIn}
               </p>
               <div className="mt-1 flex items-center gap-2">

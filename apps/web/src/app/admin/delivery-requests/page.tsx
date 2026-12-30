@@ -197,7 +197,7 @@ export default async function AdminDeliveryRequests({
                 </div>
 
                 <div className="text-right">
-                  <p className="text-[13px] uppercase tracking-wider text-muted">
+                  <p className="text-[13px] text-muted">
                     Devis
                   </p>
                   <p className="text-sm font-semibold">
