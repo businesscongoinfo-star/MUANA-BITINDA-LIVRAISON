@@ -155,11 +155,20 @@ export class FxService {
     return this.shape(await this.store.get(DOC));
   }
 
-  /** Pays proposés au client pour payer. */
-  async payerCountries(): Promise<{ code: string; currency: string }[]> {
-    return (await this.read()).countries
-      .filter((item) => item.active)
-      .map(({ code, currency }) => ({ code, currency }));
+  /** Pays proposés au client, et devises que l'on sait convertir aujourd'hui. */
+  async offer(): Promise<{
+    countries: { code: string; currency: string }[];
+    convertible: string[];
+  }> {
+    const settings = await this.read();
+    return {
+      countries: settings.countries
+        .filter((item) => item.active)
+        .map(({ code, currency }) => ({ code, currency })),
+      convertible: usable(settings)
+        ? FX_CURRENCIES.filter((code) => settings.rates[code] > 0)
+        : [],
+    };
   }
 
   /** Montant à payer depuis `country` pour `cents` centièmes de `currency`. */
@@ -174,7 +183,7 @@ export class FxService {
     if (source !== rule.currency) {
       const from = settings.rates[source];
       const to = settings.rates[rule.currency];
-      if (!from || !to || (settings.autoRates && ageOf(settings.ratesAt) > STALE_AFTER)) {
+      if (!from || !to || !usable(settings)) {
         throw new BadRequestException(
           `La conversion ${source} vers ${rule.currency} n’est pas disponible pour le moment.`,
         );
@@ -227,6 +236,11 @@ function cleanRates(
     next[code] = value;
   }
   return { ...next, USD: 1 };
+}
+
+/** Des taux automatiques trop vieux ne servent plus à rien facturer. */
+function usable(settings: FxSettings): boolean {
+  return !settings.autoRates || ageOf(settings.ratesAt) <= STALE_AFTER;
 }
 
 function ageOf(date: Date | null): number {

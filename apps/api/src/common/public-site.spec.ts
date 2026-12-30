@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PUBLIC_SITE_URL, publicSiteUrl, publicTrackingUrl } from './public-site.js';
+import { DEFAULT_PUBLIC_SITE_URL, publicSiteUrl, publicTrackingUrl, returnSiteUrl } from './public-site.js';
 
 /**
  * L'adresse publique est utilisée dans des e-mails et des messages WhatsApp :
@@ -36,5 +36,12 @@ describe('adresse publique du site', () => {
       if (previous === undefined) delete process.env.PUBLIC_SITE_URL;
       else process.env.PUBLIC_SITE_URL = previous;
     }
+  });
+
+  it('ne renvoie un client que vers une adresse connue du site', () => {
+    const known = 'https://muana-bitinda-livraison-2.onrender.com';
+    expect(returnSiteUrl(known)).toBe(known);
+    expect(returnSiteUrl('https://faux-site.example')).toBe(publicSiteUrl());
+    expect(returnSiteUrl(undefined)).toBe(publicSiteUrl());
   });
 });

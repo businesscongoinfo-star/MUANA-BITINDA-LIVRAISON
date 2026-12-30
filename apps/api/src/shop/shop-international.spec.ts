@@ -83,7 +83,10 @@ afterEach(() => {
 describe('Paiement international', () => {
   it('sans réglage : le Congo seul, sans frais, et aucune conversion inventée', async () => {
     const { fx } = build();
-    expect(await fx.payerCountries()).toEqual([{ code: 'CG', currency: 'XAF' }]);
+    expect(await fx.offer()).toEqual({
+      countries: [{ code: 'CG', currency: 'XAF' }],
+      convertible: ['USD'],
+    });
     expect(await fx.quote(3_400_000, 'XAF', 'CG')).toMatchObject({ amount: 34_000, fee: 0 });
     await expect(fx.quote(100_000, 'NGN', 'CG')).rejects.toThrow('conversion');
     await expect(fx.quote(100_000, 'XAF', 'CM')).rejects.toThrow('ouvert');
@@ -243,9 +246,9 @@ describe('Abonnement mensuel', () => {
     const asked = await vendors.paySubscriptionOnline('uid-1', '', 'CD');
     expect(asked.url).toBe('https://pay.test/cs-1');
     expect(sent[0].body).toMatchObject({ amount: 2_800_000, currency: 'CDF' });
+    expect((await vendors.subscriptionForOwner('uid-1')).pending?.url).toBe('https://pay.test/cs-1');
+    // Webhook perdu : la page du vendeur relit le paiement elle-même.
     sessions.get('cs-1')!.status = 'complete';
-    const { id } = (await vendors.findByOwner('uid-1'))!;
-    await vendors.applySubscriptionOutcome(id, 'cs-1', 'PAID');
     expect((await vendors.subscriptionForOwner('uid-1')).status).toBe('current');
   });
 });

@@ -13,7 +13,11 @@ import { MailerService } from '../notifications/mailer.service.js';
 import { publicSiteUrl } from '../common/public-site.js';
 import { FxService } from '../payments/fx.service.js';
 import { toGatewayMinor } from '../payments/gateway-countries.js';
-import { MonerailsService } from '../payments/monerails.service.js';
+import {
+  MonerailsService,
+  settledCheckout,
+  settledStatus,
+} from '../payments/monerails.service.js';
 import {
   shopReviewEmail,
   subscriptionReminderEmail,
@@ -218,6 +222,8 @@ export type VendorSubscription = {
     source?: 'manual' | 'monerails' | null;
     /** Identifiant de collection MonéRails (pour le webhook). */
     collectionId?: string | null;
+    /** Page de paiement à rouvrir, hors du Congo. */
+    url?: string | null;
   } | null;
   /**
    * Demandes Mobile Money dont l'issue n'est pas encore connue.
@@ -829,7 +835,7 @@ export class ShopVendorService {
     history?: { at: string; reference: string; paidUntil: string }[];
   }> {
     const config = await this.readSubscriptionConfig();
-    const vendor = await this.requireOwned(uid);
+    const vendor = await this.refreshSubscription(await this.requireOwned(uid));
     const sub = vendor.subscription ?? {};
     const today = todayIso();
     const status: 'none' | 'current' | 'due' | 'pending' = !config.active
@@ -847,6 +853,23 @@ export class ShopVendorService {
       pending: sub.pending ?? undefined,
       history: sub.history,
     };
+  }
+
+  /** Relit un paiement en ligne resté en attente (webhook perdu, page fermée). */
+  private async refreshSubscription(vendor: VendorRecord): Promise<VendorRecord> {
+    const pending = vendor.subscription?.pending;
+    const id = pending?.collectionId;
+    if (!id || !this.monerails?.configured) return vendor;
+    try {
+      const status = pending.url
+        ? settledCheckout((await this.monerails.getCheckout(id)).status)
+        : settledStatus((await this.monerails.getCollection(id)).status);
+      if (!status) return vendor;
+      await this.applySubscriptionOutcome(vendor.id, id, status);
+      return await this.get(vendor.id);
+    } catch {
+      return vendor;
+    }
   }
 
   /** Le propriétaire dépose la référence de son paiement. */
@@ -995,6 +1018,7 @@ export class ShopVendorService {
     uid: string,
     phone: string,
     country = 'CG',
+    site = publicSiteUrl(),
   ): Promise<{
     status: 'pending';
     message: string | null;
@@ -1012,11 +1036,18 @@ export class ShopVendorService {
       throw new BadRequestException('Le montant de l’abonnement n’est pas encore défini.');
     }
     const vendor = await this.requireOwned(uid);
-    const collection = await this.requestSubscriptionPayment(vendor, config, phone.trim(), country);
+    const collection = await this.requestSubscriptionPayment(
+      vendor,
+      config,
+      phone.trim(),
+      country,
+      site,
+    );
     await this.writeSubscription(vendor.id, (sub) => ({
       ...sub,
       pending: {
         reference: collection.id,
+        url: collection.url,
         at: new Date().toISOString(),
         source: 'monerails',
         collectionId: collection.id,
@@ -1037,6 +1068,7 @@ export class ShopVendorService {
     config: SubscriptionConfig,
     phone: string,
     country: string,
+    site: string,
   ): Promise<{ id: string; message: string | null; ussdCode: string | null; url: string | null }> {
     if (!this.fx && config.currency !== 'XAF') {
       throw new BadRequestException(
@@ -1056,7 +1088,7 @@ export class ShopVendorService {
         country: quote.country,
         title: `Abonnement ${vendor.name}`,
         clientReference,
-        returnUrl: `${publicSiteUrl()}/fournisseur/reglages`,
+        returnUrl: `${site}/fournisseur/reglages`,
         idempotencyKey,
       });
       return { id: session.id, message: null, ussdCode: null, url: session.url };

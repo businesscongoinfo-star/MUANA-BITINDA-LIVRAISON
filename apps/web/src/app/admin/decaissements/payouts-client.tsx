@@ -3,7 +3,13 @@
 import { startTransition, useActionState, useState } from "react";
 import { button, card, cardTitle, fieldLabel, ghost, input } from "@/app/fournisseur/styles";
 import { Notice } from "@/app/fournisseur/ui";
-import { PayoutPill, RecipientFields, phoneText } from "@/components/payout-fields";
+import {
+  PayoutMethods,
+  PayoutPill,
+  RecipientFields,
+  payoutTarget,
+  type PayoutMethod,
+} from "@/components/payout-fields";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 import type { Payout, PayoutsView } from "@/lib/api";
 import { useLocale } from "@/lib/i18n/client";
@@ -14,7 +20,7 @@ import { decidePayout, preparePayout } from "./actions";
 export function PayoutsClient({ view }: { view: PayoutsView }) {
   const text = useAdminText();
   const locale = useLocale();
-  const money = (francs: number) => shopMoney(francs * 100, "XAF", locale);
+  const money = (amount: number, currency = "XAF") => shopMoney(amount * 100, currency, locale);
   const [state, action, busy] = useActionState(preparePayout, EMPTY_ACTION_STATE);
   const waiting = view.items.filter((item) => item.status === "REQUESTED");
 
@@ -42,7 +48,18 @@ export function PayoutsClient({ view }: { view: PayoutsView }) {
         <div>
           <dt className="text-sm text-muted">{text("decaissement/a-valider")}</dt>
           <dd className="mt-0.5 text-2xl font-bold tabular-nums">
-            {money(waiting.reduce((sum, item) => sum + item.amount, 0))}
+            {waiting.length === 0
+              ? money(0)
+              : [...new Set(waiting.map((item) => item.currency ?? "XAF"))].map((currency) => (
+                  <span key={currency} className="block">
+                    {money(
+                      waiting
+                        .filter((item) => (item.currency ?? "XAF") === currency)
+                        .reduce((sum, item) => sum + item.amount, 0),
+                      currency,
+                    )}
+                  </span>
+                ))}
           </dd>
         </div>
       </dl>
@@ -61,24 +78,36 @@ export function PayoutsClient({ view }: { view: PayoutsView }) {
           )}
         </section>
 
-        {view.configured && (
-          <section className={`${card} p-5`}>
-            <h2 className={cardTitle}>{text("decaissement/nouveau")}</h2>
-            <div className="mt-3 space-y-4">
-              {state.ok && <Notice tone="ok">{state.ok}</Notice>}
-              {state.error && <Notice tone="danger">{state.error}</Notice>}
-              <PrepareForm key={view.items[0]?.id ?? "first"} action={action} busy={busy} />
-            </div>
-          </section>
-        )}
+        <section className={`${card} p-5`}>
+          <h2 className={cardTitle}>{text("decaissement/nouveau")}</h2>
+          <div className="mt-3 space-y-4">
+            {state.ok && <Notice tone="ok">{state.ok}</Notice>}
+            {state.error && <Notice tone="danger">{state.error}</Notice>}
+            <PrepareForm
+              key={view.items[0]?.id ?? "first"}
+              action={action}
+              busy={busy}
+              mobile={view.configured}
+            />
+          </div>
+        </section>
       </div>
     </div>
   );
 }
 
-function PrepareForm({ action, busy }: { action: (data: FormData) => void; busy: boolean }) {
+function PrepareForm({
+  action,
+  busy,
+  mobile,
+}: {
+  action: (data: FormData) => void;
+  busy: boolean;
+  mobile: boolean;
+}) {
   const text = useAdminText();
   const [clientKey] = useState(() => crypto.randomUUID());
+  const [method, setMethod] = useState<PayoutMethod>(mobile ? "MOBILE" : "BANK");
   return (
     <form
       onSubmit={(event) => {
@@ -90,11 +119,22 @@ function PrepareForm({ action, busy }: { action: (data: FormData) => void; busy:
       }}
       className="space-y-4"
     >
-      <label className="block">
-        <span className={fieldLabel}>{text("portefeuille/montant")}</span>
-        <input name="amount" required inputMode="numeric" maxLength={10} className={`${input} tabular-nums`} />
-      </label>
-      <RecipientFields nameLabel={text("decaissement/beneficiaire")} />
+      <PayoutMethods value={method} onChange={setMethod} mobile={mobile} />
+      <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
+        <label className="block">
+          <span className={fieldLabel}>{text("portefeuille/montant-simple")}</span>
+          <input name="amount" required inputMode="numeric" maxLength={12} className={`${input} tabular-nums`} />
+        </label>
+        <label className="block">
+          <span className={fieldLabel}>{text("change/devise")}</span>
+          <select name="currency" className={input}>
+            {(method === "MOBILE" ? ["XAF"] : ["XAF", "NGN", "XOF", "CDF", "USD", "EUR"]).map((code) => (
+              <option key={code}>{code}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <RecipientFields method={method} nameLabel={text("decaissement/beneficiaire")} />
       <label className="block">
         <span className={fieldLabel}>{text("decaissement/motif")}</span>
         <input
@@ -113,22 +153,28 @@ function PrepareForm({ action, busy }: { action: (data: FormData) => void; busy:
   );
 }
 
-function PayoutRow({ item, money }: { item: Payout; money: (francs: number) => string }) {
+function PayoutRow({ item, money }: { item: Payout; money: (amount: number, currency?: string) => string }) {
   const text = useAdminText();
   const locale = useLocale();
   const [state, action, busy] = useActionState(decidePayout, EMPTY_ACTION_STATE);
   const [step, setStep] = useState<"send" | "refuse" | null>(null);
   const waiting = item.status === "REQUESTED";
+  const bank = item.method === "BANK";
   const open = item.status === "SENDING" || item.status === "PROCESSING";
 
   return (
     <li className="px-5 py-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-lg font-semibold tabular-nums">{money(item.amount)}</p>
+          <p className="text-lg font-semibold tabular-nums">{money(item.amount, item.currency)}</p>
           <p className="text-sm">
-            {item.recipientName}, {phoneText(item.phone)}{" "}
-            <span className="text-muted">({item.operator === "MTN" ? "MTN MoMo" : "Airtel Money"})</span>
+            {item.recipientName}, {payoutTarget(item)}
+            {!bank && (
+              <span className="text-muted">
+                {" "}
+                ({item.operator === "MTN" ? "MTN MoMo" : "Airtel Money"})
+              </span>
+            )}
           </p>
           <p className="mt-0.5 text-[13px] text-muted">
             {item.reason},{" "}
@@ -148,6 +194,11 @@ function PayoutRow({ item, money }: { item: Payout; money: (francs: number) => s
         <PayoutPill status={item.status} />
       </div>
 
+      {item.bankReference && (
+        <p className="mt-2 text-sm text-muted">
+          {text("decaissement/reference")} {item.bankReference}
+        </p>
+      )}
       {item.note && <p className="mt-2 text-sm text-danger">{item.note}</p>}
       {item.status === "SENDING" && (
         <p className="mt-2 text-sm text-warn">{text("decaissement/perdue")}</p>
@@ -165,7 +216,9 @@ function PayoutRow({ item, money }: { item: Payout; money: (francs: number) => s
           {waiting && step === null && (
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={busy} onClick={() => setStep("send")} className={button}>
-                {busy ? text("portefeuille/envoi") : text("decaissement/envoyer")}
+                {busy
+                  ? text("portefeuille/envoi")
+                  : text(bank ? "decaissement/virement-fait" : "decaissement/envoyer")}
               </button>
               <button type="button" disabled={busy} onClick={() => setStep("refuse")} className={ghost}>
                 {text("decaissement/refuser")}
@@ -174,13 +227,21 @@ function PayoutRow({ item, money }: { item: Payout; money: (francs: number) => s
           )}
           {waiting && step !== null && (
             <div className="rounded-lg bg-surface-2 p-4">
-              <input type="hidden" name="step" value={step} />
+              <input type="hidden" name="step" value={step === "send" && bank ? "settle" : step} />
               {step === "send" ? (
                 <>
                   <p className="font-semibold">
-                    {money(item.amount)} → {phoneText(item.phone)}
+                    {money(item.amount, item.currency)} → {payoutTarget(item)}
                   </p>
-                  <p className="mt-1 text-sm text-muted">{text("decaissement/confirmer-texte")}</p>
+                  <p className="mt-1 text-sm text-muted">
+                    {text(bank ? "decaissement/virement-aide" : "decaissement/confirmer-texte")}
+                  </p>
+                  {bank && (
+                    <label className="mt-3 block">
+                      <span className={fieldLabel}>{text("decaissement/virement-reference")}</span>
+                      <input name="reference" required minLength={3} maxLength={80} className={input} />
+                    </label>
+                  )}
                 </>
               ) : (
                 <label className="block">
@@ -190,7 +251,13 @@ function PayoutRow({ item, money }: { item: Payout; money: (francs: number) => s
               )}
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="submit" className={button}>
-                  {text(step === "send" ? "decaissement/confirmer" : "decaissement/confirmer-refus")}
+                  {text(
+                    step === "refuse"
+                      ? "decaissement/confirmer-refus"
+                      : bank
+                        ? "decaissement/virement-fait"
+                        : "decaissement/confirmer",
+                  )}
                 </button>
                 <button type="button" onClick={() => setStep(null)} className={ghost}>
                   {text("decaissement/annuler")}

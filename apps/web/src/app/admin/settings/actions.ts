@@ -5,6 +5,7 @@ import {
   ApiError,
   changePassword,
   sendTestEmail,
+  sendTestSms,
   updateProfile,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
@@ -363,4 +364,18 @@ export async function saveIntegrations(
     error: null,
     ok: tr("integrations/msg-ok"),
   };
+}
+
+/** SMS de test : la réponse du fournisseur s'affiche telle quelle. */
+export async function testSms(_previous: SettingsState, formData: FormData): Promise<SettingsState> {
+  const tr = adminText(await currentLocale());
+  try {
+    const result = await sendTestSms(text(formData.get("to")), await readSession());
+    if (result.status === "sent") {
+      return { error: null, ok: `${tr("integrations/test-ok")} ${result.to}.` };
+    }
+    return { error: result.error ?? tr("integrations/test-rien"), ok: null };
+  } catch (cause) {
+    return { error: cause instanceof ApiError ? cause.message : tr("change/panne"), ok: null };
+  }
 }

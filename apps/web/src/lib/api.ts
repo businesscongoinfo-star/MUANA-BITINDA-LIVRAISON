@@ -3331,6 +3331,17 @@ export async function getSettings(
   return parse<IntegrationSettings>(response);
 }
 
+export async function sendTestSms(
+  to: string,
+  session: ApiSession,
+): Promise<{ to: string; status: "sent" | "skipped" | "failed"; error?: string }> {
+  const response = await apiFetch(`${API_URL}/notifications/test-sms`, {
+    method: "POST",
+    ...json({ to }, session),
+  });
+  return parse(response);
+}
+
 export type TestEmailResult = {
   to: string;
   sent: boolean;
@@ -3933,6 +3944,19 @@ export type ShopOrderInput = {
   paymentMethod?: 'ONLINE' | 'RETRAIT';
   /** Numéro qui reçoit le push Mobile Money (requis pour ONLINE). */
   paymentPhone?: string;
+  /** Pays du payeur, et montant qu'il a vu dans sa devise. */
+  paymentCountry?: string;
+  paymentAmount?: number;
+};
+
+/** Ce que paie le client dans sa devise, en unités entières. */
+export type OrderPayment = {
+  country: string;
+  currency: string;
+  amount: number;
+  fee: number;
+  /** Page de paiement hébergée ; `null` = demande envoyée sur le téléphone. */
+  url: string | null;
 };
 
 export type ShopOrderResult = {
@@ -3948,6 +3972,7 @@ export type ShopOrderResult = {
   /** État du paiement : `PENDING` = push Mobile Money en attente. */
   paymentStatus?: ShopPaymentStatus;
   paymentHint?: { message: string | null; ussdCode: string | null } | null;
+  payment?: OrderPayment | null;
 };
 
 /** Statuts d'une commande, du dépôt à la remise. */
@@ -4063,6 +4088,7 @@ export async function createShopOrder(input: ShopOrderInput): Promise<
     // qu'un nouvel essai retrouve la commande au lieu d'en créer une seconde.
     if (payload.paymentMethod === "ONLINE") throw cause;
     const { paymentMethod: _paymentMethod, paymentPhone: _paymentPhone, ...queued } = payload;
+    // Pays et montant n'accompagnent qu'un paiement en ligne : déjà absents.
     void _paymentMethod;
     void _paymentPhone;
     enqueueOrder(queued);
@@ -4113,9 +4139,83 @@ function enqueueOrder(order: ShopOrderInput): void {
 }
 
 /** Méthodes de paiement ouvertes par le serveur (passerelle configurée ?). */
+export type PayCountry = { code: string; currency: string };
+export type PaymentOffer = { countries: PayCountry[]; convertible: string[] };
 export type PaymentMethods = {
-  monerails: { configured: boolean; currency: string; country: string };
+  monerails: { configured: boolean; currency: string; country: string } & Partial<PaymentOffer>;
 };
+
+/** Prix converti (`base`), frais et total, en unités entières de `currency`. */
+export type PaymentQuote = {
+  country: string;
+  currency: string;
+  rate: number;
+  base: number;
+  fee: number;
+  amount: number;
+};
+
+export async function getPaymentQuote(
+  cents: number,
+  currency: string,
+  country: string,
+): Promise<PaymentQuote> {
+  const query = new URLSearchParams({ cents: String(cents), currency, country });
+  return parse<PaymentQuote>(
+    await apiFetch(`${API_URL}/payments/quote?${query}`, { cache: "no-store" }),
+  );
+}
+
+/** Règle d'un pays payeur ; les taux sont en points de base (150 = 1,5 %). */
+export type CountryFee = {
+  code: string;
+  currency: string;
+  active: boolean;
+  feeBps: number;
+  feeFixed: number;
+  conversionBps: number;
+};
+
+export type FxSettings = {
+  countries: CountryFee[];
+  /** Unités de chaque devise pour 1 dollar US. */
+  rates: Record<string, number>;
+  ratesAt: string | null;
+  autoRates: boolean;
+};
+
+export async function getFxSettings(session: ApiSession = NO_SESSION): Promise<FxSettings> {
+  const response = await apiFetch(`${API_URL}/payments/fx`, {
+    method: "GET",
+    ...json(undefined, session),
+  });
+  return parse<FxSettings>(response);
+}
+
+export type FxPatch = {
+  countries?: Omit<CountryFee, "currency">[];
+  rates?: Record<string, number>;
+  autoRates?: boolean;
+};
+
+export async function saveFxSettings(
+  patch: FxPatch,
+  session: ApiSession = NO_SESSION,
+): Promise<FxSettings> {
+  const response = await apiFetch(`${API_URL}/payments/fx`, {
+    method: "PATCH",
+    ...json(patch, session),
+  });
+  return parse<FxSettings>(response);
+}
+
+export async function refreshFxRates(session: ApiSession = NO_SESSION): Promise<FxSettings> {
+  const response = await apiFetch(`${API_URL}/payments/fx/refresh`, {
+    method: "POST",
+    ...json({}, session),
+  });
+  return parse<FxSettings>(response);
+}
 
 export async function getPaymentMethods(): Promise<PaymentMethods> {
   return parse<PaymentMethods>(await apiFetch(`${API_URL}/payments/methods`, { cache: "no-store" }));
@@ -5200,14 +5300,19 @@ export type SubscriptionConfig = {
   currency: string;
   instructions: string;
   active: boolean;
+  /** Ferme la vitrine des boutiques en retard. */
+  enforce: boolean;
+  trialDays: number;
+  graceDays: number;
 };
 
 /** État d'abonnement d'une boutique (vue propriétaire). */
 export type VendorSubscriptionView = {
   config: SubscriptionConfig;
   status: "none" | "current" | "due" | "pending";
+  terms: { trial: boolean; dueOn: string; closesOn: string; blocked: boolean };
   paidUntil?: string;
-  pending?: { reference: string; at: string };
+  pending?: { reference: string; at: string; url?: string | null; collectionId?: string | null };
   history?: { at: string; reference: string; paidUntil: string }[];
 };
 
@@ -5220,6 +5325,8 @@ export type AdminSubscriptionView = {
     slug: string;
     status: VendorStatus;
     ownerEmail: string | null;
+    dueOn: string;
+    blocked: boolean;
     paidUntil?: string;
     pending?: { reference: string; at: string };
   }>;
@@ -5289,17 +5396,28 @@ export async function validateAdminSubscription(
 export type PayoutStatus = "REQUESTED" | "SENDING" | "PROCESSING" | "PAID" | "FAILED" | "REFUSED";
 export type MobileOperator = "MTN" | "AIRTEL";
 
-/** Montants en francs CFA **entiers**, comme MonéRails (jamais en centimes). */
-export type VendorWallet = {
-  configured: boolean;
-  minimum: number;
+/** Montants en unités **entières** de leur devise (jamais en centimes). */
+export type WalletBalance = {
+  currency: string;
   available: number;
   pending: number;
   inProgress: number;
   paid: number;
+};
+
+export type VendorWallet = {
+  configured: boolean;
+  /** Plus petit retrait Mobile Money, en francs CFA. */
+  minimum: number;
+  balances: WalletBalance[];
   items: {
     id: string;
     amount: number;
+    currency?: string;
+    method?: "MOBILE" | "BANK";
+    bankName?: string | null;
+    accountNumber?: string | null;
+    bankReference?: string | null;
     phone: string;
     operator: MobileOperator;
     status: PayoutStatus;
@@ -5352,7 +5470,7 @@ export async function requestWithdrawal(
   return parse<{ id: string }>(response);
 }
 
-/** `path` : "" pour préparer, puis `<id>/send`, `<id>/check` ou `<id>/refuse`. */
+/** `path` : "" pour préparer, puis `<id>/send`, `/settle`, `/check` ou `/refuse`. */
 export async function postPayout(
   path: string,
   body: Record<string, unknown>,

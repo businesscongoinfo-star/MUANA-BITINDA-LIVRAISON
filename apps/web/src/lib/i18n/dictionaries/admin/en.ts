@@ -40,6 +40,7 @@ export const adminEn: AdminDictionary = {
       contents: "Site content",
       finance: "Financial management",
       payouts: "Payouts",
+      countryPayments: "Payments by country",
     },
     newShipment: "+ New shipment",
     shortcuts: "Shortcuts",

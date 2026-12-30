@@ -44,7 +44,9 @@ export async function decidePayout(
 ): Promise<ActionState> {
   const id = encodeURIComponent(String(formData.get("id") ?? ""));
   const step = String(formData.get("step") ?? "");
-  if (!id || !["send", "check", "refuse"].includes(step)) return { error: null, ok: null };
+  if (!id || !["send", "settle", "check", "refuse"].includes(step)) return { error: null, ok: null };
   const note = String(formData.get("note") ?? "").trim();
-  return run(`${id}/${step}`, step === "refuse" ? { note } : {}, "decaissement/fait");
+  const reference = String(formData.get("reference") ?? "").trim();
+  const body = step === "refuse" ? { note } : step === "settle" ? { reference } : {};
+  return run(`${id}/${step}`, body, "decaissement/fait");
 }

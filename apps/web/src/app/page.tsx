@@ -1,3 +1,4 @@
+import { Scene3d } from "@/components/scene-3d";
 import Image from "next/image";
 import Link from "next/link";
 import { SiteFooter, SiteHeader, FloatingWhatsapp } from "@/components/site-chrome";
@@ -242,19 +243,29 @@ function TrackingPanel({
   const done = latest ? STATUS_FLOW.indexOf(latest.status as never) : -1;
 
   return (
-    <div className="rounded-2xl border border-line bg-surface p-4 shadow-2xl shadow-black/20 sm:p-5">
-      <div className="flex items-center gap-2 text-brand-dark">
-        <IconPackage className="size-5" />
-        <p className="text-sm font-semibold">{t.track.title}</p>
-      </div>
-      <p className="mt-1 text-xs leading-relaxed text-muted">{t.track.text}</p>
+    <div
+      className={`rounded-2xl border border-line bg-surface p-4 sm:p-6 ${
+        latest
+          ? "grid gap-5 lg:grid-cols-[1.35fr_1fr] lg:items-center lg:gap-8"
+          : ""
+      }`}
+    >
+      <div>
+        <div className="flex items-center gap-2 text-brand-dark">
+          <IconPackage className="size-5" />
+          <p className="text-sm font-semibold">{t.track.title}</p>
+        </div>
+        <p className="mt-1 text-xs leading-relaxed text-muted">
+          {t.track.text}
+        </p>
 
-      <div className="mt-3.5">
-        <TrackForm t={t.track} />
+        <div className="mt-3.5">
+          <TrackForm t={t.track} />
+        </div>
       </div>
 
       {latest && (
-        <div className="mt-4 rounded-xl border border-line bg-background p-3.5">
+        <div className="rounded-xl border border-line bg-background p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {/* Le texte du héros est blanc : sans couleur explicite, le
                 numéro s'écrivait en blanc sur la carte blanche. */}
@@ -481,20 +492,7 @@ export default async function Home() {
         {/* Héros                                                              */}
         {/* ------------------------------------------------------------------ */}
         <section className="relative overflow-hidden bg-[#0e1113] text-white">
-          <div className="absolute inset-0">
-            <Image
-              src={PHOTOS["hero-fret"].src}
-              alt=""
-              aria-hidden
-              fill
-              priority
-              sizes="100vw"
-              className="object-cover object-center opacity-70"
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0e1113] via-[#0e1113]/90 to-[#0e1113]/40" />
-          </div>
-
-          <div className="relative mx-auto grid w-full max-w-7xl gap-8 px-4 pb-12 pt-10 sm:px-6 sm:gap-10 sm:pb-14 sm:pt-14 lg:grid-cols-[1fr_0.92fr] lg:items-center lg:gap-8 lg:pb-16 lg:pt-16 xl:grid-cols-[1fr_0.9fr] xl:gap-10">
+          <div className="relative mx-auto grid w-full max-w-7xl gap-4 px-4 pb-6 pt-10 sm:px-6 sm:pt-12 lg:grid-cols-[1fr_1.08fr] lg:items-center lg:gap-6 lg:pb-8 lg:pt-10">
             <div className="rise">
               {/* Le sur-titre d'origine répète la seconde ligne du titre : il ne
                   s'affiche que s'il a été réécrit depuis l'administration. */}
@@ -531,7 +529,7 @@ export default async function Home() {
                 </Link>
               </div>
 
-              <ul className="mt-7 grid max-w-md grid-cols-1 gap-x-4 gap-y-2.5 text-[13px] text-white/85 sm:grid-cols-2">
+              <ul className="mt-7 hidden max-w-md grid-cols-1 gap-x-4 gap-y-2.5 text-[13px] text-white/85 sm:grid sm:grid-cols-2">
                 {[
                   { icon: IconTruck, label: t.hero.badges.local },
                   { icon: IconGlobe, label: t.hero.badges.international },
@@ -548,9 +546,10 @@ export default async function Home() {
               </ul>
             </div>
 
-            <div className="rise-delay-1">
-              <TrackingPanel latest={latest} t={t} locale={locale} />
-            </div>
+            <Scene3d className="mx-auto w-full max-w-xl lg:max-w-none" />
+          </div>
+          <div className="relative mx-auto w-full max-w-7xl px-4 pb-10 sm:px-6 lg:pb-12">
+            <TrackingPanel latest={latest} t={t} locale={locale} />
           </div>
         </section>
 
@@ -860,6 +859,55 @@ export default async function Home() {
 
             <div className="mx-auto w-full max-w-[560px]">
               <WorldNetworkMap data={networkMap} t={t} />
+            </div>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------------ */}
+        {/* Ouvrir sa boutique                                                 */}
+        {/* ------------------------------------------------------------------ */}
+        <section
+          id="vendre"
+          className="scroll-mt-20 border-b border-line bg-surface"
+        >
+          <div className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:gap-14 lg:py-16">
+            <Image
+              src="/3d/boutique.webp"
+              alt=""
+              width={1200}
+              height={1000}
+              unoptimized
+              className="mx-auto w-full max-w-lg lg:order-last lg:max-w-none"
+            />
+            <div>
+              <SectionHead title={t.shop.bvTitle} intro={t.shop.bvIntro} />
+              <ol className="mt-6 space-y-4">
+                {[
+                  [t.shop.bvStep1, t.shop.bvStep1T],
+                  [t.shop.bvStep2, t.shop.bvStep2T],
+                  [t.shop.bvStep3, t.shop.bvStep3T],
+                ].map(([title, detail], index) => (
+                  <li key={title} className="flex gap-4">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-sm font-bold text-brand-dark">
+                      {index + 1}
+                    </span>
+                    <div>
+                      <h3 className="text-base font-semibold normal-case">
+                        {title}
+                      </h3>
+                      <p className="mt-0.5 text-[15px] leading-relaxed text-muted">
+                        {detail}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <Link
+                href="/devenir-fournisseur"
+                className="mt-7 inline-flex min-h-12 items-center rounded-xl bg-brand px-6 text-[15px] font-semibold hover:bg-brand-dark"
+              >
+                {t.shop.bvCtaNew}
+              </Link>
             </div>
           </div>
         </section>

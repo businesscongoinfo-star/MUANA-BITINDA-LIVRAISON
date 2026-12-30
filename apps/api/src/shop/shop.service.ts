@@ -619,7 +619,10 @@ ${entries}
    * commande : le navigateur n'envoie que des identifiants et des quantités.
    * Une commande rejouée avec la même clé renvoie la commande existante.
    */
-  async createOrder(dto: CreateOrderDto): Promise<{
+  async createOrder(
+    dto: CreateOrderDto,
+    site = publicSiteUrl(),
+  ): Promise<{
     payment?: ReturnType<typeof publicPayment>;
     id: string | null;
     reference: string;
@@ -824,6 +827,7 @@ ${entries}
           reference,
           phone: payPhone,
           customerName: dto.fullName,
+          site,
         });
         payment = { ...payment, url: collection.url };
       } catch (error) {
@@ -884,7 +888,7 @@ ${entries}
   /** Demande sur le téléphone au Congo, page de paiement ailleurs. */
   private async requestPayment(
     payment: OrderPayment,
-    order: { reference: string; phone: string; customerName: string },
+    order: { reference: string; phone: string; customerName: string; site: string },
   ): Promise<{ id: string; message: string | null; ussdCode: string | null; url: string | null }> {
     const { reference } = order;
     if (payment.channel === 'CHECKOUT') {
@@ -894,7 +898,7 @@ ${entries}
         country: payment.country,
         title: `Commande ${reference}`,
         clientReference: reference,
-        returnUrl: `${publicSiteUrl()}/boutique/panier`,
+        returnUrl: `${order.site}/boutique/panier`,
         idempotencyKey: `order-${reference}`,
       });
       return { id: session.id, message: null, ussdCode: null, url: session.url };

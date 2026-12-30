@@ -45,6 +45,7 @@ export const adminFr = {
       contents: "Contenus du site",
       finance: "Gestion financière",
       payouts: "Décaissements",
+      countryPayments: "Paiements par pays",
     },
     newShipment: "+ Nouvelle expédition",
     shortcuts: "Raccourcis",

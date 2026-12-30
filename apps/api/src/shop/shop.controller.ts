@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   NotFoundException,
   Param,
   Patch,
@@ -11,6 +12,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { returnSiteUrl } from '../common/public-site.js';
 import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
 import { ShopService, deliveryOf, payableStatus, publicLine } from './shop.service.js';
 import { ShopSettingsService } from './shop-settings.service.js';
@@ -80,8 +82,8 @@ export class PublicShopController {
 
   /** Dépôt d'une commande (rejouable avec `clientKey`). */
   @Post('orders')
-  createOrder(@Body() dto: CreateOrderDto) {
-    return this.shop.createOrder(dto);
+  createOrder(@Body() dto: CreateOrderDto, @Headers('origin') origin?: string) {
+    return this.shop.createOrder(dto, returnSiteUrl(origin));
   }
 
   /**

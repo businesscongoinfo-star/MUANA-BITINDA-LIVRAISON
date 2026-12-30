@@ -35,7 +35,7 @@ export class PaymentsController {
     return {
       monerails: {
         ...monerails,
-        countries: monerails.configured ? await this.fx.payerCountries() : [],
+        ...(monerails.configured ? await this.fx.offer() : { countries: [], convertible: [] }),
       },
     };
   }

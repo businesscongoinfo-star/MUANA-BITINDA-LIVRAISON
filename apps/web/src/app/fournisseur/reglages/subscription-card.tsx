@@ -1,22 +1,20 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { adminText } from "@/lib/i18n/screens";
-import { EMPTY_ACTION_STATE } from "@/lib/action-state";
-import { paySubscription, paySubscriptionOnline } from "../actions";
-import { getPaymentMethods, type PaymentMethods } from "@/lib/api";
-import { button, input } from "../styles";
 import type { Locale } from "@mb/shared";
-import type { VendorSubscriptionView } from "@/lib/api";
+import { EMPTY_ACTION_STATE } from "@/lib/action-state";
+import { getPaymentMethods, type PaymentOffer, type VendorSubscriptionView } from "@/lib/api";
+import { adminText } from "@/lib/i18n/screens";
+import { localeTag, shopMoney } from "@/lib/shop-format";
+import { countryName, payableFrom, usePaymentQuote } from "@/lib/use-payment-quote";
+import { paySubscription, paySubscriptionOnline, type OnlinePaymentState } from "../actions";
+import { button, card, cardTitle, fieldLabel, ghost, input } from "../styles";
+import { Notice } from "../ui";
 
-const label = "text-[13px] font-medium text-muted";
+const EMPTY_ONLINE: OnlinePaymentState = { error: null, ok: null, url: null };
 
-/**
- * Abonnement manuel de la boutique : montant et instructions viennent de la
- * direction, le vendeur dépose sa référence, l'admin valide. Zéro
- * passerelle.
- */
+/** Abonnement mensuel : échéance, paiement en ligne ou par référence. */
 export function SubscriptionCard({
   locale,
   view,
@@ -25,150 +23,232 @@ export function SubscriptionCard({
   view: VendorSubscriptionView;
 }) {
   const text = adminText(locale);
-  const router = useRouter();
+  const [offer, setOffer] = useState<PaymentOffer | null>(null);
   const [state, pay, paying] = useActionState(paySubscription, EMPTY_ACTION_STATE);
-  const [momoState, payMomo, payingMomo] = useActionState(paySubscriptionOnline, EMPTY_ACTION_STATE);
-  const [methods, setMethods] = useState<PaymentMethods | null>(null);
+  const { config, terms, status, pending } = view;
 
   useEffect(() => {
     let cancelled = false;
-    getPaymentMethods()
-      .then((value) => {
-        if (!cancelled) setMethods(value);
-      })
-      .catch(() => {
-        // Sans passerelle : seul le dépôt manuel reste proposé.
-      });
+    getPaymentMethods().then(
+      ({ monerails }) => {
+        if (cancelled || !monerails.configured) return;
+        setOffer({
+          countries: monerails.countries ?? [],
+          convertible: monerails.convertible ?? [],
+        });
+      },
+      () => {
+        // Sans passerelle : seul le dépôt d'une référence reste proposé.
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, []);
 
-  // Après un push accepté, on relecture la vue côté serveur : le statut
-  // « en attente » (avec sa collection) s'affiche alors réellement.
-  useEffect(() => {
-    if (momoState.ok) router.refresh();
-  }, [momoState, router]);
-
-  const momoAvailable =
-    methods?.monerails.configured === true && view.config.currency === "XAF";
-  const amount = (view.config.amountCents / 100).toLocaleString(locale, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-
-  const badge =
-    view.status === "current"
-      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
-      : view.status === "pending"
-        ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
-        : "border-rose-500/40 bg-rose-500/15 text-rose-200";
-  const badgeText =
-    view.status === "current"
-      ? text("fournisseur/abonnement-a-jour")
-      : view.status === "pending"
-        ? text("fournisseur/abonnement-en-attente")
-        : text("fournisseur/abonnement-a-regler");
+  const day = (iso: string) =>
+    new Date(`${iso}T00:00:00Z`).toLocaleDateString(localeTag(locale), {
+      dateStyle: "long",
+      timeZone: "UTC",
+    });
+  const countries = payableFrom(offer, config.currency);
+  const owed = status === "due" || status === "pending";
+  const [badge, tone] = terms.blocked
+    ? [text("fournisseur/abonnement-ferme"), "bg-rose-500/15 text-danger"]
+    : status === "pending"
+      ? [text("fournisseur/abonnement-en-attente"), "bg-amber-500/15 text-warn"]
+      : status === "current"
+        ? [text("fournisseur/abonnement-a-jour"), "bg-emerald-500/15 text-ok"]
+        : terms.trial
+          ? [text("fournisseur/abonnement-essai"), "bg-sky-500/15 text-info"]
+          : [text("fournisseur/abonnement-a-regler"), "bg-rose-500/15 text-danger"];
 
   return (
-    <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[15px] font-semibold">{text("fournisseur/abonnement-titre")}</h2>
-        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${badge}`}>
-          {badgeText}
-        </span>
+    <section id="abonnement" className={`${card} space-y-4 p-5`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className={cardTitle}>{text("fournisseur/abonnement-titre")}</h2>
+          <p className="mt-1 text-2xl font-bold tabular-nums tracking-tight">
+            {shopMoney(config.amountCents, config.currency, locale)}
+          </p>
+          <p className="text-sm text-muted">{text("fournisseur/abonnement-montant")}</p>
+        </div>
+        <span className={`rounded-md px-2 py-1 text-xs font-semibold ${tone}`}>{badge}</span>
       </div>
 
-      {view.status === "current" && view.paidUntil && (
-        <p className="text-sm text-emerald-200">
-          {text("fournisseur/abonnement-valide-jusqu")} <strong>{view.paidUntil}</strong>
+      {status === "current" ? (
+        <p className="text-sm">
+          {text("fournisseur/abonnement-valide-jusqu")} <strong>{day(terms.dueOn)}</strong>
         </p>
+      ) : terms.trial ? (
+        <p className="text-sm">
+          {text("fournisseur/abonnement-essai-texte")} <strong>{day(terms.dueOn)}</strong>
+        </p>
+      ) : terms.blocked ? (
+        <Notice tone="danger">{text("fournisseur/abonnement-ferme-texte")}</Notice>
+      ) : (
+        config.enforce && (
+          <Notice>
+            {text("fournisseur/abonnement-ferme-le")} {day(terms.closesOn)}.
+          </Notice>
+        )
       )}
 
-      {view.status === "pending" && view.pending && (
-        <p className="text-sm text-amber-200">
-          {text("fournisseur/abonnement-attente-ref")}{" "}
-          <strong>{view.pending.reference}</strong>
-        </p>
-      )}
-
-      {view.config.instructions && view.status !== "current" && (
-        <div className="rounded-lg border border-line bg-surface-2 p-3">
-          <p className={label}>{text("fournisseur/abonnement-comment-payer")}</p>
-          <p className="mt-1 whitespace-pre-line text-[13px] text-muted">
-            {view.config.instructions}
-          </p>
+      {pending && (
+        <div className="space-y-3 rounded-lg bg-surface-2 p-4 text-sm">
+          {pending.url ? (
+            <a href={pending.url} className={button}>
+              {text("fournisseur/abonnement-continuer")}
+            </a>
+          ) : pending.collectionId ? (
+            <p>{text("fournisseur/abonnement-attente-tel")}</p>
+          ) : (
+            <p>
+              {text("fournisseur/abonnement-attente-ref")} <strong>{pending.reference}</strong>
+            </p>
+          )}
         </div>
       )}
 
-      {view.status === "due" && (
-        <form action={pay} className="flex flex-wrap items-end gap-3">
-          <div>
-            <p className={label}>{text("fournisseur/abonnement-montant")}</p>
-            <p className="text-lg font-semibold text-brand">
-              {amount} <span className="text-sm font-medium">{view.config.currency}</span>
-            </p>
-          </div>
-          <label className="min-w-[200px] flex-1">
-            <span className={label}>{text("fournisseur/abonnement-reference")}</span>
-            <input
-              name="reference"
-              required
-              minLength={2}
-              maxLength={80}
-              placeholder={text("fournisseur/abonnement-reference-ph")}
-              className={input}
-            />
-          </label>
-          <button type="submit" disabled={paying} className={button}>
-            {paying ? "…" : text("fournisseur/abonnement-envoyer")}
-          </button>
-        </form>
+      {owed && countries.length > 0 && (
+        <OnlinePayment locale={locale} view={view} countries={countries} />
       )}
 
-      {view.status === "due" && momoAvailable && (
-        <form action={payMomo} className="flex flex-wrap items-end gap-3">
-          <div className="min-w-[200px] flex-1">
-            <p className={label}>{text("fournisseur/abonnement-momo")}</p>
-            <p className="mt-0.5 text-[13px] text-muted">{text("fournisseur/abonnement-momo-aide")}</p>
-          </div>
-          <label className="min-w-[200px] flex-1">
-            <span className={label}>{text("fournisseur/abonnement-momo-ph")}</span>
-            <input
-              name="phone"
-              required
-              minLength={6}
-              maxLength={24}
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder="+242 06 000 0000"
-              className={input}
-            />
-          </label>
-          <button type="submit" disabled={payingMomo} className={button}>
-            {payingMomo ? "…" : text("fournisseur/abonnement-momo-envoyer")}
-          </button>
-        </form>
+      {owed && (
+        <details open={offer === null || countries.length === 0} className="border-t border-line pt-3">
+          <summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-medium">
+            {text("fournisseur/abonnement-autre")}
+          </summary>
+          {config.instructions && (
+            <p className="mt-1 whitespace-pre-line text-sm text-muted">{config.instructions}</p>
+          )}
+          <form action={pay} className="mt-3 flex flex-wrap items-end gap-3">
+            <label className="min-w-52 flex-1">
+              <span className={fieldLabel}>{text("fournisseur/abonnement-reference")}</span>
+              <input
+                name="reference"
+                required
+                minLength={2}
+                maxLength={80}
+                placeholder={text("fournisseur/abonnement-reference-ph")}
+                className={input}
+              />
+            </label>
+            <button type="submit" disabled={paying} className={ghost}>
+              {paying ? "…" : text("fournisseur/abonnement-envoyer")}
+            </button>
+          </form>
+          {state.error && <p role="alert" className="mt-2 text-sm text-danger">{state.error}</p>}
+          {state.ok && <p role="status" className="mt-2 text-sm text-ok">{state.ok}</p>}
+        </details>
       )}
-
-      {state.error && <p className="text-[13px] text-rose-300">{state.error}</p>}
-      {state.ok && <p className="text-[13px] text-emerald-300">{state.ok}</p>}
-      {momoState.error && <p className="text-[13px] text-rose-300">{momoState.error}</p>}
-      {momoState.ok && <p className="text-[13px] text-emerald-300">{momoState.ok}</p>}
 
       {view.history && view.history.length > 0 && (
-        <div>
-          <p className={label}>{text("fournisseur/abonnement-historique")}</p>
-          <ul className="mt-1 space-y-0.5">
+        <div className="border-t border-line pt-3">
+          <p className={fieldLabel}>{text("fournisseur/abonnement-historique")}</p>
+          <ul className="mt-1 space-y-1">
             {view.history.slice(0, 3).map((entry) => (
-              <li key={`${entry.at}-${entry.reference}`} className="text-[13px] text-muted">
-                {entry.reference} → {text("fournisseur/abonnement-valide-jusqu")}{" "}
-                {entry.paidUntil}
+              <li key={`${entry.at}-${entry.reference}`} className="break-words text-sm text-muted">
+                {entry.reference}, {text("fournisseur/abonnement-valide-jusqu").toLowerCase()}{" "}
+                {day(entry.paidUntil)}
               </li>
             ))}
           </ul>
         </div>
       )}
     </section>
+  );
+}
+
+function OnlinePayment({
+  locale,
+  view,
+  countries,
+}: {
+  locale: Locale;
+  view: VendorSubscriptionView;
+  countries: { code: string; currency: string }[];
+}) {
+  const text = adminText(locale);
+  const router = useRouter();
+  const [state, pay, paying] = useActionState(paySubscriptionOnline, EMPTY_ONLINE);
+  const [country, setCountry] = useState(
+    () => (countries.find((item) => item.code === "CG") ?? countries[0]).code,
+  );
+  const { quote, error } = usePaymentQuote(view.config.amountCents, view.config.currency, country);
+  const hosted = country !== "CG";
+
+  // Demande acceptée : page de paiement, ou relecture du statut « en attente ».
+  useEffect(() => {
+    if (state.url) window.location.assign(state.url);
+    else if (state.ok) router.refresh();
+  }, [state, router]);
+
+  return (
+    <form
+      onSubmit={(event) => {
+        // Envoi manuel : React viderait le numéro après une erreur.
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        startTransition(() => pay(data));
+      }}
+      className="grid gap-3 border-t border-line pt-4 sm:grid-cols-2"
+    >
+      <label className="block">
+        <span className={fieldLabel}>{text("fournisseur/abonnement-pays")}</span>
+        <select
+          name="country"
+          value={country}
+          onChange={(event) => setCountry(event.target.value)}
+          className={input}
+        >
+          {countries.map((item) => (
+            <option key={item.code} value={item.code}>
+              {countryName(item.code, locale)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {hosted ? (
+        <p className="self-end pb-3 text-sm text-muted">{text("fournisseur/abonnement-page")}</p>
+      ) : (
+        <label className="block">
+          <span className={fieldLabel}>{text("fournisseur/abonnement-momo-ph")}</span>
+          <input
+            name="phone"
+            required
+            minLength={6}
+            maxLength={24}
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="06 123 45 67"
+            className={input}
+          />
+        </label>
+      )}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 sm:col-span-2">
+        <button type="submit" disabled={paying || !quote} className={button}>
+          {paying ? "…" : text("fournisseur/abonnement-payer")}
+        </button>
+        {quote && (
+          <p className="text-[15px]">
+            {text("fournisseur/abonnement-vous-payez")}{" "}
+            <strong className="tabular-nums">
+              {shopMoney(quote.amount * 100, quote.currency, locale)}
+            </strong>
+          </p>
+        )}
+      </div>
+      {(state.error || error) && (
+        <p role="alert" className="text-sm text-danger sm:col-span-2">
+          {state.error || error}
+        </p>
+      )}
+      {state.ok && !state.url && (
+        <p role="status" className="text-sm text-ok sm:col-span-2">
+          {state.ok}
+        </p>
+      )}
+    </form>
   );
 }

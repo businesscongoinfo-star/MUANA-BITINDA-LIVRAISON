@@ -8,6 +8,8 @@ import {
   createShopOrder,
   getShopProducts,
   newClientKey,
+  type PayCountry,
+  type PaymentOffer,
   type ShopProduct,
   type ShopSettings,
 } from "@/lib/api";
@@ -19,7 +21,8 @@ import {
   useCart,
   type CartGroup,
 } from "@/lib/shop-cart";
-import { articleCount, deliveryQuote, productPhotos, shopMoney } from "@/lib/shop-format";
+import { articleCount, deliveryQuote, localeTag, productPhotos, shopMoney } from "@/lib/shop-format";
+import { countryName, payableFrom, usePaymentQuote } from "@/lib/use-payment-quote";
 import { CartIcon } from "./cart-bar";
 import { OrderOutcome, type Outcome } from "./order-outcome";
 import { ProductImage } from "./product-image";
@@ -91,7 +94,7 @@ export function ShopCheckout({
   failed,
   offices,
   settings,
-  mobileMoney,
+  offer,
 }: {
   locale: Locale;
   t: ShopText;
@@ -99,7 +102,8 @@ export function ShopCheckout({
   failed: boolean;
   offices: Office[];
   settings: ShopSettings | null;
-  mobileMoney: boolean;
+  /** Pays d'où l'on peut payer en ligne ; `null` = passerelle fermée. */
+  offer: PaymentOffer | null;
 }) {
   const hydrated = useHydrated();
   const [refetched, setRefetched] = useState<ShopProduct[] | null>(null);
@@ -231,7 +235,7 @@ export function ShopCheckout({
             t={t}
             offices={offices}
             settings={settings}
-            mobileMoney={mobileMoney && group.currency === "XAF"}
+            payCountries={payableFrom(offer, group.currency)}
             onDone={setOutcome}
           />
         </>
@@ -246,7 +250,7 @@ function CheckoutForm({
   t,
   offices,
   settings,
-  mobileMoney,
+  payCountries,
   onDone,
 }: {
   group: CartGroup;
@@ -254,7 +258,7 @@ function CheckoutForm({
   t: ShopText;
   offices: Office[];
   settings: ShopSettings | null;
-  mobileMoney: boolean;
+  payCountries: PayCountry[];
   onDone: (outcome: Outcome) => void;
 }) {
   // Lu une fois au montage : ce composant n'existe que côté navigateur.
@@ -271,9 +275,26 @@ function CheckoutForm({
   const clientKey = useRef<string | null>(null);
 
   const closed = settings?.enabled === false;
+  const mobileMoney = payCountries.length > 0;
   const online = mobileMoney && payMode === "ONLINE";
+  const [payCountry, setPayCountry] = useState(
+    () =>
+      (
+        payCountries.find((item) => item.code === contact.country) ??
+        payCountries.find((item) => item.code === "CG") ??
+        payCountries[0]
+      )?.code ?? null,
+  );
   const quote = mode === "delivery" ? deliveryQuote(group.subtotalCents, group.currency, settings) : 0;
   const total = group.subtotalCents + (quote ?? 0);
+  // Au Congo, la demande arrive sur le téléphone ; ailleurs, une page de
+  // paiement s'ouvre et demande elle-même l'opérateur et le numéro.
+  const hosted = online && payCountry !== "CG";
+  const { quote: toPay, error: payError } = usePaymentQuote(
+    total,
+    group.currency,
+    online ? payCountry : null,
+  );
   const freeFrom =
     settings?.defaultCurrency === group.currency && settings.deliveryFeeCents > 0
       ? settings.freeDeliveryFromCents
@@ -312,7 +333,8 @@ function CheckoutForm({
       return fail(t.officeRequired);
     }
     const momo = (payPhone ?? phone).trim();
-    if (online && momo.replace(/\D/g, "").length < 6) return fail(t.payPhoneRequired);
+    if (online && !hosted && momo.replace(/\D/g, "").length < 6) return fail(t.payPhoneRequired);
+    if (online && !toPay) return fail(payError || t.payQuoteFailed);
 
     clientKey.current ??= newClientKey();
     const office = offices.find((item) => item.id === value("pickupAgencyId"));
@@ -323,7 +345,9 @@ function CheckoutForm({
         phone: phone.trim(),
         email: value("email") || undefined,
         paymentMethod: online ? "ONLINE" : "RETRAIT",
-        paymentPhone: online ? momo : undefined,
+        paymentPhone: online && !hosted ? momo : undefined,
+        paymentCountry: online ? (payCountry ?? undefined) : undefined,
+        paymentAmount: online ? toPay?.amount : undefined,
         pickupAgencyId: mode === "pickup" ? office?.id : undefined,
         address: mode === "delivery" ? value("address") : undefined,
         city: (mode === "delivery" ? value("city") : office?.city)?.slice(0, 40) || undefined,
@@ -369,7 +393,9 @@ function CheckoutForm({
           ids,
           message: response.paymentHint?.message ?? null,
           ussd: response.paymentHint?.ussdCode ?? null,
+          payment: response.payment ?? null,
         });
+        if (response.payment?.url) window.location.assign(response.payment.url);
       } else if (response.paymentStatus === "FAILED" || response.paymentStatus === "EXPIRED") {
         onDone({ kind: "failed", ...summary, ids });
       } else {
@@ -655,7 +681,24 @@ function CheckoutForm({
                 </label>
               ))}
             </div>
-            {online && (
+            {online && payCountries.length > 1 && (
+              <label className="mt-4 block text-sm font-medium">
+                {t.payCountry}
+                <select
+                  value={payCountry ?? ""}
+                  onChange={(event) => setPayCountry(event.target.value)}
+                  className={field}
+                >
+                  {payCountries.map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {countryName(item.code, locale)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {hosted && <p className="mt-3 text-sm text-muted">{t.payHostedHint}</p>}
+            {online && !hosted && (
               <label className="mt-4 block text-sm font-medium">
                 {t.payPhonePlaceholder}
                 <input
@@ -716,6 +759,45 @@ function CheckoutForm({
               {shopMoney(total, group.currency, locale)}
             </span>
           </p>
+          {online && (toPay || payError !== null) && (
+            <div className="mt-3 text-[15px]" aria-live="polite">
+              {toPay ? (
+                (toPay.currency !== group.currency || toPay.fee > 0) && (
+                  <dl className="space-y-2 border-t border-line pt-3">
+                    {toPay.currency !== group.currency && (
+                      <div className="flex justify-between gap-4">
+                        <dt className="text-muted">{t.payConverted}</dt>
+                        <dd className="tabular-nums">
+                          {shopMoney(toPay.base * 100, toPay.currency, locale)}
+                        </dd>
+                      </div>
+                    )}
+                    {toPay.fee > 0 && (
+                      <div className="flex justify-between gap-4">
+                        <dt className="text-muted">{t.payFee}</dt>
+                        <dd className="tabular-nums">
+                          {shopMoney(toPay.fee * 100, toPay.currency, locale)}
+                        </dd>
+                      </div>
+                    )}
+                    <div className="flex items-baseline justify-between gap-4 font-semibold">
+                      <dt>{t.payYouPay}</dt>
+                      <dd className="text-xl font-bold tabular-nums">
+                        {shopMoney(toPay.amount * 100, toPay.currency, locale)}
+                      </dd>
+                    </div>
+                    {toPay.currency !== group.currency && (
+                      <p className="text-[13px] text-muted">
+                        {rateText(toPay.rate, group.currency, toPay.currency, locale)}
+                      </p>
+                    )}
+                  </dl>
+                )
+              ) : (
+                <p className="text-sm text-danger">{payError || t.payQuoteFailed}</p>
+              )}
+            </div>
+          )}
 
           {error && (
             <p
@@ -736,7 +818,7 @@ function CheckoutForm({
           ) : (
             <button
               type="submit"
-              disabled={sending}
+              disabled={sending || (online && !toPay)}
               className="shop-button mt-4 h-13 min-h-13 w-full rounded-lg px-5 text-base font-bold"
             >
               {sending ? t.ordering : online ? t.placeOrderPay : t.placeOrder}
@@ -755,4 +837,11 @@ function CheckoutForm({
       </aside>
     </form>
   );
+}
+
+/** « 1 NGN = 0,4 FCFA », ou l'inverse quand le taux est plus parlant ainsi. */
+function rateText(rate: number, from: string, to: string, locale: Locale): string {
+  const [value, one, other] = rate >= 1 ? [rate, from, to] : [1 / rate, to, from];
+  const amount = value.toLocaleString(localeTag(locale), { maximumFractionDigits: 4 });
+  return `1 ${one} = ${amount} ${other}`;
 }

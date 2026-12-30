@@ -4,13 +4,12 @@ import { useActionState, useState } from "react";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import type { IntegrationsStatus } from "@/lib/api";
 import { saveIntegrations, type SettingsState } from "./actions";
+import { SmsFields, SmsTest } from "./sms-fields";
 
 const initial: SettingsState = { error: null, ok: null };
 
 const inputClass =
   "mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
-
-const labelClass = "text-xs font-medium text-muted";
 
 /**
  * Clés d'API gérées par le super administrateur, sans redéploiement.
@@ -58,7 +57,7 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
         <div className="rounded-xl border border-line bg-background/60 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+              <p className="text-[15px] font-semibold">
                 {text("integrations/sms-titre")}
               </p>
               <p className="mt-0.5 text-[13px] text-muted">
@@ -78,67 +77,7 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
             </label>
           </div>
 
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="smsProvider" className={labelClass}>
-                {text("integrations/fournisseur")}
-              </label>
-              <select
-                id="smsProvider"
-                name="smsProvider"
-                defaultValue={status.sms.provider ?? "twilio"}
-                className={inputClass}
-              >
-                <option value="twilio">Twilio</option>
-                <option value="bulk">{text("integrations/option-bulk")}</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="smsFrom" className={labelClass}>
-                {text("integrations/expediteur")}
-              </label>
-              <input
-                id="smsFrom"
-                name="smsFrom"
-                defaultValue={status.sms.from ?? ""}
-                placeholder="+242060000000"
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label htmlFor="smsSid" className={labelClass}>
-                {text("integrations/identifiant")}
-              </label>
-              <input
-                id="smsSid"
-                name="smsSid"
-                autoComplete="off"
-                placeholder={
-                  status.sms.accountSidSet
-                    ? text("integrations/deja-enregistre")
-                    : "AC…"
-                }
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label htmlFor="smsToken" className={labelClass}>
-                {text("integrations/cle-secrete")}
-              </label>
-              <input
-                id="smsToken"
-                name="smsToken"
-                type="password"
-                autoComplete="new-password"
-                placeholder={
-                  status.sms.authTokenSet
-                    ? text("integrations/deja-enregistree")
-                    : "••••••••"
-                }
-                className={inputClass}
-              />
-            </div>
-          </div>
+          <SmsFields sms={status.sms} />
           <p className="mt-2 text-[13px] text-muted">
             {text("integrations/sms-note")}
           </p>
@@ -148,7 +87,7 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
         <div className="rounded-xl border border-line bg-background/60 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+              <p className="text-[15px] font-semibold">
                 {text("integrations/autres-titre")}
               </p>
               <p className="mt-0.5 text-[13px] text-muted">
@@ -239,6 +178,7 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
           )}
         </div>
       </form>
+      <SmsTest />
     </section>
   );
 }

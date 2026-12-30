@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Locale } from "@mb/shared";
-import { getOrderPaymentStatus, type ShopSettings } from "@/lib/api";
+import { getOrderPaymentStatus, type OrderPayment, type ShopSettings } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n";
 import { removeFromCart } from "@/lib/shop-cart";
 import { shopMoney } from "@/lib/shop-format";
@@ -14,7 +14,13 @@ type Summary = { reference: string; phone: string; totalCents: number; currency:
 export type Outcome =
   | { kind: "queued" }
   | ({ kind: "ok"; paid: boolean } & Summary)
-  | ({ kind: "pending"; ids: string[]; message: string | null; ussd: string | null } & Summary)
+  | ({
+      kind: "pending";
+      ids: string[];
+      message: string | null;
+      ussd: string | null;
+      payment?: OrderPayment | null;
+    } & Summary)
   | ({ kind: "failed"; ids: string[] } & Summary);
 
 /**
@@ -65,16 +71,19 @@ export function OrderOutcome({
     };
   }, [outcome, onChange]);
 
+  const payUrl = outcome.kind === "pending" ? (outcome.payment?.url ?? null) : null;
+  // Le client compare ce montant à celui de son téléphone : dans sa devise.
+  const due = outcome.kind === "pending" ? outcome.payment : null;
   const title = {
     queued: t.queuedTitle,
     ok: t.successTitle,
-    pending: t.payPendingTitle,
+    pending: payUrl ? t.payHostedTitle : t.payPendingTitle,
     failed: t.payFailedTitle,
   }[outcome.kind];
   const text = {
     queued: t.queuedText,
     ok: settings?.confirmationMessage || t.phoneHint,
-    pending: t.payPendingText,
+    pending: payUrl ? t.payHostedText : t.payPendingText,
     failed: t.payFailedText,
   }[outcome.kind];
 
@@ -91,6 +100,14 @@ export function OrderOutcome({
                 <p className="mt-3 text-[15px]">
                   {t.payUssd} : <strong className="font-mono text-lg">{outcome.ussd}</strong>
                 </p>
+              )}
+              {payUrl && (
+                <a
+                  href={payUrl}
+                  className="shop-button mt-5 inline-flex h-12 items-center rounded-lg px-6 font-semibold"
+                >
+                  {t.payHostedOpen}
+                </a>
               )}
               <p className="mt-4 flex items-center gap-3 text-sm font-medium">
                 <span aria-hidden className="size-2.5 animate-pulse rounded-full bg-brand" />
@@ -120,7 +137,9 @@ export function OrderOutcome({
                       : t.total}
                   </dt>
                   <dd className="mt-1 text-xl font-bold tabular-nums">
-                    {shopMoney(outcome.totalCents, outcome.currency, locale)}
+                    {due
+                      ? shopMoney(due.amount * 100, due.currency, locale)
+                      : shopMoney(outcome.totalCents, outcome.currency, locale)}
                   </dd>
                 </div>
               </dl>

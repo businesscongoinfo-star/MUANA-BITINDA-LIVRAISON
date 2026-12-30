@@ -28,6 +28,27 @@ export function publicSiteUrl(): string {
   return value.replace(/\/+$/, '');
 }
 
+/** Adresses Render du site, tant qu'aucun domaine propre n'est branché. */
+const RENDER_SITES = [
+  'https://muana-bitinda-livraison-1.onrender.com',
+  'https://muana-bitinda-livraison-2.onrender.com',
+];
+
+/**
+ * Site où renvoyer le client après la page de paiement : celui d'où il vient.
+ *
+ * Son panier vit dans le navigateur, adresse par adresse : le renvoyer
+ * ailleurs lui montrerait un panier vide. L'en-tête `Origin` n'est suivi que
+ * s'il désigne une adresse connue, sinon n'importe quel site pourrait faire
+ * porter notre nom à sa page de retour.
+ */
+export function returnSiteUrl(origin?: string | null): string {
+  const known = [...(process.env.CORS_ORIGINS ?? '').split(','), ...RENDER_SITES].map((item) =>
+    item.trim().replace(/\/+$/, ''),
+  );
+  return origin?.startsWith('https://') && known.includes(origin) ? origin : publicSiteUrl();
+}
+
 /** Lien de suivi public d'un colis, absolu et durable. */
 export function publicTrackingUrl(trackingNumber: string): string {
   return `${publicSiteUrl()}/suivi?numero=${encodeURIComponent(trackingNumber)}`;

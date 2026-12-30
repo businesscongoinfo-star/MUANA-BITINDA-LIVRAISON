@@ -4,7 +4,7 @@ import { ShopCheckout } from "@/components/shop/checkout";
 import { getPublicOffices } from "@/lib/api";
 import { currentLocale } from "@/lib/i18n/server";
 import { dictionary } from "@/lib/i18n";
-import { loadCatalogue, loadShopSettings, mobileMoneyOpen } from "@/lib/shop-data";
+import { loadCatalogue, loadShopSettings, paymentOffer } from "@/lib/shop-data";
 
 export const instant = false;
 
@@ -17,10 +17,10 @@ export const metadata: Metadata = {
 export default async function CartPage() {
   const locale = await currentLocale();
   const t = dictionary(locale).shop;
-  const [catalogue, settings, mobileMoney, offices] = await Promise.all([
+  const [catalogue, settings, offer, offices] = await Promise.all([
     loadCatalogue(),
     loadShopSettings(),
-    mobileMoneyOpen(),
+    paymentOffer(),
     getPublicOffices().catch(() => []),
   ]);
 
@@ -34,7 +34,7 @@ export default async function CartPage() {
           products={catalogue.products}
           failed={catalogue.failed}
           settings={settings}
-          mobileMoney={mobileMoney}
+          offer={offer}
           offices={offices.map((office) => ({
             id: office.id,
             name: office.name,

@@ -3,6 +3,7 @@ import {
   getPaymentMethods,
   getShopProducts,
   getShopSettings,
+  type PaymentOffer,
   type ShopProduct,
 } from "@/lib/api";
 
@@ -26,8 +27,16 @@ export const loadCatalogue = cache(
 
 export const loadShopSettings = cache(getShopSettings);
 
-/** Vrai si le Mobile Money est ouvert sur ce serveur. */
-export const mobileMoneyOpen = cache(async (): Promise<boolean> => {
-  const methods = await getPaymentMethods().catch(() => null);
-  return methods?.monerails?.configured === true;
+/** Pays d'où l'on peut payer en ligne ; `null` si la passerelle est fermée. */
+export const paymentOffer = cache(async (): Promise<PaymentOffer | null> => {
+  const monerails = (await getPaymentMethods().catch(() => null))?.monerails;
+  if (!monerails?.configured) return null;
+  return {
+    countries: monerails.countries ?? [{ code: monerails.country, currency: monerails.currency }],
+    convertible: monerails.convertible ?? [],
+  };
 });
+
+/** Vrai si le Mobile Money est ouvert sur ce serveur. */
+export const mobileMoneyOpen = async (): Promise<boolean> =>
+  ((await paymentOffer())?.countries.length ?? 0) > 0;
