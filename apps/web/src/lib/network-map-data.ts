@@ -1,11 +1,5 @@
 import type { PublicOffice } from "@/lib/api";
-import {
-  GLOBE_SHAPES,
-  GLOBE_VIEW,
-  WORLD_SHAPES,
-  WORLD_VIEW,
-  type WorldShape,
-} from "@/data/world-map";
+import { GLOBE_VIEW, WORLD_VIEW } from "@/data/world-map";
 
 /**
  * Carte du réseau : les agences placées sur une vraie carte du monde.
@@ -17,7 +11,7 @@ import {
  *    dont on ne connaît pas la position est listée sous la carte, jamais
  *    approximée sur le dessin.
  * 2. **Pas de tuile distante.** Le fond est vectoriel (Natural Earth, domaine
- *    public, figé dans `@/data/world-map`), donc la carte s'affiche sans clé
+ *    public, figé dans `public/brand/carte-reseau.svg`), donc la carte s'affiche sans clé
  *    d'API et sans dépendre d'un service tiers.
  * 3. **Un cadre stable.** La carte ne zoome pas sur les épingles : un cadre qui
  *    se resserre à chaque nouvelle agence rend les cartes incomparables d'une
@@ -283,10 +277,9 @@ function spread<T extends { x: number; y: number; city: string }>(points: T[]): 
 
 export type NetworkMapModel = {
   view: View;
-  shapes: WorldShape[];
   points: MapPoint[];
   /** Planisphère de situation, avec un cadre sur la région couverte. */
-  globe: { view: typeof GLOBE_VIEW; shapes: WorldShape[] };
+  globe: { view: typeof GLOBE_VIEW };
   /** Villes publiées dont la position n'est pas connue : listées, non placées. */
   unplaced: PublicOffice[];
   /** Villes publiées hors du cadre régional (ex. Chine) : listées aussi. */
@@ -331,11 +324,10 @@ export function buildNetworkMap(offices: PublicOffice[]): NetworkMapModel {
 
   return {
     view: VIEW,
-    shapes: WORLD_SHAPES,
     points: layout(
       spread(placed).sort((a, b) => a.y - b.y || a.x - b.x),
     ),
-    globe: { view: GLOBE_VIEW, shapes: GLOBE_SHAPES },
+    globe: { view: GLOBE_VIEW },
     unplaced,
     offView,
     cities: cities.size,
