@@ -15,6 +15,33 @@ export type CollectionOutcome = {
   ussdCode: string | null;
 };
 
+/** Décaissement tel que le renvoie MonéRails (montants en francs entiers). */
+export type PayoutOutcome = {
+  id: string;
+  status: string;
+  fee: number | null;
+  clientReference: string | null;
+  livemode: boolean;
+  failure: string | null;
+};
+
+/**
+ * Issue d'un envoi d'argent. `unknown` n'est **pas** un échec : l'argent est
+ * peut-être parti. On ne recrée alors jamais l'opération sans l'avoir cherchée.
+ */
+export type PayoutAttempt =
+  | { kind: 'accepted'; payout: PayoutOutcome }
+  | { kind: 'refused'; message: string }
+  | { kind: 'unknown'; message: string };
+
+export type MobileOperator = 'MTN' | 'AIRTEL';
+
+/** Refus certains : la requête n'a rien envoyé. 409, 422, 429 et 5xx n'en sont pas. */
+const DEFINITIVE_REFUSALS = new Set([400, 401, 402, 403, 404, 405, 413]);
+
+/** Au-delà, on considère la réponse perdue. */
+const TIMEOUT_MS = 20_000;
+
 /** Statut MonéRails → statut de commande ; `null` tant que rien n'est joué. */
 export function settledStatus(status: string): 'PAID' | 'FAILED' | 'EXPIRED' | null {
   if (status === 'succeeded') return 'PAID';
@@ -57,6 +84,12 @@ export class MonerailsService {
     return { configured: this.configured, currency: 'XAF', country: 'CG' };
   }
 
+  /** Numéro congolais complet (24206…, 24205…) ou numéro de test MonéRails. */
+  congoPhone(phone: string): string | null {
+    const digits = this.normalisePhone(phone);
+    return /^2420[4-6]\d{7}$/.test(digits) || /^2420000000[1-3]$/.test(digits) ? digits : null;
+  }
+
   private headers(idempotencyKey?: string): Record<string, string> {
     return {
       authorization: `Bearer ${this.key}`,
@@ -66,7 +99,7 @@ export class MonerailsService {
   }
 
   /** Numéro → indice opérateur : +242 06… = MTN, +242 05… = Airtel. */
-  private hintOf(phone: string): 'MTN' | 'AIRTEL' {
+  hintOf(phone: string): MobileOperator {
     const digits = phone.replace(/\D/g, '');
     const local = digits.startsWith('242') ? digits.slice(3) : digits;
     return /^0?5/.test(local) ? 'AIRTEL' : 'MTN';
@@ -89,7 +122,7 @@ export class MonerailsService {
    * Code exact de l'opérateur auprès du partenaire (liste `GET /v1/operators`,
    * pays CG), avec repli sur le nom deviné si la liste est injoignable.
    */
-  private async operatorCode(hint: 'MTN' | 'AIRTEL'): Promise<string> {
+  async operatorCode(hint: MobileOperator): Promise<string> {
     const fallback = hint === 'MTN' ? 'MTN' : 'AIRTEL';
     try {
       if (!this.operatorsCache || Date.now() - this.operatorsCache.at > 600_000) {
@@ -131,7 +164,7 @@ export class MonerailsService {
       );
     }
     const operator = await this.operatorCode(this.hintOf(input.phone));
-    const res = await fetch(`${BASE}/collections`, {
+    const request = {
       method: 'POST',
       headers: this.headers(input.idempotencyKey ?? input.clientReference),
       body: JSON.stringify({
@@ -139,17 +172,27 @@ export class MonerailsService {
         currency: input.currency,
         phone: this.normalisePhone(input.phone),
         operator,
-        customer: {
-          name: input.customerName.slice(0, 80),
-          country: 'CG',
-        },
+        // Au premier niveau : sans lui, MonéRails traite le XAF comme le Cameroun.
+        country: 'CG',
+        customer: { name: input.customerName.slice(0, 80) },
         ...(input.description ? { description: input.description.slice(0, 500) } : {}),
         ...(input.clientReference
           ? { client_reference: input.clientReference.slice(0, 64) }
           : {}),
         ...(input.metadata ? { metadata: input.metadata } : {}),
       }),
-    });
+    };
+    // Réponse perdue ou erreur de leur côté : la même clé rejoue la même
+    // demande, le client n'est donc jamais sollicité ni débité deux fois.
+    const post = () =>
+      fetch(`${BASE}/collections`, { ...request, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    let res = await post().catch(() => null);
+    if (!res || res.status >= 500) res = await post().catch(() => null);
+    if (!res) {
+      throw new BadRequestException(
+        'Le service de paiement ne répond pas. Réessayez ou payez au retrait.',
+      );
+    }
     const body = (await res.json().catch(() => null)) as
       | {
           id?: string;
@@ -203,6 +246,97 @@ export class MonerailsService {
     };
   }
 
+  // ------------------------------------------------------- décaissements
+
+  /** Solde disponible en francs CFA, ou `null` s'il est illisible. */
+  async balance(): Promise<number | null> {
+    if (!this.configured) return null;
+    try {
+      const res = await fetch(`${BASE}/balance`, {
+        headers: this.headers(),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (!res.ok) return null;
+      const body = (await res.json()) as { available?: { currency: string; amount: number }[] };
+      return body.available?.find((item) => item.currency === 'XAF')?.amount ?? 0;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Envoie de l'argent vers un portefeuille Mobile Money congolais.
+   *
+   * La référence sert aussi de clé d'idempotence : renvoyer la même demande ne
+   * paie jamais deux fois. Le bénéficiaire reçoit `amount` en entier, les frais
+   * s'ajoutent sur le solde de l'entreprise.
+   */
+  async createPayout(input: {
+    amount: number;
+    phone: string;
+    operatorCode: string;
+    recipientName: string;
+    description: string;
+    reference: string;
+  }): Promise<PayoutAttempt> {
+    if (!this.configured) {
+      return { kind: 'refused', message: 'Aucune clé MonéRails configurée sur le serveur.' };
+    }
+    try {
+      const res = await fetch(`${BASE}/payouts`, {
+        method: 'POST',
+        headers: { ...this.headers(input.reference), 'accept-language': 'fr' },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        body: JSON.stringify({
+          amount: input.amount,
+          currency: 'XAF',
+          recipient: {
+            type: 'mobile_money',
+            name: input.recipientName.slice(0, 80),
+            phone: input.phone,
+            operator: input.operatorCode,
+            country: 'CG',
+          },
+          description: input.description.slice(0, 500),
+          client_reference: input.reference,
+        }),
+      });
+      const body = (await res.json().catch(() => null)) as RawPayout | null;
+      if (res.ok && body?.id) return { kind: 'accepted', payout: payoutOf(body) };
+      const message = body?.error?.message ?? `réponse HTTP ${res.status}`;
+      return { kind: DEFINITIVE_REFUSALS.has(res.status) ? 'refused' : 'unknown', message };
+    } catch (error) {
+      return { kind: 'unknown', message: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
+  /** Relit un décaissement auprès de MonéRails. Lève si la réponse est illisible. */
+  async getPayout(id: string): Promise<PayoutOutcome> {
+    const res = await fetch(`${BASE}/payouts/${encodeURIComponent(id)}`, {
+      headers: this.headers(),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const body = (await res.json().catch(() => null)) as RawPayout | null;
+    if (!res.ok || !body?.id) {
+      throw new Error(`décaissement illisible : ${body?.error?.code ?? `HTTP ${res.status}`}`);
+    }
+    return payoutOf(body);
+  }
+
+  /** Retrouve un décaissement dont la réponse s'est perdue. Lève si illisible. */
+  async findPayout(reference: string): Promise<PayoutOutcome | null> {
+    const res = await fetch(
+      `${BASE}/payouts?client_reference=${encodeURIComponent(reference)}`,
+      { headers: this.headers(), signal: AbortSignal.timeout(TIMEOUT_MS) },
+    );
+    const body = (await res.json().catch(() => null)) as { data?: RawPayout[] } | null;
+    if (!res.ok || !Array.isArray(body?.data)) {
+      throw new Error(`recherche impossible : HTTP ${res.status}`);
+    }
+    const found = body.data.find((item) => item.client_reference === reference && item.id);
+    return found ? payoutOf(found) : null;
+  }
+
   /**
    * Vérifie la signature `Monerail-Signature: t=…,v1=…` (HMAC-SHA256 de
    * `t.corpsBrut`). Sans secret configuré, renvoie false — l'appelant décide
@@ -211,19 +345,49 @@ export class MonerailsService {
   verifySignature(rawBody: Buffer | string, header: string | undefined): boolean {
     const secret = this.webhookSecret;
     if (!secret || !header) return false;
-    const parts: Record<string, string> = {};
+    let timestamp = '';
+    // Deux `v1` se suivent pendant le renouvellement du secret : une suffit.
+    const signatures: string[] = [];
     for (const item of header.split(',')) {
       const i = item.indexOf('=');
-      if (i > 0) parts[item.slice(0, i).trim()] = item.slice(i + 1).trim();
+      if (i <= 0) continue;
+      const name = item.slice(0, i).trim();
+      const value = item.slice(i + 1).trim();
+      if (name === 't') timestamp = value;
+      if (name === 'v1') signatures.push(value);
     }
-    const t = Number(parts.t);
-    if (!Number.isInteger(t) || !parts.v1) return false;
+    if (!/^\d+$/.test(timestamp) || signatures.length === 0) return false;
+    const t = Number(timestamp);
     if (Math.abs(Math.floor(Date.now() / 1000) - t) > SIGNATURE_TOLERANCE) return false;
     const expected = createHmac('sha256', secret)
-      .update(`${parts.t}.`)
+      .update(`${timestamp}.`)
       .update(rawBody)
       .digest();
-    const received = Buffer.from(parts.v1, 'hex');
-    return received.length === expected.length && timingSafeEqual(received, expected);
+    return signatures.some((signature) => {
+      const received = Buffer.from(signature, 'hex');
+      return received.length === expected.length && timingSafeEqual(received, expected);
+    });
   }
+}
+
+type RawPayout = {
+  id?: string;
+  status?: string;
+  fee?: number | null;
+  livemode?: boolean;
+  client_reference?: string | null;
+  failure_code?: string | null;
+  failure_message?: string | null;
+  error?: { code?: string; message?: string };
+};
+
+function payoutOf(body: RawPayout): PayoutOutcome {
+  return {
+    id: body.id!,
+    status: body.status ?? 'pending',
+    fee: typeof body.fee === 'number' ? body.fee : null,
+    clientReference: body.client_reference ?? null,
+    livemode: body.livemode === true,
+    failure: body.failure_message ?? body.failure_code ?? null,
+  };
 }

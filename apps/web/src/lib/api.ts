@@ -5283,3 +5283,84 @@ export async function validateAdminSubscription(
   });
   return parse<{ paidUntil?: string }>(response);
 }
+
+// ------------------------------------------------- portefeuille et décaissements
+
+export type PayoutStatus = "REQUESTED" | "SENDING" | "PROCESSING" | "PAID" | "FAILED" | "REFUSED";
+export type MobileOperator = "MTN" | "AIRTEL";
+
+/** Montants en francs CFA **entiers**, comme MonéRails (jamais en centimes). */
+export type VendorWallet = {
+  configured: boolean;
+  minimum: number;
+  available: number;
+  pending: number;
+  inProgress: number;
+  paid: number;
+  items: {
+    id: string;
+    amount: number;
+    phone: string;
+    operator: MobileOperator;
+    status: PayoutStatus;
+    note: string | null;
+    createdAt: string;
+  }[];
+};
+
+export type Payout = VendorWallet["items"][number] & {
+  vendorName: string | null;
+  recipientName: string;
+  fee: number | null;
+  reason: string;
+  requestedBy: string;
+  reviewedBy: string | null;
+};
+
+export type PayoutsView = {
+  configured: boolean;
+  live: boolean;
+  balance: number | null;
+  minimum: number;
+  items: Payout[];
+};
+
+export async function getVendorWallet(session: ApiSession = NO_SESSION): Promise<VendorWallet> {
+  const response = await apiFetch(`${API_URL}/shop/vendor/wallet`, {
+    method: "GET",
+    ...json(undefined, session),
+  });
+  return parse<VendorWallet>(response);
+}
+
+export async function listPayouts(session: ApiSession = NO_SESSION): Promise<PayoutsView> {
+  const response = await apiFetch(`${API_URL}/shop/payouts`, {
+    method: "GET",
+    ...json(undefined, session),
+  });
+  return parse<PayoutsView>(response);
+}
+
+export async function requestWithdrawal(
+  body: Record<string, unknown>,
+  session: ApiSession = NO_SESSION,
+): Promise<{ id: string }> {
+  const response = await apiFetch(`${API_URL}/shop/vendor/wallet/payouts`, {
+    method: "POST",
+    ...json(body, session),
+  });
+  return parse<{ id: string }>(response);
+}
+
+/** `path` : "" pour préparer, puis `<id>/send`, `<id>/check` ou `<id>/refuse`. */
+export async function postPayout(
+  path: string,
+  body: Record<string, unknown>,
+  session: ApiSession = NO_SESSION,
+): Promise<unknown> {
+  const response = await apiFetch(`${API_URL}/shop/payouts${path ? `/${path}` : ""}`, {
+    method: "POST",
+    ...json(body, session),
+  });
+  return parse<unknown>(response);
+}

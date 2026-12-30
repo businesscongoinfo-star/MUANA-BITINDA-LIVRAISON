@@ -257,6 +257,14 @@ const LINKS = [
     roles: ["SUPER_ADMIN", "ADMIN", "COUNTRY_ADMIN", "FINANCE_MANAGER"],
   },
   {
+    // Pas l'administrateur pays : le solde MonéRails est celui de tout le réseau.
+    href: "/admin/decaissements",
+    section: "administration",
+    label: "payouts" as const,
+    icon: IconReceipt,
+    roles: ["SUPER_ADMIN", "ADMIN", "FINANCE_MANAGER"],
+  },
+  {
     href: "/admin/contenus",
     section: "site",
     label: "contents" as const,

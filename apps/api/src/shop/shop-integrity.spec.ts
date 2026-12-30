@@ -348,4 +348,27 @@ describe('espace vendeur — cloisonnement et formulaires', () => {
     expect(await check({ email: 'pas-un-email' })).toHaveLength(1);
     expect(await check({ accentColor: 'rouge' })).toHaveLength(1);
   });
+
+  it('ne doit au vendeur que ses ventes encaissées en ligne et livrées, commission déduite', async () => {
+    const { shop, shopFor, article } = build();
+    const vendor = await shopFor('kongo');
+    const item = await article({ vendorId: vendor.id, stock: 20 });
+    const order = (clientKey: string, online: boolean) =>
+      shop.createOrder({
+        ...client,
+        clientKey,
+        lines: one(item.id, 2),
+        ...(online ? { paymentMethod: 'ONLINE', paymentPhone: '06 555 22 11' } : {}),
+      } as never);
+    const paid = await order('cle-payee-1', true);
+    const cash = await order('cle-retrait', false);
+    await order('cle-attente', true);
+    await shop.applyPaymentOutcome(paid.reference, 'col-1', 'PAID');
+    await shop.updateOrder(cash.id!, { status: 'DELIVERED' });
+    expect(await shop.vendorEarnings(vendor.id)).toEqual({ available: 0, pending: 1_900 });
+    await shop.updateOrder(paid.id!, { status: 'DELIVERED' });
+    expect(await shop.vendorEarnings(vendor.id)).toEqual({ available: 1_900, pending: 0 });
+    await shop.updateOrder(paid.id!, { status: 'CANCELLED' });
+    expect(await shop.vendorEarnings(vendor.id)).toEqual({ available: 0, pending: 0 });
+  });
 });

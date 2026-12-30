@@ -557,6 +557,22 @@ describe('AGENT — son agence', () => {
   });
 });
 
+describe('Décaissements — direction financière seulement', () => {
+  it('la direction lit la liste, le reste du personnel est refusé', async () => {
+    await http().get('/api/shop/payouts').set(auth('ADMIN')).expect(200);
+    for (const role of ['MANAGER', 'AGENT', 'COURIER'] as const) {
+      await http().get('/api/shop/payouts').set(auth(role)).expect(403);
+      await http().post('/api/shop/payouts/x/send').set(auth(role)).expect(403);
+    }
+    await http().get('/api/shop/payouts').expect(401);
+  });
+
+  it('un compte sans boutique n’a pas de portefeuille', async () => {
+    await http().get('/api/shop/vendor/wallet').set(auth('AGENT')).expect(403);
+    await http().get('/api/shop/vendor/wallet').expect(401);
+  });
+});
+
 describe('COURIER — ses livraisons', () => {
   it('ne voit que les colis qui lui sont affectés', async () => {
     const member = memberFor(TOKENS.COURIER);

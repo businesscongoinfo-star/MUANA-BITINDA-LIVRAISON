@@ -1489,6 +1489,28 @@ ${entries}
   }
 
   /**
+   * Ce que l'opérateur doit à une boutique, en francs CFA entiers.
+   *
+   * Seules comptent les commandes **encaissées en ligne** : l'argent d'une
+   * commande payée au retrait n'est jamais passé par la passerelle. La part
+   * devient disponible à la livraison ; avant, elle reste en attente. Les frais
+   * de livraison et la commission ne reviennent pas au vendeur.
+   */
+  async vendorEarnings(vendorId: string): Promise<{ available: number; pending: number }> {
+    let available = 0;
+    let pending = 0;
+    for (const order of await this.orders.list()) {
+      if (order.currency !== 'XAF' || !isSale(order) || payableStatus(order) !== 'PAID') continue;
+      const cents = order.lines
+        .filter((line) => line.vendorId === vendorId)
+        .reduce((sum, line) => sum + line.lineTotalCents - (line.commissionCents ?? 0), 0);
+      if (order.status === 'DELIVERED') available += cents;
+      else pending += cents;
+    }
+    return { available: Math.floor(available / 100), pending: Math.floor(pending / 100) };
+  }
+
+  /**
    * Relit une commande par référence + téléphone.
    *
    * C'est le même principe que le suivi public : le client confirme sa

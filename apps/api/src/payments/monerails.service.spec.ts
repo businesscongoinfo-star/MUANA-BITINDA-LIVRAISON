@@ -55,6 +55,10 @@ describe('MonerailsService — signature webhook', () => {
     expect(monerails.verifySignature(body, `t=${t},v1=${'0'.repeat(64)}`)).toBe(false);
     expect(monerails.verifySignature(body, `t=${t - 400},v1=${good}`)).toBe(false);
     expect(monerails.verifySignature(body, undefined)).toBe(false);
+    // Renouvellement du secret : l'ancienne et la nouvelle signature, dans les deux ordres.
+    const other = '0'.repeat(64);
+    expect(monerails.verifySignature(body, `t=${t},v1=${good},v1=${other}`)).toBe(true);
+    expect(monerails.verifySignature(body, `t=${t},v1=${other},v1=${good}`)).toBe(true);
   });
 
   it('refuse tout sans secret configuré (à configurer côté Render)', () => {
@@ -109,7 +113,7 @@ describe('MonerailsService — collections', () => {
     expect(sent.amount).toBe(5000);
     expect(sent.currency).toBe('XAF');
     expect(sent.operator).toBe('AIRTEL');
-    expect(sent.customer.country).toBe('CG');
+    expect(sent.country).toBe('CG');
     expect(sent.phone).toBe('24205123456');
     expect(outcome.id).toBe('col-1');
     expect(outcome.ussdCode).toBe('*126#');

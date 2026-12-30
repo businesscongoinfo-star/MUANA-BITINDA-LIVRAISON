@@ -39,6 +39,7 @@ export const adminEn: AdminDictionary = {
       settings: "Settings",
       contents: "Site content",
       finance: "Financial management",
+      payouts: "Payouts",
     },
     newShipment: "+ New shipment",
     shortcuts: "Shortcuts",
