@@ -1,36 +1,21 @@
 import { listVendorOrders } from "@/lib/api";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 import { readSession } from "@/lib/server-api";
 import { loadVendor } from "../data";
 import { OrdersClient } from "../orders-client";
+import { Notice } from "../ui";
 
 export const instant = false;
 export const metadata = { title: "Commandes — ma boutique" };
 
 export default async function VendorOrdersPage() {
+  const text = adminText(await currentLocale());
   const context = await loadVendor();
-  if (!context) {
-    return (
-      <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[12px] text-amber-200">
-        Ouvrez d&apos;abord votre boutique depuis le tableau de bord.
-      </p>
-    );
-  }
+  if (!context) return <Notice>{text("vendeur/sans-boutique")}</Notice>;
 
-  const session = await readSession();
-  const orders = await listVendorOrders(session).catch(() => []);
-  // Un compte sans droit « commandes » ne peut pas faire avancer une
-  // préparation : on le lui dit, plutôt que de lui montrer des boutons qui
-  // renverront une erreur.
-  if (!context.can.orders) {
-    return (
-      <div className="space-y-3">
-        <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200">
-          Votre accès ne permet pas de valider les commandes. Demandez le droit « Commandes »
-          au propriétaire de la boutique.
-        </p>
-        <OrdersClient orders={orders} readOnly />
-      </div>
-    );
-  }
-  return <OrdersClient orders={orders} />;
+  const orders = await listVendorOrders(await readSession()).catch(() => null);
+  // Une panne n'est pas « aucune commande » : le vendeur attendrait pour rien.
+  if (orders === null) return <Notice tone="danger">{text("vendeur/erreur-chargement")}</Notice>;
+  return <OrdersClient orders={orders} readOnly={!context.can.orders} />;
 }

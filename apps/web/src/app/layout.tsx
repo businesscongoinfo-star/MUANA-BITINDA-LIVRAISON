@@ -105,7 +105,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     // elles-mêmes, donc la langue effective est posée par le sélecteur au
     // chargement (voir `LanguageSwitcher`). Le français reste la valeur par
     // défaut du document, comme du réglage d'usine.
-    <html lang={LOCALE_TAGS.fr} className="h-full antialiased">
+    // `suppressHydrationWarning` : la classe `light` est posée par le script
+    // ci-dessous avant l'hydratation, l'écart est voulu.
+    <html lang={LOCALE_TAGS.fr} className="h-full antialiased" suppressHydrationWarning>
       <body className="min-h-full flex flex-col bg-background text-foreground">
         {/* Thème : applique le choix enregistré (ou le système) avant le
             premier rendu — sinon la page claire passerait par un éclair

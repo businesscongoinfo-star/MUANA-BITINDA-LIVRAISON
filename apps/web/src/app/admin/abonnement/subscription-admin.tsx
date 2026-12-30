@@ -5,7 +5,7 @@ import { adminText } from "@/lib/i18n/screens";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 import type { AdminSubscriptionView } from "@/lib/api";
 import type { Locale } from "@mb/shared";
-import { button, input } from "@/app/fournisseur/ui";
+import { button, input } from "@/app/fournisseur/styles";
 import {
   saveSubscriptionConfigAction,
   validateSubscriptionRowAction,

@@ -27,7 +27,7 @@ const OFFLINE_URL = "/hors-ligne";
 const PRECACHE = [OFFLINE_URL, "/manifest.webmanifest", "/icon.png"];
 
 /** Pages utiles, préchargées : elles s'ouvrent même jamais visitées. */
-const WARM_PAGES = ["/", "/suivi", "/boutique", "/destinations", "/aide"];
+const WARM_PAGES = ["/", "/suivi", "/boutique", "/boutique/panier", "/destinations", "/aide"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -128,7 +128,7 @@ self.addEventListener("fetch", (event) => {
 /** Préchauffe les pages utiles dès que le navigateur est libre. */
 self.addEventListener("message", (event) => {
   if (event.data !== "warm") return;
-  const pages = ["/", "/suivi", "/boutique", "/destinations", "/aide"];
+  const pages = ["/", "/suivi", "/boutique", "/boutique/panier", "/destinations", "/aide"];
   event.waitUntil(
     caches.open(PAGE_CACHE).then((cache) =>
       Promise.all(

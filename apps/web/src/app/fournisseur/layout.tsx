@@ -7,6 +7,7 @@ import {
 } from "@/lib/api";
 import { adminText } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
+import { effectiveStatus } from "@/lib/vendor-sales";
 import { readSession } from "@/lib/server-api";
 import { ShopNav, type ShopNavGroup } from "./shop-nav";
 
@@ -51,7 +52,7 @@ export default async function VendorLayout({ children }: { children: React.React
         role === "OWNER"
           ? text("fournisseur/proprietaire")
           : vendorSession.member
-            ? `${text("fournisseur/nav-equipe")} · ${
+            ? `${text("fournisseur/nav-equipe")}, ${
                 vendorSession.member.role === "MANAGER"
                   ? text("fournisseur/role-responsable")
                   : vendorSession.member.role === "PREPARER"
@@ -61,11 +62,13 @@ export default async function VendorLayout({ children }: { children: React.React
             : text("fournisseur/nav-equipe");
       // Un seul appel léger : le compteur « à traiter » du menu. Les pages
       // chargent, elles, les données dont elles ont besoin.
-      const orders = await listVendorOrders(session).catch(() => []);
-      pending = orders.filter((order) => order.status === "NEW").length;
+      const [orders, conversations] = await Promise.all([
+        listVendorOrders(session).catch(() => []),
+        listVendorConversations(session).catch(() => []),
+      ]);
+      pending = orders.filter((order) => effectiveStatus(order) === "NEW").length;
       // Questions de clients en attente : une réponse qui dort est une vente
       // perdue, elle mérite son compteur dans le menu.
-      const conversations = await listVendorConversations(session).catch(() => []);
       unreadMessages = conversations.reduce((sum, row) => sum + row.unread, 0);
     }
   } catch {
@@ -79,12 +82,11 @@ export default async function VendorLayout({ children }: { children: React.React
     {
       title: text("fournisseur/nav-vue-ensemble"),
       items: [
-        { href: "/fournisseur", label: text("fournisseur/nav-dashboard"), icon: "◎", short: text("fournisseur/nav-accueil") },
+        { href: "/fournisseur", label: text("fournisseur/nav-dashboard"), icon: "home", short: text("fournisseur/nav-accueil") },
         {
           href: "/fournisseur/commandes",
           label: text("fournisseur/nav-commandes"),
-          icon: "▤",
-          short: text("fournisseur/nav-cmd-court"),
+          icon: "orders",
           badge: pending,
         },
       ],
@@ -92,25 +94,25 @@ export default async function VendorLayout({ children }: { children: React.React
     {
       title: text("fournisseur/nav-boutique"),
       items: [
-        { href: "/fournisseur/produits", label: text("fournisseur/nav-articles"), icon: "▦", short: text("fournisseur/nav-articles") },
-        { href: "/fournisseur/clients", label: text("fournisseur/nav-clients"), icon: "☺" },
+        { href: "/fournisseur/produits", label: text("fournisseur/nav-articles"), icon: "products", short: text("fournisseur/nav-articles") },
+        { href: "/fournisseur/clients", label: text("fournisseur/nav-clients"), icon: "clients" },
         {
           href: "/fournisseur/messages",
           label: text("fournisseur/nav-messages"),
-          icon: "✉",
+          icon: "messages",
           short: text("fournisseur/nav-messages"),
           badge: unreadMessages,
         },
         ...(role === "OWNER"
-          ? [{ href: "/fournisseur/equipe", label: text("fournisseur/nav-equipe"), icon: "◍", short: text("fournisseur/nav-equipe") }]
+          ? [{ href: "/fournisseur/equipe", label: text("fournisseur/nav-equipe"), icon: "team" as const, short: text("fournisseur/nav-equipe") }]
           : []),
       ],
     },
     {
       title: text("fournisseur/nav-reglages"),
       items: [
-        { href: "/fournisseur/reglages", label: text("fournisseur/nav-parametres"), icon: "⚙", short: text("fournisseur/nav-reglages") },
-        { href: "/fournisseur/factures", label: text("fournisseur/factures-titre"), icon: "▥" },
+        { href: "/fournisseur/reglages", label: text("fournisseur/nav-parametres"), icon: "settings", short: text("fournisseur/nav-reglages") },
+        { href: "/fournisseur/factures", label: text("fournisseur/factures-titre"), icon: "invoices" },
       ],
     },
   ];
@@ -126,7 +128,7 @@ export default async function VendorLayout({ children }: { children: React.React
         account={{ email: accountEmail, role, roleLabel }}
       />
       {/* Le bas de page laisse la place à la barre d'onglets du téléphone. */}
-      <main className="min-w-0 flex-1 px-3 py-4 pb-20 sm:px-5 sm:py-5 lg:px-7 lg:py-6 lg:pb-6">
+      <main className="min-w-0 flex-1 px-4 py-5 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-10">
         <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>
     </div>

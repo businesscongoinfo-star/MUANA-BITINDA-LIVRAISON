@@ -1,7 +1,7 @@
 import { adminText } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
 import { loadVendor } from "../data";
-import { PageHeader } from "../ui";
+import { Notice, PageHeader } from "../ui";
 import { PasswordCard } from "../password-card";
 import { LogoutButton } from "../logout-button";
 import { SettingsForm } from "./settings-form";
@@ -19,9 +19,7 @@ export default async function VendorSettingsPage() {
     : null;
   if (!context) {
     return (
-      <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[12px] text-amber-200">
-        Ouvrez d&apos;abord votre boutique depuis le tableau de bord.
-      </p>
+      <Notice>{adminText(await currentLocale())("vendeur/sans-boutique")}</Notice>
     );
   }
 
@@ -38,14 +36,12 @@ export default async function VendorSettingsPage() {
           title={text("fournisseur/nav-parametres")}
           description={text("fournisseur/reglages-identite-contacts-retrait-et-mot-de")}
         />
-        <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200">
-          Le nom, le logo et l’ouverture de la boutique sont réservés au propriétaire.
-        </p>
+        <Notice>{text("vendeur/reserve")}</Notice>
         <div className="rounded-xl border border-line bg-surface">
           <PasswordCard locale={locale} />
         </div>
         <div className="flex items-center justify-between rounded-xl border border-line bg-surface p-4">
-          <p className="text-[11px] text-muted">Quitter cet appareil</p>
+          <p className="text-[13px] text-muted">{text("vendeur/quitter")}</p>
           <LogoutButton />
         </div>
       </div>

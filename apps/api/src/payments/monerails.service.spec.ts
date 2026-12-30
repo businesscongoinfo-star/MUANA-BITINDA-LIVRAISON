@@ -115,6 +115,29 @@ describe('MonerailsService — collections', () => {
     expect(outcome.ussdCode).toBe('*126#');
   });
 
+  it.each([
+    ['06 555 22 11', '242065552211'],
+    ['6 555 22 11', '242065552211'],
+    ['+242 06 555 22 11', '242065552211'],
+    ['00242 06 555 22 11', '242065552211'],
+  ])('garde le 0 des numéros congolais : %s', async (phone, expected) => {
+    const monerails = service('mr_test_key');
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) =>
+      String(url).includes('/operators')
+        ? new Response(JSON.stringify({ data: [] }), { status: 200 })
+        : new Response(JSON.stringify({ id: 'col-1', status: 'pending' }), { status: 201 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await monerails.createCollection({
+      amountMinor: 100,
+      currency: 'XAF',
+      phone,
+      customerName: 'Awa',
+    });
+    const call = fetchMock.mock.calls.find(([url]) => String(url).includes('/collections'));
+    expect(JSON.parse(String(call![1]?.body)).phone).toBe(expected);
+  });
+
   it('remonte le refus de l’opérateur avec son code', async () => {
     const monerails = service();
     vi.stubGlobal(

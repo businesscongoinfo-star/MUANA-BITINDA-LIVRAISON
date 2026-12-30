@@ -3900,7 +3900,14 @@ export type ShopProduct = {
   vendorId?: string | null;
   vendorSlug?: string | null;
   vendorName?: string | null;
+  /** Mots-clés de recherche (absent d'une API plus ancienne). */
+  tags?: string | null;
+  /** Date de mise au catalogue, pour le tri « nouveautés ». */
+  createdAt?: string | null;
 };
+
+/** État du paiement d'une commande de la boutique. */
+export type ShopPaymentStatus = "PENDING" | "PAID" | "COD" | "FAILED" | "EXPIRED";
 
 export type ShopOrderLine = {
   productId: string;
@@ -3935,10 +3942,12 @@ export type ShopOrderResult = {
   accepted: boolean;
   replayed: boolean;
   totalCents: number;
+  /** Frais de livraison compris dans le total. */
+  deliveryCents?: number;
   currency: string;
   lines: ShopOrderLine[];
   /** État du paiement : `PENDING` = push Mobile Money en attente. */
-  paymentStatus?: 'PENDING' | 'PAID' | 'COD' | 'FAILED' | 'EXPIRED';
+  paymentStatus?: ShopPaymentStatus;
   paymentHint?: { message: string | null; ussdCode: string | null } | null;
 };
 
@@ -3967,6 +3976,7 @@ export type ShopOrderRecord = {
   currency: string;
   totalCents: number;
   internalNote: string | null;
+  paymentStatus?: ShopPaymentStatus;
   createdAt: string;
   updatedAt: string;
 };
@@ -4000,6 +4010,9 @@ export async function getShopProducts(): Promise<{
   }
 }
 
+/** Dépôt d'une commande : l'opérateur Mobile Money répond parfois en 15-20 s. */
+const SHOP_ORDER_TIMEOUT_MS = 28_000;
+
 const SHOP_CACHE_KEY = "mb_shop_products_v1";
 /** Commandes déposées hors ligne, en attente d'envoi. */
 const SHOP_QUEUE_KEY = "mb_shop_queue_v1";
@@ -4031,10 +4044,14 @@ export async function createShopOrder(input: ShopOrderInput): Promise<
   const payload: ShopOrderInput = { ...input, clientKey };
 
   try {
-    const response = await apiFetch(`${API_URL}/shop/orders`, {
-      method: "POST",
-      ...json(payload, NO_SESSION),
-    });
+    // Délai long : avec Mobile Money, le serveur attend la réponse de
+    // l'opérateur avant de répondre. À 8 s, l'écran annonçait une panne alors
+    // que la demande était déjà arrivée sur le téléphone du client.
+    const response = await apiFetch(
+      `${API_URL}/shop/orders`,
+      { method: "POST", ...json(payload, NO_SESSION) },
+      SHOP_ORDER_TIMEOUT_MS,
+    );
     return await parse<ShopOrderResult>(response);
   } catch (cause) {
     // Un refus métier (400 : article épuisé…) n'est pas une panne réseau :
@@ -4042,8 +4059,10 @@ export async function createShopOrder(input: ShopOrderInput): Promise<
     if (cause instanceof ApiError && cause.status >= 400 && cause.status < 500) {
       throw cause;
     }
-    // Hors-ligne : la commande partira plus tard sans le client devant son
-    // téléphone — on ne rejoue jamais un push Mobile Money dans son dos.
+    // Un paiement Mobile Money ne se met pas en file : le client doit être
+    // devant son téléphone. L'écran le lui dit et garde la même clé, si bien
+    // qu'un nouvel essai retrouve la commande au lieu d'en créer une seconde.
+    if (payload.paymentMethod === "ONLINE") throw cause;
     const { paymentMethod: _paymentMethod, paymentPhone: _paymentPhone, ...queued } = payload;
     void _paymentMethod;
     void _paymentPhone;
@@ -4053,7 +4072,7 @@ export async function createShopOrder(input: ShopOrderInput): Promise<
       reference: "",
       accepted: true,
       replayed: false,
-      totalCents: input.lines.reduce((sum, line) => sum + line.quantity, 0),
+      totalCents: 0,
       currency: "USD",
       lines: [],
       queued: true,
@@ -4094,6 +4113,26 @@ function enqueueOrder(order: ShopOrderInput): void {
   writeQueue([...queue, order]);
 }
 
+/** Méthodes de paiement ouvertes par le serveur (passerelle configurée ?). */
+export type PaymentMethods = {
+  monerails: { configured: boolean; currency: string; country: string };
+};
+
+export async function getPaymentMethods(): Promise<PaymentMethods> {
+  return parse<PaymentMethods>(await apiFetch(`${API_URL}/payments/methods`, { cache: "no-store" }));
+}
+
+/** État du paiement d'une commande en ligne (référence + téléphone). */
+export async function getOrderPaymentStatus(
+  reference: string,
+  phone: string,
+): Promise<{ paymentStatus: ShopPaymentStatus }> {
+  const query = new URLSearchParams({ reference, phone });
+  return parse<{ paymentStatus: ShopPaymentStatus }>(
+    await apiFetch(`${API_URL}/payments/order-status?${query}`, { cache: "no-store" }),
+  );
+}
+
 /**
  * Vide la file d'attente dès que le réseau revient.
  *
@@ -4101,64 +4140,51 @@ function enqueueOrder(order: ShopOrderInput): void {
  * `clientKey` : un envoi interrompu puis rejoué ne crée pas de doublon, c'est
  * le serveur qui le garantit.
  */
-/** Méthodes de paiement ouvertes par le serveur (passerelle configurée ?). */
-export type PaymentMethods = {
-  monerails: { configured: boolean; currency: string; country: string };
-};
-
-export async function getPaymentMethods(): Promise<PaymentMethods> {
-  return parse<PaymentMethods>(await apiFetch("/payments/methods"));
-}
-
-/** État du paiement d'une commande en ligne (référence + téléphone). */
-export async function getOrderPaymentStatus(
-  reference: string,
-  phone: string,
-): Promise<{ paymentStatus: 'PENDING' | 'PAID' | 'COD' | 'FAILED' | 'EXPIRED' }> {
-  const query = new URLSearchParams({ reference, phone });
-  return parse<{ paymentStatus: 'PENDING' | 'PAID' | 'COD' | 'FAILED' | 'EXPIRED' }>(
-    await apiFetch(`/payments/order-status?${query.toString()}`),
-  );
-}
-
-/** Abonnement : push Mobile Money au numéro du vendeur (confirmation webhook). */
-export async function payVendorSubscriptionOnline(phone: string): Promise<{
-  status: string;
-  message: string | null;
-  ussdCode: string | null;
+export async function flushPendingOrders(): Promise<{
+  sent: number;
+  failed: number;
+  /** Commandes refusées par le serveur (article épuisé…), sorties de la file. */
+  refused: { order: ShopOrderInput; message: string }[];
 }> {
-  return parse<{ status: string; message: string | null; ussdCode: string | null }>(
-    await apiFetch("/shop/vendor/subscription/pay-online", {
-      method: "POST",
-      body: JSON.stringify({ phone }),
-    }),
-  );
-}
-
-export async function flushPendingOrders(): Promise<{ sent: number; failed: number }> {
   const queue = pendingOrders();
-  if (queue.length === 0) return { sent: 0, failed: 0 };
+  if (queue.length === 0) return { sent: 0, failed: 0, refused: [] };
 
   let sent = 0;
-  let failed = 0;
+  const refused: { order: ShopOrderInput; message: string }[] = [];
   const remaining: ShopOrderInput[] = [];
 
   for (const order of queue) {
     try {
-      const response = await apiFetch(`${API_URL}/shop/orders`, {
-        method: "POST",
-        ...json(order, NO_SESSION),
-      });
+      const response = await apiFetch(
+        `${API_URL}/shop/orders`,
+        { method: "POST", ...json(order, NO_SESSION) },
+        SHOP_ORDER_TIMEOUT_MS,
+      );
       await parse<ShopOrderResult>(response);
       sent += 1;
-    } catch {
-      remaining.push(order);
-      failed += 1;
+    } catch (cause) {
+      // Un refus définitif ne passera pas mieux demain : le garder en file
+      // laissait croire au client que sa commande allait partir. Un quota
+      // (429) ou un délai (408), lui, se retente.
+      if (
+        cause instanceof ApiError &&
+        cause.status >= 400 &&
+        cause.status < 500 &&
+        cause.status !== 408 &&
+        cause.status !== 429
+      ) {
+        refused.push({ order, message: cause.message });
+      } else {
+        remaining.push(order);
+      }
     }
   }
 
-  writeQueue(remaining);
-  return { sent, failed };
+  // Une commande déposée pendant l'envoi ne doit pas être écrasée.
+  const handled = new Set(queue.map((order) => order.clientKey));
+  const added = pendingOrders().filter((order) => !handled.has(order.clientKey));
+  writeQueue([...remaining, ...added]);
+  return { sent, failed: remaining.length, refused };
 }
 
 /** Relit une commande avec sa référence et les 4 derniers chiffres du téléphone. */
@@ -4170,6 +4196,8 @@ export async function getShopOrder(
   status: ShopOrderStatus;
   lines: ShopOrderLine[];
   totalCents: number;
+  deliveryCents?: number;
+  paymentStatus?: ShopPaymentStatus;
   currency: string;
   pickupAgencyId: string | null;
   createdAt: string;
@@ -4460,6 +4488,7 @@ export type VendorOrder = {
   status: ShopOrderStatus;
   orderStatus: ShopOrderStatus;
   lines: {
+    productId?: string;
     name: string;
     quantity: number;
     unitPriceCents: number;
@@ -4474,6 +4503,8 @@ export type VendorOrder = {
   note: string | null;
   customerName: string;
   customerPhone: string;
+  /** `PAID` = Mobile Money reçu, `COD` = à encaisser à la remise. */
+  paymentStatus?: ShopPaymentStatus;
 };
 
 /** Fiche d'une commande boutique, ouverte par le vendeur. */

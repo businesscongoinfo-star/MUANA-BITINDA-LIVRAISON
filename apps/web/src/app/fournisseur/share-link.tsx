@@ -1,71 +1,53 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
+import { ghost } from "./styles";
 
 /**
- * Copie du lien public de la boutique.
+ * Lien public de la boutique, à copier ou à envoyer.
  *
- * Le vendeur partage sa vitrine par WhatsApp bien plus souvent qu'il ne la
- * visite : le lien doit se copier en un geste, et être affiché en entier pour
- * qu'on puisse aussi le lire à voix haute au téléphone.
+ * L'origine du site n'est lue qu'après l'hydratation : le serveur ne la
+ * connaît pas, et deux textes différents feraient régénérer la page.
  */
-
-/**
- * Origine du site, lue **après** l'hydratation.
- *
- * Le rendu serveur ne connaît pas `window.location.origin` : il affichait le
- * chemin (`/boutique/b/…`), le navigateur affichait l'adresse complète, et
- * React régénérait l'arbre en signalant une erreur d'hydratation. Une source
- * externe lue par `useSyncExternalStore` donne une valeur stable côté serveur
- * (`null`) puis la vraie origine côté navigateur, sans effet ni état local.
- */
-function subscribe(): () => void {
-  // L'origine ne change pas en cours de session : aucun abonnement nécessaire.
-  return () => {};
-}
-
-function serverOrigin(): null {
-  return null;
-}
-
-function browserOrigin(): string {
-  return window.location.origin;
-}
-
-export function ShareShopLink({ path }: { path: string }) {
-  const origin = useSyncExternalStore(subscribe, browserOrigin, serverOrigin);
-  const full = origin ? `${origin}${path}` : path;
-
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <code className="min-w-0 flex-1 truncate rounded-lg bg-surface-2 px-2 py-1.5 font-mono text-[11px] text-muted">
-        {full}
-      </code>
-      <CopyButton value={origin ? full : path} label="Copier le lien" />
-    </div>
+export function ShareShopLink({ path, name }: { path: string; name: string }) {
+  const text = useAdminText();
+  const [copied, setCopied] = useState(false);
+  const origin = useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin,
+    () => "",
   );
-}
+  const full = `${origin}${path}`;
 
-/** Bouton de copie : le retour visuel est le seul état indispensable. */
-function CopyButton({ value, label }: { value: string; label: string }) {
   return (
-    <button
-      type="button"
-      onClick={async (event) => {
-        const button = event.currentTarget;
-        try {
-          await navigator.clipboard.writeText(value);
-          button.textContent = "Copié ✓";
-          window.setTimeout(() => {
-            button.textContent = label;
-          }, 2000);
-        } catch {
-          // Presse-papiers refusé : le lien reste sélectionnable à l'écran.
-        }
-      }}
-      className="shrink-0 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40"
-    >
-      {label}
-    </button>
+    <div>
+      <p className="break-all rounded-lg bg-surface-2 px-3 py-2.5 text-sm">{full}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(full);
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 2000);
+            } catch {
+              // Presse-papiers refusé : le lien reste sélectionnable à l'écran.
+            }
+          }}
+          className={ghost}
+        >
+          <span role="status">{copied ? text("vendeur/copie") : text("vendeur/copier-lien")}</span>
+        </button>
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(`${name} ${full}`)}`}
+          target="_blank"
+          rel="noreferrer"
+          className={ghost}
+        >
+          WhatsApp
+        </a>
+      </div>
+    </div>
   );
 }

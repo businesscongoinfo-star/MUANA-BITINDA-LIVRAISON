@@ -9,7 +9,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { MonerailsService } from './monerails.service.js';
+import { MonerailsService, settledStatus } from './monerails.service.js';
 import { ShopService } from '../shop/shop.service.js';
 import { OrderStatusQueryDto } from '../shop/shop.dto.js';
 
@@ -72,14 +72,7 @@ export class MonerailsWebhookController {
       );
     }
 
-    const status =
-      outcome.status === 'succeeded'
-        ? ('PAID' as const)
-        : outcome.status === 'failed'
-          ? ('FAILED' as const)
-          : outcome.status === 'expired'
-            ? ('EXPIRED' as const)
-            : null;
+    const status = settledStatus(outcome.status);
     if (status) {
       await this.shop.applyPaymentOutcome(
         outcome.clientReference ?? event.data?.object?.client_reference ?? '',

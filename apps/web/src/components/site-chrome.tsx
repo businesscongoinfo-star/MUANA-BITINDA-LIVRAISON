@@ -189,7 +189,7 @@ export async function SiteHeader({
          * Paliers calculés sur la largeur réellement disponible (conteneur
          * 1280 px moins les marges, moins le bloc-marque et la navigation) :
          * - ≥ 640 px : « Devis » et le téléphone sous forme d'icône + « Appeler » ;
-         * - ≥ 1280 px : le numéro complet sur deux lignes courtes, et
+         * - ≥ 1280 px : le téléphone (icône, le numéro est au pied de page), et
          *   « Suivre un colis » (l'action la plus fréquente).
          * Tous les libellés sont en `whitespace-nowrap` : un mot ne se coupe
          * plus en deux, c'est la taille du bloc qui change.
@@ -199,16 +199,12 @@ export async function SiteHeader({
           <a
             href={telHref(contact.phone)}
             title={PHONE_DISPLAY(contact.phone)}
+            aria-label={`${t.nav.call} ${PHONE_DISPLAY(contact.phone)}`}
+            // L'icône seule : le numéro écrit en entier poussait la navigation
+            // hors de sa place, et le premier onglet s'affichait coupé.
             className="hidden items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-left text-[11px] font-medium leading-tight text-muted transition-colors hover:border-brand hover:text-brand-dark xl:flex"
           >
             <IconPhone className="size-4 shrink-0" />
-            {/* Le numéro tient sur une seule ligne à partir de 1280 px ; en
-                dessous, c'est le mot « Appeler » qui s'affiche — un numéro
-                replié sur deux lignes se lisait mal. */}
-            <span className="hidden whitespace-nowrap xl:inline">
-              {PHONE_DISPLAY(contact.phone)}
-            </span>
-            <span className="whitespace-nowrap xl:hidden">{t.nav.call}</span>
           </a>
 
           {/* Le suivi et le devis sont des actions **du site public**. Dans
@@ -382,7 +378,7 @@ export function FloatingWhatsapp({
       target="_blank"
       rel="noopener noreferrer"
       aria-label={t.whatsappLabel}
-      className="fixed bottom-5 right-4 z-40 flex items-center gap-2 rounded-full bg-[#128c4b] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-black/20 transition-transform hover:scale-[1.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:right-6"
+      className="site-fab fixed bottom-5 right-4 z-40 flex items-center gap-2 rounded-full bg-[#128c4b] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-black/20 transition-transform hover:scale-[1.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:right-6"
     >
       <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 fill-current">
         <path d="M17.5 14.4c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.3-.6.1-.3-.2-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.5-.6c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.6 0-.2-.7-1.7-.9-2.3-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.6s1.1 3 1.3 3.2c.2.2 1.9 3 4.7 4.1 2.3.9 2.8.7 3.3.7.5 0 1.6-.6 1.8-1.3.2-.6.2-1.2.2-1.3-.1-.2-.3-.2-.6-.4zM12 2a10 10 0 0 0-8.5 15.3L2 22l4.8-1.4A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3.1.9.9-3-.2-.3A8.2 8.2 0 1 1 12 20.2z" />

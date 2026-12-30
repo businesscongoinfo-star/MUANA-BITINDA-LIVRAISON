@@ -10,6 +10,7 @@ import { FirestoreService } from '../firebase/firestore.service.js';
 import type { CargoCategory } from '../common/cargo.js';
 import { COLLECTIONS, byDateDesc, searchKey } from '../firebase/firestore.helpers.js';
 import { newId } from '../firebase/firestore.utils.js';
+import { createHash } from 'node:crypto';
 import { documentStore } from '../common/document-store.js';
 import {
   CreateOrderDto,
@@ -20,6 +21,7 @@ import {
   UpdateProductDto,
   type OrderStatus,
 } from './shop.dto.js';
+import { ShopSettingsService } from './shop-settings.service.js';
 import { ShopVendorService, commissionOf, type VendorRecord } from './shop-vendor.service.js';
 import { MailerService } from '../notifications/mailer.service.js';
 import {
@@ -28,7 +30,7 @@ import {
   paymentFailedEmail,
   paymentRequestEmail,
 } from '../notifications/notification-templates.js';
-import { MonerailsService } from '../payments/monerails.service.js';
+import { MonerailsService, settledStatus } from '../payments/monerails.service.js';
 import { buildInvoicePdf, invoiceNumber } from './shop-invoice-pdf.js';
 
 export type ProductRecord = {
@@ -108,6 +110,14 @@ export type OrderRecord = {
    * global de la commande reste celui de l'opérateur.
    */
   vendorStatus: Record<string, OrderStatus>;
+  /**
+   * Quantités retirées du stock par cette commande (`productId` → quantité).
+   *
+   * Remis à `null` une fois rendues au stock (annulation, paiement échoué) :
+   * c'est ce qui empêche de les rendre deux fois. Absent sur les anciennes
+   * commandes, qui ne rendent donc rien.
+   */
+  stockHeld?: Record<string, number> | null;
   internalNote: string | null;
   clientKey: string | null;
   /** Mobile Money en ligne, ou paiement au retrait (défaut historique). */
@@ -158,6 +168,10 @@ export type PublicProduct = {
   vendorId: string | null;
   vendorSlug: string | null;
   vendorName: string | null;
+  /** Mots-clés de recherche saisis par le vendeur. */
+  tags: string | null;
+  /** Mise en ligne, pour le tri « nouveautés ». */
+  createdAt: Date | null;
 };
 
 /**
@@ -192,6 +206,8 @@ export class ShopService {
     @Optional() private readonly mailer?: MailerService,
     /** Passerelle Mobile Money (MonéRails) : sans clé, seul le retrait reste. */
     @Optional() private readonly monerails?: MonerailsService,
+    /** Réglages de la vitrine : ouverture et frais de livraison. */
+    @Optional() private readonly settings?: ShopSettingsService,
   ) {}
 
   /** Boutiques visibles ; vide quand la place de marché n'est pas branchée. */
@@ -334,6 +350,8 @@ export class ShopService {
         vendorId: item.vendorId ?? null,
         vendorSlug: item.vendorId ? (visible.get(item.vendorId)?.slug ?? null) : null,
         vendorName: item.vendorId ? (visible.get(item.vendorId)?.name ?? null) : null,
+        tags: item.tags ?? null,
+        createdAt: item.createdAt ?? null,
       }));
   }
 
@@ -370,18 +388,17 @@ export class ShopService {
         id: item.id,
         title: item.name,
         description: item.description ?? item.name,
-        link: `${base}/boutique?article=${encodeURIComponent(item.id)}`,
+        link: `${base}/boutique/article/${encodeURIComponent(item.id)}`,
         imageLink: absoluteImage(item.imageUrl, base),
         additionalImageLinks: item.images
           .map((url) => absoluteImage(url, base))
           .filter((url): url is string => Boolean(url)),
-        price: `${(item.priceCents / 100).toFixed(2)} ${item.currency}`,
-        salePrice:
-          item.compareAtCents && item.compareAtCents > item.priceCents
-            ? `${(item.priceCents / 100).toFixed(2)} ${item.currency}`
-            : undefined,
+        // `price` est le prix habituel, `sale_price` celui de la promotion :
+        // deux montants identiques feraient ignorer la remise.
+        price: feedPrice(isOnSale(item) ? item.compareAtCents! : item.priceCents, item.currency),
+        salePrice: isOnSale(item) ? feedPrice(item.priceCents, item.currency) : undefined,
         availability: item.stock === 0 ? 'out_of_stock' : 'in_stock',
-        brand: 'NATAPHIL',
+        brand: item.vendorName ?? 'NATAPHIL',
         condition: 'new',
         productType: item.category ?? undefined,
       }));
@@ -454,7 +471,8 @@ ${entries}
     ).sort();
 
     const vendors = this.vendors ? await this.vendors.list().catch(() => []) : [];
-    const orders = await this.orders.list().catch(() => [] as OrderRecord[]);
+    // Une commande impayée ou annulée n'est ni une vente ni une commission.
+    const orders = (await this.orders.list().catch(() => [] as OrderRecord[])).filter(isSale);
 
     return {
       products: items.length,
@@ -478,6 +496,7 @@ ${entries}
   }
 
   async createProduct(dto: CreateProductDto): Promise<ProductRecord> {
+    assertPromotion(dto.compareAtCents, dto.priceCents);
     const now = new Date();
     const record: Omit<ProductRecord, 'id'> = {
       name: dto.name.trim(),
@@ -517,7 +536,15 @@ ${entries}
     if (dto.images !== undefined) patch.images = cleanImages(dto.images);
     if (dto.sku !== undefined) patch.sku = dto.sku?.trim() || null;
     if (dto.category !== undefined) patch.category = dto.category?.trim() || null;
-    if (dto.compareAtCents !== undefined) patch.compareAtCents = dto.compareAtCents;
+    if (dto.cargoCategory !== undefined) patch.cargoCategory = dto.cargoCategory;
+    const price = dto.priceCents ?? existing.priceCents;
+    if (dto.compareAtCents !== undefined) {
+      assertPromotion(dto.compareAtCents, price);
+      patch.compareAtCents = dto.compareAtCents;
+    } else if (existing.compareAtCents && existing.compareAtCents <= price) {
+      // Le nouveau prix a rejoint l'ancien prix barré : la promotion est finie.
+      patch.compareAtCents = null;
+    }
     if (dto.weightGrams !== undefined) patch.weightGrams = dto.weightGrams;
     if (dto.tags !== undefined) patch.tags = dto.tags?.trim() || null;
     if (dto.vendorId !== undefined) patch.vendorId = dto.vendorId?.trim() || null;
@@ -564,7 +591,9 @@ ${entries}
     replayed: boolean;
     totalCents: number;
     currency: string;
-    lines: OrderLineRecord[];
+    /** Frais de livraison compris dans `totalCents`. */
+    deliveryCents: number;
+    lines: PublicOrderLine[];
     paymentStatus?: 'PENDING' | 'PAID' | 'COD' | 'FAILED' | 'EXPIRED';
     paymentHint?: { message: string | null; ussdCode: string | null } | null;
   }> {
@@ -576,6 +605,7 @@ ${entries}
         accepted: false,
         replayed: false,
         totalCents: 0,
+        deliveryCents: 0,
         currency: 'USD',
         lines: [],
       };
@@ -589,17 +619,14 @@ ${entries}
     if (dto.clientKey) {
       const all = await this.orders.list().catch(() => [] as OrderRecord[]);
       const previous = all.find((order) => order.clientKey === dto.clientKey);
-      if (previous) {
-        return {
-          id: previous.id,
-          reference: previous.reference,
-          accepted: true,
-          replayed: true,
-          totalCents: previous.totalCents,
-          currency: previous.currency,
-          lines: previous.lines,
-        };
-      }
+      if (previous) return replayOf(previous);
+    }
+
+    const settings = await this.settings?.read().catch(() => null);
+    if (settings && !settings.enabled) {
+      throw new BadRequestException(
+        'La boutique est momentanément fermée : les commandes reprendront à sa réouverture.',
+      );
     }
 
     const catalogue = await this.products.list().catch(() => [] as ProductRecord[]);
@@ -627,15 +654,6 @@ ${entries}
           throw new BadRequestException(`« ${product.name} » n’est plus en vente.`);
         }
       }
-      if (product.stock !== null && product.stock !== undefined) {
-        if (product.stock < line.quantity) {
-          throw new BadRequestException(
-            product.stock === 0
-              ? `« ${product.name} » est épuisé.`
-              : `« ${product.name} » : il ne reste que ${product.stock} exemplaire(s).`,
-          );
-        }
-      }
       const lineTotalCents = product.priceCents * line.quantity;
       lines.push({
         productId: product.id,
@@ -661,25 +679,29 @@ ${entries}
       );
     }
 
-    const totalCents = lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
+    const subtotalCents = lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
     const commissionCents = lines.reduce((sum, line) => sum + line.commissionCents, 0);
-    const now = new Date();
-    const id = newId();
-    const reference = await this.nextReference(now);
 
-    // Paiement Mobile Money : la collection part AVANT la commande — si le
-    // client refuse ou si la passerelle répond, aucune commande fantôme ne
-    // reste en base. Le retrait (défaut) ne touche jamais à l'API.
+    // Livraison à domicile = une adresse, sans bureau de retrait. Les frais sont
+    // fixés dans une devise : une commande dans une autre devise n'est pas
+    // convertie à un taux inventé, l'équipe les confirme à l'appel.
+    const isDelivery = Boolean(dto.address?.trim()) && !dto.pickupAgencyId?.trim();
+    const deliveryCents =
+      isDelivery && settings && settings.defaultCurrency === currency
+        ? deliveryFeeFor(subtotalCents, settings)
+        : 0;
+    const totalCents = subtotalCents + deliveryCents;
+
+    // Mobile Money : tout ce qui peut être refusé l'est avant de réserver.
     const paymentMethod = dto.paymentMethod === 'ONLINE' ? ('ONLINE' as const) : ('RETRAIT' as const);
-    let collection: { id: string; message: string | null; ussdCode: string | null } | null = null;
+    const payPhone = dto.paymentPhone?.trim() ?? '';
     if (paymentMethod === 'ONLINE') {
       if (currency !== 'XAF') {
         throw new BadRequestException(
           'Le paiement Mobile Money n’est disponible qu’en francs CFA (XAF) : choisissez le paiement au retrait pour cette commande.',
         );
       }
-      const phone = dto.paymentPhone?.trim() ?? '';
-      if (phone.length < 6) {
+      if (payPhone.length < 6) {
         throw new BadRequestException('Indiquez votre numéro Mobile Money pour payer maintenant.');
       }
       if (!this.monerails?.configured) {
@@ -687,17 +709,17 @@ ${entries}
           'Paiement Mobile Money indisponible pour le moment : choisissez le paiement au retrait.',
         );
       }
-      collection = await this.monerails.createCollection({
-        amountMinor: Math.round(totalCents / 100),
-        currency: 'XAF',
-        phone,
-        customerName: dto.fullName,
-        description: `Commande ${reference}`,
-        clientReference: reference,
-        metadata: { order_reference: reference },
-        idempotencyKey: `order-${reference}`,
-      });
     }
+
+    const now = new Date();
+    // Identifiant dérivé de la clé d'idempotence : deux envois simultanés de la
+    // même commande visent le même document, un seul le crée.
+    const clientKey = dto.clientKey?.trim() || null;
+    const id = clientKey
+      ? `ck-${createHash('sha256').update(clientKey).digest('hex').slice(0, 32)}`
+      : newId();
+    const reference = await this.nextReference(now);
+    const stockHeld = await this.holdStock(lines);
 
     const record: Omit<OrderRecord, 'id'> = {
       reference,
@@ -716,24 +738,65 @@ ${entries}
       commissionCents,
       // Chaque boutique démarre à `NEW` : seule l'équipe fait avancer la
       // commande côté client, le fournisseur ne fait que préparer.
+      stockHeld,
       vendorStatus: Object.fromEntries(
         lines
           .filter((line) => line.vendorId)
           .map((line) => [line.vendorId as string, 'NEW' as OrderStatus]),
       ),
       internalNote: null,
-      clientKey: dto.clientKey?.trim() || null,
+      clientKey,
       claimedUid: null,
       paymentMethod,
       paymentStatus: paymentMethod === 'ONLINE' ? 'PENDING' : 'COD',
-      paymentPhone: paymentMethod === 'ONLINE' ? (dto.paymentPhone?.trim() ?? null) : null,
-      paymentCollectionId: collection?.id ?? null,
+      paymentPhone: paymentMethod === 'ONLINE' ? payPhone : null,
+      paymentCollectionId: null,
       createdAt: now,
       updatedAt: now,
     };
 
-    await this.orders.put(id, record, { merge: false });
-    await this.decrementStock(lines);
+    let twin: OrderRecord | null;
+    try {
+      twin = await this.orders.transact([id], (docs) => {
+        const existing = docs.get(id) ?? null;
+        return {
+          writes: new Map(existing ? [] : [[id, record as unknown as Record<string, unknown>]]),
+          result: existing,
+        };
+      });
+    } catch (error) {
+      await this.returnStock(stockHeld);
+      throw error;
+    }
+    if (twin) {
+      await this.returnStock(stockHeld);
+      return replayOf(twin);
+    }
+
+    // La commande est écrite AVANT la demande de paiement : l'inverse pouvait
+    // encaisser un client dont la commande n'était pas enregistrée. Si la
+    // passerelle refuse, on efface la commande et on rend le stock.
+    let collection: { id: string; message: string | null; ussdCode: string | null } | null = null;
+    if (paymentMethod === 'ONLINE') {
+      try {
+        collection = await this.monerails!.createCollection({
+          amountMinor: Math.round(totalCents / 100),
+          currency: 'XAF',
+          phone: payPhone,
+          customerName: dto.fullName,
+          description: `Commande ${reference}`,
+          clientReference: reference,
+          metadata: { order_reference: reference },
+          idempotencyKey: `order-${reference}`,
+        });
+      } catch (error) {
+        await this.orders.remove(id).catch(() => undefined);
+        await this.returnStock(stockHeld);
+        throw error;
+      }
+      record.paymentCollectionId = collection.id;
+      await this.orders.put(id, { paymentCollectionId: collection.id }, { merge: true });
+    }
 
     // Tâche de fond : un échec de mail ne doit jamais faire échouer une
     // commande déjà enregistrée. Le retrait envoie tout de suite le
@@ -750,8 +813,9 @@ ${entries}
       accepted: true,
       replayed: false,
       totalCents,
+      deliveryCents,
       currency,
-      lines,
+      lines: lines.map(publicLine),
       paymentStatus: record.paymentStatus,
       paymentHint: collection
         ? { message: collection.message, ussdCode: collection.ussdCode }
@@ -781,10 +845,21 @@ ${entries}
       items.find((item) => item.paymentCollectionId === collectionId) ??
       items.find((item) => item.reference === reference);
     if (!order) return;
-    if (payableStatus(order) !== 'PENDING') return;
 
-    const updated: OrderRecord = { ...order, paymentStatus: status, updatedAt: new Date() };
-    await this.orders.put(order.id, updated, { merge: false });
+    // Relu dans la transaction : deux webhooks simultanés n'envoient qu'un reçu.
+    const applied = await this.orders.transact([order.id], (docs) => {
+      const current = docs.get(order.id);
+      const pending = current && payableStatus(current) === 'PENDING';
+      return {
+        writes: new Map<string, Record<string, unknown>>(
+          pending ? [[order.id, { paymentStatus: status, updatedAt: new Date() }]] : [],
+        ),
+        result: pending ? current : null,
+      };
+    });
+    if (!applied) return;
+    const updated: OrderRecord = { ...applied, paymentStatus: status };
+    if (status !== 'PAID') await this.releaseOrderStock(order.id);
 
     if (status === 'PAID') {
       // Le paiement est la lumière verte : justificatif au client, alerte au
@@ -819,7 +894,41 @@ ${entries}
           digits(item.phone).slice(-4) === digits(phone).slice(-4)),
     );
     if (!order) throw new NotFoundException('Commande introuvable.');
-    return { paymentStatus: payableStatus(order) };
+    const status = payableStatus(order);
+    if (status !== 'PENDING') return { paymentStatus: status };
+    return { paymentStatus: (await this.refreshPayment(order)) ?? status };
+  }
+
+  /** Dernière relecture par commande : l'écran interroge toutes les 5 s. */
+  private readonly paymentChecks = new Map<string, number>();
+
+  /**
+   * Relit le paiement auprès de MonéRails quand le webhook n'est pas passé.
+   *
+   * Un webhook perdu (API endormie, redéploiement) laissait un client qui avait
+   * payé devant « en attente », et sa commande invisible du vendeur.
+   */
+  private async refreshPayment(
+    order: OrderRecord,
+  ): Promise<'PAID' | 'FAILED' | 'EXPIRED' | null> {
+    const collectionId = order.paymentCollectionId;
+    if (!collectionId || !this.monerails?.configured) return null;
+    const now = Date.now();
+    if (now - (this.paymentChecks.get(order.id) ?? 0) < 4_000) return null;
+    if (this.paymentChecks.size > 500) this.paymentChecks.clear();
+    this.paymentChecks.set(order.id, now);
+    try {
+      const status = settledStatus((await this.monerails.getCollection(collectionId)).status);
+      if (status) await this.applyPaymentOutcome(order.reference, collectionId, status);
+      return status;
+    } catch (error) {
+      this.logger.warn(
+        `Relecture du paiement ${order.reference} impossible : ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return null;
+    }
   }
 
   /** Demande de paiement Mobile Money envoyée : le client valide sur son téléphone. */
@@ -864,8 +973,8 @@ ${entries}
         ),
       ];
       const vendor = vendorIds.length === 1 ? (vendorById.get(vendorIds[0]) ?? null) : null;
-      const subtotalCents = record.lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
-      const deliveryCents = Math.max(0, record.totalCents - subtotalCents);
+      const deliveryCents = deliveryOf(record);
+      const subtotalCents = record.totalCents - deliveryCents;
 
       if (record.email) {
         const pdf = buildInvoicePdf({
@@ -941,38 +1050,103 @@ ${entries}
   }
 
   /**
-   * Décrémente le stock des articles suivis.
+   * Retire du stock tous les articles d'une commande, ou aucun.
    *
-   * Un stock qui passerait sous zéro est ramené à zéro : deux commandes
-   * simultanées sur le dernier exemplaire ne doivent pas produire un stock
-   * négatif, et la commande déjà acceptée reste honorée manuellement.
+   * Vérification et retrait dans la même transaction : deux clients sur le
+   * dernier exemplaire ne peuvent plus être acceptés tous les deux. Les
+   * quantités sont cumulées par article, une même référence répétée sur deux
+   * lignes ne contourne donc pas le contrôle.
    */
-  private async decrementStock(lines: OrderLineRecord[]): Promise<void> {
+  private async holdStock(lines: OrderLineRecord[]): Promise<Record<string, number> | null> {
+    const wanted = new Map<string, number>();
     for (const line of lines) {
-      const product = await this.products.get(line.productId).catch(() => null);
-      if (!product || product.stock === null || product.stock === undefined) continue;
-      const next = Math.max(0, product.stock - line.quantity);
-      await this.products
-        .put(line.productId, { stock: next, updatedAt: new Date() }, { merge: true })
-        .catch((cause: unknown) => {
-          // Le stock n'est pas critique : la commande est enregistrée, l'équipe
-          // ajustera. On trace plutôt que d'échouer après coup.
-          this.logger.warn(`Stock non mis à jour pour ${line.productId}: ${String(cause)}`);
-        });
+      wanted.set(line.productId, (wanted.get(line.productId) ?? 0) + line.quantity);
     }
+    return this.products.transact([...wanted.keys()], (docs) => {
+      const writes = new Map<string, Record<string, unknown>>();
+      const held: Record<string, number> = {};
+      for (const [productId, quantity] of wanted) {
+        const product = docs.get(productId);
+        if (!product || product.stock === null || product.stock === undefined) continue;
+        if (product.stock < quantity) {
+          throw new BadRequestException(
+            product.stock === 0
+              ? `« ${product.name} » est épuisé.`
+              : `« ${product.name} » : il ne reste que ${product.stock} exemplaire(s).`,
+          );
+        }
+        held[productId] = quantity;
+        writes.set(productId, { stock: product.stock - quantity, updatedAt: new Date() });
+      }
+      return { writes, result: Object.keys(held).length ? held : null };
+    });
   }
 
-  /** Référence lisible `CMD-2026-000001`, comme les devis. */
+  /** Remet des quantités en stock (article supprimé ou non suivi : ignoré). */
+  private async returnStock(held: Record<string, number> | null | undefined): Promise<void> {
+    if (!held || !Object.keys(held).length) return;
+    await this.products
+      .transact(Object.keys(held), (docs) => {
+        const writes = new Map<string, Record<string, unknown>>();
+        for (const [productId, quantity] of Object.entries(held)) {
+          const product = docs.get(productId);
+          if (!product || typeof product.stock !== 'number') continue;
+          writes.set(productId, { stock: product.stock + quantity, updatedAt: new Date() });
+        }
+        return { writes, result: undefined };
+      })
+      .catch((cause: unknown) => {
+        this.logger.warn(`Stock non rendu : ${String(cause)}`);
+      });
+  }
+
+  /** Rend le stock d'une commande annulée ou impayée, une seule fois. */
+  private async releaseOrderStock(orderId: string): Promise<void> {
+    const held = await this.orders.transact([orderId], (docs) => {
+      const current = docs.get(orderId)?.stockHeld ?? null;
+      return {
+        writes: new Map<string, Record<string, unknown>>(
+          current ? [[orderId, { stockHeld: null }]] : [],
+        ),
+        result: current,
+      };
+    });
+    await this.returnStock(held);
+  }
+
+  /**
+   * Référence lisible `CMD-2026-000001`, tirée d'un compteur atomique.
+   *
+   * Compter les commandes existantes donnait deux fois la même référence à deux
+   * clients simultanés — et cette référence sert de clé de paiement. Au premier
+   * usage, le compteur reprend après la plus grande référence déjà attribuée ;
+   * si les commandes sont illisibles, on échoue plutôt que de repartir de 1.
+   */
   private async nextReference(now: Date): Promise<string> {
     const year = now.getFullYear();
-    let count = 0;
-    try {
-      const all = await this.orders.list();
-      count = all.filter((order) => order.reference?.startsWith(`CMD-${year}-`)).length;
-    } catch {
-      count = 0;
+    const prefix = `CMD-${year}-`;
+    const counterId = `shop-orders-${year}`;
+    const counters = documentStore<{ id: string; value?: number }>(
+      COLLECTIONS.trackingCounters,
+      this.firestore.ready,
+      () => this.firestore.client,
+    );
+
+    let floor = 0;
+    if (!(await counters.get(counterId))) {
+      for (const order of await this.orders.list()) {
+        if (!order.reference?.startsWith(prefix)) continue;
+        floor = Math.max(floor, Number.parseInt(order.reference.slice(prefix.length), 10) || 0);
+      }
     }
-    return `CMD-${year}-${String(count + 1).padStart(6, '0')}`;
+    const value = await counters.transact([counterId], (docs) => {
+      const next = Math.max(docs.get(counterId)?.value ?? 0, floor) + 1;
+      return {
+        writes: new Map([[counterId, { value: next, updatedAt: new Date() }]]),
+        result: next,
+      };
+    });
+    return `${prefix}${String(value).padStart(6, '0')}`;
   }
 
   /** Liste pour l'écran d'administration. */
@@ -1004,23 +1178,13 @@ ${entries}
         newCount: filtered.filter((order) => order.status === 'NEW').length,
         // Recette de la plateforme sur les commandes affichées : c'est la
         // question que pose une place de marché.
-        commissionCents: filtered.reduce(
-          (sum, order) => sum + (order.commissionCents ?? 0),
-          0,
-        ),
+        commissionCents: filtered
+          .filter(isSale)
+          .reduce((sum, order) => sum + (order.commissionCents ?? 0), 0),
       },
     };
   }
 
-  /**
-   * Commandes vues par un fournisseur.
-   *
-   * **Projection volontairement réduite** : le numéro de commande, les
-   * articles de *sa* boutique, les quantités, la ville de retrait et
-   * l'avancement. Ni nom, ni téléphone, ni adresse : le fournisseur prépare un
-   * colis, il ne reçoit pas le carnet d'adresses des clients. C'est l'opérateur
-   * qui prend contact et organise la remise.
-   */
   /**
    * Photo de chaque article, pour que la commande se prépare **de vue**.
    *
@@ -1039,6 +1203,10 @@ ${entries}
     return photos;
   }
 
+  /**
+   * Commandes vues par un fournisseur : les lignes de **sa** boutique, avec le
+   * nom et le téléphone du client. Ni e-mail ni adresse dans la liste.
+   */
   async vendorOrders(vendorId: string): Promise<VendorOrderView[]> {
     const items = await this.orders.list().catch(() => [] as OrderRecord[]);
     const photos = await this.photoByProduct(vendorId);
@@ -1047,10 +1215,7 @@ ${entries}
       // Gate de paiement : le fournisseur ne prépare que les commandes
       // payées — Mobile Money confirmé (`PAID`) ou à encaisser au retrait
       // (`COD`, historique). En attente ou échouée : masquée.
-      .filter((order) => {
-        const pay = payableStatus(order);
-        return pay === 'PAID' || pay === 'COD';
-      })
+      .filter(isPayable)
       .sort(byDateDesc)
       .map((order) => {
         const lines = order.lines.filter((line) => line.vendorId === vendorId);
@@ -1109,7 +1274,9 @@ ${entries}
     }[]
   > {
     const items = await this.orders.list().catch(() => [] as OrderRecord[]);
-    const mine = items.filter((order) => order.lines.some((line) => line.vendorId === vendorId));
+    const mine = items.filter(
+      (order) => isSale(order) && order.lines.some((line) => line.vendorId === vendorId),
+    );
     const byClient = new Map<
       string,
       {
@@ -1127,9 +1294,9 @@ ${entries}
 
     for (const order of mine) {
       const key = order.phone.replace(/\D/g, '') || order.fullName.toLowerCase();
-      const spent = order.lines
-        .filter((line) => line.vendorId === vendorId)
-        .reduce((sum, line) => sum + line.lineTotalCents, 0);
+      // On n'additionne pas des dollars et des francs : seules les commandes dans
+      // la devise de la boutique comptent dans le total.
+      const spent = order.currency === currency ? vendorSubtotal(order, vendorId) : 0;
       const created =
         order.createdAt instanceof Date ? order.createdAt : new Date(order.createdAt);
       const current = byClient.get(key);
@@ -1185,7 +1352,13 @@ ${entries}
     deliveryCents: number;
   }> {
     const order = await this.orders.get(orderId).catch(() => null);
-    if (!order || !order.lines.some((line) => line.vendorId === vendorId)) {
+    // Même barrière que la liste : une commande impayée n'existe pas encore pour
+    // le vendeur, ni en fiche ni en facture.
+    if (
+      !order ||
+      !isPayable(order) ||
+      !order.lines.some((line) => line.vendorId === vendorId)
+    ) {
       throw new NotFoundException('Commande introuvable.');
     }
     const photos = await this.photoByProduct(vendorId);
@@ -1195,14 +1368,13 @@ ${entries}
     const subtotalCents = lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
     // Les frais de livraison restent au prorata de la part du vendeur : c'est
     // ce qu'il facture, jamais les frais d'une autre boutique de la commande.
-    const total = order.totalCents || subtotalCents;
-    const deliveryCents = Math.max(0, total - (order.lines.reduce((sum, l) => sum + l.lineTotalCents, 0)));
-    const share = total > 0 ? subtotalCents / Math.max(1, total) : 1;
+    const allLines = order.lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
+    const share = allLines > 0 ? subtotalCents / allLines : 1;
     return {
       order,
       lines,
       subtotalCents,
-      deliveryCents: Math.round(deliveryCents * Math.min(1, share)),
+      deliveryCents: Math.round(deliveryOf(order) * share),
     };
   }
 
@@ -1236,16 +1408,41 @@ ${entries}
       );
     }
 
-    await this.orders.put(
-      orderId,
-      { vendorStatus: { ...(order.vendorStatus ?? {}), [vendorId]: status }, updatedAt: new Date() },
-      { merge: true },
-    );
+    if (order.status === 'CANCELLED' || order.status === 'DELIVERED') {
+      throw new BadRequestException(
+        order.status === 'CANCELLED'
+          ? 'Cette commande a été annulée : elle ne se prépare plus.'
+          : 'Cette commande est déjà remise au client.',
+      );
+    }
+
+    // Relu dans la transaction : deux boutiques d'une même commande ne
+    // s'effacent pas mutuellement.
+    await this.orders.transact([orderId], (docs) => ({
+      writes: new Map([
+        [
+          orderId,
+          {
+            vendorStatus: { ...(docs.get(orderId)?.vendorStatus ?? {}), [vendorId]: status },
+            updatedAt: new Date(),
+          },
+        ],
+      ]),
+      result: undefined,
+    }));
     return { updated: true, status };
   }
 
-  /** Chiffres d'une boutique : articles, publiés, épuisés, ventes. */
-  async vendorStats(vendorId: string): Promise<{
+  /**
+   * Chiffres d'une boutique : articles, publiés, épuisés, ventes.
+   *
+   * Une vente est une commande payée (ou à encaisser au retrait) et non
+   * annulée ; le montant ne porte que sur la devise de la boutique.
+   */
+  async vendorStats(
+    vendorId: string,
+    shopCurrency?: string,
+  ): Promise<{
     products: number;
     published: number;
     outOfStock: number;
@@ -1259,17 +1456,13 @@ ${entries}
       this.orders.list().catch(() => [] as OrderRecord[]),
     ]);
     const mine = products.filter((item) => item.vendorId === vendorId);
-    const related = orders.filter((order) =>
-      order.lines.some((line) => line.vendorId === vendorId),
+    const currency = shopCurrency ?? mine[0]?.currency ?? 'USD';
+    const related = orders.filter(
+      (order) => isSale(order) && order.lines.some((line) => line.vendorId === vendorId),
     );
-    const salesCents = related.reduce(
-      (sum, order) =>
-        sum +
-        order.lines
-          .filter((line) => line.vendorId === vendorId)
-          .reduce((inner, line) => inner + line.lineTotalCents, 0),
-      0,
-    );
+    const salesCents = related
+      .filter((order) => order.currency === currency)
+      .reduce((sum, order) => sum + vendorSubtotal(order, vendorId), 0);
 
     return {
       products: mine.length,
@@ -1278,10 +1471,12 @@ ${entries}
         (item) => item.published && typeof item.stock === 'number' && item.stock <= 0,
       ).length,
       orders: related.length,
-      pending: related.filter((order) => (order.vendorStatus?.[vendorId] ?? 'NEW') !== 'READY')
-        .length,
+      pending: related.filter(
+        (order) =>
+          order.status !== 'DELIVERED' && (order.vendorStatus?.[vendorId] ?? 'NEW') !== 'READY',
+      ).length,
       salesCents,
-      currency: mine[0]?.currency ?? 'USD',
+      currency,
     };
   }
 
@@ -1409,19 +1604,22 @@ ${entries}
     if (!existing) throw new NotFoundException('Commande introuvable.');
 
     const patch: Record<string, unknown> = { updatedAt: new Date() };
+    if (dto.status !== undefined && existing.status === 'CANCELLED' && dto.status !== 'CANCELLED') {
+      // Rouvrir une commande annulée reprend le stock rendu — s'il en reste.
+      if (existing.stockHeld === null) patch.stockHeld = await this.holdStock(existing.lines);
+    }
     if (dto.status !== undefined) patch.status = dto.status;
     if (dto.internalNote !== undefined) patch.internalNote = dto.internalNote?.trim() || null;
     if (dto.totalCents !== undefined) patch.totalCents = Math.round(dto.totalCents);
 
     await this.orders.put(id, patch, { merge: true });
+    if (dto.status === 'CANCELLED') await this.releaseOrderStock(id);
     return { ...existing, ...(patch as Partial<OrderRecord>), id } as OrderRecord;
   }
 }
 
 /**
- * Une commande telle que la voit un fournisseur.
- *
- * Volontairement sans données client : voir `vendorOrders`.
+ * Une commande telle que la voit un fournisseur dans sa liste.
  */
 export type VendorOrderView = {
   id: string;
@@ -1467,6 +1665,79 @@ export type ProductFeedItem = {
   condition: string;
   productType?: string;
 };
+
+/** Le fournisseur ne prépare que ce qui est payé, ou à encaisser au retrait. */
+function isPayable(order: OrderRecord): boolean {
+  const pay = payableStatus(order);
+  return pay === 'PAID' || pay === 'COD';
+}
+
+/** Une vente : commande payable et non annulée. */
+function isSale(order: OrderRecord): boolean {
+  return isPayable(order) && order.status !== 'CANCELLED';
+}
+
+/** Part d'une boutique dans une commande. */
+function vendorSubtotal(order: OrderRecord, vendorId: string): number {
+  return order.lines
+    .filter((line) => line.vendorId === vendorId)
+    .reduce((sum, line) => sum + line.lineTotalCents, 0);
+}
+
+/** Frais de livraison d'une commande : ce que le total ajoute aux articles. */
+export function deliveryOf(order: OrderRecord): number {
+  const lines = order.lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
+  return Math.max(0, order.totalCents - lines);
+}
+
+/** Frais de livraison dus, offerts à partir du seuil configuré. */
+export function deliveryFeeFor(
+  subtotalCents: number,
+  settings: { deliveryFeeCents: number; freeDeliveryFromCents: number },
+): number {
+  const free =
+    settings.freeDeliveryFromCents > 0 && subtotalCents >= settings.freeDeliveryFromCents;
+  return free ? 0 : Math.max(0, settings.deliveryFeeCents);
+}
+
+/** Ligne montrée au client : sans la commission, qui regarde le vendeur. */
+export type PublicOrderLine = Omit<OrderLineRecord, 'commissionCents'>;
+
+export function publicLine(line: OrderLineRecord): PublicOrderLine {
+  const { commissionCents: _commission, ...visible } = line;
+  return visible;
+}
+
+/** Réponse à une commande déjà enregistrée, renvoyée une seconde fois. */
+function replayOf(order: OrderRecord) {
+  return {
+    id: order.id,
+    reference: order.reference,
+    accepted: true,
+    replayed: true,
+    totalCents: order.totalCents,
+    deliveryCents: deliveryOf(order),
+    currency: order.currency,
+    lines: order.lines.map(publicLine),
+    paymentStatus: payableStatus(order),
+    paymentHint: null,
+  };
+}
+
+function isOnSale(item: { priceCents: number; compareAtCents: number | null }): boolean {
+  return item.compareAtCents !== null && item.compareAtCents > item.priceCents;
+}
+
+function feedPrice(cents: number, currency: string): string {
+  return `${(cents / 100).toFixed(2)} ${currency}`;
+}
+
+/** Un prix barré sous le prix de vente annoncerait une fausse promotion. */
+function assertPromotion(compareAtCents: number | null | undefined, priceCents: number): void {
+  if (compareAtCents && compareAtCents <= priceCents) {
+    throw new BadRequestException('Le prix barré doit être supérieur au prix de vente.');
+  }
+}
 
 /**
  * Photos de galerie : nettoyées, dédoublonnées, plafonnées.

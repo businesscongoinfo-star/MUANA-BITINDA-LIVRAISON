@@ -27,7 +27,7 @@ export default async function VendorMessagesPage() {
         </p>
         <Link
           href="/fournisseur"
-          className="mt-4 inline-block rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold"
+          className="mt-4 inline-block rounded-lg bg-brand px-3 py-2 text-[13px] font-semibold"
         >
           Ouvrir ma boutique
         </Link>
@@ -55,13 +55,13 @@ export default async function VendorMessagesPage() {
     <div>
       <header className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight sm:text-xl">Messages clients</h1>
+          <h1 className="text-2xl normal-case sm:text-xl">Messages clients</h1>
           <p className="mt-0.5 text-xs text-muted">
             Les questions posées depuis vos articles et votre vitrine.
           </p>
         </div>
         {unread > 0 && (
-          <span className="rounded-full bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white">
+          <span className="rounded-full bg-rose-600 px-2.5 py-1 text-[13px] font-semibold text-white">
             {unread} message{unread > 1 ? "s" : ""} non lu{unread > 1 ? "s" : ""}
           </span>
         )}

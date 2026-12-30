@@ -8,7 +8,7 @@ import {
   type VendorConversation,
 } from "@/lib/api";
 import { currentIdToken } from "@/lib/auth-token";
-import { card } from "./ui";
+import { card } from "../styles";
 
 /**
  * Messagerie de la boutique.
@@ -98,16 +98,16 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
                 }`}
               >
                 <span className="flex items-center gap-1.5">
-                  <span className="min-w-0 flex-1 truncate text-[12px] font-semibold">
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">
                     {row.clientName || "Client"}
                   </span>
                   {row.unread > 0 && (
-                    <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-semibold text-white">
                       {row.unread}
                     </span>
                   )}
                 </span>
-                <span className="mt-0.5 block truncate text-[11px] text-muted">
+                <span className="mt-0.5 block truncate text-[13px] text-muted">
                   {row.productName ?? row.subject}
                 </span>
               </button>
@@ -123,12 +123,12 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
               <p className="truncate text-sm font-semibold">
                 {active.clientName || "Client"}
               </p>
-              <p className="truncate text-[11px] text-muted">
+              <p className="truncate text-[13px] text-muted">
                 {active.productName ? `${active.productName} · ` : ""}
                 {active.subject}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2 text-[11px]">
+            <div className="flex flex-wrap gap-2 text-[13px]">
               {active.clientEmail && (
                 <a
                   href={`mailto:${active.clientEmail}`}
@@ -154,14 +154,14 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
               return (
                 <li key={message.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                   <div
-                    className={`max-w-[85%] rounded-2xl px-3 py-2 text-[13px] leading-relaxed ${
+                    className={`max-w-[85%] rounded-2xl px-3 py-2 text-[15px] leading-relaxed ${
                       mine
                         ? "bg-brand"
                         : "border border-line bg-surface-2 text-foreground"
                     }`}
                   >
                     <p className="whitespace-pre-line break-words">{message.body}</p>
-                    <p className={`mt-1 text-[10px] ${mine ? "text-black/55" : "text-muted"}`}>
+                    <p className={`mt-1 text-xs ${mine ? "text-black/55" : "text-muted"}`}>
                       {mine ? message.authorName : active.clientName || "Client"}
                     </p>
                   </div>
@@ -172,7 +172,7 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
 
           <div className="border-t border-line px-4 py-3">
             {error && (
-              <p role="alert" className="mb-2 text-[11px] text-rose-300">
+              <p role="alert" className="mb-2 text-[13px] text-rose-300">
                 {error}
               </p>
             )}
@@ -191,7 +191,7 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
                 type="button"
                 onClick={send}
                 disabled={busy || draft.trim().length === 0}
-                className="h-10 shrink-0 rounded-lg bg-brand px-4 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
+                className="h-10 shrink-0 rounded-lg bg-brand px-4 text-[13px] font-semibold hover:bg-brand-dark disabled:opacity-60"
               >
                 {busy ? "Envoi…" : "Envoyer"}
               </button>

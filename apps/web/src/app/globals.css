@@ -50,8 +50,16 @@
     "Liberation Mono", monospace;
 }
 
-* {
-  border-color: var(--border);
+/* En couche « base » : hors couche, cette règle écrasait toutes les bordures
+   colorées des pages (`border-brand`, `border-rose-500/30`…). */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  h1,
+  h2 {
+    text-transform: uppercase;
+  }
 }
 
 /* Vert acide : le blanc posé dessus serait illisible — la règle hors
@@ -257,7 +265,6 @@ p {
    prioritaires sur ces valeurs par défaut. */
 h1,
 h2 {
-  text-transform: uppercase;
   font-weight: 800;
   letter-spacing: -0.012em;
 }
@@ -686,5 +693,107 @@ html.light .hover\:text-brand-dark:hover {
 @media (prefers-reduced-motion: reduce) {
   .marquee__track {
     animation: none;
+  }
+}
+
+/* ── Couleurs d'état, lisibles dans les deux thèmes ─────────────────────
+   Les écrans utilisent des teintes Tailwind choisies pour le fond sombre
+   (`text-rose-300`) et d'autres restées de l'ancien fond clair
+   (`bg-red-50 text-red-700`). Chacune devenait illisible dans l'autre
+   thème : message d'erreur rose pâle sur blanc, ou rouge sombre sur
+   anthracite. Une seule correspondance ici, plutôt que 400 retouches. */
+:root {
+  --ok: #6ee7b7;
+  --warn: #fcd34d;
+  --danger: #fda4af;
+  --info: #93c5fd;
+  --violet: #c4b5fd;
+  /* Couleur des graphiques : validée sur les deux surfaces. */
+  --chart: #1f9d5f;
+}
+html.light {
+  --ok: #047857;
+  --warn: #8a4b00;
+  --danger: #be123c;
+  --info: #1d4ed8;
+  --violet: #6d28d9;
+}
+@theme inline {
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+}
+html.light :is(.text-emerald-200, .text-emerald-300) { color: var(--ok); }
+html.light :is(.text-amber-200, .text-amber-300) { color: var(--warn); }
+html.light :is(.text-rose-200, .text-rose-300, .text-rose-400) { color: var(--danger); }
+html.light .text-blue-300 { color: var(--info); }
+html.light .hover\:text-rose-300:hover { color: var(--danger); }
+
+html:not(.light) :is(.text-red-600, .text-red-700) { color: var(--danger); }
+html:not(.light) .hover\:text-red-700:hover { color: var(--danger); }
+html:not(.light) :is(.text-sky-700, .text-sky-800) { color: var(--info); }
+html:not(.light) :is(.text-indigo-700, .text-violet-700) { color: var(--violet); }
+html:not(.light) .text-orange-700 { color: var(--warn); }
+html:not(.light) .bg-red-50 { background-color: rgba(244, 63, 94, 0.15); }
+html:not(.light) :is(.bg-sky-50, .bg-sky-100) { background-color: rgba(59, 130, 246, 0.16); }
+html:not(.light) :is(.bg-indigo-50, .bg-violet-50) { background-color: rgba(139, 92, 246, 0.18); }
+html:not(.light) .bg-orange-50 { background-color: rgba(245, 158, 11, 0.15); }
+
+/* ── Boutique ──────────────────────────────────────────────────────────── */
+
+/* Bouton aux couleurs du vendeur : l'encre est calculée pour rester lisible. */
+.shop-button {
+  background: var(--shop-accent, var(--brand));
+  color: var(--shop-ink, #08130c);
+}
+.shop-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--shop-accent, var(--brand)) 86%, var(--foreground));
+}
+.shop-button:disabled {
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* Le récapitulatif de commande est un bordereau d'expédition : talon détaché
+   par une ligne perforée, deux encoches dans les bords. */
+.waybill {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+}
+.waybill__tear {
+  position: relative;
+  border-top: 2px dashed var(--border);
+}
+.waybill__tear::before,
+.waybill__tear::after {
+  content: "";
+  position: absolute;
+  top: -9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--background);
+  border: 1px solid var(--border);
+}
+.waybill__tear::before {
+  left: -9px;
+  clip-path: inset(0 0 0 50%);
+}
+.waybill__tear::after {
+  right: -9px;
+  clip-path: inset(0 50% 0 0);
+}
+
+/* La barre du panier occupe le bas de l'écran : les boutons flottants
+   (WhatsApp, assistant) montent d'un cran au lieu de la recouvrir. */
+@media (max-width: 1023px) {
+  body:has(.cart-bar) .site-fab {
+    bottom: calc(5.75rem + env(safe-area-inset-bottom));
+  }
+  body:has(.cart-bar) {
+    padding-bottom: 5rem;
   }
 }

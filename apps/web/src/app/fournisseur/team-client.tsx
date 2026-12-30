@@ -11,7 +11,8 @@ import {
   removeVendorTeamMember,
   updateVendorTeamMember,
 } from "./actions";
-import { PageHeader, button, ghost, input } from "./ui";
+import { PageHeader } from "./ui";
+import { button, ghost, input } from "./styles";
 
 const ROLES = [
   { id: "MANAGER", key: "fournisseur/role-manager" as const },
@@ -31,24 +32,24 @@ function TeamRow({ member }: { member: VendorTeamMember }) {
       <form action={save} className="grid gap-2 sm:grid-cols-[1fr_150px_auto] sm:items-end">
         <input type="hidden" name="id" value={member.id} />
         <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 text-[12px] font-medium text-foreground">
+          <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
             {member.fullName ?? member.memberEmail ?? member.memberId}
             {member.pendingActivation && (
-              <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+              <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-xs font-semibold text-amber-200">
                 code non utilisé
               </span>
             )}
             {!member.active && !member.pendingActivation && (
-              <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted">
+              <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-xs text-muted">
                 désactivé
               </span>
             )}
           </p>
-          <p className="truncate text-[11px] text-muted">
+          <p className="truncate text-[13px] text-muted">
             {member.memberEmail || member.email || "—"}
             {member.note ? ` · ${member.note}` : ""}
           </p>
-          <div className="mt-1 flex flex-wrap gap-3 text-[11px]">
+          <div className="mt-1 flex flex-wrap gap-3 text-[13px]">
             <label className="flex items-center gap-1.5">
               <input type="checkbox" name="canManageProducts" defaultChecked={member.canManageProducts} />
               {text("fournisseur/droit-produits")}
@@ -64,7 +65,7 @@ function TeamRow({ member }: { member: VendorTeamMember }) {
           </div>
         </div>
         <label className="block">
-          <span className="text-[11px] font-medium text-muted">{text("fournisseur/role")}</span>
+          <span className="text-[13px] font-medium text-muted">{text("fournisseur/role")}</span>
           <select name="role" defaultValue={member.role} className={input}>
             {ROLES.map((role) => (
               <option key={role.id} value={role.id}>
@@ -78,8 +79,8 @@ function TeamRow({ member }: { member: VendorTeamMember }) {
             {text("fournisseur/enregistrer")}
           </button>
         </div>
-        {state.error && <p className="text-[11px] text-rose-300 sm:col-span-3">{state.error}</p>}
-        {state.ok && <p className="text-[11px] text-emerald-300 sm:col-span-3">{state.ok}</p>}
+        {state.error && <p className="text-[13px] text-rose-300 sm:col-span-3">{state.error}</p>}
+        {state.ok && <p className="text-[13px] text-emerald-300 sm:col-span-3">{state.ok}</p>}
       </form>
 
       <div className="mt-2 flex items-center gap-2">
@@ -90,7 +91,7 @@ function TeamRow({ member }: { member: VendorTeamMember }) {
               <button
                 type="submit"
                 disabled={removing}
-                className="rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                className="rounded-lg bg-rose-600 px-2.5 py-1.5 text-[13px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
               >
                 Confirmer le retrait
               </button>
@@ -103,12 +104,12 @@ function TeamRow({ member }: { member: VendorTeamMember }) {
           <button
             type="button"
             onClick={() => setConfirm(true)}
-            className="text-[11px] font-medium text-rose-300 hover:underline"
+            className="text-[13px] font-medium text-rose-300 hover:underline"
           >
             {text("fournisseur/equipe-retirer")}
           </button>
         )}
-        {removeState.error && <p className="text-[11px] text-rose-300">{removeState.error}</p>}
+        {removeState.error && <p className="text-[13px] text-rose-300">{removeState.error}</p>}
       </div>
     </li>
   );
@@ -131,14 +132,14 @@ function InviteCard({ invite }: { invite: VendorInvite }) {
     <li className="border-b border-line px-3 py-2.5 last:border-b-0">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-[12px] font-medium text-foreground">
+          <p className="truncate text-sm font-medium text-foreground">
             {invite.fullName || invite.email}
           </p>
-          <p className="truncate text-[11px] text-muted">
+          <p className="truncate text-[13px] text-muted">
             {invite.email} · {invite.role}
           </p>
         </div>
-        <span className="shrink-0 text-[10px] text-muted">
+        <span className="shrink-0 text-xs text-muted">
           {days > 0 ? `valable ${days} j` : "expire aujourd’hui"}
         </span>
       </div>
@@ -160,22 +161,22 @@ function InviteCard({ invite }: { invite: VendorInvite }) {
               // Presse-papiers refusé : le code reste lisible à l'écran.
             }
           }}
-          className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium hover:border-brand/40"
+          className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] font-medium hover:border-brand/40"
         >
-          {copied ? "Copié ✓" : "Copier"}
+          {copied ? "Copié " : "Copier"}
         </button>
         <form action={cancel} className="ml-auto">
           <input type="hidden" name="id" value={invite.id} />
           <button
             type="submit"
             disabled={cancelling}
-            className="text-[11px] font-medium text-rose-300 hover:underline disabled:opacity-50"
+            className="text-[13px] font-medium text-rose-300 hover:underline disabled:opacity-50"
           >
             Annuler le code
           </button>
         </form>
       </div>
-      {state.error && <p className="w-full text-[11px] text-rose-300">{state.error}</p>}
+      {state.error && <p className="w-full text-[13px] text-rose-300">{state.error}</p>}
     </li>
   );
 }
@@ -208,15 +209,15 @@ export function TeamClient({
     return (
       <div className="space-y-3">
         <PageHeader title={text("fournisseur/equipe-titre")} description={text("fournisseur/equipe-texte")} />
-        <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200">
+        <p className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[13px] text-amber-200">
           Seul le propriétaire de la boutique gère l’équipe et les codes d’accès.
         </p>
         {team.length > 0 && (
           <ul className="rounded-xl border border-line bg-surface">
             {team.map((member) => (
-              <li key={member.id} className="border-b border-line px-3 py-2.5 text-[12px] last:border-b-0">
+              <li key={member.id} className="border-b border-line px-3 py-2.5 text-sm last:border-b-0">
                 <p className="font-medium text-foreground">{member.fullName ?? member.memberEmail ?? member.memberId}</p>
-                <p className="text-[11px] text-muted">
+                <p className="text-[13px] text-muted">
                   {member.role} · {member.memberEmail ?? "—"}
                 </p>
               </li>
@@ -236,7 +237,7 @@ export function TeamClient({
           <button
             type="button"
             onClick={() => setMode((value) => (value === "invite" ? "closed" : "invite"))}
-            className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark"
+            className="rounded-lg bg-brand px-3 py-2 text-[13px] font-semibold hover:bg-brand-dark"
           >
             + {text("fournisseur/equipe-inviter-code")}
           </button>
@@ -246,17 +247,17 @@ export function TeamClient({
       {mode === "invite" && (
         <form action={invite} className="grid gap-2 rounded-xl border border-line bg-surface p-3 sm:grid-cols-2">
           <label className="block">
-            <span className="text-[11px] font-medium text-muted">{text("team/nom-du-collegue")}</span>
+            <span className="text-[13px] font-medium text-muted">{text("team/nom-du-collegue")}</span>
             <input name="fullName" maxLength={80} placeholder="Chantal Mboungou" className={input} />
           </label>
           <label className="block">
-            <span className="text-[11px] font-medium text-muted">
+            <span className="text-[13px] font-medium text-muted">
               {text("fournisseur/equipe-email")}
             </span>
             <input name="email" type="email" required autoComplete="off" className={input} />
           </label>
           <label className="block">
-            <span className="text-[11px] font-medium text-muted">{text("fournisseur/role")}</span>
+            <span className="text-[13px] font-medium text-muted">{text("fournisseur/role")}</span>
             <select name="role" defaultValue="PREPARER" className={input}>
               {ROLES.map((role) => (
                 <option key={role.id} value={role.id}>
@@ -265,7 +266,7 @@ export function TeamClient({
               ))}
             </select>
           </label>
-          <div className="flex flex-wrap items-end gap-3 text-[11px]">
+          <div className="flex flex-wrap items-end gap-3 text-[13px]">
             <label className="flex items-center gap-1.5">
               <input type="checkbox" name="canManageProducts" defaultChecked />
               {text("fournisseur/droit-produits")}
@@ -287,18 +288,18 @@ export function TeamClient({
               Fermer
             </button>
           </div>
-          <p className="text-[10px] text-muted sm:col-span-2">
+          <p className="text-xs text-muted sm:col-span-2">
             Le code s’affiche une fois, valable 7 jours. Le collègue l’utilise sur{" "}
             <span className="font-mono">/acces-boutique</span> pour choisir son mot de passe.
           </p>
-          {state.error && <p className="text-[11px] text-rose-300 sm:col-span-2">{state.error}</p>}
-          {state.ok && <p className="text-[11px] text-emerald-300 sm:col-span-2">{state.ok}</p>}
+          {state.error && <p className="text-[13px] text-rose-300 sm:col-span-2">{state.error}</p>}
+          {state.ok && <p className="text-[13px] text-emerald-300 sm:col-span-2">{state.ok}</p>}
         </form>
       )}
 
       {invites.length > 0 && (
         <section className="rounded-xl border border-line bg-surface">
-          <h2 className="border-b border-line px-3 py-2.5 text-[13px] font-semibold text-foreground">
+          <h2 className="border-b border-line px-3 py-2.5 text-[15px] font-semibold text-foreground">
             {text("fournisseur/equipe-code-titre")}
           </h2>
           <ul>
@@ -310,7 +311,7 @@ export function TeamClient({
       )}
 
       {team.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line bg-surface px-4 py-10 text-center text-[11px] text-muted">
+        <p className="rounded-xl border border-dashed border-line bg-surface px-4 py-10 text-center text-[13px] text-muted">
           {text("fournisseur/equipe-vide")}
         </p>
       ) : (
@@ -324,17 +325,17 @@ export function TeamClient({
       <section className="rounded-xl border border-line bg-surface p-3">
         {mode === "attach" ? (
           <form action={attach} className="grid gap-2 sm:grid-cols-2">
-            <p className="text-[12px] font-semibold text-foreground sm:col-span-2">
+            <p className="text-sm font-semibold text-foreground sm:col-span-2">
               Rattacher un collègue déjà inscrit
             </p>
             <label className="block">
-              <span className="text-[11px] font-medium text-muted">
+              <span className="text-[13px] font-medium text-muted">
                 {text("fournisseur/equipe-email")}
               </span>
               <input name="email" type="email" required className={input} />
             </label>
             <label className="block">
-              <span className="text-[11px] font-medium text-muted">{text("fournisseur/role")}</span>
+              <span className="text-[13px] font-medium text-muted">{text("fournisseur/role")}</span>
               <select name="role" defaultValue="PREPARER" className={input}>
                 {ROLES.map((role) => (
                   <option key={role.id} value={role.id}>
@@ -343,7 +344,7 @@ export function TeamClient({
                 ))}
               </select>
             </label>
-            <div className="flex flex-wrap items-center gap-3 text-[11px] sm:col-span-2">
+            <div className="flex flex-wrap items-center gap-3 text-[13px] sm:col-span-2">
               <label className="flex items-center gap-1.5">
                 <input type="checkbox" name="canManageProducts" defaultChecked />
                 {text("fournisseur/droit-produits")}
@@ -362,14 +363,14 @@ export function TeamClient({
               </button>
             </div>
             {attachState.error && (
-              <p className="text-[11px] text-rose-300 sm:col-span-2">{attachState.error}</p>
+              <p className="text-[13px] text-rose-300 sm:col-span-2">{attachState.error}</p>
             )}
             {attachState.ok && (
-              <p className="text-[11px] text-emerald-300 sm:col-span-2">{attachState.ok}</p>
+              <p className="text-[13px] text-emerald-300 sm:col-span-2">{attachState.ok}</p>
             )}
           </form>
         ) : (
-          <p className="text-[11px] text-muted">
+          <p className="text-[13px] text-muted">
             La personne a déjà un compte NATAPHIL ?{" "}
             <button
               type="button"
