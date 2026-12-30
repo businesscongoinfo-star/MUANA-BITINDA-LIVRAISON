@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon, type IconName } from "./icons";
 import { logOut } from "@/lib/firebase-auth";
+import { SHOP_SIGN_IN } from "@/lib/shop-account";
 
 /**
  * Menu de la boutique, à la manière du back-office Shopify.
@@ -80,7 +81,7 @@ export function ShopNav({
     } catch {
       // Même si Firebase ne répond pas, le cookie local est effacé.
     }
-    router.replace("/login?espace=client&next=/fournisseur");
+    router.replace(SHOP_SIGN_IN);
     router.refresh();
   }
 

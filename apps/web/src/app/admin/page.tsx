@@ -149,7 +149,7 @@ export default async function AdminDashboard() {
             key={card.label}
             className="rounded-xl border border-line bg-surface p-4 sm:p-5"
           >
-            <p className="text-xs uppercase tracking-wider text-muted">
+            <p className="text-xs text-muted">
               {card.label}
             </p>
             <p className="mt-1.5 text-xl font-semibold tabular-nums sm:text-2xl">
@@ -195,7 +195,7 @@ export default async function AdminDashboard() {
               href="/admin/customers"
               className="block rounded-xl border border-line bg-surface p-5 transition-shadow hover:shadow-sm"
             >
-              <p className="text-xs uppercase tracking-wider text-muted">
+              <p className="text-xs text-muted">
                 Clients
               </p>
               <p className="mt-1 text-2xl font-semibold tabular-nums">
@@ -207,7 +207,7 @@ export default async function AdminDashboard() {
               href="/admin/team"
               className="block rounded-xl border border-line bg-surface p-5 transition-shadow hover:shadow-sm"
             >
-              <p className="text-xs uppercase tracking-wider text-muted">
+              <p className="text-xs text-muted">
                 {text("./equipe")}
               </p>
               <p className="mt-1 text-2xl font-semibold tabular-nums">
@@ -219,7 +219,7 @@ export default async function AdminDashboard() {
               href="/admin/agencies"
               className="block rounded-xl border border-line bg-surface p-5 transition-shadow hover:shadow-sm"
             >
-              <p className="text-xs uppercase tracking-wider text-muted">
+              <p className="text-xs text-muted">
                 Agences
               </p>
               <p className="mt-1 text-2xl font-semibold tabular-nums">
@@ -280,7 +280,7 @@ export default async function AdminDashboard() {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-xs uppercase tracking-wider text-muted">
+              <thead className="text-xs text-muted">
                 <tr>
                   <th className="px-4 py-2 font-medium sm:px-5">{text("./numero")}</th>
                   <th className="px-3 py-2 font-medium">Destinataire</th>

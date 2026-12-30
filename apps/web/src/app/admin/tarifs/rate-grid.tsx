@@ -151,7 +151,7 @@ export function RateGrid({ rates }: { rates: RateRow[] }) {
 
       <div className="overflow-x-auto rounded-xl border border-line bg-surface">
         <table className="w-full text-left text-xs">
-          <thead className="bg-background text-[13px] uppercase tracking-wide text-muted">
+          <thead className="bg-background text-[13px] text-muted">
             <tr>
               <th className="px-3 py-2">{text("tarifs/corridor")}</th>
               <th className="px-3 py-2">{text("tarifs/au-kilo")}</th>

@@ -13,8 +13,8 @@ import {
   type EventShipment,
 } from '../notifications/event-templates.js';
 import type { ClientContact } from '../notifications/notification-templates.js';
-import { emailLayout } from '../notifications/notification-templates.js';
-import { publicTrackingUrl } from '../common/public-site.js';
+import { eventEmail } from '../notifications/notification-templates.js';
+import { qrAttachment } from './qr-attachment.js';
 
 /**
  * File d'envoi des notifications client.
@@ -340,25 +340,17 @@ export class NotificationQueueService {
       };
     }
 
-    // Le corps texte est déjà rendu ; on recompose le HTML ici pour garder un
-    // seul point d'envoi (et donc un seul endroit à corriger).
-    const html = emailLayout({
-      title: entry.subject ?? `Colis ${entry.trackingNumber}`,
-      intro: (entry.body ?? '').split('\n').slice(2, 4).join(' ').trim(),
-      rows: [
-        { label: 'Numéro de suivi', value: entry.trackingNumber },
-        { label: 'Événement', value: EVENT_TEMPLATES[entry.event]?.label ?? entry.event },
-      ],
-      trackingNumber: entry.trackingNumber,
-      receiptUrl: publicTrackingUrl(entry.trackingNumber),
-      withQr: true,
-    });
-
+    const qr = qrAttachment(entry.trackingNumber);
     return this.mailer.send({
       to: entry.recipient,
-      subject: entry.subject ?? `Colis ${entry.trackingNumber}`,
-      text: entry.body ?? '',
-      html,
+      ...eventEmail({
+        ...entry,
+        label: EVENT_TEMPLATES[entry.event]?.label ?? entry.event,
+      }),
+      attachments: qr ? [qr] : undefined,
+      category: 'shipment',
+      // La file a ses propres essais.
+      retry: false,
     });
   }
 

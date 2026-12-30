@@ -30,6 +30,7 @@ function build() {
       status: 'sent',
       provider: 'test',
     })),
+    sendToTeam: vi.fn(async (_message: unknown) => null),
   };
   const monerails = {
     configured: true,
@@ -584,10 +585,13 @@ describe('fournisseur — notifications locales (SMTP)', () => {
     return { ...built, vendor };
   }
 
-  it('informe le propriétaire à la validation de la boutique', async () => {
+  it('informe le propriétaire à l’ouverture puis à la validation', async () => {
     const { vendors, mailer, vendor } = await setup();
-    expect(mailer.send).toHaveBeenCalledTimes(1);
-    const message = mailer.send.mock.calls[0][0] as { to: string; subject: string };
+    expect(mailer.send).toHaveBeenCalledTimes(2);
+    const received = mailer.send.mock.calls[0][0] as { to: string; subject: string };
+    expect(received.to).toBe('mail@exemple.cd');
+    expect(received.subject).toContain('bien enregistrée');
+    const message = mailer.send.mock.calls[1][0] as { to: string; subject: string };
     expect(message.to).toBe('mail@exemple.cd');
     expect(message.subject).toContain(vendor.name);
     expect(message.subject).toContain('validée');

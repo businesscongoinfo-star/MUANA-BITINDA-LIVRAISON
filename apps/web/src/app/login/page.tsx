@@ -8,6 +8,8 @@ import { ClientLoginForm } from "./client-login-form";
 import { LoginForm } from "./login-form";
 import { currentLocale } from "@/lib/i18n/server";
 import { dictionary } from "@/lib/i18n";
+import { redirect } from "next/navigation";
+import { isShopPath, SHOP_SIGN_IN } from "@/lib/shop-account";
 
 // Page dépendant de `searchParams` (onglet et retour) : rendue à la requête,
 // comme les autres pages qui lisent la session ou les paramètres.
@@ -42,6 +44,16 @@ export default async function LoginPage({
     : "client";
 
   const rawNext = params.next;
+  // Une boutique a sa propre porte : anciens liens et favoris y sont renvoyés.
+  const wanted = Array.isArray(rawNext) ? rawNext[0] : rawNext;
+  if (rawTab === "boutique" || (tab === "client" && isShopPath(wanted))) {
+    redirect(
+      isShopPath(wanted)
+        ? `${SHOP_SIGN_IN}?next=${encodeURIComponent(wanted!)}`
+        : SHOP_SIGN_IN,
+    );
+  }
+
   const next = (() => {
     const value = Array.isArray(rawNext) ? rawNext[0] : rawNext;
     const safe =
@@ -69,9 +81,6 @@ export default async function LoginPage({
             <div className="flex items-center gap-3">
               <Logo size="md" priority />
               <div>
-                <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-brand">
-                  NATAPHIL GLOBAL LOGISTICS
-                </p>
                 <h1 className="text-lg font-semibold tracking-tight">
                   {tab === "personnel"
                     ? t.staffTitle
@@ -81,7 +90,7 @@ export default async function LoginPage({
             </div>
 
             <nav
-              className="mt-5 grid grid-cols-2 gap-1 rounded-xl bg-background p-1"
+              className="mt-5 grid grid-cols-3 gap-1 rounded-xl bg-background p-1"
               aria-label={t.accountTypeLabel}
             >
               <Link
@@ -96,6 +105,12 @@ export default async function LoginPage({
                 }`}
               >
                 {t.clientTab}
+              </Link>
+              <Link
+                href={SHOP_SIGN_IN}
+                className="rounded-lg px-3 py-2 text-center text-sm font-semibold text-muted transition-colors hover:text-foreground"
+              >
+                {dictionary(locale).shopAccount.tab}
               </Link>
               <Link
                 href={`/login?espace=personnel&next=${encodeURIComponent(
@@ -130,14 +145,6 @@ export default async function LoginPage({
                   {t.clientNote}
                 </div>
 
-                {/* Entrée de l'équipe d'une boutique : le code vient du
-                    propriétaire, pas de l'opérateur. */}
-                <p className="mt-3 text-[13px] text-muted">
-                  Vous rejoignez l’équipe d’une boutique avec un code d’accès ?{" "}
-                  <Link href="/acces-boutique" className="font-medium text-brand hover:underline">
-                    Activer mon code
-                  </Link>
-                </p>
               </>
             ) : (
               <>

@@ -155,6 +155,49 @@ export class FirebaseAccountsService {
     }
   }
 
+  /** Identifiant du compte qui utilise cette adresse, ou `null`. */
+  async findUidByEmail(email: string): Promise<string | null> {
+    const body = await this.adminCall<{ users?: { localId?: string }[] }>(
+      'accounts:lookup',
+      { email: [email] },
+    );
+    return body.users?.[0]?.localId ?? null;
+  }
+
+  /** Impose un nouveau mot de passe et ferme les sessions déjà ouvertes. */
+  async setPassword(uid: string, password: string): Promise<void> {
+    await this.adminCall('accounts:update', {
+      localId: uid,
+      password,
+      validSince: String(Math.floor(Date.now() / 1000)),
+    });
+  }
+
+  /** Appel d'administration : autorisé par le compte de service, sans clé web. */
+  private async adminCall<T>(method: string, payload: unknown): Promise<T> {
+    const accessToken = await this.accessToken();
+    const response = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/projects/${this.projectId}/${method}`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(payload),
+      },
+    );
+    const body = (await response.json().catch(() => ({}))) as T & {
+      error?: { message?: string };
+    };
+    if (!response.ok) {
+      throw new BadGatewayException(
+        `Compte Firebase : ${body.error?.message ?? `HTTP ${response.status}`}.`,
+      );
+    }
+    return body;
+  }
+
   private get projectId(): string {
     const credentials = readServiceAccount();
     if (!credentials) {

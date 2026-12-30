@@ -297,6 +297,11 @@ export class CreateOrderDto {
   @MaxLength(160)
   email?: string;
 
+  /** Langue du site, pour écrire au client dans la sienne. */
+  @IsOptional()
+  @IsIn(['fr', 'en', 'pt'])
+  locale?: string;
+
   /** Mobile Money maintenant, ou paiement au retrait (défaut). */
   @IsOptional()
   @IsIn(['ONLINE', 'RETRAIT'])

@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -7,7 +8,9 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Role } from '../common/enums.js';
+import { randomInt } from 'node:crypto';
 import { FirestoreService } from '../firebase/firestore.service.js';
+import { SUPER_ADMIN_ONLY } from '../firebase/super-admin.js';
 import { COLLECTIONS, searchKey, toPlain } from '../firebase/firestore.helpers.js';
 import {
   deleteOne,
@@ -181,32 +184,14 @@ export class UsersService {
 
     const id = newId();
 
-    // Un membre ajouté sans compte Firebase ne pouvait pas se connecter : le
-    // formulaire d'équipe créait la fiche, jamais l'accès. On crée donc le
-    // compte avec un mot de passe initial, transmis à l'administrateur.
-    let initialPassword: string | undefined;
-    let uid: string | null = null;
-
-    if (this.accounts.ready) {
-      const password = dto.password?.trim() || generatePassword();
-      try {
-        const created = await this.accounts.createAccount({
-          email,
-          password,
-          displayName: dto.fullName,
-        });
-        if (created.created) {
-          uid = created.uid;
-          initialPassword = password;
-        }
-      } catch (error) {
-        this.logger.warn(
-          `Compte Firebase non créé pour ${email} : ${
-            error instanceof Error ? error.message : String(error)
-          }`,
-        );
-      }
-    }
+    // Une fiche sans compte de connexion ne sert à rien : le personnel ne crée
+    // pas son compte lui-même, c'est donc ici qu'il reçoit son accès.
+    const access = await this.provisionAccess(
+      { email, fullName: dto.fullName, password: dto.password },
+      existing,
+    );
+    const uid = access?.uid ?? null;
+    const initialPassword = access?.password;
 
     await this.db
       .collection(COLLECTIONS.users)
@@ -215,20 +200,149 @@ export class UsersService {
 
     // Le nouveau membre reçoit ses identifiants par e-mail : sans ce message,
     // il devait attendre que l'administrateur lui relise le mot de passe.
-    if (initialPassword && this.mailer) {
-      const mail = teamCredentialsEmail({
-        fullName: dto.fullName,
-        email,
-        password: initialPassword,
-      });
-      void this.mailer.send({ to: email, ...mail });
-    }
+    if (initialPassword) this.sendCredentials(email, dto.fullName, initialPassword);
 
     return {
       ...this.present({ id, ...record }),
       ...(initialPassword ? { initialPassword } : {}),
       accountCreated: Boolean(initialPassword),
     };
+  }
+
+  /**
+   * Ouvre (ou rouvre) l'accès de connexion d'un membre.
+   *
+   * L'adresse peut déjà servir à un compte client ou boutique : on rattache ce
+   * compte au lieu d'échouer. Son mot de passe est alors remplacé, car rien ne
+   * prouve que la personne qui l'a créé est bien celle qu'on embauche.
+   */
+  private async provisionAccess(
+    input: { email: string; fullName: string; password?: string },
+    members: { id: string; uid?: string | null }[],
+    memberId?: string,
+  ): Promise<{ uid: string; password: string } | null> {
+    if (!this.accounts.ready) return null;
+    const password = input.password?.trim() || generatePassword();
+
+    try {
+      const created = await this.accounts.createAccount({
+        email: input.email,
+        password,
+        displayName: input.fullName,
+      });
+      if (created.created) return { uid: created.uid, password };
+
+      const uid = await this.accounts.findUidByEmail(input.email);
+      if (!uid) return null;
+      if (members.some((member) => member.uid === uid && member.id !== memberId)) {
+        this.logger.warn(`Compte déjà rattaché à une autre fiche (${input.email}).`);
+        return null;
+      }
+      await this.accounts.setPassword(uid, password);
+      return { uid, password };
+    } catch (error) {
+      this.logger.warn(
+        `Accès non créé pour ${input.email} : ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return null;
+    }
+  }
+
+  private sendCredentials(email: string, fullName: string, password: string) {
+    if (!this.mailer) return;
+    void this.mailer.send({
+      to: email,
+      ...teamCredentialsEmail({ fullName, email, password }),
+      category: 'account',
+      // Un mot de passe ne s'écrit jamais en base, même en attente d'envoi.
+      retry: false,
+    });
+  }
+
+  /** Nouveau mot de passe initial, affiché une seule fois au super administrateur. */
+  async renewAccess(id: string) {
+    if (isDemoMode()) {
+      throw new ServiceUnavailableException(
+        'Les accès ne sont pas gérés en mode démonstration.',
+      );
+    }
+    const members = await readAll<UserRecord>(this.db, COLLECTIONS.users);
+    const member = members.find((user) => user.id === id);
+    if (!member) throw new NotFoundException(`Membre ${id} introuvable`);
+    const email = member.email?.trim().toLowerCase();
+    if (!email) {
+      throw new ConflictException('Ce membre n’a pas d’adresse e-mail : ajoutez-la d’abord.');
+    }
+
+    const fullName = member.fullName?.trim() || email;
+    const access = await this.provisionAccess({ email, fullName }, members, id);
+    if (!access) {
+      throw new ServiceUnavailableException(
+        'L’accès n’a pas pu être créé. Réessayez dans un instant.',
+      );
+    }
+
+    await patchOne(this.db, COLLECTIONS.users, id, {
+      uid: access.uid,
+      updatedAt: new Date(),
+    });
+    this.sendCredentials(email, fullName, access.password);
+    return { email, initialPassword: access.password };
+  }
+
+  /** On ne se retire pas soi-même : il resterait une entreprise sans pilote. */
+  assertNotSelf(id: string, memberId: string | null): void {
+    if (memberId && memberId === id) {
+      throw new ForbiddenException(
+        'Vous ne pouvez pas retirer votre propre compte. Demandez-le à un autre super administrateur.',
+      );
+    }
+  }
+
+  /** Vérifie que l'appelant a le droit de faire **ces** modifications-là. */
+  async assertCanUpdate(
+    id: string,
+    dto: UpdateUserDto,
+    actor: { memberId: string | null; superAdmin: boolean; canAssign?: boolean },
+  ): Promise<void> {
+    const raw = isDemoMode()
+      ? demoUsers().find((user) => user.id === id)
+      : await readOne<UserRecord>(this.db, COLLECTIONS.users, id);
+    if (!raw) throw new NotFoundException(`Membre ${id} introuvable`);
+    const target = this.normalize(raw as UserRecord, false, id);
+
+    if (actor.superAdmin) {
+      const loses =
+        dto.isActive === false ||
+        (dto.role !== undefined &&
+          dto.role !== target.role &&
+          dto.role !== Role.SUPER_ADMIN);
+      if (loses) this.assertNotSelf(id, actor.memberId);
+      return;
+    }
+
+    const same = (next: string[] | undefined, current: string[]) =>
+      next === undefined ||
+      [...next].sort().join() === [...current].sort().join();
+
+    const grantsRights =
+      (dto.role !== undefined && dto.role !== target.role) ||
+      (dto.email !== undefined &&
+        dto.email.trim().toLowerCase() !== target.email.toLowerCase()) ||
+      (dto.agencyId !== undefined &&
+        (dto.agencyId ?? null) !== target.agencyId &&
+        !actor.canAssign) ||
+      !same(dto.countries?.map((code) => code.toUpperCase()), target.countries) ||
+      !same(dto.permissions, target.permissions) ||
+      (dto.isActive === true && !target.isActive);
+
+    const direction =
+      target.role === Role.SUPER_ADMIN || target.role === Role.ADMIN;
+    if (grantsRights || (direction && id !== actor.memberId)) {
+      throw new ForbiddenException(SUPER_ADMIN_ONLY);
+    }
   }
 
   async findAll(query: ListUsersQueryDto) {
@@ -314,78 +428,6 @@ export class UsersService {
 
     // Une fiche isolée n'a pas d'ambiguïté d'e-mail : on ne la vide jamais.
     return this.presentDetail(this.normalize(raw, false, raw.id));
-  }
-
-  /**
-   * Fiche de l'utilisateur connecté, créée si elle manque.
-   *
-   * Utilisée par l'écran « Réglages » : plutôt qu'un 404 quand la fiche n'a pas
-   * encore été écrite, on la crée pour ce compte (même règles que le garde
-   * d'authentification : le premier compte réel devient administrateur).
-   */
-  async ensureSelf(identity: {
-    uid: string;
-    email?: string | null;
-    name?: string | null;
-  }) {
-    if (isDemoMode()) {
-      const existing = demoUsers().find(
-        (user) => user.email === identity.email?.trim().toLowerCase(),
-      );
-      if (existing) return this.demoPresent(existing, true);
-      throw new NotFoundException(`Membre ${identity.email} introuvable`);
-    }
-
-    const all = await readAll<UserRecord>(this.db, COLLECTIONS.users);
-    const member = all.find((user) => user.uid === identity.uid);
-
-    if (member) {
-      return this.presentDetail(this.normalize(member, false, member.id));
-    }
-
-    const id = this.firestore.newId();
-    const now = new Date();
-    // Comme dans le garde d'authentification : l'amorçage ne vaut que tant
-    // qu'aucun membre **réel** n'existe. Les fiches de démonstration (sans
-    // `uid`) ne comptent pas.
-    const isFirstAccount = !all.some(
-      (user) => Boolean(user.uid) && !(user.email ?? '').endsWith('@muanabitinda.cd'),
-    );
-
-    await this.db
-      .collection(COLLECTIONS.users)
-      .doc(id)
-      .set({
-        email: (identity.email ?? '').trim() || null,
-        fullName: identity.name?.trim() || identity.email?.split('@')[0] || 'Nouveau membre',
-        phone: null,
-        role: isFirstAccount ? Role.ADMIN : Role.AGENT,
-        agencyId: null,
-        countries: [],
-        permissions: [],
-        isActive: true,
-        uid: identity.uid,
-        lastConnectionAt: now,
-        createdAt: now,
-        updatedAt: now,
-        searchKey: `${identity.name ?? ''} ${identity.email ?? ''}`.toLowerCase(),
-      });
-
-    return this.presentDetail(
-      this.normalize(
-        {
-          email: identity.email,
-          fullName: identity.name,
-          role: isFirstAccount ? Role.ADMIN : Role.AGENT,
-          isActive: true,
-          uid: identity.uid,
-          createdAt: now,
-          updatedAt: now,
-        },
-        false,
-        id,
-      ),
-    );
   }
 
   // ---------------------------------------------------------------------------
@@ -760,7 +802,7 @@ export function generatePassword(): string {
   const digits = '23456789';
   const symbols = '!@#$%';
   const pick = (alphabet: string) =>
-    alphabet[Math.floor(Math.random() * alphabet.length)];
+    alphabet[randomInt(alphabet.length)];
 
   const body = Array.from({ length: 8 }, () => pick(letters)).join('');
   const tail = Array.from({ length: 3 }, () => pick(digits)).join('');

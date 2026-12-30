@@ -156,7 +156,7 @@ export function CountrySelect({
               </li>
             )}
             {showPriority && (
-              <li className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted">
+              <li className="px-3 pb-1 pt-2 text-xs font-semibold text-muted">
                 Réseau prioritaire
               </li>
             )}
@@ -175,7 +175,7 @@ export function CountrySelect({
             ))}
 
             {showPriority && (
-              <li className="mt-1 border-t border-line px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted">
+              <li className="mt-1 border-t border-line px-3 pb-1 pt-2 text-xs font-semibold text-muted">
                 Tous les pays ({COUNTRIES.length})
               </li>
             )}

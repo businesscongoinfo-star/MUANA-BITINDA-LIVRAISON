@@ -6,7 +6,6 @@ import type { Profile } from "@/lib/api";
 import {
   saveProfile,
   submitPassword,
-  testEmail,
   type SettingsState,
 } from "./actions";
 
@@ -278,55 +277,5 @@ export function SettingsForms({ profile }: { profile: Profile }) {
         </form>
       </section>
     </>
-  );
-}
-
-/**
- * Vérification réelle de l'envoi d'e-mails.
- *
- * Sans ce bouton, « e-mails configurés » ne garantissait rien : une clé Resend
- * refusée ou un domaine non vérifié ne se voyait qu'au premier colis, côté
- * client. Ici le message d'erreur du fournisseur s'affiche tel quel.
- */
-export function TestEmailPanel({
-  enabled,
-  defaultTo,
-}: {
-  enabled: boolean;
-  defaultTo: string;
-}) {
-  const text = useAdminText();
-  const [state, action, pending] = useActionState(testEmail, initial);
-
-  return (
-    <div className="mt-4 rounded-lg border border-dashed border-line p-4">
-      <p className="text-xs font-semibold">Tester l&apos;envoi</p>
-      <p className="mt-1 text-[13px] leading-relaxed text-muted">
-        {enabled
-          ? text("settings/un-message-de-verification-est-envoye-via-rese")
-          : text("settings/aucun-transport-n-est-configure-ajoutez-resend")}
-      </p>
-
-      <form action={action} className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <input
-          type="email"
-          name="to"
-          required
-          defaultValue={defaultTo}
-          placeholder="vous@exemple.com"
-          aria-label={text("settings/adresse-de-test")}
-          className="h-10 min-h-10 flex-1 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
-        />
-        <button
-          type="submit"
-          disabled={pending || !enabled}
-          className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {pending ? text("settings/envoi-encours") : text("settings/envoyer-un-test")}
-        </button>
-      </form>
-
-      <Feedback state={state} />
-    </div>
   );
 }

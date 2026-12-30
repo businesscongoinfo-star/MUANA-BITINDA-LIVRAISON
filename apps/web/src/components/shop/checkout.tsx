@@ -341,6 +341,7 @@ function CheckoutForm({
     setSending(true);
     try {
       const response = await createShopOrder({
+        locale,
         fullName,
         phone: phone.trim(),
         email: value("email") || undefined,

@@ -133,7 +133,7 @@ export default async function ClientShipmentDetail({
 
         <section className="mt-6 grid gap-4 sm:grid-cols-2">
           <div className="rounded-xl border border-line bg-surface p-4">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
+            <h2 className="text-xs font-semibold text-muted">
               {t.clientSpace.shipment.details}
             </h2>
             <dl className="mt-2 space-y-1.5 text-sm">
@@ -158,7 +158,7 @@ export default async function ClientShipmentDetail({
           </div>
 
           <div className="rounded-xl border border-line bg-surface p-4">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
+            <h2 className="text-xs font-semibold text-muted">
               {t.clientSpace.shipment.datesAndRecipient}
             </h2>
             <dl className="mt-2 space-y-1.5 text-sm">

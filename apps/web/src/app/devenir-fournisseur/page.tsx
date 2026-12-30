@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { currentLocale } from "@/lib/i18n/server";
 import { dictionary } from "@/lib/i18n";
+import { SHOP_OPEN, SHOP_SIGN_IN } from "@/lib/shop-account";
 
 export const instant = false;
 
@@ -11,9 +12,8 @@ export const instant = false;
  * Parcours fournisseur : les trois étapes, visibles depuis le header et tous
  * les CTA « ouvrir ma boutique ».
  *
- * Le bouton principal crée le compte (`/compte?inscription=1`) puis amène
- * directement au formulaire de boutique (`next=/fournisseur`) — un fournisseur
- * ne doit jamais chercher où s'inscrire.
+ * Le bouton principal ouvre `/ouvrir-ma-boutique` : compte vendeur puis
+ * boutique, sans passer par l'inscription des clients.
  */
 export async function generateMetadata(): Promise<Metadata> {
   const t = dictionary(await currentLocale()).shop;
@@ -66,13 +66,13 @@ export default async function BecomeVendorPage() {
         <div className="mt-8 rounded-2xl border border-brand/40 bg-brand-soft/40 p-5 sm:p-6">
           <div className="flex flex-wrap items-center gap-3">
             <Link
-              href="/compte?inscription=1&next=/fournisseur"
+              href={SHOP_OPEN}
               className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold hover:bg-brand-dark"
             >
               {t.bvCtaNew}
             </Link>
             <Link
-              href="/login?espace=client&next=/fournisseur"
+              href={SHOP_SIGN_IN}
               className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-semibold hover:border-brand/50"
             >
               {t.bvCtaLogin}

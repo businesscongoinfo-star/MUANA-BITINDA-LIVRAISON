@@ -30,18 +30,18 @@ export default async function OfflinePage() {
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-6 py-16">
       <p className="text-lg font-semibold tracking-tight">NATAPHIL</p>
-      <p className="text-[13px] uppercase tracking-[0.25em] text-muted">
+      <p className="text-[13px] text-muted">
         Global logistics
       </p>
 
-      <p className="mt-8 text-xs font-semibold uppercase tracking-wider text-brand">
+      <p className="mt-8 text-xs font-semibold text-brand">
         {t.shop.offline}
       </p>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">{t.offline.title}</h1>
       <p className="mt-3 text-sm text-muted">{t.offline.text}</p>
       <p className="mt-2 text-xs text-muted">{t.shop.deviceNotice}</p>
 
-      <p className="mt-6 text-[13px] font-medium uppercase tracking-wider text-muted">
+      <p className="mt-6 text-[13px] font-medium text-muted">
         {t.offline.also}
       </p>
       <ul className="mt-2 space-y-2 text-sm">

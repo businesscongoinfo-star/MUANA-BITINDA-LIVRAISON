@@ -131,7 +131,7 @@ export default async function AdminCustomers({
       <div className="mt-6 grid gap-5 xl:grid-cols-[1.5fr_0.9fr]">
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-line text-xs uppercase tracking-wider text-muted">
+            <thead className="border-b border-line text-xs text-muted">
               <tr>
                 <th className="px-4 py-2.5 font-medium">{text("fournisseur/client")}</th>
                 <th className="hidden px-3 py-2.5 font-medium sm:table-cell">

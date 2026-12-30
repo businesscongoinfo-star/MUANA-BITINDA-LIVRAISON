@@ -52,7 +52,7 @@ export function CategoryFeeGrid({
           horizontalement au lieu d'être rogné par un `overflow-hidden`. */}
       <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full min-w-[640px] text-sm">
-          <thead className="bg-black/[0.03] text-[13px] uppercase tracking-wide text-muted">
+          <thead className="bg-black/[0.03] text-[13px] text-muted">
             <tr>
               <th className="px-3 py-2 text-left font-semibold">{text("tarifs/categorie")}</th>
               <th className="px-3 py-2 text-left font-semibold">{text("tarifs/majoration")}</th>

@@ -5,8 +5,11 @@ import {
   ApiError,
   deleteTeamMember,
   createTeamMember,
+  renewTeamAccess,
   updateTeamMember,
 } from "@/lib/api";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 import { readSession } from "@/lib/server-api";
 
 export type FormState = { error: string | null; ok: string | null };
@@ -83,10 +86,8 @@ export async function submitMember(
     };
   }
 
-  return {
-    error: null,
-    ok: `${fullName} a rejoint l'équipe. Aucun accès de connexion n'a pu être créé automatiquement : utilisez « Renvoyer un mot de passe » depuis sa fiche.`,
-  };
+  const t = adminText(await currentLocale());
+  return { error: null, ok: t("team/acces-aucun").replace("{name}", fullName) };
 }
 
 /**
@@ -172,6 +173,31 @@ export async function setMemberActive(
       ? "Compte réactivé : le membre peut se reconnecter."
       : "Compte suspendu : la connexion est refusée dès la prochaine requête.",
   };
+}
+
+/** Crée un nouveau mot de passe initial (super administrateur). */
+export async function renewMemberAccess(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const id = text(formData.get("id"));
+  if (!id) return { error: "Membre introuvable.", ok: null };
+  const t = adminText(await currentLocale());
+  try {
+    const access = await renewTeamAccess(id, await readSession());
+    revalidatePath(`/admin/team/${id}`);
+    return {
+      error: null,
+      ok: t("team/acces-ok")
+        .replace("{email}", access.email)
+        .replace("{password}", access.initialPassword),
+    };
+  } catch (cause) {
+    return {
+      error: cause instanceof ApiError ? cause.message : "Accès non créé. Réessayez.",
+      ok: null,
+    };
+  }
 }
 
 /** Retire un membre de l'équipe (suspension + retrait de ses pays). */

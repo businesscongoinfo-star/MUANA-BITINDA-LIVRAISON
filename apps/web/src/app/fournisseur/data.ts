@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { decodeSessionUser } from "@/lib/firebase-session";
 import { getVendorSession, type VendorSession } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import { SHOP_SIGN_IN } from "@/lib/shop-account";
 
 /**
  * Chargement de la boutique du compte connecté.
@@ -34,7 +35,7 @@ export type VendorContext = {
 export async function loadVendor(): Promise<VendorContext | null> {
   const session = await readSession();
   const user = decodeSessionUser(session.token);
-  if (!user) redirect("/login?espace=client&next=/fournisseur");
+  if (!user) redirect(SHOP_SIGN_IN);
 
   const vendorSession = await getVendorSession(session);
   if (!vendorSession.vendor) return null;

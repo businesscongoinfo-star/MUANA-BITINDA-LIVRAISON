@@ -173,7 +173,7 @@ export function ShopCatalogue({
 
       {products.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line pb-4">
-          <p className="mr-auto text-sm text-muted" aria-live="polite">
+          <p className="w-full text-sm text-muted sm:mr-auto sm:w-auto" aria-live="polite">
             {articleCount(visible.length, t)}
             {filtered && (
               <button
@@ -185,7 +185,7 @@ export function ShopCatalogue({
               </button>
             )}
           </p>
-          <label className="flex min-h-11 items-center gap-2 text-sm">
+          <label className="mr-auto flex min-h-11 items-center gap-2 text-sm sm:mr-0">
             <input
               type="checkbox"
               checked={inStockOnly}

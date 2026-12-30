@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { Locale } from "@mb/shared";
+import { button, fieldLabel, input } from "@/app/fournisseur/styles";
+import { Notice } from "@/app/fournisseur/ui";
 import {
   activateVendorInvite,
   joinVendorTeamWithCode,
@@ -11,6 +14,8 @@ import {
 } from "@/lib/api";
 import { currentIdToken } from "@/lib/auth-token";
 import { signIn } from "@/lib/firebase-auth";
+import { dictionary } from "@/lib/i18n";
+import { SHOP_SIGN_IN } from "@/lib/shop-account";
 
 /**
  * Activation d'un code d'accès d'équipe.
@@ -25,10 +30,9 @@ import { signIn } from "@/lib/firebase-auth";
  * passe pour apprendre ensuite que le code était expiré.
  */
 
-const input =
-  "mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
-
-export function ActivateForm() {
+export function ActivateForm({ locale }: { locale: Locale }) {
+  const { login, shopAccount: t } = dictionary(locale);
+  const { busy: wait, email } = login;
   const router = useRouter();
   const [code, setCode] = useState("");
   const [preview, setPreview] = useState<VendorInvitePreview | null>(null);
@@ -44,7 +48,7 @@ export function ActivateForm() {
     try {
       const found = await lookupVendorInvite(code.trim().toUpperCase());
       if (!found) {
-        setError("Code inconnu ou expiré. Demandez un nouveau code au responsable de la boutique.");
+        setError(t.codeUnknown);
         return;
       }
       setPreview(found);
@@ -60,11 +64,11 @@ export function ActivateForm() {
     if (!preview) return;
     setError(null);
     if (password.length < 8) {
-      setError("Choisissez un mot de passe de 8 caractères minimum.");
+      setError(t.needPassword);
       return;
     }
     if (password !== confirm) {
-      setError("Les deux mots de passe ne sont pas identiques.");
+      setError(t.mismatch);
       return;
     }
 
@@ -103,7 +107,7 @@ export function ActivateForm() {
       const message = cause instanceof Error ? cause.message : String(cause);
       setError(
         /auth\/wrong-password|auth\/invalid-credential|auth\/invalid-login/i.test(message)
-          ? "Un compte existe déjà avec cet e-mail : saisissez son mot de passe habituel, ou connectez-vous puis revenez ici avec votre code."
+          ? t.existing
           : message,
       );
     } finally {
@@ -113,63 +117,65 @@ export function ActivateForm() {
 
   if (!preview) {
     return (
-      <form onSubmit={check} className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
-        <label className="block">
-          <span className="text-[13px] font-medium text-muted">Code d’accès</span>
-          <input
-            value={code}
-            onChange={(event) => setCode(event.target.value.toUpperCase())}
-            required
-            autoComplete="one-time-code"
-            autoCapitalize="characters"
-            spellCheck={false}
-            maxLength={12}
-            placeholder="ABCD2345"
-            className={`${input} text-center font-mono text-lg font-bold tracking-[0.3em]`}
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={busy || code.trim().length < 6}
-          className="mt-3 w-full rounded-lg bg-brand px-3 py-2.5 text-sm font-semibold hover:bg-brand-dark disabled:opacity-60"
-        >
-          {busy ? "Vérification…" : "Continuer"}
-        </button>
-        {error && <p className="mt-2 text-[13px] text-rose-300">{error}</p>}
-        <p className="mt-3 text-center text-[13px] text-muted">
-          Pas de code ?{" "}
-          <Link href="/fournisseur" className="font-medium text-brand hover:underline">
-            Demandez-en un au responsable de la boutique
-          </Link>
-          .
-        </p>
-      </form>
+      <div className="max-w-xl">
+        <form onSubmit={check} className="space-y-4">
+          <label className="block">
+            <span className={fieldLabel}>{t.code}</span>
+            <input
+              value={code}
+              onChange={(event) => setCode(event.target.value.toUpperCase())}
+              required
+              autoComplete="one-time-code"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={12}
+              placeholder="ABCD2345"
+              className={`${input} font-mono text-lg font-semibold tracking-[0.2em]`}
+            />
+          </label>
+          {error && <Notice tone="danger">{error}</Notice>}
+          <button
+            type="submit"
+            disabled={busy || code.trim().length < 6}
+            className={`${button} w-full`}
+          >
+            {busy ? wait : t.codeCheck}
+          </button>
+        </form>
+        <div className="mt-6 space-y-2 border-t border-line pt-5 text-[15px] text-muted">
+          <p>{t.noCode}</p>
+          <p>
+            {t.haveAccount}{" "}
+            <Link
+              href={SHOP_SIGN_IN}
+              className="font-medium text-brand underline-offset-4 hover:underline"
+            >
+              {t.goSignIn}
+            </Link>
+          </p>
+        </div>
+      </div>
     );
   }
 
-  return (
-    <form onSubmit={activate} className="space-y-3 rounded-2xl border border-line bg-surface p-4 shadow-sm">
-      <div className="rounded-xl bg-emerald-500/15 px-3 py-2.5 text-[13px] text-emerald-200">
-        <p className="font-semibold">
-          Bienvenue{preview.fullName ? `, ${preview.fullName}` : ""} !
-        </p>
-        <p>
-          Vous rejoignez <strong>{preview.shopName ?? "la boutique"}</strong> en tant que{" "}
-          {preview.role === "MANAGER"
-            ? "responsable"
-            : preview.role === "PREPARER"
-              ? "préparateur"
-              : "support"}
-          .
-        </p>
-      </div>
+  const role =
+    preview.role === "MANAGER"
+      ? t.roleManager
+      : preview.role === "PREPARER"
+        ? t.rolePreparer
+        : t.roleSupport;
 
+  return (
+    <form onSubmit={activate} className="max-w-xl space-y-4">
+      <Notice tone="ok">
+        {t.joinAs.replace("{shop}", preview.shopName ?? t.theShop).replace("{role}", role)}
+      </Notice>
       <label className="block">
-        <span className="text-[13px] font-medium text-muted">Votre e-mail</span>
-        <input value={preview.email} readOnly className={`${input} bg-surface-2 text-muted`} />
+        <span className={fieldLabel}>{email}</span>
+        <input value={preview.email} readOnly className={`${input} text-muted`} />
       </label>
       <label className="block">
-        <span className="text-[13px] font-medium text-muted">Choisissez un mot de passe</span>
+        <span className={fieldLabel}>{t.newPassword}</span>
         <input
           type="password"
           value={password}
@@ -179,9 +185,10 @@ export function ActivateForm() {
           required
           className={input}
         />
+        <span className="mt-1 block text-sm text-muted">{t.passwordHint}</span>
       </label>
       <label className="block">
-        <span className="text-[13px] font-medium text-muted">Confirmez le mot de passe</span>
+        <span className={fieldLabel}>{t.confirmPassword}</span>
         <input
           type="password"
           value={confirm}
@@ -192,24 +199,21 @@ export function ActivateForm() {
           className={input}
         />
       </label>
-      <button
-        type="submit"
-        disabled={busy}
-        className="w-full rounded-lg bg-brand px-3 py-2.5 text-sm font-semibold hover:bg-brand-dark disabled:opacity-60"
-      >
-        {busy ? "Création du compte…" : "Ouvrir mon espace"}
+      {error && <Notice tone="danger">{error}</Notice>}
+      <button type="submit" disabled={busy} className={`${button} w-full`}>
+        {busy ? wait : t.join}
       </button>
-      {error && <p className="text-[13px] text-rose-300">{error}</p>}
       <button
         type="button"
         onClick={() => {
           setPreview(null);
           setPassword("");
           setConfirm("");
+          setError(null);
         }}
-        className="w-full text-[13px] font-medium text-muted hover:underline"
+        className="min-h-11 text-sm font-medium text-muted underline-offset-4 hover:underline"
       >
-        Utiliser un autre code
+        {t.otherCode}
       </button>
     </form>
   );

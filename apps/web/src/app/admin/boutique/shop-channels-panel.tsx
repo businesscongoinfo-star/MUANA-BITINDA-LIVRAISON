@@ -64,7 +64,7 @@ export function ShopChannelsPanel({
       </div>
 
       <div className="rounded-xl border border-brand/30 bg-brand-soft p-4">
-        <p className="text-[13px] font-semibold uppercase tracking-wider text-brand-dark">
+        <p className="text-[13px] font-semibold text-brand-dark">
           {text("boutique/plateformes-flux")}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-2">

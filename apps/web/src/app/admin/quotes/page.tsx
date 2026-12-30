@@ -161,7 +161,7 @@ export default async function AdminQuotes({
                       {quote.reference}
                     </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ring-1 ${STATUS_STYLES[quote.status]}`}
+                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${STATUS_STYLES[quote.status]}`}
                     >
                       {text(STATUS_KEYS[quote.status])}
                     </span>

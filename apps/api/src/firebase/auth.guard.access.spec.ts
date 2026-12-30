@@ -88,7 +88,7 @@ describe('FirebaseAuthGuard — comptes extérieurs', () => {
     );
 
     await expect(guard.canActivate(context(req))).resolves.toBe(true);
-    expect(req.user).toMatchObject({ uid: 'u-premier', role: 'ADMIN' });
+    expect(req.user).toMatchObject({ uid: 'u-premier', role: 'SUPER_ADMIN' });
   });
 
   it('un ancien compte ne devient jamais personnel, même s’il arrive après', async () => {

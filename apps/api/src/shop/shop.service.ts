@@ -23,14 +23,8 @@ import {
   type OrderStatus,
 } from './shop.dto.js';
 import { ShopSettingsService } from './shop-settings.service.js';
-import { ShopVendorService, commissionOf, type VendorRecord } from './shop-vendor.service.js';
+import { ShopVendorService, commissionOf } from './shop-vendor.service.js';
 import { MailerService } from '../notifications/mailer.service.js';
-import {
-  newOrderVendorEmail,
-  orderJustificationEmail,
-  paymentFailedEmail,
-  paymentRequestEmail,
-} from '../notifications/notification-templates.js';
 import { publicSiteUrl } from '../common/public-site.js';
 import { FxService, type PaymentQuote } from '../payments/fx.service.js';
 import { toGatewayMinor } from '../payments/gateway-countries.js';
@@ -39,7 +33,7 @@ import {
   settledCheckout,
   settledStatus,
 } from '../payments/monerails.service.js';
-import { buildInvoicePdf, invoiceNumber } from './shop-invoice-pdf.js';
+import { OrderNotifier } from './order-notifier.js';
 
 export type ProductRecord = {
   id: string;
@@ -151,6 +145,8 @@ export type OrderRecord = {
    * avec une autre adresse e-mail.
    */
   claimedUid?: string | null;
+  /** Langue du site au moment de l'achat : celle des e-mails au client. */
+  locale?: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -221,18 +217,21 @@ export class ShopService {
      */
     private readonly vendors?: ShopVendorService,
     /**
-     * Mail local (SMTP de la plateforme, aucun fournisseur payant) :
-     * justificatif au client et alerte au fournisseur. Facultatif : sans
-     * transport configuré, la commande passe sans e-mail.
+     * E-mails de commande (client, boutiques, équipe). Facultatif : sans lui,
+     * la commande passe sans message.
      */
-    @Optional() private readonly mailer?: MailerService,
+    @Optional() mailer?: MailerService,
     /** Passerelle Mobile Money (MonéRails) : sans clé, seul le retrait reste. */
     @Optional() private readonly monerails?: MonerailsService,
     /** Réglages de la vitrine : ouverture et frais de livraison. */
     @Optional() private readonly settings?: ShopSettingsService,
     /** Taux de change et frais par pays. */
     @Optional() private readonly fx?: FxService,
-  ) {}
+  ) {
+    this.notifier = new OrderNotifier(firestore, mailer, vendors);
+  }
+
+  private readonly notifier: OrderNotifier;
 
   /** Boutiques visibles ; vide quand la place de marché n'est pas branchée. */
   private async visibleVendors(): Promise<Map<string, { slug: string; name: string }>> {
@@ -790,6 +789,7 @@ ${entries}
       internalNote: null,
       clientKey,
       claimedUid: null,
+      locale: dto.locale ?? null,
       paymentMethod,
       paymentStatus: paymentMethod === 'ONLINE' ? 'PENDING' : 'COD',
       paymentPhone: payment?.channel === 'PUSH' ? payPhone : null,
@@ -844,9 +844,9 @@ ${entries}
     // commande déjà enregistrée. Le retrait envoie tout de suite le
     // justificatif ; le Mobile Money attend la confirmation pour l'envoyer.
     if (paymentMethod === 'ONLINE') {
-      void this.notifyPaymentRequested({ ...record, id }, collection);
+      void this.notifier.paymentRequested({ ...record, id }, collection);
     } else {
-      void this.notifyOrderCreated({ ...record, id }, vendorById);
+      void this.notifyCreated({ ...record, id });
     }
 
     return {
@@ -981,20 +981,16 @@ ${entries}
     if (status === 'PAID') {
       // Le paiement est la lumière verte : justificatif au client, alerte au
       // fournisseur — la commande apparaît dans sa file de préparation.
-      const vendorList = this.vendors ? await this.vendors.list().catch(() => []) : [];
-      const vendorById = new Map(vendorList.map((vendor) => [vendor.id, vendor]));
-      await this.notifyOrderCreated(updated, vendorById);
-    } else if (this.mailer && updated.email) {
-      void this.mailer
-        .send({
-          to: updated.email,
-          ...paymentFailedEmail({
-            reference: updated.reference,
-            reason: status === 'EXPIRED' ? 'délai dépassé' : null,
-          }),
-        })
-        .catch(() => undefined);
+      await this.notifyCreated(updated);
+    } else {
+      void this.notifier.paymentFailed(updated, status === 'EXPIRED');
     }
+  }
+
+  private async notifyCreated(order: OrderRecord): Promise<void> {
+    // Relu après la réservation : c'est le stock restant qui décide de l'alerte.
+    const products = await this.products.list().catch(() => [] as ProductRecord[]);
+    await this.notifier.created(order, products);
   }
 
   /** État du paiement d'une commande, pour le client qui attend (référence + téléphone). */
@@ -1066,124 +1062,6 @@ ${entries}
     let settled = 0;
     for (const order of stuck) if (await this.refreshPayment(order)) settled += 1;
     return settled;
-  }
-
-  /** Demande de paiement Mobile Money envoyée : le client valide sur son téléphone. */
-  private async notifyPaymentRequested(
-    record: OrderRecord,
-    collection: { message: string | null; ussdCode: string | null } | null,
-  ): Promise<void> {
-    if (!this.mailer || !record.email || !collection) return;
-    try {
-      await this.mailer.send({
-        to: record.email,
-        ...paymentRequestEmail({
-          reference: record.reference,
-          message: collection.message,
-          ussdCode: collection.ussdCode,
-        }),
-      });
-    } catch (error) {
-      this.logger.warn(
-        `Échec du mail de paiement ${record.reference} : ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
-    }
-  }
-
-  /**
-   * Envoie le justificatif de commande (PDF joint + résumé complet dans le
-   * corps) au client, et l'alerte « nouvelle commande » au fournisseur.
-   */
-  private async notifyOrderCreated(
-    record: OrderRecord,
-    vendorById: Map<string, VendorRecord>,
-  ): Promise<void> {
-    if (!this.mailer) return;
-    try {
-      const vendorIds = [
-        ...new Set(
-          record.lines
-            .map((line) => line.vendorId)
-            .filter((id): id is string => Boolean(id)),
-        ),
-      ];
-      const vendor = vendorIds.length === 1 ? (vendorById.get(vendorIds[0]) ?? null) : null;
-      const deliveryCents = deliveryOf(record);
-      const subtotalCents = record.totalCents - deliveryCents;
-
-      if (record.email) {
-        const pdf = buildInvoicePdf({
-          number: invoiceNumber(record.reference),
-          reference: record.reference,
-          createdAt: record.createdAt,
-          vendorName: vendor?.name ?? 'NATAPHIL GLOBAL LOGISTICS',
-          vendorCity: vendor?.city ?? null,
-          vendorPhone: vendor?.phone ?? null,
-          vendorEmail: vendor?.email ?? null,
-          customerName: record.fullName,
-          customerPhone: record.phone,
-          customerCity: record.city,
-          customerAddress: record.address,
-          lines: record.lines.map((line) => ({
-            name: line.name,
-            quantity: line.quantity,
-            unitPriceCents: line.unitPriceCents,
-            lineTotalCents: line.lineTotalCents,
-          })),
-          subtotalCents,
-          deliveryCents,
-          totalCents: record.totalCents,
-          currency: record.currency,
-          status: record.status,
-          note: record.note,
-          contactEmail: vendor?.email ?? null,
-        });
-        const mail = orderJustificationEmail({
-          reference: record.reference,
-          customerName: record.fullName,
-          vendorName: vendor?.name ?? null,
-          lines: record.lines,
-          subtotalCents,
-          deliveryCents,
-          totalCents: record.totalCents,
-          currency: record.currency,
-          note: record.note,
-          pickup: vendor ? (vendor.pickupInfo ?? null) : null,
-        });
-        await this.mailer.send({
-          to: record.email,
-          ...mail,
-          attachments: [
-            {
-              filename: `${invoiceNumber(record.reference)}.pdf`,
-              content: pdf,
-              contentType: 'application/pdf',
-            },
-          ],
-        });
-      }
-
-      const vendorMailto = vendor ? (vendor.email ?? vendor.ownerEmail) : null;
-      if (vendorMailto) {
-        const mail = newOrderVendorEmail({
-          reference: record.reference,
-          vendorName: vendor!.name,
-          customerName: record.fullName,
-          itemCount: record.lines.reduce((sum, line) => sum + line.quantity, 0),
-          totalCents: record.totalCents,
-          currency: record.currency,
-        });
-        await this.mailer.send({ to: vendorMailto, ...mail });
-      }
-    } catch (error) {
-      this.logger.warn(
-        `Échec des e-mails de commande ${record.reference} : ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
-    }
   }
 
   /**
@@ -1555,18 +1433,17 @@ ${entries}
 
     // Relu dans la transaction : deux boutiques d'une même commande ne
     // s'effacent pas mutuellement.
-    await this.orders.transact([orderId], (docs) => ({
-      writes: new Map([
-        [
-          orderId,
-          {
-            vendorStatus: { ...(docs.get(orderId)?.vendorStatus ?? {}), [vendorId]: status },
-            updatedAt: new Date(),
-          },
-        ],
-      ]),
-      result: undefined,
-    }));
+    const finished = await this.orders.transact([orderId], (docs) => {
+      const before = docs.get(orderId)?.vendorStatus ?? {};
+      const vendorStatus = { ...before, [vendorId]: status };
+      return {
+        writes: new Map([[orderId, { vendorStatus, updatedAt: new Date() }]]),
+        result:
+          before[vendorId] !== 'READY' &&
+          Object.values(vendorStatus).every((item) => item === 'READY'),
+      };
+    });
+    if (finished) void this.notifier.ready(order);
     return { updated: true, status };
   }
 
@@ -1781,7 +1658,9 @@ ${entries}
 
     await this.orders.put(id, patch, { merge: true });
     if (dto.status === 'CANCELLED') await this.releaseOrderStock(id);
-    return { ...existing, ...(patch as Partial<OrderRecord>), id } as OrderRecord;
+    const updated = { ...existing, ...(patch as Partial<OrderRecord>), id } as OrderRecord;
+    if (updated.status !== existing.status) void this.notifier.statusChanged(updated);
+    return updated;
   }
 }
 

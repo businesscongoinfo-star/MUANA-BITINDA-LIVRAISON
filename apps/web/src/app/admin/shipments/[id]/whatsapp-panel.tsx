@@ -255,7 +255,7 @@ export function WhatsappPanel({
           ] as const
         ).map(([key, label, state]) => (
           <div key={key} className="rounded-lg border border-line px-3 py-2">
-            <dt className="text-xs uppercase tracking-wide text-muted">
+            <dt className="text-xs text-muted">
               {label}
             </dt>
             <dd className={`text-sm font-medium ${channelTone(state.status)}`}>
@@ -285,7 +285,7 @@ export function WhatsappPanel({
       {preview && (
         <div className="mt-4 rounded-xl border border-[#25D366]/40 bg-[#25D366]/5 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#0b5f36]">
+            <p className="text-xs font-semibold text-[#0b5f36]">
               {text("shipments-[id]/apercu-aucun-envoi-effectue")}
             </p>
             <button
@@ -384,7 +384,7 @@ export function WhatsappPanel({
       )}
 
       {/* Historique WhatsApp du dossier. */}
-      <h3 className="mt-5 text-xs font-semibold uppercase tracking-wide text-muted">
+      <h3 className="mt-5 text-xs font-semibold text-muted">
         Historique WhatsApp ({messages.length})
       </h3>
       {messages.length === 0 && (

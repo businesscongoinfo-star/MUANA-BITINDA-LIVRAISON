@@ -3,20 +3,26 @@ import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
+  IsEmail,
   IsIn,
   IsOptional,
   IsString,
   MaxLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
+import type { MailContact } from '../notifications/mail-layout.js';
+import { emailAddress, type MailTransport } from '../notifications/mail-transports.js';
 
 /**
  * Clés d'API gérées par l'administration, sans redéploiement.
  *
- * Deux familles sont stockées dans `meta/integrations` :
+ * Trois familles sont stockées dans `meta/integrations` :
  *
+ *  - **e-mails** : fournisseur, clé, expéditeur, adresse de réponse et boîte de
+ *    l'équipe, lus par `MailerService` avant les variables d'environnement ;
  *  - **SMS** : fournisseur, identifiant, clé secrète, numéro d'expéditeur —
  *    l'envoi (`SmsService`) lit ce document **avant** les variables
  *    d'environnement, donc le super administrateur peut brancher Twilio (ou un
@@ -31,6 +37,7 @@ import { COLLECTIONS } from '../firebase/firestore.helpers.js';
  */
 
 const DOC = 'integrations';
+const BRAND = 'NATAPHIL GLOBAL LOGISTICS';
 
 export const SMS_PROVIDERS = ['twilio', 'africastalking', 'brevo'] as const;
 export type SmsProvider = (typeof SMS_PROVIDERS)[number];
@@ -50,6 +57,37 @@ export class SmsIntegrationDto {
   @IsOptional() @IsString() @MaxLength(40) from?: string;
 }
 
+export const MAIL_PROVIDERS = ['brevo', 'resend'] as const;
+export type MailProvider = (typeof MAIL_PROVIDERS)[number];
+
+const filled = (_: unknown, value: unknown) => value !== undefined && value !== '';
+
+export class MailIntegrationDto {
+  @IsOptional() @IsIn(MAIL_PROVIDERS) provider?: MailProvider;
+
+  /** Clé d'API — jamais renvoyée. Vide : la clé enregistrée est conservée. */
+  @IsOptional() @IsString() @MaxLength(300) apiKey?: string;
+
+  @IsOptional() @IsString() @MaxLength(80) fromName?: string;
+
+  @ValidateIf(filled) @IsEmail({}, { message: 'Adresse d’expéditeur invalide.' })
+  @MaxLength(160)
+  fromEmail?: string;
+
+  /** Où arrivent les réponses des clients ; vide = adresse de contact du site. */
+  @ValidateIf(filled) @IsEmail({}, { message: 'Adresse de réponse invalide.' })
+  @MaxLength(160)
+  replyTo?: string;
+
+  /** Boîte prévenue des boutiques, retraits et devis à traiter. */
+  @ValidateIf(filled) @IsEmail({}, { message: 'Adresse de l’équipe invalide.' })
+  @MaxLength(160)
+  teamEmail?: string;
+
+  /** Efface la clé : les e-mails repassent aux variables d'environnement. */
+  @IsOptional() @IsBoolean() disconnect?: boolean;
+}
+
 export class CustomApiDto {
   @IsOptional() @IsString() @MaxLength(60) id?: string;
 
@@ -62,6 +100,9 @@ export class CustomApiDto {
 }
 
 export class IntegrationsDto {
+  @IsOptional() @ValidateNested() @Type(() => MailIntegrationDto)
+  email?: MailIntegrationDto;
+
   @IsOptional() @ValidateNested() @Type(() => SmsIntegrationDto)
   sms?: SmsIntegrationDto;
 
@@ -77,12 +118,39 @@ type StoredSms = {
   from?: string;
 };
 
+type StoredMail = {
+  provider?: MailProvider;
+  apiKey?: string;
+  fromName?: string;
+  fromEmail?: string;
+  replyTo?: string;
+  teamEmail?: string;
+};
+
 type StoredCustom = { id: string; name: string; url: string; key: string };
 
-type Stored = { sms?: StoredSms; custom?: StoredCustom[] };
+type Stored = { email?: StoredMail; sms?: StoredSms; custom?: StoredCustom[] };
 
 /** État sans secret, tel que l'écran Réglages le reçoit. */
 export type IntegrationsStatus = {
+  email: {
+    /** Au moins un fournisseur utilisable : les messages partent. */
+    configured: boolean;
+    provider: MailTransport['kind'] | null;
+    /** `settings` : clé saisie à l'écran ; `env` : variable du serveur. */
+    source: MailTransport['source'] | null;
+    from: string | null;
+    /** Expéditeur de test Resend : seul le titulaire du compte reçoit. */
+    sandbox: boolean;
+    saved: {
+      provider: MailProvider | null;
+      apiKeySet: boolean;
+      fromName: string;
+      fromEmail: string;
+      replyTo: string;
+      teamEmail: string;
+    };
+  };
   sms: {
     enabled: boolean;
     provider: string | null;
@@ -92,6 +160,15 @@ export type IntegrationsStatus = {
     authTokenSet: boolean;
   };
   custom: { id: string; name: string; url: string; keySet: boolean }[];
+};
+
+/** Tout ce qu'il faut pour envoyer un e-mail, côté serveur seulement. */
+export type MailConfig = {
+  /** Dans l'ordre d'essai : le suivant sert quand le précédent refuse. */
+  transports: MailTransport[];
+  replyTo: string | null;
+  teamTo: string | null;
+  contact: MailContact;
 };
 
 /** Credentials réels, uniquement pour l'envoi côté serveur. */
@@ -128,18 +205,92 @@ export class IntegrationsService {
     return this.firestore.client;
   }
 
-  private async readDoc(): Promise<Stored> {
+  private readDoc(): Promise<Stored> {
+    return this.readMeta<Stored>(DOC);
+  }
+
+  private async readMeta<T extends object>(id: string): Promise<Partial<T>> {
     if (!this.firestore.ready) return {};
     try {
-      const snapshot = await this.db
-        .collection(COLLECTIONS.meta)
-        .doc(DOC)
-        .get();
-      return (snapshot.exists ? (snapshot.data() ?? {}) : {}) as Stored;
+      const snapshot = await this.db.collection(COLLECTIONS.meta).doc(id).get();
+      return (snapshot.exists ? (snapshot.data() ?? {}) : {}) as Partial<T>;
     } catch {
       // Base indisponible : on retombe sur l'environnement, jamais de crash.
       return {};
     }
+  }
+
+  /**
+   * Fournisseurs d'e-mails, dans l'ordre d'essai.
+   *
+   * Les Réglages d'abord, puis les API en HTTPS, puis SMTP : plusieurs
+   * hébergeurs (dont l'offre gratuite de Render) bloquent les ports SMTP.
+   */
+  private transports(saved: StoredMail): MailTransport[] {
+    const env = process.env;
+    const account = env.RESEND_ACCOUNT_EMAIL?.trim()
+      ? emailAddress(env.RESEND_ACCOUNT_EMAIL)
+      : null;
+    const envFrom = env.MAIL_FROM ?? env.RESEND_FROM;
+    const list: MailTransport[] = [];
+    if (saved.apiKey && saved.provider && saved.fromEmail) {
+      const from = `${saved.fromName?.trim() || BRAND} <${saved.fromEmail}>`;
+      const base = { apiKey: saved.apiKey, from, source: 'settings' as const };
+      list.push(
+        saved.provider === 'brevo'
+          ? { kind: 'brevo', ...base }
+          : { kind: 'resend', account, ...base },
+      );
+    }
+    // Brevo exige un expéditeur vérifié : sans `MAIL_FROM`, la clé seule ne sert à rien.
+    if (env.BREVO_API_KEY && envFrom) {
+      list.push({ kind: 'brevo', apiKey: env.BREVO_API_KEY, from: envFrom, source: 'env' });
+    }
+    const resend: MailTransport | null = env.RESEND_API_KEY
+      ? {
+          kind: 'resend',
+          apiKey: env.RESEND_API_KEY,
+          from: env.RESEND_FROM ?? env.MAIL_FROM ?? `${BRAND} <onboarding@resend.dev>`,
+          account,
+          source: 'env',
+        }
+      : null;
+    // Le bac à sable de Resend ne sert que son titulaire : il passe en dernier.
+    const sandbox = resend !== null && isSandbox(resend.from);
+    if (resend && !sandbox) list.push(resend);
+    if (env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS) {
+      const port = Number(env.SMTP_PORT ?? 587);
+      list.push({
+        kind: 'smtp',
+        host: env.SMTP_HOST,
+        port,
+        secure: env.SMTP_SECURE ? env.SMTP_SECURE === 'true' : port === 465,
+        user: env.SMTP_USER,
+        pass: env.SMTP_PASS,
+        from: envFrom ?? env.SMTP_USER,
+        source: 'env',
+      });
+    }
+    if (resend && sandbox) list.push(resend);
+    return list;
+  }
+
+  /** Configuration d'envoi complète : fournisseurs, réponse, équipe, pied de message. */
+  async mailConfig(): Promise<MailConfig> {
+    const [stored, site] = await Promise.all([
+      this.readDoc(),
+      this.readMeta<{ email: string; supportEmail: string; phone: string; address: string }>(
+        'site',
+      ),
+    ]);
+    const saved = stored.email ?? {};
+    const contact = site.supportEmail || site.email || null;
+    return {
+      transports: this.transports(saved),
+      replyTo: saved.replyTo || contact,
+      teamTo: saved.teamEmail || contact || process.env.SUPPORT_EMAIL || null,
+      contact: { email: contact, phone: site.phone || null, address: site.address || null },
+    };
   }
 
   /** Configuration Twilio offerte par l'environnement (`TWILIO_*`). */
@@ -167,7 +318,24 @@ export class IntegrationsService {
     const sms = stored.sms ?? {};
     const env = this.envSms();
     const active = credentialsOf(sms) ?? credentialsOf(env);
+    const mail = stored.email ?? {};
+    const transport = this.transports(mail)[0];
     return {
+      email: {
+        configured: Boolean(transport),
+        provider: transport?.kind ?? null,
+        source: transport?.source ?? null,
+        from: transport?.from ?? null,
+        sandbox: Boolean(transport && isSandbox(transport.from)),
+        saved: {
+          provider: mail.provider ?? null,
+          apiKeySet: Boolean(mail.apiKey),
+          fromName: mail.fromName ?? '',
+          fromEmail: mail.fromEmail ?? '',
+          replyTo: mail.replyTo ?? '',
+          teamEmail: mail.teamEmail ?? '',
+        },
+      },
       sms: {
         enabled: sms.enabled ?? process.env.NOTIFY_SMS === '1',
         provider: active?.provider ?? sms.provider ?? null,
@@ -198,6 +366,24 @@ export class IntegrationsService {
    */
   async update(dto: IntegrationsDto): Promise<IntegrationsStatus> {
     const stored = await this.readDoc();
+
+    if (dto.email) {
+      const { apiKey, disconnect, ...fields } = dto.email;
+      const previous = stored.email ?? {};
+      const changed = fields.provider !== undefined && fields.provider !== previous.provider;
+      const merged: StoredMail = { ...previous };
+      for (const [key, value] of Object.entries(fields)) {
+        if (value !== undefined) Object.assign(merged, { [key]: value.trim() });
+      }
+      // Fusion à l'écriture : une clé retirée s'écrit vide, elle ne s'omet pas.
+      merged.apiKey = disconnect ? '' : apiKey?.trim() || (changed ? '' : (previous.apiKey ?? ''));
+      if (!disconnect && merged.provider && (!merged.apiKey || !merged.fromEmail)) {
+        throw new BadRequestException(
+          'Pour envoyer des e-mails, indiquez la clé d’API et l’adresse d’expéditeur validée chez le fournisseur.',
+        );
+      }
+      stored.email = merged;
+    }
 
     if (dto.sms) {
       const incoming: StoredSms = {};
@@ -275,6 +461,10 @@ export class IntegrationsService {
 
     return this.readStatus();
   }
+}
+
+function isSandbox(from: string): boolean {
+  return emailAddress(from).endsWith('@resend.dev');
 }
 
 function randomId(): string {

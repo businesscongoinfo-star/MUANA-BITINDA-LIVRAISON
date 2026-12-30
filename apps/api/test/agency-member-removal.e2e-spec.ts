@@ -30,12 +30,14 @@ import { demoDb } from './../src/common/demo-store.js';
 type Member = ReturnType<typeof demoUsers>[number];
 
 const TOKENS = {
+  SUPER: 'token-super',
   ADMIN: 'token-admin',
   MANAGER: 'token-manager',
   AGENT: 'token-agent',
 } as const;
 
 const EMAIL_TO_TOKEN: Record<string, string> = {
+  'super@muanabitinda.cd': TOKENS.SUPER,
   'admin@muanabitinda.cd': TOKENS.ADMIN,
   'manager@muanabitinda.cd': TOKENS.MANAGER,
   'agent.lubumbashi@muanabitinda.cd': TOKENS.AGENT,
@@ -196,6 +198,13 @@ describe('Suspension d’un membre', () => {
     await http()
       .patch(`/api/users/${target.id}`)
       .set(auth('ADMIN'))
+      .send({ isActive: true })
+      .expect(403);
+
+    // Rendre un accès, c'est ajouter quelqu'un : super administrateur seul.
+    await http()
+      .patch(`/api/users/${target.id}`)
+      .set(auth('SUPER'))
       .send({ isActive: true })
       .expect(200);
 

@@ -3,9 +3,12 @@
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useActionState } from "react";
 import Link from "next/link";
+import { ghost } from "@/app/fournisseur/styles";
+import { Notice } from "@/app/fournisseur/ui";
 import type { TeamMember } from "@/lib/api";
 import {
   removeMember,
+  renewMemberAccess,
   saveMemberIdentity,
   setMemberActive,
   type FormState,
@@ -28,17 +31,34 @@ const inputClass =
  * de qui l'a traité. C'est écrit dans l'interface pour que personne ne
  * s'attende à un effacement.
  */
-export function MemberIdentity({ member }: { member: TeamMember }) {
+export function MemberIdentity({
+  member,
+  canManage,
+  isSelf,
+}: {
+  member: TeamMember;
+  /** Super administrateur : adresse de connexion, accès, suppression. */
+  canManage: boolean;
+  isSelf: boolean;
+}) {
   const text = useAdminText();
   const [state, action, pending] = useActionState(saveMemberIdentity, initial);
   const [statusState, statusAction, statusPending] = useActionState(
     setMemberActive,
     initial,
   );
+  const [accessState, accessAction, accessPending] = useActionState(
+    renewMemberAccess,
+    initial,
+  );
   const [removeState, removeAction, removePending] = useActionState(
     removeMember,
     initial,
   );
+
+  const direction = member.role === "SUPER_ADMIN" || member.role === "ADMIN";
+  // Suspendre est permis à un responsable ; rendre un accès, non.
+  const canToggle = !isSelf && (canManage || (member.isActive && !direction));
 
   return (
     <div className="space-y-4">
@@ -83,6 +103,7 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
               type="email"
               defaultValue={member.email}
               maxLength={160}
+              readOnly={!canManage}
               className={inputClass}
               required
             />
@@ -146,6 +167,7 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
         )}
 
         <div className="mt-3 flex flex-wrap gap-2">
+          {canToggle && (
           <form action={statusAction}>
             <input type="hidden" name="id" value={member.id} />
             <input
@@ -169,6 +191,7 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
                   : text("team-[id]/reactiver-l-acces")}
             </button>
           </form>
+          )}
 
           <Link
             href={`/admin/messages?to=${member.id}`}
@@ -179,6 +202,28 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
         </div>
       </section>
 
+      {canManage && (
+        <section className="rounded-xl border border-line bg-surface p-5">
+          <h2 className="text-sm font-semibold">{text("team/acces-titre")}</h2>
+          <p className="mt-1 text-[13px] leading-relaxed text-muted">
+            {text("team/acces-texte")}
+          </p>
+          {accessState.error && (
+            <div className="mt-3"><Notice tone="danger">{accessState.error}</Notice></div>
+          )}
+          {accessState.ok && (
+            <div className="mt-3"><Notice tone="ok">{accessState.ok}</Notice></div>
+          )}
+          <form action={accessAction} className="mt-3">
+            <input type="hidden" name="id" value={member.id} />
+            <button type="submit" disabled={accessPending} className={ghost}>
+              {accessPending ? "…" : text("team/acces-bouton")}
+            </button>
+          </form>
+        </section>
+      )}
+
+      {canManage && !isSelf && (
       <section className="rounded-xl border border-dashed border-rose-500/30 bg-rose-500/15/40 p-5">
         <h2 className="text-sm font-semibold text-rose-200">
           {text("team-[id]/supprimer-ce-membre")}
@@ -226,6 +271,7 @@ export function MemberIdentity({ member }: { member: TeamMember }) {
           </button>
         </form>
       </section>
+      )}
     </div>
   );
 }

@@ -1,25 +1,21 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { createTransport, type Transporter } from 'nodemailer';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+  type OnModuleInit,
+} from '@nestjs/common';
+import { documentStore } from '../common/document-store.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
-import { COLLECTIONS } from '../firebase/firestore.helpers.js';
+import { COLLECTIONS, toPlain } from '../firebase/firestore.helpers.js';
 import { newId } from '../firebase/firestore.utils.js';
+import { IntegrationsService, type MailConfig } from '../site/integrations.service.js';
+import { composeMail, escapeHtml, withContact } from './mail-layout.js';
+import { emailAddress, sendWith, type MailFailureReason } from './mail-transports.js';
 
-/**
- * Envoi d'e-mails transactionnels.
- *
- * Deux transports, dans cet ordre :
- *  1. **SMTP** (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`) — fonctionne
- *     avec Gmail (mot de passe d'application), Brevo, Mailgun, Resend, OVH… ;
- *  2. **API Resend** (`RESEND_API_KEY`) — un seul secret, utile si l'on ne veut
- *     pas de SMTP.
- *
- * Sans configuration, rien n'est envoyé : le message est seulement journalisé
- * (`[mail:dry-run]`), ce qui laisse l'application utilisable en local.
- *
- * Chaque tentative (envoyée, simulée ou en échec) est tracée dans la collection
- * Firestore `notifications`, pour pouvoir répondre à « le client a-t-il été
- * prévenu ? » depuis l'espace d'administration.
- */
+export { emailAddress, type MailFailureReason } from './mail-transports.js';
+
 export type MailAttachment = {
   filename: string;
   content: Buffer;
@@ -32,6 +28,19 @@ export type MailAttachment = {
   cid?: string;
 };
 
+/** Rubrique du journal : ce que la direction filtre à l'écran. */
+export type MailCategory =
+  | 'account'
+  | 'order'
+  | 'shop'
+  | 'payout'
+  | 'shipment'
+  | 'support'
+  | 'quote'
+  | 'newsletter'
+  | 'team'
+  | 'test';
+
 export type MailMessage = {
   to: string;
   subject: string;
@@ -39,13 +48,17 @@ export type MailMessage = {
   text: string;
   /** Pièces jointes (ex. le reçu PDF). */
   attachments?: MailAttachment[];
+  /** Où arrive la réponse ; par défaut l'adresse de contact des Réglages. */
+  replyTo?: string;
+  headers?: Record<string, string>;
+  category?: MailCategory;
+  /**
+   * `false` : l'appelant relance lui-même (file des colis), ou le message n'a
+   * plus de sens plus tard (code valable 15 minutes, mot de passe initial).
+   * Son contenu n'est alors jamais écrit en base.
+   */
+  retry?: boolean;
 };
-
-/** Extrait l'adresse d'un champ « Nom <adresse@domaine> » ou « adresse ». */
-export function emailAddress(value: string): string {
-  const match = value.match(/<([^>\s]+@[^>\s]+)>/);
-  return (match?.[1] ?? value).trim();
-}
 
 export type DeliveryOutcome = {
   channel: 'email' | 'sms';
@@ -62,301 +75,180 @@ export type DeliveryOutcome = {
 };
 
 /**
- * Pourquoi un envoi n'est pas parti.
- *
- * Resend répond en anglais avec un JSON technique ; l'agent du guichet, lui, a
- * besoin de savoir quoi corriger dans les Réglages. On classe donc la cause
- * côté serveur et l'interface affiche une phrase utile.
+ * `SENDING` est un bail : si le serveur s'arrête en plein envoi, le message
+ * redevient à envoyer à `nextAttemptAt`. `REDIRECTED` : parti vers le titulaire
+ * du compte Resend, donc jamais reçu par le client.
  */
-export type MailFailureReason =
-  | 'sandbox_recipient'
-  | 'domain_unverified'
-  | 'missing_transport'
-  | 'invalid_key'
-  | 'rate_limited'
-  | 'unknown';
+export type MailStatus = 'SENDING' | 'WAITING' | 'SENT' | 'DELIVERED' | 'REDIRECTED' | 'FAILED';
 
+export type MailRecord = {
+  id: string;
+  to: string;
+  subject: string;
+  category: MailCategory;
+  status: MailStatus;
+  provider: string | null;
+  providerMessageId: string | null;
+  error: string | null;
+  reason: MailFailureReason | null;
+  attempts: number;
+  nextAttemptAt: Date | null;
+  /** Message complet, gardé seulement tant qu'il reste à envoyer. */
+  payload: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  sentAt: Date | null;
+};
+
+const MINUTE = 60_000;
+/** Attente avant chaque nouvel essai ; après le dernier, l'échec est définitif. */
+const RETRY_DELAYS = [5, 15, 60, 240, 720].map((minutes) => minutes * MINUTE);
+const LEASE = 10 * MINUTE;
+/** Au-delà, « votre commande est prête » n'est plus une nouvelle. */
+const MAX_AGE = 48 * 60 * MINUTE;
+const KEEP = 90 * 24 * 60 * MINUTE;
+/** Un document Firestore est limité à 1 Mo. */
+const MAX_PAYLOAD = 900_000;
+
+/**
+ * E-mails de la plateforme.
+ *
+ * Tout message passe par ici : il est inscrit au journal, remis au premier
+ * fournisseur qui l'accepte, et repris plus tard si tous refusent. La
+ * configuration vient des Réglages, puis des variables d'environnement
+ * (`IntegrationsService.mailConfig`). Sans fournisseur, les messages attendent.
+ */
 @Injectable()
-export class MailerService {
+export class MailerService implements OnModuleInit {
   private readonly logger = new Logger('MailerService');
-  private transporter?: Transporter;
+  private readonly integrations: IntegrationsService;
+  private flushing = false;
+  private purgedAt = 0;
 
-  constructor(private readonly firestore: FirestoreService) {}
-
-  /**
-   * Adresse d'expédition.
-   *
-   * Resend n'accepte que des domaines **vérifiés** dans le compte. Tant que
-   * `muana-bitinda.com` ne l'est pas, l'API refuse l'envoi avec un 403
-   * (« domain is not verified »). Deux variables permettent donc de corriger
-   * sans redéployer de code : `MAIL_FROM` (nom + adresse) et
-   * `RESEND_FROM` (repli explicite pour Resend).
-   */
-  get from(): string {
-    return (
-      process.env.MAIL_FROM ??
-      process.env.RESEND_FROM ??
-      process.env.SMTP_USER ??
-      'NATAPHIL GLOBAL LOGISTICS <onboarding@resend.dev>'
-    );
+  constructor(
+    private readonly firestore: FirestoreService,
+    @Optional() integrations?: IntegrationsService,
+  ) {
+    this.integrations = integrations ?? new IntegrationsService(firestore);
   }
 
-  /** Adresse technique réellement utilisée comme expéditeur. */
-  get fromAddress(): string {
-    return emailAddress(this.from);
-  }
-
-  /** Vrai si l'expéditeur ressemble au bac à sable Resend (tests seulement). */
-  get usingResendSandbox(): boolean {
-    return this.fromAddress.endsWith('@resend.dev');
-  }
-
-  /**
-   * Adresse du compte Resend (`RESEND_ACCOUNT_EMAIL`).
-   *
-   * Tant qu'aucun domaine n'est vérifié, Resend n'accepte d'envoyer **qu'à
-   * cette adresse** : « You can only send testing emails to your own email
-   * address ». La connaître permet de le dire avant l'envoi, au lieu de
-   * laisser l'agent découvrir un 403.
-   */
-  get sandboxRecipient(): string | null {
-    const value = process.env.RESEND_ACCOUNT_EMAIL?.trim();
-    return value ? emailAddress(value) : null;
-  }
-
-  /** Vrai si un transport est configuré. */
-  get configured(): boolean {
-    return Boolean(
-      (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) ||
-        process.env.RESEND_API_KEY,
-    );
-  }
-
-  /** Classe un message d'erreur du fournisseur en cause exploitable. */
-  classify(error: string): MailFailureReason {
-    const text = error.toLowerCase();
-    if (
-      text.includes('only send testing emails') ||
-      text.includes('own email address') ||
-      text.includes('sandbox')
-    ) {
-      return 'sandbox_recipient';
-    }
-    if (text.includes('domain is not verified') || text.includes('not verified')) {
-      return 'domain_unverified';
-    }
-    if (
-      text.includes('api key') ||
-      text.includes('unauthorized') ||
-      text.includes('invalid api') ||
-      text.includes('401')
-    ) {
-      return 'invalid_key';
-    }
-    if (text.includes('rate limit') || text.includes('too many requests') || text.includes('429')) {
-      return 'rate_limited';
-    }
-    return 'unknown';
-  }
-
-  private smtp(): Transporter {
-    if (!this.transporter) {
-      const port = Number(process.env.SMTP_PORT ?? 587);
-      const secure = process.env.SMTP_SECURE
-        ? process.env.SMTP_SECURE === 'true'
-        : port === 465;
-
-      this.transporter = createTransport({
-        host: process.env.SMTP_HOST,
-        port,
-        secure,
-        auth: {
-          user: process.env.SMTP_USER,
-          pass: process.env.SMTP_PASS,
-        },
-      });
-    }
-    return this.transporter;
+  onModuleInit(): void {
+    if (process.env.BACKGROUND_TASKS === 'off' || process.env.NODE_ENV !== 'production') return;
+    const run = () =>
+      void this.flush().catch((error) => this.logger.warn(`Relance des e-mails : ${error}`));
+    setTimeout(run, MINUTE).unref();
+    setInterval(run, 5 * MINUTE).unref();
   }
 
   /** Envoie un e-mail et renvoie le résultat (jamais d'exception). */
   async send(message: MailMessage): Promise<DeliveryOutcome> {
-    if (!this.configured) {
-      this.logger.log(
-        `[mail:dry-run] → ${message.to} · ${message.subject} (SMTP/RESEND non configuré)`,
-      );
+    const target = { ...message, to: message.to.trim() };
+    const id = await this.open(target);
+    const outcome = await this.deliver(target);
+    if (id) await this.close(id, 1, outcome, target.retry !== false);
+    return outcome;
+  }
+
+  /** Alerte à l'équipe ; `null` quand aucune adresse n'est renseignée. */
+  async sendToTeam(message: Omit<MailMessage, 'to'>): Promise<DeliveryOutcome | null> {
+    const { teamTo } = await this.integrations.mailConfig();
+    return teamTo ? this.send({ category: 'team', ...message, to: teamTo }) : null;
+  }
+
+  // ------------------------------------------------------------- envoi
+
+  private async deliver(message: MailMessage): Promise<DeliveryOutcome> {
+    if (!isPlausibleAddress(message.to)) {
+      return {
+        channel: 'email',
+        status: 'failed',
+        provider: 'aucun',
+        reason: 'invalid_recipient',
+        error: `« ${message.to} » n’est pas une adresse e-mail valide.`,
+      };
+    }
+    const config = await this.integrations.mailConfig();
+    if (config.transports.length === 0) {
+      this.logger.log(`[mail:dry-run] ${message.subject} (aucun fournisseur configuré)`);
       return {
         channel: 'email',
         status: 'skipped',
         provider: 'aucun',
         reason: 'missing_transport',
+        error: 'Aucun fournisseur d’e-mails n’est branché.',
       };
     }
 
-    try {
-      if (this.smtpConfigured) {
-        await this.smtp().sendMail({
-          from: this.from,
-          to: message.to,
-          subject: message.subject,
-          text: message.text,
-          html: message.html,
-          attachments: message.attachments?.map((file) => ({
-            filename: file.filename,
-            content: file.content,
-            contentType: file.contentType,
-            cid: file.cid,
-          })),
-        });
+    const ready = finish(message, config);
+    let last: DeliveryOutcome | null = null;
+    for (const transport of config.transports) {
+      const result = await sendWith(transport, ready);
+      if (result.ok) {
         return {
           channel: 'email',
           status: 'sent',
-          provider: 'smtp',
-          to: message.to,
+          provider: transport.kind,
+          to: ready.to,
+          id: result.id,
         };
       }
-
-      this.logger.warn(
-        '[mail] SMTP non configuré — repli sur Resend (service externe). ' +
-          'Pour un envoi local gratuit, définir SMTP_HOST, SMTP_USER et SMTP_PASS.',
-      );
-      return await this.sendWithResend(message);
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      this.logger.warn(`E-mail vers ${message.to} refusé : ${detail}`);
-      return {
+      this.logger.warn(`${transport.kind} a refusé « ${ready.subject} » : ${result.error}`);
+      last = {
         channel: 'email',
         status: 'failed',
-        provider: this.smtpConfigured ? 'smtp' : 'resend',
-        error: detail,
-        reason: this.classify(detail),
+        provider: transport.kind,
+        error: result.error,
+        reason: result.reason,
       };
+      // Adresse inexistante : aucun autre fournisseur ne fera mieux.
+      if (result.reason === 'invalid_recipient') return last;
     }
-  }
-
-  /** SMTP activé seulement si les trois variables sont présentes. */
-  private get smtpConfigured(): boolean {
-    return Boolean(
-      process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS,
-    );
+    return (last?.reason === 'sandbox_recipient' && (await this.redirect(ready, config))) || last!;
   }
 
   /**
-   * Envoi via l'API Resend, avec repli explicite en mode bac à sable.
+   * Repli « bac à sable » de Resend.
    *
-   * Compte Resend sans domaine vérifié : la plateforme n'accepte que l'adresse
-   * du titulaire (`RESEND_ACCOUNT_EMAIL`), et répond 403 autrement. Plutôt
-   * qu'un « échec » sec qui laisse croire à une panne, le message part vers
-   * l'adresse du compte avec un bandeau explicite : l'agent voit le contenu,
-   * sait que le client ne l'a pas reçu, et sait quoi valider pour corriger.
+   * Sans domaine vérifié, Resend n'accepte que l'adresse du titulaire. Le
+   * message lui est remis avec un bandeau explicite : l'équipe voit le contenu,
+   * sait que le client ne l'a pas reçu, et sait quoi valider.
    */
-  private async sendWithResend(
+  private async redirect(
     message: MailMessage,
-  ): Promise<DeliveryOutcome & { id?: string }> {
-    const account = this.sandboxRecipient;
-    let outcome = await this.postResend(message, message.to);
-
-    if (outcome.status === 'failed' && outcome.reason === 'sandbox_recipient') {
-      if (account && account.toLowerCase() !== message.to.toLowerCase()) {
-        const redirected: MailMessage = {
-          ...message,
-          html: sandboxNotice(message.to) + message.html,
-          text:
-            `[Message destiné à ${message.to} — non délivré par Resend tant que ` +
-            `le domaine d'envoi n'est pas vérifié]\n\n${message.text}`,
-        };
-        const retry = await this.postResend(redirected, account);
-        if (retry.status === 'sent') {
-          this.logger.warn(
-            `E-mail destiné à ${message.to} redirigé vers ${account} (bac à sable Resend).`,
-          );
-          outcome = {
-            ...retry,
-            to: account,
-            reason: 'sandbox_recipient',
-            error: `Resend n'autorise que l'adresse du compte (${account}) tant que le domaine d'envoi n'est pas vérifié : le message lui a été adressé, le client ne l'a pas reçu.`,
-          };
-        }
-      }
-    }
-
-    return outcome;
-  }
-
-  /** Un appel à l'API Resend, sans repli. */
-  private async postResend(
-    message: MailMessage,
-    to: string,
-  ): Promise<DeliveryOutcome & { id?: string }> {
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: this.from,
-        to: [to],
-        subject: message.subject,
-        html: message.html,
-        text: message.text,
-        attachments: message.attachments?.map((file) => ({
-          filename: file.filename,
-          content: file.content.toString('base64'),
-          // Resend exige `content_id` pour une image référencée par `cid:`.
-          content_id: file.cid,
-        })),
-      }),
+    config: MailConfig,
+  ): Promise<DeliveryOutcome | null> {
+    const transport = config.transports.find((item) => item.kind === 'resend');
+    const account = transport?.kind === 'resend' ? transport.account : null;
+    if (!transport || !account || account.toLowerCase() === message.to.toLowerCase()) return null;
+    const result = await sendWith(transport, {
+      ...message,
+      to: account,
+      html: message.html.replace(/<body[^>]*>/, (body) => body + sandboxNotice(message.to)),
+      text:
+        `[Message destiné à ${message.to} — non délivré par Resend tant que ` +
+        `le domaine d'envoi n'est pas vérifié]\n\n${message.text}`,
     });
-
-    if (!response.ok) {
-      const raw = await readBody(response);
-      // Le message du fournisseur est montré tel quel : c'est lui qui dit quoi
-      // corriger (« domain is not verified », « only send testing emails »…).
-      let message = raw.slice(0, 300);
-      try {
-        const parsed = JSON.parse(raw) as {
-          message?: string;
-          error?: { message?: string };
-        };
-        message = parsed.message ?? parsed.error?.message ?? message;
-      } catch {
-        // Réponse non JSON : on garde le texte brut.
-      }
-      const detail = message || `Resend a répondu ${response.status}`;
-      this.logger.warn(`E-mail vers ${to} refusé : ${detail}`);
-      return {
-        channel: 'email',
-        status: 'failed',
-        provider: 'resend',
-        error: detail,
-        reason: this.classify(`${response.status} ${detail}`),
-      };
-    }
-
-    const sent = (await response.json().catch(() => null)) as
-      | { id?: string }
-      | null;
-
+    if (!result.ok) return null;
     return {
       channel: 'email',
       status: 'sent',
       provider: 'resend',
-      to,
-      id: sent?.id,
+      to: account,
+      id: result.id,
+      reason: 'sandbox_recipient',
+      error: `Resend n'autorise que l'adresse du compte (${account}) tant que le domaine d'envoi n'est pas vérifié : le message lui a été adressé, le client ne l'a pas reçu.`,
     };
   }
 
   /**
-   * E-mail de vérification, déclenché depuis l'onglet « Réglages ».
+   * E-mail de vérification, déclenché depuis « Réglages ».
    *
-   * Un « envoyé » ne prouve rien : seul le retour du fournisseur dit si le
-   * domaine est vérifié, si la clé est valide et si l'adresse source est
-   * acceptée. On renvoie donc le diagnostic brut plutôt qu'un simple booléen.
+   * Un « envoyé » ne prouve rien : seul le retour du fournisseur dit si
+   * l'expéditeur est vérifié et la clé valide. On renvoie donc son diagnostic.
    */
   async sendTest(to: string): Promise<{
     sent: boolean;
-    provider: 'smtp' | 'resend' | 'aucun';
+    provider: string;
     from: string;
     sandbox: boolean;
     /** Adresse réellement servie (différente en bac à sable). */
@@ -365,62 +257,24 @@ export class MailerService {
     error?: string;
     id?: string;
   }> {
-    const provider = this.smtpConfigured
-      ? 'smtp'
-      : process.env.RESEND_API_KEY
-        ? 'resend'
-        : 'aucun';
-
-    if (!this.configured) {
-      return {
-        sent: false,
-        provider,
-        from: this.from,
-        sandbox: false,
-        deliveredTo: to,
-        reason: 'missing_transport',
-        error:
-          'Aucun transport configuré : renseignez RESEND_API_KEY (ou les variables SMTP) dans Vercel, puis redéployez.',
-      };
-    }
-
-    // Une adresse mal saisie (espace, virgule, guillemet) ne doit jamais faire
-    // tomber la page Réglages : on répond une erreur lisible.
-    if (!isPlausibleAddress(to)) {
-      return {
-        sent: false,
-        provider,
-        from: this.from,
-        sandbox: this.usingResendSandbox,
-        deliveredTo: to,
-        reason: 'invalid_key',
-        error: `« ${to} » n’est pas une adresse e-mail valide.`,
-      };
-    }
-
-    let outcome: (DeliveryOutcome & { id?: string }) | undefined;
-    try {
-      outcome = await this.sendDetailed({
-        to,
+    const from = (await this.integrations.mailConfig()).transports[0]?.from ?? '';
+    const outcome = await this.send({
+      to,
+      category: 'test',
+      retry: false,
+      ...composeMail({
         subject: 'Test d’envoi — NATAPHIL GLOBAL LOGISTICS',
-        text: 'Ce message confirme que les e-mails de suivi et de reçu peuvent partir.',
-        html: '<p>Ce message confirme que les e-mails de suivi et de reçu peuvent partir.</p>',
-      });
-    } catch (error) {
-      outcome = {
-        channel: 'email',
-        status: 'failed',
-        provider,
-        error: error instanceof Error ? error.message : String(error),
-        reason: 'unknown',
-      };
-    }
-
+        title: 'Les e-mails fonctionnent',
+        paragraphs: [
+          'Ce message confirme que les notifications de la plateforme peuvent partir : commandes, colis, comptes et boutiques.',
+        ],
+      }),
+    });
     return {
       sent: outcome.status === 'sent',
-      provider,
-      from: this.from,
-      sandbox: this.usingResendSandbox,
+      provider: outcome.provider,
+      from,
+      sandbox: emailAddress(from).endsWith('@resend.dev'),
       deliveredTo: outcome.to ?? to,
       reason: outcome.reason,
       error: outcome.error,
@@ -428,62 +282,203 @@ export class MailerService {
     };
   }
 
-  /**
-   * Envoi avec le détail du fournisseur (identifiant ou message d'erreur).
-   *
-   * `send()` reste l'entrée utilisée par le parcours métier ; celle-ci sert au
-   * diagnostic, où le message renvoyé par Resend doit être affiché tel quel.
-   */
-  private async sendDetailed(
-    message: MailMessage,
-  ): Promise<DeliveryOutcome & { id?: string }> {
-    if (!this.configured) {
-      return {
-        channel: 'email',
-        status: 'skipped',
-        provider: 'aucun',
-        reason: 'missing_transport',
-      };
-    }
+  // ----------------------------------------------------------- journal
 
+  private get mails() {
+    return documentStore<MailRecord>(COLLECTIONS.mails, true, () => this.firestore.client);
+  }
+
+  /** Inscrit le message **avant** l'envoi : un arrêt du serveur ne le perd pas. */
+  private async open(message: MailMessage): Promise<string | null> {
+    if (!this.firestore.ready) return null;
+    const now = new Date();
+    const id = newId();
+    const record: Omit<MailRecord, 'id'> = {
+      to: message.to,
+      subject: message.subject,
+      category: message.category ?? 'account',
+      status: 'SENDING',
+      provider: null,
+      providerMessageId: null,
+      error: null,
+      reason: null,
+      attempts: 0,
+      nextAttemptAt: new Date(now.getTime() + LEASE),
+      payload: message.retry === false ? null : pack(message),
+      createdAt: now,
+      updatedAt: now,
+      sentAt: null,
+    };
     try {
-      if (this.smtpConfigured) {
-        await this.smtp().sendMail({
-          from: this.from,
-          to: message.to,
-          subject: message.subject,
-          text: message.text,
-          html: message.html,
-        });
-        return {
-          channel: 'email',
-          status: 'sent',
-          provider: 'smtp',
-          to: message.to,
-        };
-      }
-
-      // Même chemin que le parcours métier : ce que montre le test est ce qui
-      // se passera réellement à l'enregistrement d'un colis.
-      const outcome = await this.sendWithResend(message);
-      return outcome;
+      await this.mails.put(id, record);
+      return id;
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      this.logger.warn(`Test e-mail refusé : ${detail}`);
-      return {
-        channel: 'email',
-        status: 'failed',
-        provider: this.smtpConfigured ? 'smtp' : 'resend',
-        error: detail,
-        reason: this.classify(detail),
-      };
+      this.logger.warn(`Journal des e-mails indisponible : ${error}`);
+      return null;
     }
   }
 
+  private async close(
+    id: string,
+    attempts: number,
+    outcome: DeliveryOutcome,
+    retry: boolean,
+  ): Promise<void> {
+    const now = new Date();
+    const sent = outcome.status === 'sent';
+    // Sans fournisseur, rien n'a été tenté : l'attente ne compte pas comme un essai.
+    const idle = outcome.reason === 'missing_transport';
+    const delay = idle ? 0 : RETRY_DELAYS[attempts - 1];
+    const waits = !sent && retry && delay !== undefined && outcome.reason !== 'invalid_recipient';
+    const patch: Partial<MailRecord> = {
+      status: sent
+        ? outcome.reason === 'sandbox_recipient'
+          ? 'REDIRECTED'
+          : 'SENT'
+        : waits
+          ? 'WAITING'
+          : 'FAILED',
+      provider: outcome.provider === 'aucun' ? null : outcome.provider,
+      providerMessageId: outcome.id ?? null,
+      error: outcome.error ?? null,
+      reason: outcome.reason ?? null,
+      attempts: idle ? attempts - 1 : attempts,
+      nextAttemptAt: waits ? new Date(now.getTime() + delay) : null,
+      updatedAt: now,
+      ...(sent ? { sentAt: now, payload: null } : {}),
+    };
+    await this.mails
+      .put(id, patch)
+      .catch((error: unknown) => this.logger.warn(`Journal des e-mails non mis à jour : ${error}`));
+  }
+
+  /** Reprend les messages en attente dont l'heure est venue. */
+  async flush(options: { force?: boolean } = {}): Promise<{ sent: number; waiting: number }> {
+    if (this.flushing || !this.firestore.ready) return { sent: 0, waiting: 0 };
+    this.flushing = true;
+    try {
+      const now = Date.now();
+      await this.purge(now);
+      const open = (await Promise.all([this.byStatus('WAITING'), this.byStatus('SENDING')])).flat();
+      const { transports } = await this.integrations.mailConfig();
+      let sent = 0;
+      let waiting = 0;
+      for (const row of open.sort((a, b) => +a.createdAt - +b.createdAt).slice(0, 40)) {
+        const due = +(row.nextAttemptAt ?? 0) <= now;
+        if (row.status === 'SENDING' && !due) continue;
+        if (now - +row.createdAt > MAX_AGE || !row.payload) {
+          await this.mails.put(row.id, {
+            status: 'FAILED',
+            error: row.error ?? 'Envoi interrompu.',
+            nextAttemptAt: null,
+            updatedAt: new Date(),
+          });
+          continue;
+        }
+        if (transports.length > 0 && (due || options.force) && (await this.attempt(row))) sent += 1;
+        else waiting += 1;
+      }
+      return { sent, waiting };
+    } finally {
+      this.flushing = false;
+    }
+  }
+
+  /** Renvoi demandé depuis l'écran, même après un échec définitif. */
+  async resend(id: string): Promise<{ status: MailStatus; error: string | null }> {
+    const row = this.firestore.ready ? await this.mails.get(id) : null;
+    if (!row) throw new NotFoundException('E-mail introuvable.');
+    if (!row.payload) {
+      throw new ConflictException(
+        'Ce message ne se renvoie pas d’ici : il est déjà parti, ou il contenait un code à usage unique.',
+      );
+    }
+    await this.attempt(row);
+    const after = await this.mails.get(id);
+    return { status: after?.status ?? row.status, error: after?.error ?? null };
+  }
+
+  /** Un nouvel essai, réservé d'abord : deux relances simultanées n'envoient qu'une fois. */
+  private async attempt(row: MailRecord): Promise<boolean> {
+    const claimed = await this.mails.transact([row.id], (docs) => {
+      const current = docs.get(row.id);
+      const free = current?.status === row.status && current.attempts === row.attempts &&
+        +(current.nextAttemptAt ?? 0) === +(row.nextAttemptAt ?? 0);
+      return {
+        writes: new Map<string, Record<string, unknown>>(
+          free
+            ? [[row.id, { status: 'SENDING', nextAttemptAt: new Date(Date.now() + LEASE) }]]
+            : [],
+        ),
+        result: free,
+      };
+    });
+    if (!claimed) return false;
+    const outcome = await this.deliver(unpack(row.payload!));
+    await this.close(row.id, row.attempts + 1, outcome, true);
+    return outcome.status === 'sent';
+  }
+
+  private async byStatus(status: MailStatus): Promise<MailRecord[]> {
+    const snapshot = await this.firestore.client
+      .collection(COLLECTIONS.mails)
+      .where('status', '==', status)
+      .get();
+    return snapshot.docs.map((doc) => toPlain<MailRecord>({ id: doc.id, ...doc.data() }));
+  }
+
+  private async purge(now: number): Promise<void> {
+    if (now - this.purgedAt < 12 * 60 * MINUTE) return;
+    this.purgedAt = now;
+    const old = await this.firestore.client
+      .collection(COLLECTIONS.mails)
+      .where('createdAt', '<', new Date(now - KEEP))
+      .limit(300)
+      .get();
+    await Promise.all(old.docs.map((doc) => doc.ref.delete()));
+  }
+
+  /** Les derniers messages, sans leur contenu. */
+  async journal(limit = 300) {
+    if (!this.firestore.ready) return [];
+    const snapshot = await this.firestore.client
+      .collection(COLLECTIONS.mails)
+      .orderBy('createdAt', 'desc')
+      .limit(limit)
+      .get();
+    return snapshot.docs.map((doc) => {
+      const { payload, ...row } = toPlain<MailRecord>({ id: doc.id, ...doc.data() });
+      return { ...row, canResend: Boolean(payload) && row.status !== 'SENDING' };
+    });
+  }
+
+  /** Accusé du fournisseur : distribué, ou rejeté par la boîte du destinataire. */
+  async applyDelivery(
+    providerMessageId: string,
+    status: 'delivered' | 'failed',
+    error: string | null,
+  ): Promise<number> {
+    if (!this.firestore.ready) return 0;
+    const snapshot = await this.firestore.client
+      .collection(COLLECTIONS.mails)
+      .where('providerMessageId', '==', providerMessageId)
+      .get();
+    const rows = snapshot.docs.map((doc) => ({ id: doc.id, status: doc.data().status }));
+    for (const row of rows) {
+      // Un rejet ne doit pas être masqué par un « ouvert » arrivé plus tard.
+      if (status === 'delivered' && row.status !== 'SENT') continue;
+      await this.mails.put(row.id, {
+        status: status === 'failed' ? 'FAILED' : 'DELIVERED',
+        error,
+        updatedAt: new Date(),
+      });
+    }
+    return rows.length;
+  }
+
   /**
-   * Trace une notification dans Firestore (`notifications`).
+   * Trace une notification de colis dans Firestore (`notifications`).
    *
-   * Utilise le SDK Admin : la collection est fermée côté client par les règles.
    * Une erreur d'écriture ne doit jamais faire échouer la requête métier.
    */
   async record(entry: {
@@ -533,38 +528,49 @@ export class MailerService {
   }
 }
 
-/** Corps de réponse en texte, quel que soit le mock (fetch réel ou test). */
-async function readBody(response: Response): Promise<string> {
-  try {
-    return await response.text();
-  } catch {
-    try {
-      return JSON.stringify(await response.json());
-    } catch {
-      return '';
-    }
-  }
+/** Coordonnées des Réglages en pied de message, et adresse de réponse. */
+function finish(message: MailMessage, config: MailConfig): MailMessage {
+  return {
+    ...message,
+    ...withContact(message, config.contact),
+    replyTo: message.replyTo ?? config.replyTo ?? undefined,
+  };
+}
+
+function pack(message: MailMessage): string | null {
+  const packed = JSON.stringify({
+    ...message,
+    attachments: message.attachments?.map((file) => ({
+      ...file,
+      content: file.content.toString('base64'),
+    })),
+  });
+  // Pièce jointe trop lourde pour la base : ce message n'aura pas de relance.
+  return packed.length > MAX_PAYLOAD ? null : packed;
+}
+
+function unpack(payload: string): MailMessage {
+  const message = JSON.parse(payload) as Omit<MailMessage, 'attachments'> & {
+    attachments?: (Omit<MailAttachment, 'content'> & { content: string })[];
+  };
+  return {
+    ...message,
+    attachments: message.attachments?.map((file) => ({
+      ...file,
+      content: Buffer.from(file.content, 'base64'),
+    })),
+  };
 }
 
 /** Bandeau ajouté quand le message est redirigé vers le compte Resend. */
 function sandboxNotice(intendedFor: string): string {
   return (
     '<div style="border:1px solid #f59e0b;background:#fffbeb;color:#78350f;' +
-    'padding:12px;border-radius:8px;font:14px/1.5 system-ui,sans-serif;margin-bottom:16px">' +
-    '<strong>Message de test — destinataire réel : ' +
-    escapeHtml(intendedFor) +
-    '</strong><br>Le domaine d’envoi n’est pas encore vérifié dans Resend : ' +
-    'ce message a été adressé à votre propre compte au lieu du client.' +
-    '</div>'
+    'padding:12px;border-radius:8px;font:14px/1.5 Arial,sans-serif;margin-bottom:16px">' +
+    `<strong>Message de test — destinataire réel : ${escapeHtml(intendedFor)}</strong><br>` +
+    'Le domaine d’envoi n’est pas encore vérifié dans Resend : ' +
+    'ce message a été adressé à votre propre compte au lieu du client.</div>'
   );
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 /** Vérifie grossièrement une adresse avant de solliciter le fournisseur. */
@@ -572,5 +578,5 @@ export function isPlausibleAddress(value: string | null | undefined): boolean {
   if (!value) return false;
   const trimmed = value.trim();
   if (/[\s,;<>"]/.test(trimmed)) return false;
-  return /^[^@]+@[^@.]+\.[^@]{2,}$/.test(trimmed);
+  return /^[^@]+@[^@.][^@]*\.[^@.]{2,}$/.test(trimmed);
 }

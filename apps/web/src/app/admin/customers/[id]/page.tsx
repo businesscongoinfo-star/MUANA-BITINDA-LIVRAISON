@@ -216,7 +216,7 @@ export default async function CustomerDetail({
                   : "border-line bg-surface"
             }`}
           >
-            <p className="text-[13px] font-medium uppercase tracking-wide text-muted">
+            <p className="text-[13px] font-medium text-muted">
               {stat.label}
             </p>
             <p className="mt-1 text-lg font-semibold tabular-nums">{stat.value}</p>

@@ -1,3 +1,5 @@
+import type { AdminTranslator } from "./i18n/screens";
+
 /**
  * Traduction des échecs d'envoi pour l'agent du guichet.
  *
@@ -12,6 +14,8 @@ export type MailFailureReason =
   | "domain_unverified"
   | "missing_transport"
   | "invalid_key"
+  | "ip_blocked"
+  | "invalid_recipient"
   | "rate_limited"
   | "unknown";
 
@@ -76,24 +80,38 @@ export function explainMailFailure(input: {
     case "missing_transport":
       return {
         title: "Aucun service d’envoi configuré",
-        detail: "Ni RESEND_API_KEY ni SMTP ne sont présents côté serveur.",
+        detail: "Aucune clé d’envoi n’est enregistrée.",
         action:
-          "Renseignez RESEND_API_KEY (ou SMTP_HOST/SMTP_USER/SMTP_PASS) dans Vercel, puis redéployez l’API.",
+          "Un administrateur enregistre la clé dans Administration → E-mails. Le message attend 48 heures au plus, puis part tout seul.",
         redirected: false,
       };
     case "invalid_key":
       return {
-        title: "Clé Resend refusée",
+        title: "Clé d’envoi refusée",
         detail: "Le fournisseur rejette la clé ou ses droits d’envoi.",
         action:
-          "Créez une nouvelle clé « Sending access » dans Resend, mettez-la dans RESEND_API_KEY puis redéployez.",
+          "Créez une nouvelle clé chez le fournisseur et enregistrez-la dans Administration → E-mails.",
+        redirected: false,
+      };
+    case "ip_blocked":
+      return {
+        title: "Brevo bloque le serveur du site",
+        detail: "Brevo n’accepte pas les adresses IP qu’il ne connaît pas.",
+        action: "Dans Brevo → Sécurité → IP autorisées, désactivez le blocage, puis renvoyez.",
+        redirected: false,
+      };
+    case "invalid_recipient":
+      return {
+        title: "Adresse du destinataire incorrecte",
+        detail: "Cette adresse n’existe pas ou contient une faute.",
+        action: "Corrigez l’adresse du client, puis renvoyez.",
         redirected: false,
       };
     case "rate_limited":
       return {
-        title: "Quota d’envoi atteint chez Resend",
+        title: "Quota d’envoi du fournisseur atteint",
         detail: "Trop de messages envoyés sur la période autorisée.",
-        action: "Attendez la fin de la fenêtre ou augmentez le plan Resend.",
+        action: "Attendez la fin de la fenêtre ou changez d’abonnement chez le fournisseur.",
         redirected: false,
       };
     default:
@@ -101,8 +119,18 @@ export function explainMailFailure(input: {
         title: "Envoi refusé par le fournisseur",
         detail: input.error ?? "Le fournisseur n’a pas communiqué de raison.",
         action:
-          "Vérifiez l’adresse du destinataire, puis testez depuis Réglages → Notifications.",
+          "Vérifiez l’adresse du destinataire, puis faites un essai dans Administration → E-mails.",
         redirected: false,
       };
   }
+}
+
+/** La même cause, dans la langue de l'écran ; le message brut suit s'il n'est pas reconnu. */
+export function mailReason(
+  text: AdminTranslator,
+  input: { reason?: MailFailureReason | null; error?: string | null },
+): string {
+  const reason = mailFailureReason(input.reason, input.error);
+  const message = text(`emails/raison-${reason}`);
+  return reason === "unknown" && input.error ? `${message} (${input.error})` : message;
 }

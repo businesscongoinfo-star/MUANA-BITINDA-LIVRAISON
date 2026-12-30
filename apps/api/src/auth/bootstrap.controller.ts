@@ -100,7 +100,7 @@ export class BootstrapController {
       uid,
       email,
       fullName: process.env.BOOTSTRAP_NAME?.trim() || 'Administrateur',
-      role: Role.ADMIN,
+      role: Role.SUPER_ADMIN,
       permissions: [...ALL_PERMISSIONS],
     });
 

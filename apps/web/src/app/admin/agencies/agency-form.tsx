@@ -10,7 +10,7 @@ const initial: FormState = { error: null, ok: null };
 const inputClass =
   "mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
 
-export function AgencyForm() {
+export function AgencyForm({ canAddManager }: { canAddManager: boolean }) {
   const text = useAdminText();
   const [state, action, pending] = useActionState(submitAgency, initial);
   const [country, setCountry] = useState("CG");
@@ -88,6 +88,7 @@ export function AgencyForm() {
         la création sans rien expliquer, alors que le métier l'autorise — un
         dépôt peut ouvrir avant que son responsable ne soit nommé.
       */}
+      {canAddManager && (
       <div className="mt-5 rounded-lg border border-line/80 bg-black/[0.015] p-3">
         <h3 className="text-xs font-semibold">
           Responsable de l&apos;agence{" "}
@@ -128,6 +129,7 @@ export function AgencyForm() {
           </label>
         </div>
       </div>
+      )}
 
       <button
         type="submit"

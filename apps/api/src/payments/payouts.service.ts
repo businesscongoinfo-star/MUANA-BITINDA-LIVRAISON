@@ -5,13 +5,19 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { documentStore } from '../common/document-store.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
 import { newId } from '../firebase/firestore.utils.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { ShopService } from '../shop/shop.service.js';
-import type { VendorRecord } from '../shop/shop-vendor.service.js';
+import { ShopVendorService, type VendorRecord } from '../shop/shop-vendor.service.js';
+import { MailerService } from '../notifications/mailer.service.js';
+import {
+  payoutToReviewEmail,
+  payoutVendorEmail,
+} from '../notifications/notification-templates.js';
 import {
   MonerailsService,
   type MobileOperator,
@@ -90,6 +96,8 @@ export class PayoutsService {
     private readonly firestore: FirestoreService,
     private readonly monerails: MonerailsService,
     private readonly shop: ShopService,
+    @Optional() private readonly vendors?: ShopVendorService,
+    @Optional() private readonly mailer?: MailerService,
   ) {}
 
   private get store() {
@@ -230,9 +238,9 @@ export class PayoutsService {
     const earned = vendorId
       ? ((await this.shop.vendorEarnings(vendorId))[currency]?.available ?? 0)
       : 0;
-    await this.store.transact(ledger ? [id, ledger] : [id], (docs) => {
+    const isNew = await this.store.transact(ledger ? [id, ledger] : [id], (docs) => {
       const writes = new Map<string, Record<string, unknown>>();
-      if (docs.has(id)) return { writes, result: null };
+      if (docs.has(id)) return { writes, result: false };
       if (ledger) {
         const reserved = reservedOf(docs.get(ledger));
         if (reserved + dto.amount > earned) {
@@ -241,8 +249,9 @@ export class PayoutsService {
         writes.set(ledger, { kind: 'LEDGER', reserved: reserved + dto.amount });
       }
       writes.set(id, record);
-      return { writes, result: null };
+      return { writes, result: true };
     });
+    if (isNew) void this.notify({ ...record, id });
     return { id };
   }
 
@@ -502,6 +511,38 @@ export class PayoutsService {
       }
       return { writes, result: null };
     });
+    if (patch.status !== 'PROCESSING') void this.notify({ ...record, ...patch });
+  }
+
+  /** Boutique prévenue à chaque étape, équipe prévenue d'une demande à traiter. */
+  private async notify(record: PayoutRecord): Promise<void> {
+    const { status, vendorId } = record;
+    // Un décaissement de l'entreprise ne regarde aucune boutique.
+    if (!vendorId || !this.vendors || status === 'SENDING' || status === 'PROCESSING') return;
+    try {
+      const target =
+        record.method === 'BANK'
+          ? `${record.bankName ?? 'Banque'}, compte finissant par ${(record.accountNumber ?? '').slice(-4)}`
+          : `${record.operator === 'AIRTEL' ? 'Airtel Money' : 'MTN MoMo'}, ${record.phone}`;
+      const content = { amount: record.amount, currency: currencyOf(record), target };
+      if (status === 'REQUESTED') {
+        void this.mailer?.sendToTeam(
+          payoutToReviewEmail({ ...content, vendorName: record.vendorName ?? 'Boutique' }),
+        );
+      }
+      this.vendors.sendToOwner(
+        await this.vendors.get(vendorId),
+        payoutVendorEmail({
+          ...content,
+          status,
+          reference: record.bankReference,
+          note: status === 'REFUSED' || status === 'FAILED' ? record.note : null,
+        }),
+        'payout',
+      );
+    } catch (error) {
+      this.logger.warn(`E-mail du décaissement ${record.id} : ${messageOf(error)}`);
+    }
   }
 }
 

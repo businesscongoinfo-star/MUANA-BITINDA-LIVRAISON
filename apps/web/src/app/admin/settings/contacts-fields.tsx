@@ -68,7 +68,7 @@ export function ContactsFields({ contacts }: { contacts: SiteContact[] }) {
             className="rounded-lg border border-line bg-surface p-3"
           >
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+              <p className="text-xs font-semibold text-muted">
                 {index === 0 ? "Contact principal" : `Bureau ${index + 1}`}
               </p>
               <button

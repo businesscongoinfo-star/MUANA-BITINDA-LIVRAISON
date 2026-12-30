@@ -1,0 +1,31 @@
+import Link from "next/link";
+import { button, ghost } from "@/app/fournisseur/styles";
+import { SignOutTo } from "@/components/shop-account-forms";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { dictionary } from "@/lib/i18n";
+import { currentLocale } from "@/lib/i18n/server";
+import { SHOP_HOME } from "@/lib/shop-account";
+
+/** Un compte client ou boutique s'est présenté à la porte du personnel. */
+export async function NotStaff({ email }: { email: string }) {
+  const t = dictionary(await currentLocale()).shopAccount;
+  return (
+    <>
+      <SiteHeader />
+      <main id="main" className="mx-auto w-full max-w-xl flex-1 px-4 py-14 sm:px-6">
+        <h1 className="text-2xl font-semibold tracking-tight normal-case">{t.staffOnlyTitle}</h1>
+        <p className="mt-3 text-[15px] leading-relaxed text-muted">
+          {t.staffOnlyText.replace("{email}", email)}
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <SignOutTo href="/login?espace=personnel" className={button}>
+            {t.signOut}
+          </SignOutTo>
+          <Link href="/compte/espace" className={ghost}>{t.goClientSpace}</Link>
+          <Link href={SHOP_HOME} className={ghost}>{t.goShopSpace}</Link>
+        </div>
+      </main>
+      <SiteFooter compact />
+    </>
+  );
+}

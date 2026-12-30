@@ -20,6 +20,7 @@ function build() {
       status: 'sent',
       provider: 'test',
     })),
+    sendToTeam: vi.fn(async (_message: unknown) => null),
   };
   const monerails = {
     configured: true,
@@ -266,7 +267,7 @@ describe('boutique — notifications locales (SMTP)', () => {
       email: 'sarah@example.com',
       lines: [{ productId: product.id, quantity: 2 }],
     });
-    expect(mailer.send).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(mailer.send).toHaveBeenCalledTimes(1));
     const message = mailer.send.mock.calls[0][0] as {
       to: string;
       subject: string;
@@ -274,7 +275,7 @@ describe('boutique — notifications locales (SMTP)', () => {
       attachments?: { contentType: string }[];
     };
     expect(message.to).toBe('sarah@example.com');
-    expect(message.subject).toContain('justificatif');
+    expect(message.subject).toContain('enregistrée');
     expect(message.text).toContain('Sarah');
     expect(message.text).toContain('PDF');
     expect(message.attachments?.[0]?.contentType).toBe('application/pdf');
@@ -346,7 +347,7 @@ describe('boutique — paiement Mobile Money (MonéRails)', () => {
     const subjects = mailer.send.mock.calls.map(
       (call) => (call[0] as { subject: string }).subject,
     );
-    expect(subjects.some((subject) => subject.includes('justificatif'))).toBe(true);
+    expect(subjects.some((subject) => subject.includes('enregistrée'))).toBe(true);
 
     // Rejouer le même événement ne change rien (idempotent).
     await service.applyPaymentOutcome(order.reference, `col-${order.reference}`, 'PAID');

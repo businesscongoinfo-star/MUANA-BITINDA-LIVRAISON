@@ -42,7 +42,7 @@ export class AdminBootstrapService implements OnApplicationBootstrap {
 
     const snapshot = await this.firestore.client
       .collection(COLLECTIONS.users)
-      .where('role', '==', Role.ADMIN)
+      .where('role', 'in', [Role.SUPER_ADMIN, Role.ADMIN])
       .limit(10)
       .get();
 
@@ -72,7 +72,7 @@ export class AdminBootstrapService implements OnApplicationBootstrap {
         uid: account.uid,
         email,
         fullName,
-        role: Role.ADMIN,
+        role: Role.SUPER_ADMIN,
         permissions: [...ALL_PERMISSIONS],
       });
 

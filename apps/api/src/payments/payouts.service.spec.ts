@@ -59,13 +59,19 @@ function build() {
       return row ? Response.json(row) : Response.json({ error: {} }, { status: 404 });
     }),
   );
+  const mails: { to: string; subject: string; text: string }[] = [];
   const payouts = new PayoutsService(
     asFirestoreService(fake) as never,
     new MonerailsService(),
     { vendorEarnings: async () => ({ XAF: earnings, NGN: { available: 90_000, pending: 0 } }) } as never,
+    {
+      get: async () => shop,
+      sendToOwner: (_: unknown, mail: never) => mails.push({ ...(mail as object), to: 'boutique' } as never),
+    } as never,
+    { sendToTeam: async (mail: never) => mails.push({ ...(mail as object), to: 'equipe' } as never) } as never,
   );
   const xaf = async () => (await payouts.wallet('v1')).balances[0];
-  return { xaf, payouts, earnings, gateway, sent, accept, setAnswer: (next: Answer) => (answer = next) };
+  return { mails, xaf, payouts, earnings, gateway, sent, accept, setAnswer: (next: Answer) => (answer = next) };
 }
 
 describe('Décaissements', () => {
@@ -94,6 +100,18 @@ describe('Décaissements', () => {
     const second = await payouts.request(shop, 'a', ask({ amount: 5_000 }));
     expect(second.id).toBe(first.id);
     expect((await xaf()).inProgress).toBe(5_000);
+  });
+
+  it('prévient la boutique et l’équipe, avec le montant exact et la raison d’un refus', async () => {
+    const { mails, payouts } = build();
+    const { id } = await payouts.request(shop, 'a', ask({ amount: 5_000 }));
+    await payouts.request(shop, 'a', ask({ amount: 5_000 }));
+    await vi.waitFor(() => expect(mails.map((mail) => mail.to).sort()).toEqual(['boutique', 'equipe']));
+    expect(mails[0].subject.replace(/\s/g, ' ')).toContain('5 000 FCFA');
+    await payouts.refuse(id, 'chef', 'Numéro à un autre nom');
+    await vi.waitFor(() => expect(mails).toHaveLength(3));
+    expect(mails[2].subject).toContain('refusée');
+    expect(mails[2].text).toContain('Numéro à un autre nom');
   });
 
   it('refuse un numéro incomplet', async () => {

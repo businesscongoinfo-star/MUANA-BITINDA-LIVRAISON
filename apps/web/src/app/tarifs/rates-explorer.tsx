@@ -155,7 +155,7 @@ export function RatesExplorer({
           le prix. */}
       <div className="hidden overflow-hidden rounded-2xl border border-line bg-surface md:block">
         <table className="w-full text-sm">
-          <thead className="bg-black/[0.03] text-[13px] uppercase tracking-wide text-muted">
+          <thead className="bg-black/[0.03] text-[13px] text-muted">
             <tr>
               <th className="px-4 py-2.5 text-left font-semibold">{t.estimate.lane}</th>
               <th className="px-4 py-2.5 text-right font-semibold">{t.estimate.perKgHead}</th>

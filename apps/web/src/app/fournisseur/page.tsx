@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   getVendorStats,
   listVendorConversations,
@@ -9,6 +10,7 @@ import { adminText } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
 import { localeTag } from "@/lib/shop-format";
 import { readSession } from "@/lib/server-api";
+import { SHOP_OPEN } from "@/lib/shop-account";
 import {
   bestSellers,
   dayKey,
@@ -21,46 +23,25 @@ import { Icon } from "./icons";
 import { SalesChart } from "./sales-chart";
 import { Notice, StatusPill } from "./ui";
 import { button, card, cardTitle } from "./styles";
-import { VendorApplyForm } from "./vendor-dashboard";
 import { ShareShopLink } from "./share-link";
 import { loadVendor } from "./data";
 
 export const instant = false;
 export const metadata = { title: "Ma boutique" };
 
-/** Pas encore de boutique : on propose de l'ouvrir. */
-async function NoShop() {
-  const text = adminText(await currentLocale());
-  return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-2xl normal-case">{text("fournisseur/creer-titre")}</h1>
-        <p className="mt-2 text-[15px] leading-relaxed text-muted">
-          {text("fournisseur/creer-texte")}
-        </p>
-      </div>
-      <VendorApplyForm />
-      <p className="text-sm text-muted">
-        {text("vendeur/deja-equipe")}{" "}
-        <Link href="/acces-boutique" className="text-foreground underline underline-offset-4">
-          {text("vendeur/saisir-code")}
-        </Link>
-      </p>
-    </div>
-  );
-}
-
 /** Tableau de bord : ce qu'il y a à faire, puis comment marche la boutique. */
 export default async function VendorHome() {
   const locale = await currentLocale();
   const text = adminText(locale);
   const context = await loadVendor();
-  if (!context) return <NoShop />;
+  if (!context) redirect(SHOP_OPEN);
 
   const { vendor, can, isOwner } = context;
   const session = await readSession();
   const [orders, products, stats, conversations] = await Promise.all([
-    listVendorOrders(session).catch(() => null),
+    // Les commandes s'ouvrent à la validation : avant, il n'y en a pas, et ce
+    // n'est pas une panne.
+    vendor.status === "ACTIVE" ? listVendorOrders(session).catch(() => null) : [],
     listVendorProducts(session).catch(() => null),
     getVendorStats(session).catch(() => null),
     listVendorConversations(session).catch(() => []),

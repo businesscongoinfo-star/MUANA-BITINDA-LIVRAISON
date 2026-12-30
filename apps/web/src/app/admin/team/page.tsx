@@ -11,6 +11,7 @@ import { currentDictionary } from "@/lib/i18n/server";
 import { flag } from "@/lib/flag";
 import {
   formatRelative,
+  getProfile,
   getTeamOverview,
   listAgencies,
   listTeam,
@@ -22,6 +23,7 @@ import {
   describeApiProblem,
   type AdminApiProblem,
 } from "@/components/admin-api-error";
+import { Notice } from "@/app/fournisseur/ui";
 import { MemberForm } from "./member-form";
 import { adminText, type AdminTranslator } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
@@ -91,17 +93,21 @@ export default async function AdminTeam({
 
   // Les trois appels sont indépendants : un échec partiel (par exemple l'aperçu)
   // ne doit pas masquer la liste des membres, et inversement.
-  const [teamResult, agenciesResult, overviewResult] = await Promise.allSettled(
+  const [teamResult, agenciesResult, overviewResult, profileResult] = await Promise.allSettled(
     [
       listTeam({ search, role, country, active: activeOnly }, session),
       listAgencies({ pageSize: 100 }, session),
       getTeamOverview(session),
+      getProfile(session),
     ],
   );
 
   if (teamResult.status === "fulfilled") team = teamResult.value;
   if (agenciesResult.status === "fulfilled") agencies = agenciesResult.value;
   if (overviewResult.status === "fulfilled") overview = overviewResult.value;
+
+  const profile = profileResult.status === "fulfilled" ? profileResult.value : null;
+  const canAdd = profile?.canManageStaff === true;
 
   // La cause affichée est celle de la liste (le reste peut encore s'afficher).
   const failure =
@@ -180,7 +186,7 @@ export default async function AdminTeam({
         <section className="mt-5 rounded-xl border border-line bg-surface">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line px-4 py-3">
             <div>
-              <p className="text-[13px] uppercase tracking-wider text-muted">
+              <p className="text-[13px] text-muted">
                 Effectif
               </p>
               <p className="text-xl font-semibold tabular-nums">
@@ -192,7 +198,7 @@ export default async function AdminTeam({
             </div>
             <div className="h-8 w-px bg-line" aria-hidden />
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] uppercase tracking-wider text-muted">
+              <p className="text-[13px] text-muted">
                 {text("team/par-role")}
               </p>
               <div className="mt-1 flex flex-wrap gap-1.5">
@@ -219,7 +225,7 @@ export default async function AdminTeam({
           </div>
           {overview.byCountry.length > 0 && (
             <div className="px-4 py-3">
-              <p className="text-[13px] uppercase tracking-wider text-muted">
+              <p className="text-[13px] text-muted">
                 Pays couverts par l&apos;équipe
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -256,7 +262,21 @@ export default async function AdminTeam({
         </div>
 
         <div className="space-y-4">
-          <MemberForm agencies={agencies.data} />
+          {canAdd ? (
+            <>
+              {profile?.role !== "SUPER_ADMIN" && (
+                <Notice>{text("team/nommer-super")}</Notice>
+              )}
+              <MemberForm agencies={agencies.data} />
+            </>
+          ) : (
+            <section className="rounded-xl border border-line bg-surface p-5">
+              <h2 className="text-base normal-case">{text("team/super-titre")}</h2>
+              <p className="mt-1 text-sm leading-relaxed text-muted">
+                {text("team/super-texte")}
+              </p>
+            </section>
+          )}
 
           <div className="rounded-xl border border-line bg-surface p-5">
             <h2 className="text-sm font-semibold">

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { countryName } from "@mb/shared";
-import { listAgencies, listShipments, listTeam } from "@/lib/api";
+import { getProfile, listAgencies, listShipments, listTeam } from "@/lib/api";
 import { groupStaff, loadWholeTeam, type Staffing } from "./staffing";
 import { readSession } from "@/lib/server-api";
 import {
@@ -39,9 +39,10 @@ export default async function AdminAgencies({
   let team: Awaited<ReturnType<typeof listTeam>> | null = null;
   let staffing: Staffing | null = null;
   let problem: AdminApiProblem | null = null;
+  let canManageStaff = false;
 
   try {
-    [agencies, shipments, team, staffing] = await Promise.all([
+    [agencies, shipments, team, staffing, canManageStaff] = await Promise.all([
       listAgencies({ pageSize: 100 }, session),
       listShipments({ pageSize: 100 }, session).catch(() => null),
       listTeam({}, session).catch(() => null),
@@ -50,6 +51,10 @@ export default async function AdminAgencies({
       loadWholeTeam(session)
         .then((members) => groupStaff(members))
         .catch(() => null),
+      getProfile(session).then(
+        (profile) => profile.canManageStaff === true,
+        () => false,
+      ),
     ]);
   } catch (cause) {
     problem = await describeApiProblem(cause);
@@ -109,7 +114,7 @@ export default async function AdminAgencies({
           </p>
         </div>
         <div className="rounded-xl border border-line bg-surface px-4 py-2 text-sm">
-          <span className="text-muted">{text("comm/total")}</span>
+          <span className="text-muted">{text("comm/total")}</span>{" "}
           <span className="font-semibold tabular-nums">
             {agencies.meta.total}
           </span>
@@ -221,7 +226,7 @@ export default async function AdminAgencies({
                     <p className="text-lg font-semibold tabular-nums">
                       {outgoing}
                     </p>
-                    <p className="text-[13px] uppercase tracking-wide text-muted">
+                    <p className="text-[13px] text-muted">
                       {text("agencies/departs")}
                     </p>
                   </div>
@@ -229,7 +234,7 @@ export default async function AdminAgencies({
                     <p className="text-lg font-semibold tabular-nums">
                       {incoming}
                     </p>
-                    <p className="text-[13px] uppercase tracking-wide text-muted">
+                    <p className="text-[13px] text-muted">
                       {text("agencies/arrivees")}
                     </p>
                   </div>
@@ -237,7 +242,7 @@ export default async function AdminAgencies({
                     <p className="text-lg font-semibold tabular-nums">
                       {total}
                     </p>
-                    <p className="text-[13px] uppercase tracking-wide text-muted">
+                    <p className="text-[13px] text-muted">
                       Total
                     </p>
                   </div>
@@ -267,6 +272,7 @@ export default async function AdminAgencies({
                 {/* Nommer le responsable : une agence sans responsable ne peut
                     enregistrer aucun colis, et il fallait jusqu'ici la recréer. */}
                 <AgencyManagerNomination
+                  canManage={canManageStaff}
                   agencyId={agency.id}
                   agencyName={agency.name}
                   manager={managerOf(agency.id)[0] ?? null}
@@ -281,7 +287,7 @@ export default async function AdminAgencies({
           })}
         </div>
 
-        <AgencyForm />
+        <AgencyForm canAddManager={canManageStaff} />
       </div>
     </>
   );

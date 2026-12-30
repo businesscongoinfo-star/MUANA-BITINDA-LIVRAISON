@@ -3,8 +3,9 @@ import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS, searchKey } from '../firebase/firestore.helpers.js';
 import { newId } from '../firebase/firestore.utils.js';
 import { documentStore } from '../common/document-store.js';
+import { publicSiteUrl } from '../common/public-site.js';
+import { composeMail } from '../notifications/mail-layout.js';
 import { MailerService } from '../notifications/mailer.service.js';
-import { SiteService } from '../site/site.service.js';
 import {
   CreateQuoteDto,
   QUOTE_STATUSES,
@@ -65,7 +66,6 @@ export class QuotesService {
   constructor(
     private readonly firestore: FirestoreService,
     private readonly mailer: MailerService,
-    private readonly site: SiteService,
   ) {}
 
   /** Même moteur en production (Firestore) qu'en démonstration (mémoire). */
@@ -160,45 +160,40 @@ export class QuotesService {
     goodsType: string;
     mode: string;
   }): Promise<EmailStatus> {
-    const site = await this.site.read();
-    const summary = [
-      `Référence : ${record.reference}`,
-      `Client : ${record.fullName}`,
-      `Téléphone : ${record.phone}`,
-      `Trajet : ${record.originCity} → ${record.destinationCity}`,
-      `Marchandise : ${record.goodsType}`,
-      `Transport demandé : ${record.mode}`,
-    ].join('\n');
+    const rows = [
+      { label: 'Référence', value: record.reference },
+      { label: 'Trajet', value: `${record.originCity} → ${record.destinationCity}` },
+      { label: 'Marchandise', value: record.goodsType },
+      { label: 'Transport demandé', value: record.mode },
+    ];
 
     const clientMail = await this.mailer.send({
       to: record.email,
-      subject: `Votre demande de devis ${record.reference} est enregistrée`,
-      text: [
-        `Bonjour ${record.fullName},`,
-        '',
-        'Nous avons bien reçu votre demande de devis et nous vous répondons sous 24 h ouvrées.',
-        '',
-        summary,
-        '',
-        `Une question ? ${site.phone} — ${site.email}`,
-        '',
-        'NATAPHIL GLOBAL LOGISTICS',
-      ].join('\n'),
-      html: `<p>Bonjour ${escapeHtml(record.fullName)},</p>
-<p>Nous avons bien reçu votre demande de devis et nous vous répondons sous 24&nbsp;h ouvrées.</p>
-<pre style="font-family:ui-monospace,monospace;background:#f6f7f9;padding:12px;border-radius:8px">${escapeHtml(summary)}</pre>
-<p>Une question ? ${escapeHtml(site.phone)} — ${escapeHtml(site.email)}</p>
-<p>NATAPHIL GLOBAL LOGISTICS</p>`,
+      ...composeMail({
+        subject: `Votre demande de devis ${record.reference} est enregistrée`,
+        title: 'Votre demande de devis est enregistrée',
+        to: record.fullName,
+        paragraphs: ['Nous avons bien reçu votre demande et nous vous répondons sous 24 h ouvrées.'],
+        rows,
+      }),
+      category: 'quote',
     });
 
-    // L'équipe reçoit l'alerte sur la boîte de support ; si elle n'est pas
-    // renseignée, la demande reste de toute façon dans le tableau de bord.
-    const team = await this.mailer.send({
-      to: site.supportEmail || site.email,
-      subject: `Nouvelle demande de devis ${record.reference}`,
-      text: summary,
-      html: `<p>Nouvelle demande de devis déposée depuis le site.</p>
-<pre style="font-family:ui-monospace,monospace;background:#f6f7f9;padding:12px;border-radius:8px">${escapeHtml(summary)}</pre>`,
+    // Sans boîte d'équipe, la demande reste de toute façon dans le tableau de bord.
+    await this.mailer.sendToTeam({
+      ...composeMail({
+        subject: `Nouvelle demande de devis ${record.reference}`,
+        paragraphs: ['Une demande vient d’être déposée depuis le site. Répondez à ce message pour écrire au client.'],
+        rows: [
+          { label: 'Client', value: record.fullName, strong: true },
+          { label: 'Téléphone', value: record.phone },
+          { label: 'E-mail', value: record.email },
+          ...rows,
+        ],
+        button: { label: 'Ouvrir les devis', href: `${publicSiteUrl()}/admin/quotes` },
+      }),
+      replyTo: record.email,
+      category: 'quote',
     });
 
     if (clientMail.status === 'failed') return 'failed';
@@ -280,13 +275,4 @@ function countByStatus(items: { status?: unknown }[]) {
     if (status in counts) counts[status] += 1;
   }
   return counts;
-}
-
-/** Échappement HTML pour les e-mails (nom et ville saisis par le visiteur). */
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }

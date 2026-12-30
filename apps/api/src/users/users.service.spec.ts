@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { ForbiddenException, Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UsersService } from './users.service.js';
 import { asFirestoreService, createFakeFirestore } from '../test/fake-firestore.js';
@@ -151,16 +151,79 @@ describe('UsersService — lecture tolérante des fiches', () => {
     expect(emails.filter((email) => email === '')).toHaveLength(1);
   });
 
-  it('donne un rôle exploitable au membre connecté sans fiche', async () => {
+  it('n’accorde des droits qu’au super administrateur', async () => {
     const { service } = mount();
+    const manager = { memberId: 'autre', superAdmin: false };
 
-    const fresh = await service.ensureSelf({
-      uid: 'firebase-1',
-      email: 'pharmaflowafrica@gmail.com',
-      name: 'Christian Kufutuka',
+    // Un responsable corrige un téléphone et suspend un accès…
+    await service.assertCanUpdate('u2', { phone: '+242060000000' }, manager);
+    await service.assertCanUpdate('u2', { isActive: false }, manager);
+    await service.assertCanUpdate('u2', { agencyId: 'a1' } as never, {
+      ...manager,
+      canAssign: true,
     });
+    // … mais ne distribue ni rôle, ni permission, et ne touche pas à la direction.
+    for (const dto of [
+      { role: 'SUPER_ADMIN' },
+      { permissions: ['users.manage'] },
+      { email: 'autre@exemple.com' },
+      { countries: ['CD'] },
+      { agencyId: 'a1' },
+    ]) {
+      await expect(
+        service.assertCanUpdate('u2', dto as never, manager),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    }
+    await expect(
+      service.assertCanUpdate('u1', { isActive: false }, manager),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    // Son propre rôle non plus.
+    await expect(
+      service.assertCanUpdate('u2', { role: 'SUPER_ADMIN' } as never, {
+        memberId: 'u2',
+        superAdmin: false,
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
 
-    expect(fresh.role).toBe('ADMIN');
-    expect(fresh.id).toBe('u1');
+  it('empêche un super administrateur de se retirer lui-même', async () => {
+    const { service } = mount();
+    const self = { memberId: 'u1', superAdmin: true };
+
+    await expect(
+      service.assertCanUpdate('u1', { isActive: false }, self),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      service.assertCanUpdate('u1', { role: 'AGENT' } as never, self),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    // Se nommer super administrateur (première mise en route) reste possible.
+    await service.assertCanUpdate('u1', { role: 'SUPER_ADMIN' } as never, self);
+    await service.assertCanUpdate('u2', { role: 'MANAGER' } as never, self);
+    expect(() => service.assertNotSelf('u1', 'u1')).toThrow(ForbiddenException);
+  });
+
+  it('rattache l’accès quand l’adresse a déjà un compte client', async () => {
+    const { fake } = mount();
+    const setPassword = vi.fn(async () => undefined);
+    const service = new UsersService(asFirestoreService(fake), {
+      ready: true,
+      createAccount: async () => ({ uid: '', created: false }),
+      findUidByEmail: async () => 'compte-existant',
+      setPassword,
+    } as never);
+
+    const created = (await service.create({
+      email: 'cliente@exemple.com',
+      fullName: 'Cliente Embauchée',
+    } as never)) as { id: string; accountCreated?: boolean; initialPassword?: string };
+
+    // Sans rattachement, la personne resterait une cliente à la connexion.
+    expect(created.accountCreated).toBe(true);
+    expect(setPassword).toHaveBeenCalledWith('compte-existant', created.initialPassword);
+    const doc = (await fake.collection('users').doc(created.id).get()).data();
+    expect(doc?.uid).toBe('compte-existant');
+
+    const again = await service.renewAccess(created.id);
+    expect(again.initialPassword).not.toBe(created.initialPassword);
   });
 });

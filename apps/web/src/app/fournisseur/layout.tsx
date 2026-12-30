@@ -9,6 +9,7 @@ import { adminText } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
 import { effectiveStatus } from "@/lib/vendor-sales";
 import { readSession } from "@/lib/server-api";
+import { SHOP_OPEN, SHOP_SIGN_IN } from "@/lib/shop-account";
 import { ShopNav, type ShopNavGroup } from "./shop-nav";
 
 export const instant = false;
@@ -22,14 +23,13 @@ export const instant = false;
  * repliable sur téléphone — et non la coquille du site public : une boutique se
  * gère comme un outil de travail, pas comme une page qu'on visite.
  *
- * Le contrôle fin (possède-t-il une boutique ?) est fait par chaque page :
- * sans boutique, on affiche le formulaire d'ouverture, pas un menu vide.
+ * Sans boutique, on renvoie vers la page d'ouverture, pas vers un menu vide.
  */
 export default async function VendorLayout({ children }: { children: React.ReactNode }) {
   const text = adminText(await currentLocale());
   const session = await readSession();
   const user = decodeSessionUser(session.token);
-  if (!user) redirect("/login?espace=client&next=/fournisseur");
+  if (!user) redirect(SHOP_SIGN_IN);
 
   let shopName = text("fournisseur/ma-boutique");
   let slug = "";
@@ -39,10 +39,12 @@ export default async function VendorLayout({ children }: { children: React.React
   let role: "OWNER" | "MEMBER" = "OWNER";
   let roleLabel = text("fournisseur/proprietaire");
   let accountEmail: string | null = user.email ?? null;
+  let noShop = false;
 
   try {
     const vendorSession = await getVendorSession(session);
     accountEmail = vendorSession.email ?? user.email ?? null;
+    noShop = !vendorSession.vendor;
     if (vendorSession.vendor) {
       shopName = vendorSession.vendor.name;
       slug = `/boutique/b/${vendorSession.vendor.slug}`;
@@ -74,6 +76,10 @@ export default async function VendorLayout({ children }: { children: React.React
   } catch {
     // API muette : le menu s'affiche quand même, les pages expliqueront l'erreur.
   }
+
+  // Pas encore de boutique : la page d'ouverture, sans menu vide autour.
+  // Hors du `try` : `redirect` lève une exception.
+  if (noShop) redirect(SHOP_OPEN);
 
   // Le menu suit le rôle : un préparateur ne voit pas « Équipe » (réservé au
   // propriétaire) et l'API le refuse de toute façon. Mieux vaut ne pas lui

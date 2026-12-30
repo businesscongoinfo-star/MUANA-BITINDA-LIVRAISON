@@ -15,7 +15,7 @@ import {
   type Profile,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
-import { SettingsForms, TestEmailPanel } from "./forms";
+import { SettingsForms } from "./forms";
 import { StorageCard } from "./storage-card";
 import { SiteForm } from "./site-form";
 import { IntegrationsForm } from "./integrations-form";
@@ -66,6 +66,9 @@ export default async function SettingsPage() {
     problem = problem ?? (await describeApiProblem(profileResult.reason));
   }
 
+  // Les deux rôles qui détiennent `settings.manage` côté API.
+  const canManage = profile?.role === "SUPER_ADMIN" || profile?.role === "ADMIN";
+
   return (
     <>
       <div>
@@ -85,23 +88,22 @@ export default async function SettingsPage() {
           {/* Les réglages publics (nom, téléphone, adresse imprimés sur les
               reçus) sont réservés à l'administrateur : le responsable les voit
               en lecture, il ne peut pas les modifier. */}
-          {profile.role === "ADMIN" ? (
+          {canManage ? (
             <SiteForm site={site} />
           ) : (
             <SiteSettingsReadOnly text={text} site={site} />
           )}
           {settings ? (
             <>
-              <IntegrationsCard text={text} settings={settings} />
-              {profile.role === "ADMIN" && <StorageCard />}
+              <IntegrationsCard text={text} settings={settings} canManage={canManage} />
+              {canManage && <StorageCard />}
               <AccountCard text={text} profile={profile} settings={settings} />
             </>
           ) : null}
           {/* Clés d'API (SMS, services externes) : réservées au super
               administrateur et à l'administrateur général — les deux rôles
               qui détiennent `settings.manage` côté API. */}
-          {integrations &&
-          (profile.role === "SUPER_ADMIN" || profile.role === "ADMIN") ? (
+          {integrations && canManage ? (
             <IntegrationsForm status={integrations} />
           ) : null}
         </div>
@@ -113,7 +115,7 @@ export default async function SettingsPage() {
         )
       )}
 
-      {profile?.role === "ADMIN" || profile?.role === "MANAGER" ? (
+      {canManage || profile?.role === "MANAGER" ? (
       <p className="mt-6 text-xs text-muted">
         Besoin de gérer l&apos;équipe ou les agences ?{" "}
         <Link
@@ -176,7 +178,7 @@ function SiteSettingsReadOnly({
       <dl className="mt-4 grid gap-2 text-xs sm:grid-cols-2">
         {rows.map(([label, value]) => (
           <div key={label} className="flex flex-col gap-0.5">
-            <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+            <dt className="text-xs font-semibold text-muted">
               {label}
             </dt>
             <dd className={value ? "" : "text-muted"}>{value || "—"}</dd>
@@ -184,7 +186,7 @@ function SiteSettingsReadOnly({
         ))}
       </dl>
 
-      <h3 className="mt-4 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+      <h3 className="mt-4 text-xs font-semibold text-muted">
         {text("settings/bureaux-et-numeros")}
       </h3>
       <ul className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
@@ -210,8 +212,10 @@ function SiteSettingsReadOnly({
 function IntegrationsCard({
   text,
   settings,
+  canManage,
 }: {
   text: AdminTranslator;
+  canManage: boolean;
   settings: IntegrationSettings;
 }) {
   return (
@@ -229,7 +233,7 @@ function IntegrationsCard({
           active={settings.email.configured}
           detail={
             settings.email.configured
-              ? `${settings.email.provider === "resend" ? "Resend" : "SMTP"} · ${settings.email.from}`
+              ? settings.email.from
               : text("settings/non-configures-les-messages-sont-seulement-jou")
           }
           note={
@@ -240,46 +244,6 @@ function IntegrationsCard({
                 : text("settings/envoi-coupe-par-defaut-notify-email-0")
           }
         />
-        {settings.email.sandbox && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/15 p-4 text-xs leading-relaxed text-amber-200 sm:col-span-2">
-            <p className="font-semibold">
-              {text("settings/les-messages-ne-partent-pas-encore-chez-les-cl")}
-            </p>
-            <p className="mt-1">
-              L’expéditeur actuel ({settings.email.from}) est l’adresse de test
-              de Resend. Tant qu’aucun domaine n’est vérifié, Resend n’accepte
-              d’envoyer qu’à l’adresse du compte : le message est donc redirigé
-              vers cette boîte, jamais vers le client.
-            </p>
-            <ol className="mt-2 list-decimal space-y-1 pl-4">
-              <li>
-                Sur{" "}
-                <a
-                  href="https://resend.com/domains"
-                  className="font-medium underline"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  resend.com/domains
-                </a>
-                , ajoutez <strong>muana-bitinda.com</strong>{" "}
-                {text("settings/puis-recopiez-les-enregistrements-dns-spf-dk")}
-              </li>
-              <li>
-                {text("settings/attendez-letat-verified-quelques-minutes-a-q")}
-              </li>
-              <li>
-                Dans Vercel → API → Settings → Environment Variables, passez{" "}
-                <code>MAIL_FROM</code> à{" "}
-                <code>NATAPHIL &lt;contact@muana-bitinda.com&gt;</code>{" "}
-                {text("settings/puis-redeployez")}
-              </li>
-            </ol>
-            <p className="mt-2">
-              {text("settings/jusque-la-tester-lenvoi-et-les-notifications-d")}
-            </p>
-          </div>
-        )}
         <StatusRow
           title="SMS"
           active={settings.sms.enabled}
@@ -307,10 +271,14 @@ function IntegrationsCard({
         />
       </div>
 
-      <TestEmailPanel
-        enabled={settings.email.configured}
-        defaultTo={settings.account?.email ?? ""}
-      />
+      {canManage && (
+        <Link
+          href="/admin/emails"
+          className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-line px-4 text-sm font-medium hover:border-foreground"
+        >
+          {text("emails/regler")}
+        </Link>
+      )}
     </section>
   );
 }
@@ -360,25 +328,25 @@ function AccountCard({
       <h2 className="text-sm font-semibold">{text("settings/compte")}</h2>
       <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
         <div>
-          <dt className="text-[13px] uppercase tracking-wide text-muted">
+          <dt className="text-[13px] text-muted">
             {text("settings/adresse-de-connexion")}
           </dt>
           <dd className="mt-0.5">{profile.email ?? "—"}</dd>
         </div>
         <div>
-          <dt className="text-[13px] uppercase tracking-wide text-muted">
+          <dt className="text-[13px] text-muted">
             {text("settings/role")}
           </dt>
           <dd className="mt-0.5">{profile.role}</dd>
         </div>
         <div>
-          <dt className="text-[13px] uppercase tracking-wide text-muted">
+          <dt className="text-[13px] text-muted">
             {text("settings/authentification")}
           </dt>
           <dd className="mt-0.5">Firebase ({settings.account.provider})</dd>
         </div>
         <div>
-          <dt className="text-[13px] uppercase tracking-wide text-muted">
+          <dt className="text-[13px] text-muted">
             {text("settings/pays-de-travail")}
           </dt>
           <dd className="mt-0.5">

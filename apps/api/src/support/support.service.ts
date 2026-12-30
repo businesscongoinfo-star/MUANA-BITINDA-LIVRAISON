@@ -8,8 +8,8 @@ import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
 import { newId } from '../firebase/firestore.utils.js';
 import { documentStore, type DocumentStore } from '../common/document-store.js';
+import { composeMail } from '../notifications/mail-layout.js';
 import { MailerService } from '../notifications/mailer.service.js';
-import { SiteService } from '../site/site.service.js';
 import { ClientAccountsService } from '../client-accounts/client-accounts.service.js';
 import { ShipmentsService } from '../shipments/shipments.service.js';
 import { publicSiteUrl } from '../common/public-site.js';
@@ -86,7 +86,6 @@ export class SupportService {
   constructor(
     private readonly firestore: FirestoreService,
     private readonly mailer: MailerService,
-    private readonly site: SiteService,
     private readonly accounts: ClientAccountsService,
     private readonly shipments: ShipmentsService,
   ) {}
@@ -427,46 +426,38 @@ export class SupportService {
   ) {
     if (!email) return;
     try {
-      const site = await this.site.read();
-      const link = `${publicSiteUrl()}/compte/espace/support/${thread.id}`;
       const kind = thread.claim ? 'Votre réclamation' : 'Votre demande';
       await this.mailer.send({
         to: email,
-        subject: `${kind} a été enregistrée — ${thread.reference}`,
-        text: [
-          `Bonjour ${fullName},`,
-          '',
-          `${kind} a bien été enregistrée sous la référence ${thread.reference}.`,
-          `Sujet : ${thread.subject}`,
-          `Catégorie : ${SUPPORT_TOPIC_LABELS[thread.topic]}`,
-          thread.trackingNumber
-            ? `Colis concerné : ${thread.trackingNumber}`
-            : '',
-          '',
-          `Suivez la réponse de l'équipe depuis votre espace : ${link}`,
-          '',
-          `${site.brandName} — ${site.email}`,
-        ]
-          .filter(Boolean)
-          .join('\n'),
-        html: `
-          <p>Bonjour ${escapeHtml(fullName)},</p>
-          <p>${kind} a bien été enregistrée sous la référence
-             <strong>${escapeHtml(thread.reference)}</strong>.</p>
-          <ul>
-            <li>Sujet : ${escapeHtml(thread.subject)}</li>
-            <li>Catégorie : ${escapeHtml(SUPPORT_TOPIC_LABELS[thread.topic])}</li>
-            ${
-              thread.trackingNumber
-                ? `<li>Colis concerné : ${escapeHtml(thread.trackingNumber)}</li>`
-                : ''
-            }
-          </ul>
-          <p><a href="${link}">Suivre la conversation dans mon espace</a></p>
-          <p style="color:#5c6b62;font-size:12px">
-            ${escapeHtml(site.brandName)} — ${escapeHtml(site.email)}
-          </p>
-        `,
+        ...composeMail({
+          subject: `${kind} a été enregistrée : ${thread.reference}`,
+          title: `${kind} est enregistrée`,
+          to: fullName,
+          paragraphs: ['L’équipe vous répond dans votre espace, et vous prévient par e-mail.'],
+          rows: [
+            { label: 'Référence', value: thread.reference, strong: true },
+            { label: 'Sujet', value: thread.subject },
+            { label: 'Catégorie', value: SUPPORT_TOPIC_LABELS[thread.topic] },
+            ...(thread.trackingNumber
+              ? [{ label: 'Colis concerné', value: thread.trackingNumber }]
+              : []),
+          ],
+          button: { label: 'Suivre la conversation', href: threadUrl(thread) },
+        }),
+        category: 'support',
+      });
+      await this.mailer.sendToTeam({
+        ...composeMail({
+          subject: `${thread.claim ? 'Réclamation' : 'Demande'} client ${thread.reference}`,
+          title: thread.subject,
+          paragraphs: [`${fullName} attend une réponse.`],
+          rows: [
+            { label: 'Référence', value: thread.reference },
+            { label: 'Catégorie', value: SUPPORT_TOPIC_LABELS[thread.topic] },
+          ],
+          button: { label: 'Répondre', href: `${publicSiteUrl()}/admin/support` },
+        }),
+        category: 'support',
       });
     } catch (cause) {
       // Un e-mail manquant ne doit pas faire perdre le fil : il reste lisible
@@ -479,33 +470,17 @@ export class SupportService {
     try {
       const account = await this.accounts.findById(thread.customerId);
       if (!account?.email) return;
-      const site = await this.site.read();
       await this.mailer.send({
         to: account.email,
-        subject: `Réponse du support — ${thread.reference}`,
-        text: [
-          `Bonjour ${account.fullName},`,
-          '',
-          `L'équipe a répondu à votre conversation ${thread.reference}.`,
-          '',
-          body,
-          '',
-          `Répondre : ${publicSiteUrl()}/compte/espace/support/${thread.id}`,
-          `${site.brandName} — ${site.email}`,
-        ].join('\n'),
-        html: `
-          <p>Bonjour ${escapeHtml(account.fullName)},</p>
-          <p>L'équipe a répondu à votre conversation
-             <strong>${escapeHtml(thread.reference)}</strong>.</p>
-          <blockquote style="border-left:3px solid #016239;margin:0;padding-left:12px">
-            ${escapeHtml(body).replace(/\n/g, '<br/>')}
-          </blockquote>
-          <p><a href="${publicSiteUrl()}/compte/espace/support/${thread.id}">
-             Répondre depuis mon espace</a></p>
-          <p style="color:#5c6b62;font-size:12px">
-            ${escapeHtml(site.brandName)} — ${escapeHtml(site.email)}
-          </p>
-        `,
+        ...composeMail({
+          subject: `Réponse du support : ${thread.reference}`,
+          title: 'L’équipe vous a répondu',
+          to: account.fullName,
+          paragraphs: [`Voici la réponse à votre conversation ${thread.reference}.`],
+          quote: body,
+          button: { label: 'Répondre dans mon espace', href: threadUrl(thread) },
+        }),
+        category: 'support',
       });
     } catch (cause) {
       this.logger.warn(`Notification de réponse non envoyée : ${String(cause)}`);
@@ -513,17 +488,12 @@ export class SupportService {
   }
 }
 
+const threadUrl = (thread: SupportThread) =>
+  `${publicSiteUrl()}/compte/espace/support/${thread.id}`;
+
 function time(value: Date | string | undefined): number {
   if (!value) return 0;
   return value instanceof Date ? value.getTime() : new Date(value).getTime();
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 export { SUPPORT_STATUS_LABELS };

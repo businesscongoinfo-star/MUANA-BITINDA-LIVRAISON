@@ -1,4 +1,5 @@
 import type { CargoCategory, Role } from "@mb/shared";
+import type { MailFailureReason } from "./mail-failure";
 
 /**
  * Adresse de base de l'API.
@@ -1886,6 +1887,18 @@ export async function createTeamMember(
   );
 }
 
+/** Nouveau mot de passe initial d'un membre (super administrateur). */
+export async function renewTeamAccess(
+  id: string,
+  session: ApiSession = NO_SESSION,
+): Promise<{ email: string; initialPassword: string }> {
+  const response = await apiFetch(`${API_URL}/users/${encodeURIComponent(id)}/access`, {
+    method: "POST",
+    ...json({}, session),
+  });
+  return parse(response);
+}
+
 export async function updateTeamMember(
   id: string,
   input: Record<string, unknown>,
@@ -1940,6 +1953,8 @@ export type Profile = {
   isActive: boolean;
   memberId: string | null;
   availablePermissions: string[];
+  /** Vrai pour qui peut ajouter du personnel et distribuer les droits. */
+  canManageStaff?: boolean;
 };
 
 /** Libellés de devise, du plus courant au plus rare au guichet. */
@@ -2845,13 +2860,7 @@ export type NotificationOutcome = {
   provider: string;
   error?: string;
   /** Cause normalisée par l'API (bac à sable, domaine non vérifié…). */
-  reason?:
-    | "sandbox_recipient"
-    | "domain_unverified"
-    | "missing_transport"
-    | "invalid_key"
-    | "rate_limited"
-    | "unknown";
+  reason?: MailFailureReason;
   /** Adresse réellement servie quand elle diffère de celle demandée. */
   to?: string;
 };
@@ -2950,7 +2959,7 @@ export type IntegrationSettings = {
   database: "firestore" | "demo";
   email: {
     configured: boolean;
-    provider: "resend" | "smtp" | null;
+    provider: "brevo" | "resend" | "smtp" | null;
     from: string;
     /** Expéditeur du bac à sable Resend : seul le compte peut recevoir. */
     sandbox?: boolean;
@@ -3092,6 +3101,21 @@ export async function saveSiteSettings(
  * Réservé à `settings.manage` (super administrateur).
  */
 export type IntegrationsStatus = {
+  email: {
+    configured: boolean;
+    provider: "brevo" | "resend" | "smtp" | null;
+    source: "settings" | "env" | null;
+    from: string | null;
+    sandbox: boolean;
+    saved: {
+      provider: "brevo" | "resend" | null;
+      apiKeySet: boolean;
+      fromName: string;
+      fromEmail: string;
+      replyTo: string;
+      teamEmail: string;
+    };
+  };
   sms: {
     enabled: boolean;
     provider: string | null;
@@ -3138,6 +3162,70 @@ export async function saveIntegrationsApi(
     ...json(input, session),
   });
   return parse<IntegrationsStatus>(response);
+}
+
+/** Fournisseur d'e-mails ; une clé vide garde celle déjà enregistrée. */
+export async function saveMailSettings(
+  email: Record<string, string | boolean>,
+  session: ApiSession,
+): Promise<IntegrationsStatus> {
+  const response = await apiFetch(`${API_URL}/site/integrations`, {
+    method: "PATCH",
+    ...json({ email }, session),
+  });
+  return parse<IntegrationsStatus>(response);
+}
+
+/** Un e-mail du journal, sans son contenu. */
+export type MailEntry = {
+  id: string;
+  to: string;
+  subject: string;
+  category:
+    | "account"
+    | "order"
+    | "shop"
+    | "payout"
+    | "shipment"
+    | "support"
+    | "quote"
+    | "newsletter"
+    | "team"
+    | "test";
+  status: "SENDING" | "WAITING" | "SENT" | "DELIVERED" | "REDIRECTED" | "FAILED";
+  error: string | null;
+  reason: MailFailureReason | null;
+  createdAt: string;
+  canResend: boolean;
+};
+
+export async function listMails(session: ApiSession): Promise<MailEntry[]> {
+  const response = await apiFetch(`${API_URL}/notifications/mails`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<MailEntry[]>(response);
+}
+
+export async function flushMails(
+  session: ApiSession,
+): Promise<{ sent: number; waiting: number }> {
+  const response = await apiFetch(`${API_URL}/notifications/mails/flush`, {
+    method: "POST",
+    ...json({}, session),
+  });
+  return parse(response);
+}
+
+export async function resendMail(
+  id: string,
+  session: ApiSession,
+): Promise<{ status: MailEntry["status"]; error: string | null }> {
+  const response = await apiFetch(
+    `${API_URL}/notifications/mails/${encodeURIComponent(id)}/resend`,
+    { method: "POST", ...json({}, session) },
+  );
+  return parse(response);
 }
 
 /* ————————————————————— Contenus publics ————————————————————— */
@@ -3345,19 +3433,13 @@ export async function sendTestSms(
 export type TestEmailResult = {
   to: string;
   sent: boolean;
-  provider: "resend" | "smtp" | "aucun";
+  provider: "brevo" | "resend" | "smtp" | "aucun";
   from: string;
   sandbox: boolean;
   /** Adresse réellement servie (le compte Resend en bac à sable). */
   deliveredTo?: string;
   /** Cause normalisée : l'interface la traduit en action concrète. */
-  reason?:
-    | "sandbox_recipient"
-    | "domain_unverified"
-    | "missing_transport"
-    | "invalid_key"
-    | "rate_limited"
-    | "unknown";
+  reason?: MailFailureReason;
   error?: string;
   id?: string;
 };
@@ -3928,6 +4010,8 @@ export type ShopOrderLine = {
 };
 
 export type ShopOrderInput = {
+  /** Langue du site : celle des e-mails au client. */
+  locale?: string;
   fullName: string;
   phone: string;
   email?: string;

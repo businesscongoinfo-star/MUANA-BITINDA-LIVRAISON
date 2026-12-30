@@ -149,7 +149,7 @@ export default async function ClientDashboard() {
         <header className="overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-[#0f2e21] via-[#123a29] to-[#0e1113] p-5 text-white sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <p className="text-[13px] uppercase tracking-[0.16em] text-white/70">
+              <p className="text-[13px] text-white/70">
                 {t.kicker}
               </p>
               <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
@@ -206,7 +206,7 @@ export default async function ClientDashboard() {
                 key={item.label}
                 className="rounded-xl border border-white/15 bg-surface/10 px-3 py-2 backdrop-blur"
               >
-                <dt className="text-xs uppercase tracking-wide text-white/70">
+                <dt className="text-xs text-white/70">
                   {item.label}
                 </dt>
                 <dd className="text-lg font-semibold leading-tight">
@@ -303,7 +303,7 @@ export default async function ClientDashboard() {
               </p>
             ) : (
               <table className="w-full min-w-[640px] text-sm">
-                <thead className="bg-black/[0.02] text-left text-[13px] uppercase tracking-wider text-muted">
+                <thead className="bg-black/[0.02] text-left text-[13px] text-muted">
                   <tr>
                     <th className="px-4 py-2 font-medium">{t.parcels.tracking}</th>
                     <th className="hidden px-4 py-2 font-medium sm:table-cell">{t.parcels.route}</th>

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useState } from "react";
 import { logOut } from "@/lib/firebase-auth";
+import { SHOP_SIGN_IN } from "@/lib/shop-account";
 
 /**
  * Déconnexion de l'espace boutique.
@@ -29,7 +30,7 @@ export function LogoutButton({ className }: { className?: string }) {
         } catch {
           // Même si Firebase ne répond pas, le cookie local est effacé.
         }
-        router.replace("/login?espace=client&next=/fournisseur");
+        router.replace(SHOP_SIGN_IN);
         router.refresh();
       }}
       className={

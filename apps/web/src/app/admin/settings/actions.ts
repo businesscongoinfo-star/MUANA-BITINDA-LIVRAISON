@@ -4,14 +4,12 @@ import { revalidatePath } from "next/cache";
 import {
   ApiError,
   changePassword,
-  sendTestEmail,
   sendTestSms,
   updateProfile,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { adminText } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
-import { explainMailFailure } from "@/lib/mail-failure";
 import { saveIntegrationsApi, saveSiteSettings } from "@/lib/api";
 import type { ActionState } from "@/lib/action-state";
 import type { SiteContact } from "@/lib/api";
@@ -249,66 +247,6 @@ export async function saveSite(
     error: null,
     ok: "Coordonnées publiques et langue par défaut mises à jour.",
   };
-}
-
-/**
- * Test réel d'envoi d'e-mail depuis les Réglages.
- *
- * Le résultat brut du fournisseur est affiché : « envoyé » sans identifiant, ou
- * le message exact de Resend (domaine non vérifié, clé refusée…).
- */
-export async function testEmail(
-  _previous: SettingsState,
-  formData: FormData,
-): Promise<SettingsState> {
-  const to = text(formData.get("to"));
-
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) {
-    return { error: "Saisissez une adresse e-mail valide.", ok: null };
-  }
-
-  const session = await readSession();
-
-  try {
-    const result = await sendTestEmail(to, session);
-
-    if (!result.sent) {
-      const help = explainMailFailure({
-        reason: result.reason,
-        error: result.error,
-        to,
-        deliveredTo: result.deliveredTo,
-      });
-      return {
-        error: `${help.title} — ${help.detail} ${help.action}`,
-        ok: null,
-      };
-    }
-
-    // En bac à sable, Resend n'a livré qu'au compte : le dire franchement évite
-    // de croire que le client est prévenu.
-    if (result.reason === "sandbox_recipient") {
-      return {
-        error: null,
-        ok: `Message de test reçu dans ${result.deliveredTo ?? to} — mais il n'est PAS parti vers ${to}. ${explainMailFailure(
-          { reason: "sandbox_recipient", to, deliveredTo: result.deliveredTo },
-        ).action}`,
-      };
-    }
-
-    return {
-      error: null,
-      ok: `Message envoyé à ${to} via Resend${result.id ? ` (id ${result.id})` : ""}.`,
-    };
-  } catch (cause) {
-    return {
-      error:
-        cause instanceof ApiError
-          ? `L'API a répondu ${cause.status} : ${cause.message}`
-          : "Impossible de joindre l'API.",
-      ok: null,
-    };
-  }
 }
 
 /**
