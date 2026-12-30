@@ -9,6 +9,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { withoutPhoneEndings } from './public-tracking.js';
 import { ShipmentsService } from './shipments.service.js';
 import {
   CreateShipmentDto,
@@ -75,8 +76,8 @@ export class ShipmentsController {
 
   /** Suivi public par numéro de suivi — volontairement ouvert. */
   @Get('track/:trackingNumber')
-  track(@Param('trackingNumber') trackingNumber: string) {
-    return this.shipments.track(trackingNumber);
+  async track(@Param('trackingNumber') trackingNumber: string) {
+    return withoutPhoneEndings(await this.shipments.track(trackingNumber));
   }
 
   @Get(':id')

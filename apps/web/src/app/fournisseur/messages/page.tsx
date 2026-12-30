@@ -2,6 +2,9 @@ import Link from "next/link";
 import { ApiError, listVendorConversations, type VendorConversation } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { loadVendor } from "../data";
+import { currentLocale } from "@/lib/i18n/server";
+import { adminText } from "@/lib/i18n/screens";
+import { button } from "../styles";
 import { VendorMessages } from "./messages-client";
 
 export const instant = false;
@@ -16,20 +19,20 @@ export const metadata = { title: "Messages clients" };
  * identifiant de boutique reçu du navigateur.
  */
 export default async function VendorMessagesPage() {
+  const text = adminText(await currentLocale());
   const context = await loadVendor();
   if (!context) {
     return (
       <div className="rounded-xl border border-line bg-surface p-6">
-        <h1 className="text-lg font-semibold">Ouvrez votre boutique</h1>
+        <h1 className="text-lg font-semibold">{text("vendeur/msg-ouvrir-titre")}</h1>
         <p className="mt-1 text-sm text-muted">
-          Les messages des clients apparaîtront ici dès que votre boutique sera
-          ouverte.
+          {text("vendeur/msg-ouvrir-texte")}
         </p>
         <Link
           href="/fournisseur"
-          className="mt-4 inline-block rounded-lg bg-brand px-3 py-2 text-[13px] font-semibold"
+          className={`${button} mt-4`}
         >
-          Ouvrir ma boutique
+          {text("vendeur/msg-ouvrir-bouton")}
         </Link>
       </div>
     );
@@ -46,7 +49,7 @@ export default async function VendorMessagesPage() {
     error =
       cause instanceof ApiError
         ? cause.message
-        : "Les messages sont momentanément indisponibles.";
+        : text("vendeur/msg-indisponibles");
   }
 
   const unread = conversations.reduce((sum, row) => sum + row.unread, 0);
@@ -55,20 +58,20 @@ export default async function VendorMessagesPage() {
     <div>
       <header className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-2xl normal-case sm:text-xl">Messages clients</h1>
-          <p className="mt-0.5 text-xs text-muted">
-            Les questions posées depuis vos articles et votre vitrine.
+          <h1 className="text-2xl normal-case">{text("vendeur/msg-titre")}</h1>
+          <p className="mt-1 text-sm text-muted">
+            {text("vendeur/msg-intro")}
           </p>
         </div>
         {unread > 0 && (
           <span className="rounded-full bg-rose-600 px-2.5 py-1 text-[13px] font-semibold text-white">
-            {unread} message{unread > 1 ? "s" : ""} non lu{unread > 1 ? "s" : ""}
+            {text("vendeur/msg-non-lus").replace("{count}", String(unread))}
           </span>
         )}
       </header>
 
       {error && (
-        <p className="mb-3 rounded-lg border border-rose-500/30 bg-rose-500/15 p-3 text-xs text-rose-300">
+        <p className="mb-3 rounded-lg border border-rose-500/30 bg-rose-500/15 p-3 text-xs text-danger">
           {error}
         </p>
       )}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useState } from "react";
 import { logOut } from "@/lib/firebase-auth";
 
@@ -14,6 +15,7 @@ import { logOut } from "@/lib/firebase-auth";
  */
 export function LogoutButton({ className }: { className?: string }) {
   const router = useRouter();
+  const text = useAdminText();
   const [busy, setBusy] = useState(false);
 
   return (
@@ -35,7 +37,7 @@ export function LogoutButton({ className }: { className?: string }) {
         "rounded-lg border border-line bg-surface px-3 py-2 text-[13px] font-semibold text-rose-300 hover:border-rose-300 hover:bg-rose-500/15 disabled:opacity-60"
       }
     >
-      {busy ? "Déconnexion…" : "Se déconnecter"}
+      {busy ? text("vendeur/deconnexion") : text("vendeur/deconnecter")}
     </button>
   );
 }

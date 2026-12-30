@@ -77,17 +77,17 @@ export function PublicTicketReply({ ticket }: { ticket: PublicTicket }) {
       className="mt-3 rounded-lg border border-line bg-surface p-3"
     >
       {feedback && (
-        <p className="mb-2 rounded bg-emerald-500/15 p-2 text-[11px] text-emerald-300">
+        <p className="mb-2 rounded bg-emerald-500/15 p-2 text-[13px] text-emerald-300">
           {feedback}
         </p>
       )}
       {error && (
-        <p className="mb-2 rounded bg-rose-500/15 p-2 text-[11px] text-rose-300">
+        <p className="mb-2 rounded bg-rose-500/15 p-2 text-[13px] text-rose-300">
           {error}
         </p>
       )}
 
-      <label className="text-[11px] font-medium text-muted">
+      <label className="text-[13px] font-medium text-muted">
         Réponse au visiteur (envoyée par e-mail)
         <textarea
           value={message}
@@ -100,7 +100,7 @@ export function PublicTicketReply({ ticket }: { ticket: PublicTicket }) {
       </label>
 
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
-        <label className="text-[11px] font-medium text-muted">
+        <label className="text-[13px] font-medium text-muted">
           Note interne (jamais envoyée)
           <input
             value={note}
@@ -110,7 +110,7 @@ export function PublicTicketReply({ ticket }: { ticket: PublicTicket }) {
             className="mt-1 h-9 w-full rounded-lg border border-line px-2 text-sm outline-none focus:border-brand"
           />
         </label>
-        <label className="text-[11px] font-medium text-muted">
+        <label className="text-[13px] font-medium text-muted">
           {text("support/statut-du-ticket")}
           <select
             value={status}

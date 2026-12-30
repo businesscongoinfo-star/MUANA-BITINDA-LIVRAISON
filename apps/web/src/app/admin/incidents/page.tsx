@@ -89,7 +89,7 @@ export default async function IncidentsPage({
     <div className="space-y-5">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand">
+          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-brand">
             Incidents
           </p>
           <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
@@ -134,7 +134,7 @@ export default async function IncidentsPage({
           { label: "Total", value: total, tone: "text-foreground" },
         ].map((stat) => (
           <div key={stat.label} className="rounded-xl border border-line bg-surface p-3">
-            <p className="text-[11px] text-muted">{stat.label}</p>
+            <p className="text-[13px] text-muted">{stat.label}</p>
             <p className={`mt-0.5 text-2xl font-semibold tabular-nums ${stat.tone}`}>
               {stat.value}
             </p>
@@ -183,7 +183,7 @@ export default async function IncidentsPage({
                   // Sur téléphone, la vignette « sans photo » mangeait la
                   // largeur utile : elle reste sur grand écran, où elle
                   // aligne les cartes entre elles.
-                  <div className="hidden size-16 shrink-0 items-center justify-center rounded-lg border border-dashed border-line text-[10px] text-muted sm:flex">
+                  <div className="hidden size-16 shrink-0 items-center justify-center rounded-lg border border-dashed border-line text-xs text-muted sm:flex">
                     sans photo
                   </div>
                 )}
@@ -194,7 +194,7 @@ export default async function IncidentsPage({
                       <p className="truncate text-sm font-semibold">
                         {TYPE_LABELS[incident.type] ?? incident.type}
                       </p>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted">
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-muted">
                         {incident.trackingNumber ? (
                           <Link
                             href={`/admin/shipments/${incident.shipmentId}`}
@@ -213,12 +213,12 @@ export default async function IncidentsPage({
                     </div>
                     <div className="flex shrink-0 gap-1.5">
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${severity.className}`}
+                        className={`rounded-full px-2 py-0.5 text-xs font-semibold ${severity.className}`}
                       >
                         {severity.label}
                       </span>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${
+                        className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
                           STATUS_STYLE[incident.status] ?? STATUS_STYLE.OPEN
                         }`}
                       >

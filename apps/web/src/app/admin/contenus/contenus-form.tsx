@@ -147,7 +147,7 @@ export function ContenusForm({
         </div>
       </form>
 
-      <p className="mt-4 border-t border-line pt-3 text-[11px] leading-relaxed text-muted">
+      <p className="mt-4 border-t border-line pt-3 text-[13px] leading-relaxed text-muted">
         {text("contenus/footnote")}
       </p>
     </section>

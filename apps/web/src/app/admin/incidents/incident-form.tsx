@@ -35,13 +35,13 @@ export function IncidentForm() {
       </summary>
       <form action={action} className="mt-3 grid gap-2 sm:grid-cols-2">
         <div>
-          <label htmlFor="trackingNumber" className="text-[11px] text-muted">
+          <label htmlFor="trackingNumber" className="text-[13px] text-muted">
             N° de suivi
           </label>
           <input id="trackingNumber" name="trackingNumber" className={inputClass} />
         </div>
         <div>
-          <label htmlFor="type" className="text-[11px] text-muted">
+          <label htmlFor="type" className="text-[13px] text-muted">
             Nature
           </label>
           <select id="type" name="type" className={inputClass}>
@@ -55,7 +55,7 @@ export function IncidentForm() {
           </select>
         </div>
         <div>
-          <label htmlFor="severity" className="text-[11px] text-muted">
+          <label htmlFor="severity" className="text-[13px] text-muted">
             {text("incidents/gravite")}
           </label>
           <select id="severity" name="severity" className={inputClass}>
@@ -74,7 +74,7 @@ export function IncidentForm() {
           />
         </div>
         <div className="sm:col-span-2">
-          <label htmlFor="description" className="text-[11px] text-muted">
+          <label htmlFor="description" className="text-[13px] text-muted">
             Description
           </label>
           <textarea
@@ -95,12 +95,12 @@ export function IncidentForm() {
             {pending ? "Enregistrement…" : text("incidents/declarer-l-incident")}
           </button>
           {state.error && (
-            <p className="mt-2 rounded-lg bg-red-50 px-2 py-1 text-[11px] text-red-700">
+            <p className="mt-2 rounded-lg bg-red-50 px-2 py-1 text-[13px] text-red-700">
               {state.error}
             </p>
           )}
           {state.message && (
-            <p className="mt-2 rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] text-emerald-300">
+            <p className="mt-2 rounded-lg bg-emerald-500/15 px-2 py-1 text-[13px] text-emerald-300">
               {state.message}
             </p>
           )}

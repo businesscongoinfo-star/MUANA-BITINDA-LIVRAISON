@@ -110,7 +110,7 @@ export function NotifyPanel({
         </div>
       </div>
 
-      <dl className="mt-3 grid gap-1 text-[11px] text-muted">
+      <dl className="mt-3 grid gap-1 text-[13px] text-muted">
         <div className="flex gap-1">
           <dt className="font-medium">E-mail :</dt>
           <dd>{recipientEmail ?? text("shipments-[id]/non-renseigne-dans-la-fiche-client")}</dd>
@@ -162,7 +162,7 @@ export function NotifyPanel({
       </div>
 
       {!recipientEmail && (
-        <p className="mt-2 text-[11px] leading-relaxed text-amber-300">
+        <p className="mt-2 text-[13px] leading-relaxed text-amber-300">
           {text("shipments/[id]/renseignez-le-mail-du-client-dans-sa-fiche-pou")} par
           e-mail.
         </p>
@@ -174,7 +174,7 @@ export function NotifyPanel({
           to: failed.recipient,
         });
         return (
-          <div className="mt-2 rounded-lg border border-rose-500/30 bg-rose-500/15 p-3 text-[11px] leading-relaxed text-rose-300">
+          <div className="mt-2 rounded-lg border border-rose-500/30 bg-rose-500/15 p-3 text-[13px] leading-relaxed text-rose-300">
             <p className="font-semibold">{help.title}</p>
             <p className="mt-1">{help.detail}</p>
             <p className="mt-1.5">
@@ -184,7 +184,7 @@ export function NotifyPanel({
               <summary className="cursor-pointer text-rose-300/80">
                 {text("shipments-[id]/reponse-brute-du-fournisseur")}
               </summary>
-              <code className="mt-1 block whitespace-pre-wrap break-words text-[10px] text-rose-200/70">
+              <code className="mt-1 block whitespace-pre-wrap break-words text-xs text-rose-200/70">
                 {failed.error ?? text("shipments-[id]/aucune-reponse")}
               </code>
             </details>
@@ -193,7 +193,7 @@ export function NotifyPanel({
       })()}
 
       {history.length > 0 && (
-        <ul className="mt-4 divide-y divide-line border-t border-line pt-2 text-[11px]">
+        <ul className="mt-4 divide-y divide-line border-t border-line pt-2 text-[13px]">
           {history.slice(0, 5).map((entry) => (
             <li key={entry.id} className="flex items-center gap-2 py-1.5">
               <span className="font-medium uppercase tracking-wide text-muted">

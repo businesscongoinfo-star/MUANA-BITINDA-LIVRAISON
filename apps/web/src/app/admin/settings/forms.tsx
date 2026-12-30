@@ -133,11 +133,11 @@ export function SettingsForms({ profile }: { profile: Profile }) {
                   >{text("settings/retirer")}</button>
                 )}
               </div>
-              <p className="text-[11px] text-muted">
+              <p className="text-[13px] text-muted">
                 {text("settings/jpeg-ou-png-recadree-en-carre-rien-ne-quitte")}
               </p>
               {avatarError && (
-                <p className="text-[11px] text-rose-300">{avatarError}</p>
+                <p className="text-[13px] text-rose-300">{avatarError}</p>
               )}
             </div>
             <input
@@ -301,7 +301,7 @@ export function TestEmailPanel({
   return (
     <div className="mt-4 rounded-lg border border-dashed border-line p-4">
       <p className="text-xs font-semibold">Tester l&apos;envoi</p>
-      <p className="mt-1 text-[11px] leading-relaxed text-muted">
+      <p className="mt-1 text-[13px] leading-relaxed text-muted">
         {enabled
           ? text("settings/un-message-de-verification-est-envoye-via-rese")
           : text("settings/aucun-transport-n-est-configure-ajoutez-resend")}
@@ -315,7 +315,7 @@ export function TestEmailPanel({
           defaultValue={defaultTo}
           placeholder="vous@exemple.com"
           aria-label={text("settings/adresse-de-test")}
-          className="h-10 flex-1 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+          className="h-10 min-h-10 flex-1 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
         />
         <button
           type="submit"

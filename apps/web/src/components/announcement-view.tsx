@@ -73,12 +73,12 @@ export function AnnouncementView({
   return (
     <div role="status" aria-live="polite" className="border-b border-brand/30 bg-brand/10">
       <div className="mx-auto flex max-w-6xl items-start gap-3 px-4 py-2.5">
-        <span className="mt-0.5 shrink-0 rounded-md bg-brand px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-background">
+        <span className="mt-0.5 shrink-0 rounded-md bg-brand px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-background">
           {label}
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold text-foreground">{announcement.subject}</p>
-          <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-[11px] text-muted">
+          <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-[13px] text-muted">
             {announcement.body}
           </p>
         </div>

@@ -180,7 +180,7 @@ export default async function AdminTeam({
         <section className="mt-5 rounded-xl border border-line bg-surface">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line px-4 py-3">
             <div>
-              <p className="text-[11px] uppercase tracking-wider text-muted">
+              <p className="text-[13px] uppercase tracking-wider text-muted">
                 Effectif
               </p>
               <p className="text-xl font-semibold tabular-nums">
@@ -192,7 +192,7 @@ export default async function AdminTeam({
             </div>
             <div className="h-8 w-px bg-line" aria-hidden />
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] uppercase tracking-wider text-muted">
+              <p className="text-[13px] uppercase tracking-wider text-muted">
                 {text("team/par-role")}
               </p>
               <div className="mt-1 flex flex-wrap gap-1.5">
@@ -201,7 +201,7 @@ export default async function AdminTeam({
                     <Link
                       key={option}
                       href={`/admin/team?role=${option}`}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset transition-colors ${
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[13px] font-medium ring-1 ring-inset transition-colors ${
                         role === option
                           ? "bg-brand ring-brand"
                           : `${ROLE_STYLES[option]} hover:brightness-95`
@@ -219,7 +219,7 @@ export default async function AdminTeam({
           </div>
           {overview.byCountry.length > 0 && (
             <div className="px-4 py-3">
-              <p className="text-[11px] uppercase tracking-wider text-muted">
+              <p className="text-[13px] uppercase tracking-wider text-muted">
                 Pays couverts par l&apos;équipe
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -227,7 +227,7 @@ export default async function AdminTeam({
                   <Link
                     key={code}
                     href={`/admin/team?country=${code}`}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-medium transition-colors ${
                       country === code
                         ? "bg-brand"
                         : "bg-black/[0.04] text-muted hover:bg-brand/10 hover:text-brand-dark"
@@ -244,7 +244,7 @@ export default async function AdminTeam({
         </section>
       )}
 
-      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)]">
+      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)]">
         <div className="space-y-1.5">
           {team ? (
             <TeamList text={text} team={team} roleLabels={t.admin.roles} />
@@ -266,14 +266,14 @@ export default async function AdminTeam({
               {ROLES.map((option) => (
                 <li key={option}>
                   <p className="text-xs font-semibold">{t.admin.roles[option]}</p>
-                  <p className="text-[11px] text-muted">
+                  <p className="text-[13px] text-muted">
                     {ROLE_DESCRIPTIONS[option]}
                   </p>
                   <p className="mt-1 flex flex-wrap gap-1">
                     {ROLE_PERMISSIONS[option].map((permission) => (
                       <span
                         key={permission}
-                        className="rounded bg-black/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-muted"
+                        className="rounded bg-black/[0.04] px-1.5 py-0.5 font-mono text-xs text-muted"
                       >
                         {permission}
                       </span>
@@ -335,7 +335,7 @@ function MemberCard({
       className="block rounded-xl border border-line bg-surface px-4 py-3 transition-colors hover:border-brand/50 hover:bg-black/[0.015]"
     >
       <div className="flex items-center gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand/10 text-[11px] font-bold text-brand-dark">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand/10 text-[13px] font-bold text-brand-dark">
           {initials(member.fullName)}
         </span>
         <div className="min-w-0 flex-1">
@@ -343,7 +343,7 @@ function MemberCard({
             <p className="truncate text-sm font-semibold">{member.fullName}</p>
             {!member.isActive && (
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
+                className={`rounded-full px-1.5 py-0.5 text-xs font-medium ${
                   member.countries.length === 0
                     ? "bg-rose-500/15 text-rose-300"
                     : "bg-surface-2 text-muted"
@@ -353,15 +353,15 @@ function MemberCard({
               </span>
             )}
           </div>
-          <p className="truncate text-[11px] text-muted">{member.email}</p>
+          <p className="truncate text-[13px] text-muted">{member.email}</p>
         </div>
         <div className="hidden shrink-0 text-right sm:block">
-          <p className="text-[11px] text-muted">
+          <p className="text-[13px] text-muted">
             {member.agency
               ? `${member.agency.code} — ${member.agency.city}`
               : "Sans agence"}
           </p>
-          <p className="text-[10px] text-muted">
+          <p className="text-xs text-muted">
             {formatRelative(member.lastConnectionAt)}
           </p>
         </div>
@@ -369,20 +369,19 @@ function MemberCard({
 
       <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
         <span
-          className={`rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${ROLE_STYLES[member.role]}`}
+          className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${ROLE_STYLES[member.role]}`}
         >
           {roleLabels[member.role]}
         </span>
         {member.countries.length === 0 ? (
-          <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-medium text-brand-dark">
+          <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand-dark">
             {text("team/tous-les-pays")}
-            Tous les pays
           </span>
         ) : (
           member.countries.slice(0, 6).map((code) => (
             <span
               key={code}
-              className="inline-flex items-center gap-1 rounded-full bg-black/[0.04] px-1.5 py-0.5 text-[10px]"
+              className="inline-flex items-center gap-1 rounded-full bg-black/[0.04] px-1.5 py-0.5 text-xs"
             >
               <span aria-hidden>{flag(code)}</span>
               {code}
@@ -390,11 +389,11 @@ function MemberCard({
           ))
         )}
         {member.countries.length > 6 && (
-          <span className="text-[10px] text-muted">
+          <span className="text-xs text-muted">
             +{member.countries.length - 6}
           </span>
         )}
-        <span className="ml-auto text-[10px] text-muted">
+        <span className="ml-auto text-xs text-muted">
           {permissions.length} permission{permissions.length > 1 ? "s" : ""}
         </span>
       </div>

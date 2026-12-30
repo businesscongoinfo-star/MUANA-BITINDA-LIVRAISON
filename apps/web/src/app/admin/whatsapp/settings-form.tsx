@@ -200,7 +200,7 @@ export function WhatsappSettingsForm({
             </span>
           </p>
         </div>
-        <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-[11px] leading-relaxed text-muted">
+        <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-[13px] leading-relaxed text-muted">
           {text("whatsapp/le-jeton-et-le-secret-ne-sont")} <strong>jamais</strong> affichés ni
           modifiables depuis cet écran : ils vivent dans les variables
           d’environnement du serveur. Configurés ici : identifiant du numéro
@@ -404,7 +404,7 @@ export function WhatsappSettingsForm({
                 key={String(label)}
                 className="rounded-lg border border-line px-3 py-2"
               >
-                <dt className="text-[10px] uppercase tracking-wide text-muted">
+                <dt className="text-xs uppercase tracking-wide text-muted">
                   {label}
                 </dt>
                 <dd className="text-base font-semibold">{value}</dd>
@@ -430,7 +430,7 @@ export function WhatsappSettingsForm({
                 >
                   <span className="font-mono">{message.trackingNumber}</span>
                   <span className="text-muted">{message.event}</span>
-                  <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-medium text-red-700">
+                  <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">
                     {WHATSAPP_STATUS_LABELS[message.status]}
                   </span>
                   <span className="text-muted">
@@ -440,12 +440,12 @@ export function WhatsappSettingsForm({
                     type="button"
                     onClick={() => void retry(message.id)}
                     disabled={retrying === message.id}
-                    className="ml-auto rounded-lg border border-line px-2 py-1 text-[11px] font-medium hover:border-brand disabled:opacity-50"
+                    className="ml-auto rounded-lg border border-line px-2 py-1 text-[13px] font-medium hover:border-brand disabled:opacity-50"
                   >
                     {retrying === message.id ? "Relance…" : text("whatsapp/reessayer")}
                   </button>
                   {message.lastError && (
-                    <p className="w-full text-[11px] text-red-600">
+                    <p className="w-full text-[13px] text-red-600">
                       {message.lastError}
                     </p>
                   )}

@@ -87,7 +87,7 @@ export function StorageCard() {
         </button>
         {status && (
           <span
-            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+            className={`rounded-full px-2 py-0.5 text-[13px] font-semibold ${
               status.configured
                 ? "bg-emerald-500/15 text-emerald-300"
                 : "bg-amber-500/15 text-amber-200"
@@ -97,7 +97,7 @@ export function StorageCard() {
           </span>
         )}
         {status?.bucket && (
-          <code className="rounded bg-background px-2 py-0.5 text-[11px]">
+          <code className="rounded bg-background px-2 py-0.5 text-[13px]">
             {status.bucket}
           </code>
         )}
@@ -131,15 +131,15 @@ export function StorageCard() {
         </button>
       </div>
 
-      <p className="mt-2 text-[11px] leading-relaxed text-muted">
+      <p className="mt-2 text-[13px] leading-relaxed text-muted">
         {text("settings/ou-trouver")} <strong>Storage</strong>{" "}
         {text("settings/ou-trouver-suite")} <code>.firebasestorage.app</code>{" "}
         {text("settings/ou")} <code>.appspot.com</code>{" "}
         {text("settings/ou-trouver-fin")}
       </p>
 
-      {message && <p className="mt-2 text-[11px] text-emerald-300">{message}</p>}
-      {error && <p className="mt-2 text-[11px] text-red-700">{error}</p>}
+      {message && <p className="mt-2 text-[13px] text-emerald-300">{message}</p>}
+      {error && <p className="mt-2 text-[13px] text-red-700">{error}</p>}
     </section>
   );
 }

@@ -149,7 +149,7 @@ export default async function ClientDashboard() {
         <header className="overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-[#0f2e21] via-[#123a29] to-[#0e1113] p-5 text-white sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <p className="text-[11px] uppercase tracking-[0.16em] text-white/70">
+              <p className="text-[13px] uppercase tracking-[0.16em] text-white/70">
                 {t.kicker}
               </p>
               <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
@@ -206,7 +206,7 @@ export default async function ClientDashboard() {
                 key={item.label}
                 className="rounded-xl border border-white/15 bg-surface/10 px-3 py-2 backdrop-blur"
               >
-                <dt className="text-[10px] uppercase tracking-wide text-white/70">
+                <dt className="text-xs uppercase tracking-wide text-white/70">
                   {item.label}
                 </dt>
                 <dd className="text-lg font-semibold leading-tight">
@@ -257,7 +257,7 @@ export default async function ClientDashboard() {
               className="rounded-xl border border-line bg-surface px-3 py-2.5 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-sm"
             >
               <p className="text-sm font-semibold">{action.title}</p>
-              <p className="text-[11px] text-muted">{action.hint}</p>
+              <p className="text-[13px] text-muted">{action.hint}</p>
             </Link>
           ))}
         </nav>
@@ -303,7 +303,7 @@ export default async function ClientDashboard() {
               </p>
             ) : (
               <table className="w-full min-w-[640px] text-sm">
-                <thead className="bg-black/[0.02] text-left text-[11px] uppercase tracking-wider text-muted">
+                <thead className="bg-black/[0.02] text-left text-[13px] uppercase tracking-wider text-muted">
                   <tr>
                     <th className="px-4 py-2 font-medium">{t.parcels.tracking}</th>
                     <th className="hidden px-4 py-2 font-medium sm:table-cell">{t.parcels.route}</th>
@@ -326,7 +326,7 @@ export default async function ClientDashboard() {
                       <td className="hidden px-4 py-3 text-xs sm:table-cell">
                         {shipment.originCity ?? shipment.originCountry} →{" "}
                         {shipment.destinationCity ?? shipment.destinationCountry}
-                        <span className="block text-[11px] text-muted">
+                        <span className="block text-[13px] text-muted">
                           {formatDate(shipment.createdAt)}
                         </span>
                       </td>
@@ -345,7 +345,7 @@ export default async function ClientDashboard() {
                             {t.parcels.open}
                           </Link>
                         ) : (
-                          <span className="text-[11px] text-muted">
+                          <span className="text-[13px] text-muted">
                             {t.parcels.phoneRequired}
                           </span>
                         )}
@@ -380,7 +380,7 @@ export default async function ClientDashboard() {
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset ${
+                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[13px] font-medium ring-1 ring-inset ${
                         REQUEST_STYLES[request.status] ?? ""
                       }`}
                     >
@@ -429,7 +429,7 @@ export default async function ClientDashboard() {
                   ) : null}
 
                   {request.shipmentId && (
-                    <p className="mt-2 text-[11px] text-muted">
+                    <p className="mt-2 text-[13px] text-muted">
                       {t.requests.shipmentCreated}
                     </p>
                   )}
@@ -444,7 +444,7 @@ export default async function ClientDashboard() {
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold">{t.shopOrders.title}</h2>
-              <p className="text-[11px] text-muted">
+              <p className="text-[13px] text-muted">
                 {t.shopOrders.intro}
               </p>
             </div>
@@ -456,7 +456,7 @@ export default async function ClientDashboard() {
               )}
               <Link
                 href="/boutique"
-                className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold hover:bg-brand-dark"
+                className="rounded-lg bg-brand px-3 py-1.5 text-[13px] font-semibold hover:bg-brand-dark"
               >
                 {t.shopOrders.browse}
               </Link>
@@ -484,13 +484,13 @@ export default async function ClientDashboard() {
                       {order.reference}
                     </span>
                     <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset ${
+                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[13px] font-medium ring-1 ring-inset ${
                         SHOP_ORDER_STYLES[order.status] ?? ""
                       }`}
                     >
                       {dictionary(locale).shop.statuses[order.status] ?? order.status}
                     </span>
-                    <span className="text-[11px] text-muted">
+                    <span className="text-[13px] text-muted">
                       {formatDate(order.createdAt)}
                     </span>
                     <span className="ml-auto text-sm font-semibold tabular-nums">
@@ -511,7 +511,7 @@ export default async function ClientDashboard() {
                               loading="lazy"
                             />
                           ) : (
-                            <span className="flex h-full w-full items-center justify-center text-[10px] font-semibold text-muted">
+                            <span className="flex h-full w-full items-center justify-center text-xs font-semibold text-muted">
                               {line.name.slice(0, 1).toUpperCase()}
                             </span>
                           )}
@@ -520,19 +520,19 @@ export default async function ClientDashboard() {
                           {line.name}
                           <span className="text-muted"> ×{line.quantity}</span>
                           {line.vendorName && (
-                            <span className="block truncate text-[10px] text-muted">
+                            <span className="block truncate text-xs text-muted">
                               {line.vendorName}
                             </span>
                           )}
                         </span>
-                        <span className="shrink-0 text-[11px] tabular-nums text-muted">
+                        <span className="shrink-0 text-[13px] tabular-nums text-muted">
                           {formatMoney(line.lineTotalCents, order.currency as never)}
                         </span>
                       </li>
                     ))}
                   </ul>
 
-                  <div className="mt-2 flex flex-wrap gap-3 text-[11px]">
+                  <div className="mt-2 flex flex-wrap gap-3 text-[13px]">
                     <Link
                       href={`/boutique/suivi?reference=${encodeURIComponent(order.reference)}`}
                       className="font-medium text-brand hover:underline"
@@ -567,7 +567,7 @@ export default async function ClientDashboard() {
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold">{t.shopMessages.title}</h2>
-              <p className="text-[11px] text-muted">{t.shopMessages.intro}</p>
+              <p className="text-[13px] text-muted">{t.shopMessages.intro}</p>
             </div>
             <span className="text-xs text-muted">
               {t.shopMessages.count(conversations.length)}

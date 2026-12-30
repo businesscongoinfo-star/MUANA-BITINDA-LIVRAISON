@@ -5,7 +5,6 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import {
   ApiError,
   formatDate,
-  getPublicLatest,
   getSiteSettings,
   getTracking,
   STATUS_FLOW,
@@ -31,18 +30,6 @@ export default async function TrackingPage({
 
   let shipment: PublicTracking | null = null;
   let error: string | null = null;
-
-  // Numéro d'exemple : la vraie dernière expédition en cours, pour que le
-  // lien proposé fonctionne (les anciens numéros codés en dur n'existaient
-  // que dans le jeu de démonstration).
-  let latest: PublicTracking | null = null;
-  if (!numero) {
-    try {
-      latest = await getPublicLatest();
-    } catch {
-      latest = null;
-    }
-  }
 
   if (numero) {
     try {
@@ -72,17 +59,19 @@ export default async function TrackingPage({
           {t.trackingPage.backHome}
         </Link>
 
+        <h1 className="mt-5 text-2xl sm:text-3xl">{t.trackingPage.title}</h1>
         <form
           action="/suivi"
           className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center"
         >
           <input
             name="numero"
+            aria-label={t.trackingPage.trackingNumber}
             defaultValue={numero}
             required
             placeholder="MB-2026-000001"
             spellCheck={false}
-            className="h-12 flex-1 rounded-xl border border-line bg-surface px-4 font-mono text-sm uppercase tracking-wide outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+            className="h-12 min-h-12 flex-1 rounded-xl border border-line bg-surface px-4 font-mono text-sm uppercase tracking-wide outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
           />
           <button
             type="submit"
@@ -100,31 +89,12 @@ export default async function TrackingPage({
         )}
 
         {error && (
-          <div className="rise mt-6 rounded-xl border border-rose-500/30 bg-rose-500/15 p-5 text-sm text-rose-300">
+          <div role="alert" className="mt-6 rounded-xl border border-rose-500/30 bg-rose-500/10 p-5 text-[15px] text-danger">
             {error}
           </div>
         )}
 
         {shipment && <TrackingResult shipment={shipment} t={t} />}
-
-        {!numero && latest && (
-          <div className="mt-8">
-            <p className="text-xs uppercase tracking-wider text-muted">
-              {t.trackingPage.lastInProgress}
-            </p>
-            <Link
-              href={`/suivi?numero=${latest.trackingNumber}`}
-              className="mt-2 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 font-mono text-[11px] transition hover:border-brand hover:text-brand-dark"
-            >
-              {latest.trackingNumber}
-              <span className="font-sans text-muted">
-                {latest.originCity ?? ""}
-                {latest.originCity && latest.destinationCity ? " → " : ""}
-                {latest.destinationCity ?? ""}
-              </span>
-            </Link>
-          </div>
-        )}
       </main>
 
       <AssistantDock locale={locale} />
@@ -154,7 +124,7 @@ function TrackingResult({
       <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs uppercase tracking-wider text-muted">
+            <p className="text-sm text-muted">
               {tp.trackingNumber}
             </p>
             <p className="font-mono text-lg font-semibold">
@@ -204,7 +174,7 @@ function TrackingResult({
 
       {!terminalIssue && (
         <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-          <h2 className="text-sm font-semibold">{tp.progress}</h2>
+          <h2 className="text-lg normal-case">{tp.progress}</h2>
           <ol className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-6">
             {STATUS_FLOW.map((step, index) => {
               const done = index <= currentIndex;
@@ -216,7 +186,7 @@ function TrackingResult({
                     }`}
                   />
                   <span
-                    className={`text-[11px] leading-tight ${
+                    className={`text-[13px] leading-tight ${
                       done ? "font-medium text-foreground" : "text-muted"
                     }`}
                   >
@@ -230,7 +200,7 @@ function TrackingResult({
       )}
 
       <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-        <h2 className="text-sm font-semibold">{tp.history}</h2>
+        <h2 className="text-lg normal-case">{tp.history}</h2>
         <ol className="mt-4 space-y-4">
           {[...shipment.events].reverse().map((event, index) => (
             <li
@@ -248,7 +218,7 @@ function TrackingResult({
                 )}
               </div>
               <div className="pb-1">
-                <p className="text-sm font-medium">
+                <p className="text-[15px] font-medium">
                   {t.statuses.shipment[event.status]}
                 </p>
                 {event.note && (
@@ -256,7 +226,7 @@ function TrackingResult({
                 )}
                 <p className="mt-0.5 text-xs text-muted">
                   {formatDate(event.createdAt)}
-                  {event.location ? ` · ${event.location}` : ""}
+                  {event.location ? `, ${event.location}` : ""}
                 </p>
               </div>
             </li>
@@ -270,8 +240,8 @@ function TrackingResult({
 function Field({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-wider text-muted">{label}</dt>
-      <dd className="mt-0.5 text-sm font-medium">{value}</dd>
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd className="mt-0.5 text-[15px] font-medium">{value}</dd>
     </div>
   );
 }

@@ -63,7 +63,7 @@ export function CountryForm({ countries }: { countries: NetworkCountry[] }) {
   return (
     <form action={action} className="rounded-xl border border-line bg-surface p-4">
       <h2 className="text-sm font-semibold">{text("network/ouvrir-un-pays")}</h2>
-      <p className="mt-1 text-[11px] text-muted">
+      <p className="mt-1 text-[13px] text-muted">
         {text("network/un-pays-ouvert-peut-recevoir-des-sites-des-zon")}
       </p>
       <Message state={state} />
@@ -107,7 +107,7 @@ export function CountryForm({ countries }: { countries: NetworkCountry[] }) {
       </button>
 
       {known.size > 0 && (
-        <p className="mt-2 text-[11px] text-muted">
+        <p className="mt-2 text-[13px] text-muted">
           {known.size} pays déjà ouverts : {[...known].sort().join(", ")}
         </p>
       )}
@@ -167,7 +167,7 @@ export function SiteForm({
   return (
     <form action={action} className="rounded-xl border border-line bg-surface p-4">
       <h2 className="text-sm font-semibold">{text("network/ajouter-un-site")}</h2>
-      <p className="mt-1 text-[11px] text-muted">
+      <p className="mt-1 text-[13px] text-muted">
         Bureau international, agence, entrepôt, point de collecte ou centre de
         transit : le même formulaire, le type décide de l&apos;usage.
       </p>
@@ -323,7 +323,7 @@ export function ZoneForm({
       >
         {pending ? text("network/creation") : text("network/creer-la-zone")}
       </button>
-      <p className="mt-2 text-[11px] text-muted">
+      <p className="mt-2 text-[13px] text-muted">
         Villes déjà référencées : {cities.length}. Le supplément sera appliqué
         par le moteur de tarification (vague suivante).
       </p>

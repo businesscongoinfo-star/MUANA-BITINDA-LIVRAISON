@@ -33,24 +33,20 @@ export default async function BecomeVendorPage() {
     <>
       <SiteHeader />
       <main id="main" className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-brand">
-          {t.becomeVendor}
-        </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{t.bvTitle}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t.bvTitle}</h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">{t.bvIntro}</p>
 
         <ol className="mt-8 grid gap-4 sm:grid-cols-3">
           {steps.map((step, i) => (
             <li
               key={step.title}
-              className="rise rounded-2xl border border-line bg-surface p-4"
-              style={{ animationDelay: `${i * 70}ms` }}
+              className="rounded-2xl border border-line bg-surface p-4"
             >
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-soft text-sm font-bold text-brand">
                 {i + 1}
               </span>
-              <h2 className="mt-3 text-sm font-semibold">{step.title}</h2>
-              <p className="mt-1 text-[12px] leading-relaxed text-muted">{step.text}</p>
+              <h2 className="mt-3 text-base normal-case">{step.title}</h2>
+              <p className="mt-1 text-[15px] leading-relaxed text-muted">{step.text}</p>
             </li>
           ))}
         </ol>
@@ -69,11 +65,11 @@ export default async function BecomeVendorPage() {
             >
               {t.bvCtaLogin}
             </Link>
-            <Link href="/boutique" className="text-[12px] font-medium text-brand hover:underline">
+            <Link href="/boutique" className="text-[13px] font-medium text-brand hover:underline">
               {t.allShops}
             </Link>
           </div>
-          <p className="mt-3 text-[11px] text-muted">{t.bvNote}</p>
+          <p className="mt-3 text-[13px] text-muted">{t.bvNote}</p>
         </div>
       </main>
       <SiteFooter />

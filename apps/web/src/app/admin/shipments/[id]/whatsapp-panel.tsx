@@ -240,7 +240,7 @@ export function WhatsappPanel({
             disabled={opening || sending}
             className="rounded-xl bg-[#25D366] px-4 py-2.5 text-sm font-semibold text-[#083b21] shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
           >
-            {opening ? text("shipments-[id]/preparation") : "🟢 Envoyer une notification WhatsApp"}
+            {opening ? text("shipments-[id]/preparation") : "Envoyer une notification WhatsApp"}
           </button>
         )}
       </div>
@@ -255,14 +255,14 @@ export function WhatsappPanel({
           ] as const
         ).map(([key, label, state]) => (
           <div key={key} className="rounded-lg border border-line px-3 py-2">
-            <dt className="text-[10px] uppercase tracking-wide text-muted">
+            <dt className="text-xs uppercase tracking-wide text-muted">
               {label}
             </dt>
             <dd className={`text-sm font-medium ${channelTone(state.status)}`}>
               {channelLabel(state.status)}
             </dd>
             {state.lastAt && (
-              <dd className="text-[10px] text-muted">
+              <dd className="text-xs text-muted">
                 {formatDate(state.lastAt)}
               </dd>
             )}
@@ -291,7 +291,7 @@ export function WhatsappPanel({
             <button
               type="button"
               onClick={() => setPreview(null)}
-              className="text-xs text-muted hover:text-ink"
+              className="text-xs text-muted hover:text-foreground"
             >
               Annuler
             </button>
@@ -397,7 +397,7 @@ export function WhatsappPanel({
           <li key={message.id} className="rounded-lg border border-line p-3">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                   STATUS_STYLES[message.status] ?? "bg-surface-2 text-muted"
                 }`}
               >
@@ -420,7 +420,7 @@ export function WhatsappPanel({
                     type="button"
                     onClick={() => void retry(message.id)}
                     disabled={retrying === message.id}
-                    className="ml-auto rounded-lg border border-line px-2 py-1 text-[11px] font-medium hover:border-brand disabled:opacity-50"
+                    className="ml-auto rounded-lg border border-line px-2 py-1 text-[13px] font-medium hover:border-brand disabled:opacity-50"
                   >
                     {retrying === message.id ? "Relance…" : text("shipments-[id]/reessayer-lenvoi")}
                   </button>
@@ -430,12 +430,12 @@ export function WhatsappPanel({
               {message.body}
             </p>
             {message.lastError && (
-              <p className="mt-1 text-[11px] text-red-600">
+              <p className="mt-1 text-[13px] text-red-600">
                 {message.lastError}
               </p>
             )}
             {message.deliveredAt && message.status !== "DELIVERED" && (
-              <p className="mt-1 text-[11px] text-muted">
+              <p className="mt-1 text-[13px] text-muted">
                 Distribué le {formatDate(message.deliveredAt)}
               </p>
             )}

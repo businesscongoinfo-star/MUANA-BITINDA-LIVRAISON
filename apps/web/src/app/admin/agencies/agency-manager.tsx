@@ -53,17 +53,17 @@ export function AgencyManager({ agency }: { agency: Agency }) {
         <input type="hidden" name="id" value={agency.id} />
 
         {state.error && (
-          <p className="rounded-lg bg-rose-500/15 p-2 text-[11px] text-rose-300">
+          <p className="rounded-lg bg-rose-500/15 p-2 text-[13px] text-rose-300">
             {state.error}
           </p>
         )}
         {state.ok && (
-          <p className="rounded-lg bg-emerald-500/15 p-2 text-[11px] text-emerald-300">
+          <p className="rounded-lg bg-emerald-500/15 p-2 text-[13px] text-emerald-300">
             {state.ok}
           </p>
         )}
 
-        <label className="block text-[11px] font-medium text-muted">{text("agencies/nom-agence")}<input
+        <label className="block text-[13px] font-medium text-muted">{text("agencies/nom-agence")}<input
             name="name"
             defaultValue={agency.name}
             minLength={2}
@@ -73,9 +73,9 @@ export function AgencyManager({ agency }: { agency: Agency }) {
         </label>
 
         <div className="grid gap-2 sm:grid-cols-2">
-          <label className="block text-[11px] font-medium text-muted">{text("agencies/ville")}<input name="city" defaultValue={agency.city} className={inputClass} />
+          <label className="block text-[13px] font-medium text-muted">{text("agencies/ville")}<input name="city" defaultValue={agency.city} className={inputClass} />
           </label>
-          <label className="block text-[11px] font-medium text-muted">{text("agencies/code-pays")}<input
+          <label className="block text-[13px] font-medium text-muted">{text("agencies/code-pays")}<input
               name="country"
               defaultValue={agency.country}
               maxLength={2}
@@ -84,14 +84,14 @@ export function AgencyManager({ agency }: { agency: Agency }) {
           </label>
         </div>
 
-        <label className="block text-[11px] font-medium text-muted">{text("agencies/adresse")}<input
+        <label className="block text-[13px] font-medium text-muted">{text("agencies/adresse")}<input
             name="address"
             defaultValue={agency.address ?? ""}
             className={inputClass}
           />
         </label>
 
-        <label className="block text-[11px] font-medium text-muted">
+        <label className="block text-[13px] font-medium text-muted">
           {text("agencies/telephone")}
           <input
             name="phone"
@@ -101,7 +101,7 @@ export function AgencyManager({ agency }: { agency: Agency }) {
         </label>
 
         <label className="flex items-center justify-between gap-3 rounded-lg border border-line px-2.5 py-2">
-          <span className="text-[11px] text-muted">
+          <span className="text-[13px] text-muted">
             {agency.isActive ? "Agence ouverte" : text("agencies/agence-fermee")}
           </span>
           <select
@@ -129,12 +129,12 @@ export function AgencyManager({ agency }: { agency: Agency }) {
           className="mt-3 rounded-lg border border-dashed border-rose-500/30 bg-rose-500/15/40 p-2.5"
         >
           <input type="hidden" name="id" value={agency.id} />
-          <p className="text-[11px] leading-relaxed text-rose-300">{text("agencies/fermer-texte")}</p>
+          <p className="text-[13px] leading-relaxed text-rose-300">{text("agencies/fermer-texte")}</p>
           {closeState.error && (
-            <p className="mt-1 text-[11px] text-rose-300">{closeState.error}</p>
+            <p className="mt-1 text-[13px] text-rose-300">{closeState.error}</p>
           )}
           {closeState.ok && (
-            <p className="mt-1 text-[11px] text-emerald-300">{closeState.ok}</p>
+            <p className="mt-1 text-[13px] text-emerald-300">{closeState.ok}</p>
           )}
           <button
             type="submit"
@@ -148,7 +148,7 @@ export function AgencyManager({ agency }: { agency: Agency }) {
                 event.preventDefault();
               }
             }}
-            className="mt-2 rounded-lg border border-rose-300 px-2.5 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+            className="mt-2 rounded-lg border border-rose-300 px-2.5 py-1 text-[13px] font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
           >
             {closing ? text("agencies/fermeture-encours") : text("agencies/fermer-agence")}
           </button>
@@ -164,19 +164,19 @@ export function AgencyManager({ agency }: { agency: Agency }) {
         {/* Le nom voyage avec la suppression : la carte disparaît, la
             confirmation s'affiche en bannière en haut de la liste. */}
         <input type="hidden" name="name" value={agency.name} />
-        <p className="text-[11px] leading-relaxed text-rose-200">
+        <p className="text-[13px] leading-relaxed text-rose-200">
           <span className="font-semibold">{text("agencies/supprimer-titre")}</span>{" "}
           {text("agencies/supprimer-suite")}
         </p>
         {deleteState.error && (
-          <p className="mt-1 text-[11px] text-rose-300">{deleteState.error}</p>
+          <p className="mt-1 text-[13px] text-rose-300">{deleteState.error}</p>
         )}
         {deleteState.ok && (
-          <p className="mt-1 text-[11px] text-emerald-300">{deleteState.ok}</p>
+          <p className="mt-1 text-[13px] text-emerald-300">{deleteState.ok}</p>
         )}
         {/* Une agence créée par erreur se supprime ; un bureau qui ferme se
             ferme. Le rappel évite le clic réflexe sur le bouton rouge. */}
-        <p className="mt-1 text-[10px] leading-relaxed text-rose-300/80">{text("agencies/pour-bureau")}</p>
+        <p className="mt-1 text-xs leading-relaxed text-rose-300/80">{text("agencies/pour-bureau")}</p>
         <button
           type="submit"
           disabled={deleting}
@@ -189,7 +189,7 @@ export function AgencyManager({ agency }: { agency: Agency }) {
               event.preventDefault();
             }
           }}
-          className="mt-2 rounded-lg bg-rose-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
+          className="mt-2 rounded-lg bg-rose-700 px-2.5 py-1 text-[13px] font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
         >
           {deleting ? text("agencies/suppression-encours") : text("agencies/supprimer-agence")}
         </button>
@@ -204,17 +204,17 @@ export function AgencyManager({ agency }: { agency: Agency }) {
           className="mt-3 rounded-lg border border-dashed border-emerald-500/30 bg-emerald-500/15/40 p-2.5"
         >
           <input type="hidden" name="id" value={agency.id} />
-          <p className="text-[11px] leading-relaxed text-emerald-200">{text("agencies/fermee-texte")}</p>
+          <p className="text-[13px] leading-relaxed text-emerald-200">{text("agencies/fermee-texte")}</p>
           {reopenState.error && (
-            <p className="mt-1 text-[11px] text-rose-300">{reopenState.error}</p>
+            <p className="mt-1 text-[13px] text-rose-300">{reopenState.error}</p>
           )}
           {reopenState.ok && (
-            <p className="mt-1 text-[11px] text-emerald-300">{reopenState.ok}</p>
+            <p className="mt-1 text-[13px] text-emerald-300">{reopenState.ok}</p>
           )}
           <button
             type="submit"
             disabled={reopening}
-            className="mt-2 rounded-lg border border-emerald-300 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
+            className="mt-2 rounded-lg border border-emerald-300 px-2.5 py-1 text-[13px] font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
           >
             {reopening ? text("agencies/reouverture") : "Rouvrir l'agence"}
           </button>

@@ -59,7 +59,7 @@ export default async function ContainersPage() {
       {containers.length === 0 && !error && (
         <p className="rounded-xl border border-dashed border-line bg-surface p-6 text-center text-sm text-muted">
           Aucun conteneur enregistré. Créez-en un depuis l&apos;API
-          (<code className="text-[11px]">POST /api/containers</code>) ou
+          (<code className="text-[13px]">POST /api/containers</code>) ou
           rattachez des colis à un groupage existant.
         </p>
       )}
@@ -78,7 +78,7 @@ export default async function ContainersPage() {
                   {MODE_LABELS[container.transportMode] ?? container.transportMode}
                 </p>
               </div>
-              <span className="rounded bg-black/[0.04] px-2 py-0.5 text-[10px] uppercase text-muted">
+              <span className="rounded bg-black/[0.04] px-2 py-0.5 text-xs uppercase text-muted">
                 {container.status}
               </span>
             </div>
@@ -96,7 +96,7 @@ export default async function ContainersPage() {
                 <dd className="font-semibold">{container.weightKg ?? 0} kg</dd>
               </div>
             </dl>
-            <p className="mt-2 text-[11px] text-muted">
+            <p className="mt-2 text-[13px] text-muted">
               {container.billOfLading ? `Connaissement ${container.billOfLading}` : "Sans connaissement"}
               {container.departureAt
                 ? ` · départ ${formatDate(container.departureAt)}`
@@ -106,7 +106,7 @@ export default async function ContainersPage() {
         ))}
       </ul>
 
-      <p className="text-[11px] text-muted">
+      <p className="text-[13px] text-muted">
         Astuce : depuis la fiche d&apos;un colis, rattachez-le à un conteneur
         pour qu&apos;il apparaisse dans le manifeste.{" "}
         <Link href="/admin/shipments" className="text-brand-dark underline">

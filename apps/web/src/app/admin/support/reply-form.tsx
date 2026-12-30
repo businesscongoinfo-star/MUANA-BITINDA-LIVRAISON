@@ -68,17 +68,17 @@ export function StaffReplyForm({ thread }: { thread: SupportThread }) {
   return (
     <form onSubmit={submit} className="mt-3 rounded-lg border border-line bg-surface p-3">
       {feedback && (
-        <p className="mb-2 rounded bg-emerald-500/15 p-2 text-[11px] text-emerald-300">
+        <p className="mb-2 rounded bg-emerald-500/15 p-2 text-[13px] text-emerald-300">
           {feedback}
         </p>
       )}
       {error && (
-        <p className="mb-2 rounded bg-rose-500/15 p-2 text-[11px] text-rose-300">
+        <p className="mb-2 rounded bg-rose-500/15 p-2 text-[13px] text-rose-300">
           {error}
         </p>
       )}
 
-      <label className="text-[11px] font-medium text-muted">
+      <label className="text-[13px] font-medium text-muted">
         {text("support/reponse-au-client")}
         <textarea
           value={message}
@@ -91,7 +91,7 @@ export function StaffReplyForm({ thread }: { thread: SupportThread }) {
       </label>
 
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
-        <label className="text-[11px] font-medium text-muted">
+        <label className="text-[13px] font-medium text-muted">
           Note interne (jamais visible du client)
           <input
             value={note}
@@ -101,7 +101,7 @@ export function StaffReplyForm({ thread }: { thread: SupportThread }) {
             className="mt-1 h-9 w-full rounded-lg border border-line px-2 text-sm outline-none focus:border-brand"
           />
         </label>
-        <label className="text-[11px] font-medium text-muted">
+        <label className="text-[13px] font-medium text-muted">
           {text("support/statut-du-dossier")} du dossier
           <select
             value={status}
@@ -128,7 +128,7 @@ export function StaffReplyForm({ thread }: { thread: SupportThread }) {
       </button>
 
       {thread.claim && (
-        <p className="mt-2 text-[11px] text-rose-300">
+        <p className="mt-2 text-[13px] text-rose-300">
           Réclamation · gravité {CLAIM_SEVERITY_LABELS[thread.claim.severity]}
           {thread.claim.claimedAmount
             ? ` · montant demandé ${thread.claim.claimedAmount} ${thread.claim.currency ?? ""}`

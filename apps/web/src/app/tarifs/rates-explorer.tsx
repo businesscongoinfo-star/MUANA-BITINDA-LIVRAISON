@@ -94,7 +94,7 @@ export function RatesExplorer({
           question du client ; les séparer dans deux écrans l'obligeait à
           chercher sa ligne dans un tableau de trente corridors. */}
       <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-3 sm:p-4">
-        <label className="min-w-0 flex-1 text-[11px] font-medium text-muted">{t.estimate.shipTo}<select
+        <label className="min-w-0 flex-1 text-[13px] font-medium text-muted">{t.estimate.shipTo}<select
             value={destination}
             onChange={(event) => setDestination(event.target.value)}
             className="mt-1 h-10 w-full rounded-xl border border-line bg-surface px-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
@@ -107,7 +107,7 @@ export function RatesExplorer({
             ))}
           </select>
         </label>
-        <label className="min-w-0 flex-1 text-[11px] font-medium text-muted">{t.estimate.currency}<select
+        <label className="min-w-0 flex-1 text-[13px] font-medium text-muted">{t.estimate.currency}<select
             value={currency}
             onChange={(event) => setCurrency(event.target.value)}
             className="mt-1 h-10 w-full rounded-xl border border-line bg-surface px-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
@@ -155,7 +155,7 @@ export function RatesExplorer({
           le prix. */}
       <div className="hidden overflow-hidden rounded-2xl border border-line bg-surface md:block">
         <table className="w-full text-sm">
-          <thead className="bg-black/[0.03] text-[11px] uppercase tracking-wide text-muted">
+          <thead className="bg-black/[0.03] text-[13px] uppercase tracking-wide text-muted">
             <tr>
               <th className="px-4 py-2.5 text-left font-semibold">{t.estimate.lane}</th>
               <th className="px-4 py-2.5 text-right font-semibold">{t.estimate.perKgHead}</th>
@@ -176,7 +176,7 @@ export function RatesExplorer({
                     </span>{" "}
                     {countryLabel(rate.toCountry) ?? t.estimate.allCountries}
                   </p>
-                  <p className="text-[11px] text-muted">
+                  <p className="text-[13px] text-muted">
                     {modeLabel(rate.mode, t.estimate)}
                   </p>
                 </td>
@@ -185,7 +185,7 @@ export function RatesExplorer({
                 </td>
                 <td className="px-4 py-3 text-right tabular-nums">
                   {rate.minimumCents > 0 ? money(rate.minimumCents, rate.currency) : "—"}
-                  <span className="block text-[11px] font-normal text-muted">
+                  <span className="block text-[13px] font-normal text-muted">
                     {t.estimate.fromKg} {rate.minimumKg || 1} kg
                   </span>
                 </td>
@@ -194,7 +194,7 @@ export function RatesExplorer({
                 </td>
                 <td className="px-4 py-3 text-muted">{rate.leadTime || "—"}</td>
                 <td className="px-4 py-3">
-                  <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-dark">
+                  <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[13px] font-semibold text-brand-dark">
                     {rate.currency}
                   </span>
                 </td>
@@ -230,16 +230,16 @@ export function RatesExplorer({
                 <p className="text-sm font-medium">
                   {countryLabel(rate.fromCountry) ?? t.estimate.allCountries} → {countryLabel(rate.toCountry) ?? t.estimate.allCountries}
                 </p>
-                <p className="text-[11px] text-muted">
+                <p className="text-[13px] text-muted">
                   {modeLabel(rate.mode, t.estimate)}
                   {rate.leadTime ? ` · ${rate.leadTime}` : ""}
                 </p>
               </div>
-              <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand-dark">
+              <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-dark">
                 {rate.currency}
               </span>
             </div>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
               <span>
                 <span className="font-semibold text-foreground">
                   {money(rate.perKgCents, rate.currency)}
@@ -273,7 +273,7 @@ export function RatesExplorer({
       {categories.length > 0 && (
         <section className="rounded-2xl border border-line bg-surface p-4">
           <h2 className="text-sm font-semibold">{t.estimate.supplementTitle}</h2>
-          <p className="mt-1 text-[11px] leading-relaxed text-muted">{t.estimate.supplementHint}</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-muted">{t.estimate.supplementHint}</p>
           <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {categories.map((fee) => (
               <li
@@ -290,7 +290,7 @@ export function RatesExplorer({
                     </span>
                   )}
                 </p>
-                {fee.note && <p className="mt-0.5 text-[11px] text-muted">{fee.note}</p>}
+                {fee.note && <p className="mt-0.5 text-[13px] text-muted">{fee.note}</p>}
               </li>
             ))}
           </ul>

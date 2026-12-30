@@ -82,7 +82,7 @@ export function RoleSelect({
           <span className="block truncate text-sm font-semibold">
             {roleLabels[value]}
           </span>
-          <span className="block truncate text-[11px] text-muted">
+          <span className="block truncate text-[13px] text-muted">
             {roleDescriptions[value]}
           </span>
         </span>
@@ -136,7 +136,7 @@ export function RoleSelect({
                     <span className="block text-xs font-semibold">
                       {roleLabels[role]}
                     </span>
-                    <span className="block text-[11px] text-muted">
+                    <span className="block text-[13px] text-muted">
                       {roleDescriptions[role]}
                     </span>
                   </button>

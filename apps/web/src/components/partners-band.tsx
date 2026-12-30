@@ -42,9 +42,6 @@ export function PartnersBand({
       aria-label={labels.title}
     >
       <div className="mx-auto w-full max-w-7xl px-4 pb-2 pt-12 text-center sm:px-6 lg:pt-16">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-          54 pays · Afrique
-        </p>
         <h2 className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">
           {labels.title}
         </h2>
@@ -97,7 +94,7 @@ export function PartnersBand({
               {countries.map((country) => (
                 <span
                   key={`${copy}-${country.code}`}
-                  className="flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-background px-3 py-1.5 text-[11px] font-medium text-muted"
+                  className="flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-background px-3 py-1.5 text-[13px] font-medium text-muted"
                 >
                   <span aria-hidden>{flag(country.code)}</span>
                   {country.name}

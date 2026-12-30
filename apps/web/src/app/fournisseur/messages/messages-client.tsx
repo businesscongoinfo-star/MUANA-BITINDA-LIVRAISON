@@ -8,7 +8,8 @@ import {
   type VendorConversation,
 } from "@/lib/api";
 import { currentIdToken } from "@/lib/auth-token";
-import { card } from "../styles";
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
+import { button, card } from "../styles";
 
 /**
  * Messagerie de la boutique.
@@ -22,6 +23,7 @@ import { card } from "../styles";
  * ouvert est marqué lu à la première réponse, et le compteur du menu tombe.
  */
 export function VendorMessages({ conversations }: { conversations: VendorConversation[] }) {
+  const text = useAdminText();
   const [rows, setRows] = useState(conversations);
   const [activeId, setActiveId] = useState(conversations[0]?.id ?? null);
   const [draft, setDraft] = useState("");
@@ -52,7 +54,7 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
     setError(null);
     try {
       const token = await currentIdToken();
-      if (!token) throw new Error("Session expirée : reconnectez-vous.");
+      if (!token) throw new Error(text("vendeur/msg-session"));
       const next = await replyVendorConversation(active.id, body, { token });
       setRows((current) => current.map((row) => (row.id === next.id ? next : row)));
       setDraft("");
@@ -60,7 +62,7 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
       setError(
         cause instanceof ApiError || cause instanceof Error
           ? cause.message
-          : "Réponse non envoyée pour le moment.",
+          : text("vendeur/msg-echec"),
       );
     } finally {
       setBusy(false);
@@ -70,11 +72,9 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
   if (rows.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-line bg-surface p-8 text-center">
-        <p className="text-sm font-medium">Aucun message pour le moment.</p>
-        <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-muted">
-          Les clients peuvent vous écrire depuis la page d’un article ou depuis
-          l’en-tête de votre boutique. Leur question arrive ici, avec l’article
-          concerné, et la réponse part par e-mail.
+        <p className="text-[15px] font-medium">{text("vendeur/msg-vide")}</p>
+        <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-muted">
+          {text("vendeur/msg-vide-texte")}
         </p>
       </div>
     );
@@ -99,7 +99,7 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
               >
                 <span className="flex items-center gap-1.5">
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                    {row.clientName || "Client"}
+                    {row.clientName || text("vendeur/msg-client")}
                   </span>
                   {row.unread > 0 && (
                     <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-semibold text-white">
@@ -121,10 +121,10 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
           <header className="flex flex-wrap items-start justify-between gap-2 border-b border-line px-4 py-3">
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">
-                {active.clientName || "Client"}
+                {active.clientName || text("vendeur/msg-client")}
               </p>
               <p className="truncate text-[13px] text-muted">
-                {active.productName ? `${active.productName} · ` : ""}
+                {active.productName ? `${active.productName}, ` : ""}
                 {active.subject}
               </p>
             </div>
@@ -142,7 +142,7 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
                   href={`/fournisseur/produits`}
                   className="rounded-lg border border-line px-2 py-1 font-medium hover:border-brand/40"
                 >
-                  Voir l’article
+                  {text("vendeur/msg-voir-article")}
                 </a>
               )}
             </div>
@@ -162,7 +162,7 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
                   >
                     <p className="whitespace-pre-line break-words">{message.body}</p>
                     <p className={`mt-1 text-xs ${mine ? "text-black/55" : "text-muted"}`}>
-                      {mine ? message.authorName : active.clientName || "Client"}
+                      {mine ? message.authorName : active.clientName || text("vendeur/msg-client")}
                     </p>
                   </div>
                 </li>
@@ -172,28 +172,28 @@ export function VendorMessages({ conversations }: { conversations: VendorConvers
 
           <div className="border-t border-line px-4 py-3">
             {error && (
-              <p role="alert" className="mb-2 text-[13px] text-rose-300">
+              <p role="alert" className="mb-2 text-[13px] text-danger">
                 {error}
               </p>
             )}
             <div className="flex items-end gap-2">
               <label className="min-w-0 flex-1">
-                <span className="sr-only">Votre réponse</span>
+                <span className="sr-only">{text("vendeur/msg-reponse")}</span>
                 <textarea
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
                   rows={2}
-                  placeholder="Répondre au client…"
-                  className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+                  placeholder={text("vendeur/msg-repondre")}
+                  className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
                 />
               </label>
               <button
                 type="button"
                 onClick={send}
                 disabled={busy || draft.trim().length === 0}
-                className="h-10 shrink-0 rounded-lg bg-brand px-4 text-[13px] font-semibold hover:bg-brand-dark disabled:opacity-60"
+                className={`${button} shrink-0`}
               >
-                {busy ? "Envoi…" : "Envoyer"}
+                {busy ? text("vendeur/msg-envoi") : text("vendeur/msg-envoyer")}
               </button>
             </div>
           </div>

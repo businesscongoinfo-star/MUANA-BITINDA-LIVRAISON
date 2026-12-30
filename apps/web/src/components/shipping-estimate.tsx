@@ -142,7 +142,7 @@ export function ShippingEstimate({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-base font-semibold">{t.title}</h2>
-        <p className="text-[11px] text-muted">{t.hint}</p>
+        <p className="text-[13px] text-muted">{t.hint}</p>
       </div>
 
       <form
@@ -153,7 +153,7 @@ export function ShippingEstimate({
         }}
       >
         <label className="block">
-          <span className="text-[11px] font-medium text-muted">{t.from}</span>
+          <span className="text-[13px] font-medium text-muted">{t.from}</span>
           <select
             value={from}
             onChange={(event) => setFrom(event.target.value)}
@@ -167,7 +167,7 @@ export function ShippingEstimate({
           </select>
         </label>
         <label className="block">
-          <span className="text-[11px] font-medium text-muted">{t.to}</span>
+          <span className="text-[13px] font-medium text-muted">{t.to}</span>
           <select
             value={destination}
             onChange={(event) => setTo(event.target.value)}
@@ -183,7 +183,7 @@ export function ShippingEstimate({
           </select>
         </label>
         <label className="block">
-          <span className="text-[11px] font-medium text-muted">{t.weight}</span>
+          <span className="text-[13px] font-medium text-muted">{t.weight}</span>
           <input
             value={weight}
             onChange={(event) => setWeight(event.target.value)}
@@ -193,7 +193,7 @@ export function ShippingEstimate({
           />
         </label>
         <label className="block">
-          <span className="text-[11px] font-medium text-muted">{t.category}</span>
+          <span className="text-[13px] font-medium text-muted">{t.category}</span>
           <select
             value={category}
             onChange={(event) => setCategory(event.target.value as CargoCategory | "")}
@@ -208,7 +208,7 @@ export function ShippingEstimate({
           </select>
         </label>
         <fieldset className="sm:col-span-2 lg:col-span-2">
-          <legend className="text-[11px] font-medium text-muted">
+          <legend className="text-[13px] font-medium text-muted">
             {t.dimensions}
           </legend>
           <div className="mt-1 flex items-center gap-2">
@@ -228,7 +228,7 @@ export function ShippingEstimate({
                 />
               </label>
             ))}
-            <span className="text-[11px] text-muted">cm</span>
+            <span className="text-[13px] text-muted">cm</span>
           </div>
         </fieldset>
         <div className="flex items-end">
@@ -245,12 +245,12 @@ export function ShippingEstimate({
       {answer.kind === "ok" && (
         <div className="mt-4 flex flex-wrap items-center gap-4 rounded-xl border border-brand/30 bg-brand/5 px-4 py-3">
           <div>
-            <p className="text-[11px] text-muted">{t.result}</p>
+            <p className="text-[13px] text-muted">{t.result}</p>
             <p className="text-xl font-semibold text-brand-dark">
               {money(answer.totalCents, answer.currency, locale)}
             </p>
           </div>
-          <div className="text-[11px] text-muted">
+          <div className="text-[13px] text-muted">
             <p>
               {t.delay} : <span className="font-medium text-foreground">{answer.leadTime}</span>
             </p>
@@ -266,7 +266,7 @@ export function ShippingEstimate({
               </p>
             )}
           </div>
-          <p className="w-full text-[11px] leading-relaxed text-muted">{t.caveat}</p>
+          <p className="w-full text-[13px] leading-relaxed text-muted">{t.caveat}</p>
         </div>
       )}
       {answer.kind === "none" && (
@@ -288,13 +288,13 @@ export function ShippingEstimate({
       */}
       <div className="mt-5 rounded-xl border border-line bg-black/[0.015] px-4 py-3">
         <p className="text-xs font-semibold">{t.categoriesTitle}</p>
-        <p className="mt-0.5 text-[11px] text-muted">{t.categoriesIntro}</p>
+        <p className="mt-0.5 text-[13px] text-muted">{t.categoriesIntro}</p>
         {categories && categories.length > 0 ? (
           <ul className="mt-2 flex flex-wrap gap-2">
             {categories.map((fee) => (
               <li
                 key={fee.code}
-                className="rounded-full border border-line bg-surface px-3 py-1 text-[11px]"
+                className="rounded-full border border-line bg-surface px-3 py-1 text-[13px]"
                 title={fee.note || undefined}
               >
                 <span className="font-medium">{CARGO_LABELS[fee.code]}</span>{" "}
@@ -311,7 +311,7 @@ export function ShippingEstimate({
             ))}
           </ul>
         ) : (
-          <p className="mt-2 text-[11px] text-muted">{t.categoriesNone}</p>
+          <p className="mt-2 text-[13px] text-muted">{t.categoriesNone}</p>
         )}
       </div>
     </section>

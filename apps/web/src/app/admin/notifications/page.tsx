@@ -105,12 +105,12 @@ export default async function NotificationsPage({
             className={`rounded-lg border px-2.5 py-1.5 ${
               item.value === status
                 ? "border-brand bg-brand/10 font-semibold text-brand-dark"
-                : "border-line bg-surface text-muted hover:text-ink"
+                : "border-line bg-surface text-muted hover:text-foreground"
             }`}
           >
             {item.label}
             {item.value && (
-              <span className="ml-1 rounded bg-black/[0.05] px-1 text-[10px]">
+              <span className="ml-1 rounded bg-black/[0.05] px-1 text-xs">
                 {counts[item.value] ?? 0}
               </span>
             )}
@@ -126,7 +126,7 @@ export default async function NotificationsPage({
 
       <div className="overflow-x-auto rounded-xl border border-line bg-surface">
         <table className="min-w-full text-left text-xs">
-          <thead className="bg-black/[0.02] text-[10px] uppercase tracking-wide text-muted">
+          <thead className="bg-black/[0.02] text-xs uppercase tracking-wide text-muted">
             <tr>
               <th className="px-3 py-2">{text("finance/th-colis")}</th>
               <th className="px-3 py-2">{text("notifications/evenement")}</th>
@@ -157,14 +157,14 @@ export default async function NotificationsPage({
                 </td>
                 <td className="px-3 py-2">
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                       STATUS_STYLES[entry.status] ?? "bg-surface-2 text-muted"
                     }`}
                   >
                     {STATUS_LABELS[entry.status] ?? entry.status}
                   </span>
                   {entry.lastError && (
-                    <p className="mt-1 max-w-[16rem] text-[10px] text-red-600">
+                    <p className="mt-1 max-w-[16rem] text-xs text-red-600">
                       {entry.lastError}
                     </p>
                   )}
@@ -172,7 +172,7 @@ export default async function NotificationsPage({
                 <td className="px-3 py-2 text-muted">
                   {entry.attempts}/{entry.maxAttempts}
                   {entry.nextAttemptAt && (
-                    <span className="block text-[10px]">
+                    <span className="block text-xs">
                       prochain : {formatDate(entry.nextAttemptAt)}
                     </span>
                   )}

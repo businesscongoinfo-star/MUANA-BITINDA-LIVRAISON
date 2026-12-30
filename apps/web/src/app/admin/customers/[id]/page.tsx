@@ -142,7 +142,7 @@ export default async function CustomerDetail({
               {customer.fullName}
             </h1>
             <span
-              className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+              className={`rounded-full px-2 py-0.5 text-[13px] font-medium ${
                 customer.isActive
                   ? "bg-emerald-500/15 text-emerald-300"
                   : "bg-surface-2 text-muted"
@@ -216,11 +216,11 @@ export default async function CustomerDetail({
                   : "border-line bg-surface"
             }`}
           >
-            <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
+            <p className="text-[13px] font-medium uppercase tracking-wide text-muted">
               {stat.label}
             </p>
             <p className="mt-1 text-lg font-semibold tabular-nums">{stat.value}</p>
-            <p className="mt-0.5 text-[11px] leading-snug text-muted">{stat.hint}</p>
+            <p className="mt-0.5 text-[13px] leading-snug text-muted">{stat.hint}</p>
           </div>
         ))}
       </section>
@@ -360,7 +360,7 @@ function DossierTimeline({
               <div className="shrink-0 text-right">
                 {entry.badge && (
                   <span
-                    className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                    className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
                       entry.tone === "warn"
                         ? "bg-amber-500/20 text-amber-300"
                         : entry.tone === "good"
@@ -371,7 +371,7 @@ function DossierTimeline({
                     {entry.badge}
                   </span>
                 )}
-                <p className="mt-1 text-[11px] text-muted">
+                <p className="mt-1 text-[13px] text-muted">
                   {formatDate(entry.at)}
                 </p>
               </div>
@@ -436,10 +436,10 @@ function DossierTable({
                   <p className="text-xs text-muted">{row.detail || "—"}</p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <span className="rounded-full bg-black/[0.04] px-2 py-0.5 text-[10px] font-medium">
+                  <span className="rounded-full bg-black/[0.04] px-2 py-0.5 text-xs font-medium">
                     {row.badge}
                   </span>
-                  <p className="mt-1 text-[11px] text-muted">
+                  <p className="mt-1 text-[13px] text-muted">
                     {formatDate(row.at)}
                   </p>
                 </div>
@@ -487,7 +487,7 @@ function ShipmentList({
                 </div>
                 <div className="text-right">
                   <StatusBadge status={shipment.status} />
-                  <p className="mt-1 text-[11px] text-muted">
+                  <p className="mt-1 text-[13px] text-muted">
                     {formatDate(shipment.createdAt)}
                   </p>
                 </div>

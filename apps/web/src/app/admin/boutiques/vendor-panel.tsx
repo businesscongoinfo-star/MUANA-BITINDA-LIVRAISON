@@ -3,15 +3,14 @@
 import { useActionState } from "react";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
+import { useLocale } from "@/lib/i18n/client";
+import { shopMoney } from "@/lib/shop-format";
 import type { MarketplaceSettings, VendorRecord } from "@/lib/api";
 import { reviewVendorShop, saveMarketplaceSettings } from "./actions";
 
 const input =
   "mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-xs outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
-const label = "text-[11px] font-medium text-muted";
-
-const money = (cents: number, currency = "USD") =>
-  `${(cents / 100).toFixed(2)} ${currency}`;
+const label = "text-[13px] font-medium text-muted";
 
 const percent = (bps: number) => `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 1)} %`;
 
@@ -57,7 +56,7 @@ export function VendorReviewForm({ vendor }: { vendor: VendorRecord }) {
           name="status"
           value="ACTIVE"
           disabled={saving}
-          className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
+          className="rounded-lg bg-brand px-3 py-2 text-[13px] font-semibold hover:bg-brand-dark disabled:opacity-60"
         >
           {text("boutique/place-valider")}
         </button>
@@ -66,7 +65,7 @@ export function VendorReviewForm({ vendor }: { vendor: VendorRecord }) {
           name="status"
           value="PENDING"
           disabled={saving}
-          className="rounded-lg border border-line px-3 py-2 text-[11px] font-medium hover:border-brand/40 disabled:opacity-60"
+          className="rounded-lg border border-line px-3 py-2 text-[13px] font-medium hover:border-brand/40 disabled:opacity-60"
         >
           {text("boutique/place-remettre-attente")}
         </button>
@@ -75,22 +74,22 @@ export function VendorReviewForm({ vendor }: { vendor: VendorRecord }) {
           name="status"
           value="SUSPENDED"
           disabled={saving}
-          className="rounded-lg border border-rose-500/30 px-3 py-2 text-[11px] font-medium text-rose-300 hover:bg-rose-500/15 disabled:opacity-60"
+          className="rounded-lg border border-rose-500/30 px-3 py-2 text-[13px] font-medium text-rose-300 hover:bg-rose-500/15 disabled:opacity-60"
         >
           {text("boutique/place-suspendre")}
         </button>
       </div>
 
-      <p className="sm:col-span-3 text-[11px] text-muted">
+      <p className="sm:col-span-3 text-[13px] text-muted">
         {text("boutique/place-commission-aide")}
       </p>
       {state.error && (
-        <p className="sm:col-span-3 rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300">
+        <p className="sm:col-span-3 rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="sm:col-span-3 rounded-lg bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-300">
+        <p className="sm:col-span-3 rounded-lg bg-emerald-500/15 px-3 py-2 text-[13px] text-emerald-300">
           {state.ok}
         </p>
       )}
@@ -113,16 +112,16 @@ export function VendorCard({ vendor }: { vendor: VendorRecord }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-semibold">{vendor.name}</h3>
-            <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_STYLE[vendor.status]}`}>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[vendor.status]}`}>
               {statusLabel}
             </span>
             {!vendor.open && (
-              <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-semibold text-muted">
+              <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-muted">
                 {text("fournisseur/fermer")}
               </span>
             )}
           </div>
-          <p className="mt-1 text-[11px] text-muted">
+          <p className="mt-1 text-[13px] text-muted">
             /boutique/b/{vendor.slug}
             {vendor.city ? ` · ${vendor.city}` : ""}
             {vendor.country ? ` (${vendor.country})` : ""}
@@ -131,13 +130,13 @@ export function VendorCard({ vendor }: { vendor: VendorRecord }) {
             <p className="mt-1 line-clamp-2 text-xs text-muted">{vendor.description}</p>
           )}
         </div>
-        <div className="text-right text-[11px] text-muted">
-          <p className="font-medium text-fg">{percent(vendor.commissionBps)}</p>
+        <div className="text-right text-[13px] text-muted">
+          <p className="font-medium text-foreground">{percent(vendor.commissionBps)}</p>
           <p>{text("fournisseur/commission")}</p>
         </div>
       </div>
 
-      <dl className="mt-3 grid gap-2 text-[11px] sm:grid-cols-2">
+      <dl className="mt-3 grid gap-2 text-[13px] sm:grid-cols-2">
         <div>
           <dt className="text-muted">{text("boutique/place-proprietaire")}</dt>
           <dd className="font-medium">{vendor.ownerEmail ?? vendor.ownerUid}</dd>
@@ -155,7 +154,7 @@ export function VendorCard({ vendor }: { vendor: VendorRecord }) {
       </div>
 
       {vendor.reviewedAt && (
-        <p className="mt-2 text-[10px] text-muted">
+        <p className="mt-2 text-xs text-muted">
           {vendor.reviewedBy} · {new Date(vendor.reviewedAt).toLocaleDateString("fr-FR")}
         </p>
       )}
@@ -174,7 +173,7 @@ export function MarketplaceSettingsForm({ settings }: { settings: MarketplaceSet
         <input type="checkbox" name="autoApprove" defaultChecked={settings.autoApprove} className="mt-0.5" />
         <span>
           <span className="font-medium">{text("boutique/place-auto")}</span>
-          <span className="mt-0.5 block text-[11px] text-muted">
+          <span className="mt-0.5 block text-[13px] text-muted">
             {text("boutique/place-auto-aide")}
           </span>
         </span>
@@ -194,19 +193,19 @@ export function MarketplaceSettingsForm({ settings }: { settings: MarketplaceSet
         <button
           type="submit"
           disabled={saving}
-          className="rounded-lg bg-brand px-3 py-2 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
+          className="rounded-lg bg-brand px-3 py-2 text-[13px] font-semibold hover:bg-brand-dark disabled:opacity-60"
         >
           {text("fournisseur/enregistrer")}
         </button>
       </div>
 
       {state.error && (
-        <p className="sm:col-span-2 rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300">
+        <p className="sm:col-span-2 rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="sm:col-span-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-300">
+        <p className="sm:col-span-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-[13px] text-emerald-300">
           {state.ok}
         </p>
       )}
@@ -217,27 +216,35 @@ export function MarketplaceSettingsForm({ settings }: { settings: MarketplaceSet
 /** Bandeau de synthèse : ce que la place de marché rapporte et ce qu'elle doit. */
 export function MarketplaceSummary({
   vendors,
-  commissionCents,
+  commissions,
   pending,
 }: {
   vendors: number;
-  commissionCents: number;
+  /** Un montant par devise ; vide quand rien n'a encore été vendu. */
+  commissions: Record<string, number>;
   pending: number;
 }) {
   const text = useAdminText();
+  const locale = useLocale();
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       <div className="rounded-xl border border-line bg-surface p-4">
-        <p className="text-[11px] text-muted">{text("boutique/place-onglet")}</p>
+        <p className="text-[13px] text-muted">{text("boutique/place-onglet")}</p>
         <p className="mt-1 text-xl font-semibold">{vendors}</p>
       </div>
       <div className="rounded-xl border border-line bg-surface p-4">
-        <p className="text-[11px] text-muted">{text("boutique/place-attente")}</p>
+        <p className="text-[13px] text-muted">{text("boutique/place-attente")}</p>
         <p className="mt-1 text-xl font-semibold">{pending}</p>
       </div>
       <div className="rounded-xl border border-line bg-surface p-4">
-        <p className="text-[11px] text-muted">{text("boutique/place-total-commissions")}</p>
-        <p className="mt-1 text-xl font-semibold">{money(commissionCents)}</p>
+        <p className="text-[13px] text-muted">{text("boutique/place-total-commissions")}</p>
+        <p className="mt-1 text-xl font-semibold">
+          {Object.entries(commissions).length === 0
+            ? "0"
+            : Object.entries(commissions)
+                .map(([currency, cents]) => shopMoney(cents, currency, locale))
+                .join(" + ")}
+        </p>
       </div>
     </div>
   );

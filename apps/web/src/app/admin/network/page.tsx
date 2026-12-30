@@ -84,20 +84,20 @@ export default async function AdminNetwork() {
       {overview && (
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-line bg-surface p-4">
-            <p className="text-[11px] uppercase tracking-wide text-muted">{text("network/pays-ouverts")}</p>
+            <p className="text-[13px] uppercase tracking-wide text-muted">{text("network/pays-ouverts")}</p>
             <p className="mt-1 text-xl font-semibold tabular-nums">
               {overview.countries.active}
               <span className="text-sm font-normal text-muted"> / {overview.countries.total}</span>
             </p>
           </div>
           <div className="rounded-xl border border-line bg-surface p-4">
-            <p className="text-[11px] uppercase tracking-wide text-muted">Villes</p>
+            <p className="text-[13px] uppercase tracking-wide text-muted">Villes</p>
             <p className="mt-1 text-xl font-semibold tabular-nums">{overview.cities}</p>
           </div>
           <div className="rounded-xl border border-line bg-surface p-4">
-            <p className="text-[11px] uppercase tracking-wide text-muted">Sites</p>
+            <p className="text-[13px] uppercase tracking-wide text-muted">Sites</p>
             <p className="mt-1 text-xl font-semibold tabular-nums">{overview.sites.total}</p>
-            <p className="text-[11px] text-muted">
+            <p className="text-[13px] text-muted">
               {(Object.keys(SITE_TYPE_LABELS) as SiteType[])
                 .filter((type) => byType[type])
                 .map((type) => `${byType[type]} ${SITE_TYPE_LABELS[type].toLowerCase()}`)
@@ -105,10 +105,10 @@ export default async function AdminNetwork() {
             </p>
           </div>
           <div className="rounded-xl border border-line bg-surface p-4">
-            <p className="text-[11px] uppercase tracking-wide text-muted">Zones</p>
+            <p className="text-[13px] uppercase tracking-wide text-muted">Zones</p>
             <p className="mt-1 text-xl font-semibold tabular-nums">{overview.zones}</p>
             {overview.agenciesWithoutManager > 0 && (
-              <p className="text-[11px] text-amber-300">
+              <p className="text-[13px] text-amber-300">
                 {overview.agenciesWithoutManager} agence(s) sans responsable
               </p>
             )}
@@ -137,14 +137,14 @@ export default async function AdminNetwork() {
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{country.name}</p>
-                      <p className="text-[11px] text-muted">
+                      <p className="text-[13px] text-muted">
                         {country.code}
                         {country.dialCode ? ` · ${country.dialCode}` : ""}
                         {country.currency ? ` · ${country.currency}` : ""}
                       </p>
                     </div>
                     <span
-                      className={`ml-auto rounded-full px-2 py-0.5 text-[11px] ${
+                      className={`ml-auto rounded-full px-2 py-0.5 text-[13px] ${
                         country.isActive
                           ? "bg-emerald-500/15 text-emerald-300"
                           : "bg-surface-2 text-muted"
@@ -170,15 +170,15 @@ export default async function AdminNetwork() {
                 {sites.map((site) => (
                   <li key={site.id} className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md bg-brand/10 px-2 py-0.5 font-mono text-[11px] font-bold text-brand-dark">
+                      <span className="rounded-md bg-brand/10 px-2 py-0.5 font-mono text-[13px] font-bold text-brand-dark">
                         {site.code}
                       </span>
                       <span className="text-sm font-medium">{site.name}</span>
-                      <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted">
+                      <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[13px] text-muted">
                         {SITE_TYPE_LABELS[site.type] ?? site.type}
                       </span>
                       <span
-                        className={`ml-auto rounded-full px-2 py-0.5 text-[11px] ${
+                        className={`ml-auto rounded-full px-2 py-0.5 text-[13px] ${
                           site.isActive
                             ? "bg-emerald-500/15 text-emerald-300"
                             : "bg-surface-2 text-muted"
@@ -187,7 +187,7 @@ export default async function AdminNetwork() {
                         {site.isActive ? "Ouvert" : text("network/ferme")}
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-muted">
+                    <p className="mt-1 text-[13px] text-muted">
                       <span aria-hidden>{flag(site.country)} </span>
                       {site.city} · {countryLabel(site.country)}
                       {site.address ? ` · ${site.address}` : ""}
@@ -210,7 +210,7 @@ export default async function AdminNetwork() {
             </header>
             <div className="grid gap-4 px-4 py-3 sm:grid-cols-2">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                <p className="text-[13px] font-semibold uppercase tracking-wider text-muted">
                   Villes
                 </p>
                 <ul className="mt-2 space-y-1 text-sm">
@@ -222,19 +222,19 @@ export default async function AdminNetwork() {
                       <span aria-hidden>{flag(city.country)}</span>
                       <span className="truncate">{city.name}</span>
                       {city.region && (
-                        <span className="text-[11px] text-muted">· {city.region}</span>
+                        <span className="text-[13px] text-muted">· {city.region}</span>
                       )}
                     </li>
                   ))}
                   {cities.length > 24 && (
-                    <li className="text-[11px] text-muted">
+                    <li className="text-[13px] text-muted">
                       + {cities.length - 24} autres villes
                     </li>
                   )}
                 </ul>
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                <p className="text-[13px] font-semibold uppercase tracking-wider text-muted">
                   Zones
                 </p>
                 <ul className="mt-2 space-y-1 text-sm">
@@ -246,7 +246,7 @@ export default async function AdminNetwork() {
                   {zones.map((zone) => (
                     <li key={zone.id} className="truncate">
                       {zone.name}
-                      <span className="text-[11px] text-muted">
+                      <span className="text-[13px] text-muted">
                         {zone.city ? ` · ${zone.city}` : ""}
                         {zone.surcharge ? ` · +${zone.surcharge}` : ""}
                       </span>

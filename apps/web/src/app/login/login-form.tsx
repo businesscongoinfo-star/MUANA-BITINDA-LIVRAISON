@@ -92,7 +92,7 @@ export function LoginForm({ locale = "fr" }: { locale?: Locale }) {
   return (
     <div className="mt-6">
       {!isFirebaseConfigured && (
-        <p className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/15 p-3 text-[11px] leading-relaxed text-amber-200">
+        <p className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/15 p-3 text-[13px] leading-relaxed text-amber-200">
           {t.configWarningLead}{" "}
           <code className="font-mono">NEXT_PUBLIC_FIREBASE_API_KEY</code>{" "}
           {t.configWarningTail}
@@ -218,16 +218,16 @@ export function LoginForm({ locale = "fr" }: { locale?: Locale }) {
                 {t.createAccount}
               </button>
             </p>
-            <p className="pt-1 text-[11px] leading-relaxed">{t.firstAccount}</p>
+            <p className="pt-1 text-[13px] leading-relaxed">{t.firstAccount}</p>
           </>
         )}
 
         {mode === "reset" && (
-          <p className="text-[11px] leading-relaxed">{t.resetHelp}</p>
+          <p className="text-[13px] leading-relaxed">{t.resetHelp}</p>
         )}
       </div>
 
-      <p className="mt-5 border-t border-line pt-4 text-center text-[11px] text-muted">
+      <p className="mt-5 border-t border-line pt-4 text-center text-[13px] text-muted">
         {titles[mode]} ·{" "}
         <Link href="/" className="hover:text-foreground">
           {t.backToSite}

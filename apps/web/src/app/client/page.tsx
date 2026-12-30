@@ -101,7 +101,7 @@ export default async function ClientSpace({ searchParams }: PageProps<"/client">
             </button>
           </form>
 
-          <p className="mt-3 text-[11px] text-muted">
+          <p className="mt-3 text-[13px] text-muted">
             {t.accountHintLead}{" "}
             <Link href="/compte" className="font-semibold text-brand-dark underline">
               {t.accountHintLink}

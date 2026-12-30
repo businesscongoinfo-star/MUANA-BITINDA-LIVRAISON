@@ -15,7 +15,7 @@ import {
 
 const input =
   "mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
-const label = "block text-[11px] font-medium text-muted";
+const label = "block text-[13px] font-medium text-muted";
 
 function countryLabel(code: string, text: (key: string) => string): string {
   if (!code || code === "*") return text("tarifs/tous-les-pays");
@@ -95,12 +95,12 @@ export function CurrencyGrid({ rows }: { rows: PublicRateCurrency[] }) {
         </div>
 
         {state.error && (
-          <p className="rounded-lg bg-rose-500/15 px-3 py-2 text-[11px] text-rose-300 sm:col-span-3">
+          <p className="rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-rose-300 sm:col-span-3">
             {state.error}
           </p>
         )}
         {state.ok && (
-          <p className="rounded-lg bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-300 sm:col-span-3">
+          <p className="rounded-lg bg-emerald-500/15 px-3 py-2 text-[13px] text-emerald-300 sm:col-span-3">
             {state.ok}
           </p>
         )}
@@ -108,7 +108,7 @@ export function CurrencyGrid({ rows }: { rows: PublicRateCurrency[] }) {
 
       <div className="overflow-x-auto rounded-xl border border-line bg-surface">
         <table className="w-full min-w-[420px] text-left text-xs">
-          <thead className="bg-background text-[11px] uppercase tracking-wide text-muted">
+          <thead className="bg-background text-[13px] uppercase tracking-wide text-muted">
             <tr>
               <th className="px-3 py-2">{text("tarifs/corridor")}</th>
               <th className="px-3 py-2">{text("tarifs/devise-publiee")}</th>
@@ -159,7 +159,7 @@ function Remove({ row }: { row: PublicRateCurrency }) {
           }),
         )
       }
-      className="text-[11px] text-muted underline-offset-2 hover:text-red-700 hover:underline disabled:opacity-50"
+      className="text-[13px] text-muted underline-offset-2 hover:text-red-700 hover:underline disabled:opacity-50"
     >{text("integrations/retirer")}</button>
   );
 }

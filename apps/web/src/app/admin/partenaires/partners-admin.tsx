@@ -164,7 +164,7 @@ export function PartnersAdmin({ initial }: { initial: Partner[] }) {
                 {flag(row.country)}
               </span>
             )}
-            <span className="text-[11px] text-muted">
+            <span className="text-[13px] text-muted">
               {uploadingId === row.id
                 ? "…"
                 : text("partenaires/televerser")}
@@ -173,7 +173,7 @@ export function PartnersAdmin({ initial }: { initial: Partner[] }) {
 
           {/* Nom */}
           <label className="block">
-            <span className="mb-1 block text-[11px] font-medium text-muted">
+            <span className="mb-1 block text-[13px] font-medium text-muted">
               {text("partenaires/nom")}
             </span>
             <input
@@ -186,7 +186,7 @@ export function PartnersAdmin({ initial }: { initial: Partner[] }) {
 
           {/* Pays */}
           <label className="mt-2 block sm:mt-0">
-            <span className="mb-1 block text-[11px] font-medium text-muted">
+            <span className="mb-1 block text-[13px] font-medium text-muted">
               {text("partenaires/pays")}
             </span>
             <select
@@ -214,7 +214,7 @@ export function PartnersAdmin({ initial }: { initial: Partner[] }) {
           {/* Actions */}
           <div className="mt-3 flex items-center gap-1.5 sm:mt-0 sm:justify-end">
             <label
-              className="flex items-center gap-1.5 rounded-lg border border-line px-2 py-1.5 text-[11px] text-muted"
+              className="flex items-center gap-1.5 rounded-lg border border-line px-2 py-1.5 text-[13px] text-muted"
               title={text("partenaires/actif")}
             >
               <input

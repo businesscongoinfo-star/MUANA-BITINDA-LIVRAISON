@@ -30,6 +30,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  /* 12 px était illisible sur les écrans d'entrée de gamme. */
+  --text-xs: 0.8125rem;
   --color-brand: var(--brand);
   --color-brand-dark: var(--brand-dark);
   --color-brand-light: var(--brand-light);
@@ -787,11 +789,20 @@ html:not(.light) .bg-orange-50 { background-color: rgba(245, 158, 11, 0.15); }
   clip-path: inset(0 50% 0 0);
 }
 
+/* Discussion et WhatsApp s'empilent à droite : un bouton de chaque côté
+   recouvrait le début des lignes. */
+body:has(.site-fab--whatsapp) .site-fab--chat {
+  bottom: 5rem;
+}
+
 /* La barre du panier occupe le bas de l'écran : les boutons flottants
    (WhatsApp, assistant) montent d'un cran au lieu de la recouvrir. */
 @media (max-width: 1023px) {
   body:has(.cart-bar) .site-fab {
     bottom: calc(5.75rem + env(safe-area-inset-bottom));
+  }
+  body:has(.cart-bar):has(.site-fab--whatsapp) .site-fab--chat {
+    bottom: calc(9.5rem + env(safe-area-inset-bottom));
   }
   body:has(.cart-bar) {
     padding-bottom: 5rem;

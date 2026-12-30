@@ -68,14 +68,14 @@ export function ContactsFields({ contacts }: { contacts: SiteContact[] }) {
             className="rounded-lg border border-line bg-surface p-3"
           >
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
                 {index === 0 ? "Contact principal" : `Bureau ${index + 1}`}
               </p>
               <button
                 type="button"
                 onClick={() => remove(row.key)}
                 disabled={rows.length === 1}
-                className="rounded-md border border-line px-2 py-1 text-[11px] font-medium text-muted transition hover:border-rose-300 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-40"
+                className="rounded-md border border-line px-2 py-1 text-[13px] font-medium text-muted transition hover:border-rose-300 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-40"
               >{text("settings/retirer")}</button>
             </div>
 

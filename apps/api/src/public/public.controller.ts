@@ -18,6 +18,7 @@ import {
   ResendVerificationDto,
   VerifyEmailDto,
 } from '../client-accounts/client-account.dto.js';
+import { anonymousPreview, withoutPhoneEndings } from '../shipments/public-tracking.js';
 import { ShipmentsService } from '../shipments/shipments.service.js';
 import { buildReceiptPdf } from '../notifications/receipt-pdf.js';
 import { CustomersService } from '../customers/customers.service.js';
@@ -109,7 +110,8 @@ export class PublicController {
    *
    * Renvoie `{ shipment: null }` quand la base ne contient encore aucune
    * expédition : le site vitrine affiche alors son bloc de démonstration au
-   * lieu d'un numéro qui n'existe pas.
+   * lieu d'un numéro qui n'existe pas. L'aperçu est anonyme : c'est le colis
+   * d'un client, montré à tous les visiteurs.
    */
   @Get('latest')
   async latest() {
@@ -123,10 +125,10 @@ export class PublicController {
       const recent = await this.shipments.findAll({ pageSize: 1 });
       const fallback = recent.data[0];
       if (!fallback) return { shipment: null };
-      return { shipment: await this.shipments.track(fallback.trackingNumber) };
+      return { shipment: anonymousPreview(await this.shipments.track(fallback.trackingNumber)) };
     }
 
-    return { shipment: await this.shipments.track(first.trackingNumber) };
+    return { shipment: anonymousPreview(await this.shipments.track(first.trackingNumber)) };
   }
 
   /**
@@ -179,7 +181,7 @@ export class PublicController {
       );
     }
 
-    return { shipment };
+    return { shipment: withoutPhoneEndings(shipment) };
   }
 
   /**

@@ -168,7 +168,7 @@ export function SiteForm({ site }: { site: SiteSettings }) {
           <legend className="px-1 text-xs font-semibold">
             {text("settings/langue-du-site-public")}
           </legend>
-          <p className="text-[11px] leading-relaxed text-muted">
+          <p className="text-[13px] leading-relaxed text-muted">
             {text("settings/langue-affichee-aux-visiteurs-qui-n-en-ont-p")}
           </p>
           <div className="mt-2 grid gap-1.5 sm:grid-cols-3">
@@ -192,7 +192,7 @@ export function SiteForm({ site }: { site: SiteSettings }) {
                 />
                 <span>
                   <span className="block font-semibold">{option.label}</span>
-                  <span className="block text-[10px] text-muted">
+                  <span className="block text-xs text-muted">
                     {option.hint}
                   </span>
                 </span>

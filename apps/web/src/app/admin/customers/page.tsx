@@ -177,7 +177,7 @@ export default async function AdminCustomers({
                   </td>
                   <td className="px-3 py-3">
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                      className={`rounded-full px-2 py-0.5 text-[13px] font-medium ${
                         customer.isActive
                           ? "bg-emerald-500/15 text-emerald-300"
                           : "bg-surface-2 text-muted"

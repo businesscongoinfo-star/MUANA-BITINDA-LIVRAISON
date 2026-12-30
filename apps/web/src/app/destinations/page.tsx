@@ -208,7 +208,7 @@ export default async function DestinationsPage() {
           <div className="hero-dots pointer-events-none absolute inset-0 opacity-50" />
           <div className="relative mx-auto grid w-full max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
             <div className="rise">
-              <span className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-3 py-1 text-[11px] font-medium text-brand-dark sm:text-xs">
+              <span className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-3 py-1 text-[13px] font-medium text-brand-dark sm:text-xs">
                 {fill(
                   served.length === 1
                     ? t.destinationPage.badgeOne
@@ -219,7 +219,7 @@ export default async function DestinationsPage() {
               <h1 className="mt-4 text-[2rem] font-semibold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.2rem]">
                 {t.destinationPage.title}
                 <br />
-                <span className="bg-gradient-to-r from-brand to-emerald-500 bg-clip-text text-transparent">
+                <span className="text-brand-dark">
                   {t.destinationPage.titleAccent}
                 </span>
               </h1>
@@ -244,13 +244,12 @@ export default async function DestinationsPage() {
                   <IconSearch className="size-4" />
                   {t.destinationPage.track}
                 </Link>
-                <a
-                  href={phoneHref}
+                <Link
+                  href="/#devis"
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-5 py-3 text-sm font-semibold transition hover:border-brand"
                 >
-                  <IconPhone className="size-4" />
                   {t.destinationPage.quote}
-                </a>
+                </Link>
               </div>
 
               <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted">
@@ -271,7 +270,7 @@ export default async function DestinationsPage() {
                 sizes="(min-width: 1024px) 46vw, 100vw"
                 className="aspect-4/3 w-full border border-line shadow-xl shadow-black/[0.08]"
               >
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-4 pb-3 pt-12 text-[11px] font-medium text-white">
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-4 pb-3 pt-12 text-[13px] font-medium text-white">
                   {t.destinationPage.photoCaption}
                 </div>
               </Photo>
@@ -282,9 +281,6 @@ export default async function DestinationsPage() {
         {/* Modes de transport */}
         <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-16">
           <div className="max-w-2xl">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-              {t.destinationPage.modesEyebrow}
-            </p>
             <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
               {t.destinationPage.modesTitle}
             </h2>
@@ -299,7 +295,7 @@ export default async function DestinationsPage() {
                 key={item.mode}
                 className="rounded-2xl border border-line bg-surface p-5 transition-shadow hover:shadow-md"
               >
-                <span className="inline-flex rounded-full bg-brand/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-brand-dark">
+                <span className="inline-flex rounded-full bg-brand/10 px-2.5 py-1 text-sm font-semibold text-brand-dark">
                   {item.label}
                 </span>
                 <p className="mt-3 text-xs leading-relaxed text-muted">
@@ -340,16 +336,13 @@ export default async function DestinationsPage() {
               />
             </div>
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-                {t.destinationPage.chainEyebrow}
-              </p>
               <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
                 {t.destinationPage.chainTitle}
               </h2>
               <ol className="mt-5 space-y-3 text-sm">
                 {t.destinationPage.chain.map((step, index) => (
                   <li key={step.title} className="flex gap-3">
-                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand text-[11px] font-semibold">
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand text-[13px] font-semibold">
                       {index + 1}
                     </span>
                     <div>
@@ -372,9 +365,6 @@ export default async function DestinationsPage() {
               <WorldNetworkMap data={networkMap} t={t} />
             </div>
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-300">
-                {t.destinations.eyebrow}
-              </p>
               <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
                 {t.destinations.mapTitle}
               </h2>
@@ -389,9 +379,6 @@ export default async function DestinationsPage() {
         <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-16">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-2xl">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-                {t.destinationPage.countriesEyebrow}
-              </p>
               <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
                 {t.destinationPage.countriesTitle}
               </h2>
@@ -424,7 +411,7 @@ export default async function DestinationsPage() {
                     </span>
                     <div>
                       <h4 className="text-sm font-semibold">{destination.name}</h4>
-                      <p className="text-[11px] text-muted">
+                      <p className="text-[13px] text-muted">
                         {destination.agency
                           ? t.destinationPage.agencyOnSite
                           : t.destinationPage.viaPartner}
@@ -434,7 +421,7 @@ export default async function DestinationsPage() {
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold text-brand-dark">
+                  <span className="shrink-0 rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand-dark">
                     {t.destinationPage.open}
                   </span>
                 </div>
@@ -443,7 +430,7 @@ export default async function DestinationsPage() {
                   {destination.cities.join(" · ") || t.destinationPage.servedCity}
                 </p>
 
-                <dl className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3 text-[11px]">
+                <dl className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3 text-[13px]">
                   <div>
                     <dt className="text-muted">{t.destinationPage.transitLabel}</dt>
                     <dd className="font-medium">

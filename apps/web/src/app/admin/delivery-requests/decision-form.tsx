@@ -36,18 +36,18 @@ export function DecisionForm({ request }: { request: DeliveryRequest }) {
       <input type="hidden" name="id" value={request.id} />
 
       {state.error && (
-        <p className="mb-2 rounded-lg bg-rose-500/15 p-2 text-[11px] text-rose-300">
+        <p className="mb-2 rounded-lg bg-rose-500/15 p-2 text-[13px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="mb-2 rounded-lg bg-emerald-500/15 p-2 text-[11px] text-emerald-300">
+        <p className="mb-2 rounded-lg bg-emerald-500/15 p-2 text-[13px] text-emerald-300">
           {state.ok}
         </p>
       )}
 
       <div className="grid gap-2 sm:grid-cols-2">
-        <label className="text-[11px] font-medium text-muted">
+        <label className="text-[13px] font-medium text-muted">
           Statut
           <select
             name="status"
@@ -67,7 +67,7 @@ export function DecisionForm({ request }: { request: DeliveryRequest }) {
 
         {withQuote && (
           <div className="grid grid-cols-[1fr_auto] gap-2">
-            <label className="text-[11px] font-medium text-muted">
+            <label className="text-[13px] font-medium text-muted">
               Devis
               <input
                 name="quotedPrice"
@@ -79,7 +79,7 @@ export function DecisionForm({ request }: { request: DeliveryRequest }) {
                 className={inputClass}
               />
             </label>
-            <label className="text-[11px] font-medium text-muted">
+            <label className="text-[13px] font-medium text-muted">
               Devise
               <select
                 name="quotedCurrency"
@@ -96,7 +96,7 @@ export function DecisionForm({ request }: { request: DeliveryRequest }) {
           </div>
         )}
 
-        <label className="text-[11px] font-medium text-muted sm:col-span-2">
+        <label className="text-[13px] font-medium text-muted sm:col-span-2">
           {text("delivery-requests/reponse-au-client")}
           <input
             name="reply"

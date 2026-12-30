@@ -110,7 +110,7 @@ export default async function AdminQuotes({
             confirmation par e-mail au client.
           </p>
         </div>
-        <div className="flex flex-wrap gap-1.5 text-[11px]">
+        <div className="flex flex-wrap gap-1.5 text-[13px]">
           <a
             href="/admin/quotes"
             className={`rounded-lg px-2.5 py-1.5 ring-1 ${
@@ -161,17 +161,17 @@ export default async function AdminQuotes({
                       {quote.reference}
                     </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ${STATUS_STYLES[quote.status]}`}
+                      className={`rounded-full px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ring-1 ${STATUS_STYLES[quote.status]}`}
                     >
                       {text(STATUS_KEYS[quote.status])}
                     </span>
                   </div>
                   <p className="mt-1 text-sm font-semibold">{quote.fullName}</p>
-                  <p className="text-[11px] text-muted">
+                  <p className="text-[13px] text-muted">
                     {quote.phone} · {quote.email}
                   </p>
                 </div>
-                <div className="text-right text-[11px] text-muted">
+                <div className="text-right text-[13px] text-muted">
                   <p>{formatDate(quote.createdAt)}</p>
                   {quote.quotedAmount != null && (
                     <p className="mt-0.5 font-semibold text-brand-dark">
@@ -181,7 +181,7 @@ export default async function AdminQuotes({
                 </div>
               </div>
 
-              <dl className="mt-3 grid gap-x-6 gap-y-1.5 text-[11px] sm:grid-cols-2 lg:grid-cols-4">
+              <dl className="mt-3 grid gap-x-6 gap-y-1.5 text-[13px] sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                   <dt className="text-muted">{text("quotes/trajet")}</dt>
                   <dd className="font-medium">

@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
+import { ghost } from "./styles";
 import { compressImage } from "@/lib/image-compress";
 import { uploadProductImage } from "@/lib/shop-image-upload";
 
@@ -33,6 +35,7 @@ export function ShopPhotoField({
   initial?: string[];
   max?: number;
 }) {
+  const text = useAdminText();
   const [photos, setPhotos] = useState<string[]>(initial.filter(Boolean).slice(0, max));
   const [busy, setBusy] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +48,7 @@ export function ShopPhotoField({
     const room = max - photos.length;
     const chosen = Array.from(files).slice(0, Math.max(0, room));
     if (chosen.length === 0) {
-      setError(`Vous avez déjà ${max} photos. Retirez-en une pour en ajouter.`);
+      setError(text("vendeur/photo-max").replace("{max}", String(max)));
       return;
     }
 
@@ -60,7 +63,7 @@ export function ShopPhotoField({
         const message = cause instanceof Error ? cause.message : String(cause);
         setError(
           /réseau|network|fetch/i.test(message)
-            ? "Connexion perdue pendant l’envoi. Vérifiez votre réseau et réessayez."
+            ? text("vendeur/photo-reseau")
             : message,
         );
       } finally {
@@ -95,13 +98,13 @@ export function ShopPhotoField({
 
       <div className="flex items-center justify-between gap-2">
         <span className="text-[13px] font-medium text-muted">
-          Photos de l’article
+          {text("vendeur/photo-titre")}
           <span className="ml-1 font-normal text-muted">
             ({photos.length}/{max})
           </span>
         </span>
         {photos.length > 1 && (
-          <span className="text-xs text-muted">Touchez une photo pour la mettre en couverture</span>
+          <span className="text-xs text-muted">{text("vendeur/photo-ordre")}</span>
         )}
       </div>
 
@@ -112,7 +115,7 @@ export function ShopPhotoField({
               <button
                 type="button"
                 onClick={() => promote(index)}
-                title={index === 0 ? "Photo de couverture" : "Mettre en couverture"}
+                title={index === 0 ? text("vendeur/photo-couverture") : text("vendeur/photo-mettre")}
                 className={`block w-full overflow-hidden rounded-lg border ${
                   index === 0 ? "border-brand ring-1 ring-brand/40" : "border-line"
                 }`}
@@ -121,15 +124,15 @@ export function ShopPhotoField({
                 <img src={url} alt="" className="aspect-square w-full object-cover" />
               </button>
               {index === 0 && (
-                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-brand/85 py-0.5 text-center text-[11px] font-semibold">
-                  couverture
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-brand/85 py-0.5 text-center text-[13px] font-semibold">
+                  {text("vendeur/photo-couverture")}
                 </span>
               )}
               <button
                 type="button"
                 onClick={() => remove(index)}
-                aria-label="Retirer cette photo"
-                className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-[13px] font-bold text-white shadow"
+                aria-label={text("vendeur/photo-retirer")}
+                className="absolute right-0 top-0 flex size-8 items-center justify-center rounded-bl-lg bg-slate-900/85 text-lg font-bold text-white shadow"
               >
                 ×
               </button>
@@ -143,19 +146,19 @@ export function ShopPhotoField({
           type="button"
           onClick={() => camera.current?.click()}
           disabled={busy > 0 || photos.length >= max}
-          className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] font-medium hover:border-brand/40 disabled:opacity-50"
+          className={ghost}
         >
-          Prendre une photo
+          {text("vendeur/photo-prendre")}
         </button>
         <button
           type="button"
           onClick={() => gallery.current?.click()}
           disabled={busy > 0 || photos.length >= max}
-          className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] font-medium hover:border-brand/40 disabled:opacity-50"
+          className={ghost}
         >
-          Choisir dans la galerie
+          {text("vendeur/photo-galerie")}
         </button>
-        {busy > 0 && <span className="self-center text-[13px] text-muted">Envoi…</span>}
+        {busy > 0 && <span className="self-center text-[13px] text-muted">{text("vendeur/msg-envoi")}</span>}
       </div>
 
       <input
@@ -176,9 +179,9 @@ export function ShopPhotoField({
         onChange={(event) => void send(event.target.files)}
       />
 
-      {error && <p className="mt-1 text-[13px] text-rose-300">{error}</p>}
+      {error && <p className="mt-1 text-[13px] text-danger">{error}</p>}
       <p className="mt-1 text-xs text-muted">
-        La première photo sert de vignette dans la vitrine et dans les commandes.
+        {text("vendeur/photo-aide")}
       </p>
     </div>
   );
@@ -194,18 +197,18 @@ export function ShopPhotoField({
 export function ShopLogoField({
   initial,
   name = "logoUrl",
-  title = "Logo de la boutique",
-  hint = "Une image carrée donne le meilleur rendu (menu, vitrine, facture).",
+  title,
+  hint,
   previewClass = "h-16 w-16",
-  placeholder = "",
 }: {
   initial?: string | null;
   name?: string;
   title?: string;
   hint?: string;
   previewClass?: string;
-  placeholder?: string;
 }) {
+  const text = useAdminText();
+  const heading = title ?? text("vendeur/photo-logo");
   const [url, setUrl] = useState<string>(initial ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -236,48 +239,47 @@ export function ShopLogoField({
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={url}
-          alt={title}
+          alt={heading}
           className={`${previewClass} shrink-0 rounded-xl border border-line bg-surface object-cover`}
         />
       ) : (
         <span
           className={`flex ${previewClass} shrink-0 items-center justify-center rounded-xl border border-dashed border-line bg-surface text-lg text-muted`}
         >
-          {placeholder}
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-medium text-muted">{title}</p>
-        <p className="text-xs text-muted">{hint}</p>
+        <p className="text-[13px] font-medium text-muted">{heading}</p>
+        <p className="text-xs text-muted">{hint ?? text("vendeur/photo-logo-aide")}</p>
         <div className="mt-1.5 flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => camera.current?.click()}
             disabled={busy}
-            className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] font-medium hover:border-brand/40 disabled:opacity-50"
+            className={ghost}
           >
-            Photographier
+            {text("vendeur/photo-prendre")}
           </button>
           <button
             type="button"
             onClick={() => gallery.current?.click()}
             disabled={busy}
-            className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] font-medium hover:border-brand/40 disabled:opacity-50"
+            className={ghost}
           >
-            Choisir une image
+            {text("vendeur/photo-galerie")}
           </button>
           {url && (
             <button
               type="button"
               onClick={() => setUrl("")}
-              className="text-[13px] font-medium text-rose-300 hover:underline"
+              className="text-[13px] font-medium text-danger hover:underline"
             >
-              Retirer
+              {text("vendeur/photo-enlever")}
             </button>
           )}
-          {busy && <span className="self-center text-[13px] text-muted">Envoi…</span>}
+          {busy && <span className="self-center text-[13px] text-muted">{text("vendeur/msg-envoi")}</span>}
         </div>
-        {error && <p className="mt-1 text-[13px] text-rose-300">{error}</p>}
+        {error && <p className="mt-1 text-[13px] text-danger">{error}</p>}
       </div>
       <input
         ref={camera}
@@ -300,14 +302,14 @@ export function ShopLogoField({
 
 /** Bannière (photo de couverture) de la vitrine publique. */
 export function ShopBannerField({ initial }: { initial?: string | null }) {
+  const text = useAdminText();
   return (
     <ShopLogoField
       initial={initial}
       name="bannerUrl"
-      title="Bannière de la boutique"
-      hint="Photo de couverture large affichée en haut de la vitrine (format paysage)."
+      title={text("vendeur/photo-banniere")}
+      hint={text("vendeur/photo-banniere-aide")}
       previewClass="h-16 w-28"
-      placeholder=""
     />
   );
 }

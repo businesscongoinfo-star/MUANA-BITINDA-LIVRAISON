@@ -106,7 +106,7 @@ export function AccountMenu({ locale = "fr" }: { locale?: Locale }) {
         aria-label={t.myAccount}
         className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-2.5 text-xs font-medium transition-colors hover:border-brand"
       >
-        <span className="grid size-7 place-items-center overflow-hidden rounded-full bg-brand/10 text-[11px] font-bold text-brand-dark">
+        <span className="grid size-7 place-items-center overflow-hidden rounded-full bg-brand/10 text-[13px] font-bold text-brand-dark">
           {initials || <Image src={MARQUE} alt="" width={18} height={18} />}
         </span>
         {/*
@@ -121,9 +121,9 @@ export function AccountMenu({ locale = "fr" }: { locale?: Locale }) {
         <div className="absolute right-0 z-40 mt-2 w-64 overflow-hidden rounded-xl border border-line bg-surface shadow-lg shadow-black/5">
           <div className="border-b border-line px-3.5 py-3">
             <p className="truncate text-sm font-semibold">{label}</p>
-            <p className="truncate text-[11px] text-muted">{user.email}</p>
+            <p className="truncate text-[13px] text-muted">{user.email}</p>
             {profile && (
-              <span className="mt-1.5 inline-flex rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-dark">
+              <span className="mt-1.5 inline-flex rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-brand-dark">
                 {profile.role}
               </span>
             )}
@@ -161,7 +161,7 @@ export function AccountMenu({ locale = "fr" }: { locale?: Locale }) {
               {t.track}
             </Link>
             {!configured && (
-              <p className="px-3 py-2 text-[11px] text-amber-300">
+              <p className="px-3 py-2 text-[13px] text-amber-300">
                 {t.firebaseMissing}
               </p>
             )}

@@ -148,7 +148,7 @@ export function ClientLoginForm({
             {t.createAccount}
           </Link>
         </p>
-        <Link href="/suivi" className="block text-[11px] hover:text-foreground">
+        <Link href="/suivi" className="block text-[13px] hover:text-foreground">
           {t.trackWithoutAccount}
         </Link>
       </div>

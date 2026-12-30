@@ -213,12 +213,12 @@ function AssistantCard({
   return (
     <section className="overflow-hidden rounded-xl border border-line bg-surface">
       <header className="flex items-center gap-2 border-b border-line bg-brand-soft/50 px-4 py-3">
-        <span className="grid size-7 place-items-center rounded-full bg-brand text-[10px] font-bold">
+        <span className="grid size-7 place-items-center rounded-full bg-brand text-xs font-bold">
           NTP
         </span>
         <div>
           <h3 className="text-sm font-semibold">Assistant NTP</h3>
-          <p className="text-[11px] text-muted">
+          <p className="text-[13px] text-muted">
             Aide automatique — pas un agent. Il lit vos colis, jamais d’autres.
           </p>
         </div>
@@ -232,7 +232,7 @@ function AssistantCard({
               type="button"
               onClick={() => ask(starter)}
               disabled={pending}
-              className="rounded-full border border-line px-2.5 py-1 text-[11px] text-muted transition hover:border-brand hover:text-brand-dark disabled:opacity-50"
+              className="rounded-full border border-line px-2.5 py-1 text-[13px] text-muted transition hover:border-brand hover:text-brand-dark disabled:opacity-50"
             >
               {starter}
             </button>
@@ -250,7 +250,7 @@ function AssistantCard({
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
             placeholder="Posez votre question : colis, délai, paiement…"
-            className="h-10 flex-1 rounded-lg border border-line bg-background px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+            className="h-10 min-h-10 flex-1 rounded-lg border border-line bg-background px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
           />
           <button
             type="submit"
@@ -274,7 +274,7 @@ function AssistantCard({
             </p>
 
             {answer.sources.length > 0 && (
-              <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
+              <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[13px]">
                 {answer.sources.map((source) => (
                   <a
                     key={source.href}
@@ -294,7 +294,7 @@ function AssistantCard({
                     key={suggestion}
                     type="button"
                     onClick={() => ask(suggestion)}
-                    className="rounded-full bg-black/[0.04] px-2.5 py-1 text-[11px] font-medium text-muted transition hover:text-brand-dark"
+                    className="rounded-full bg-black/[0.04] px-2.5 py-1 text-[13px] font-medium text-muted transition hover:text-brand-dark"
                   >
                     {suggestion}
                   </button>
@@ -303,7 +303,7 @@ function AssistantCard({
             )}
 
             {answer.handoff && (
-              <p className="mt-2 rounded-lg bg-amber-500/15 p-2 text-[11px] leading-relaxed text-amber-200">
+              <p className="mt-2 rounded-lg bg-amber-500/15 p-2 text-[13px] leading-relaxed text-amber-200">
                 Cette question demande une décision de l’équipe : ouvrez une
                 conversation ci-dessous, elle sera traitée par un agent.
               </p>
@@ -464,7 +464,7 @@ function ThreadForm({
           />
           <span>
             Il s’agit d’une <strong>réclamation</strong> (litige, avarie, perte)
-            <span className="block text-[11px] font-normal">
+            <span className="block text-[13px] font-normal">
               Elle reçoit une référence propre et un suivi par l’équipe support.
             </span>
           </span>
@@ -531,7 +531,7 @@ function ThreadList({
         <button
           type="button"
           onClick={onNew}
-          className="rounded-lg border border-brand/30 bg-brand/5 px-2.5 py-1.5 text-[11px] font-semibold text-brand-dark transition hover:bg-brand/10"
+          className="rounded-lg border border-brand/30 bg-brand/5 px-2.5 py-1.5 text-[13px] font-semibold text-brand-dark transition hover:bg-brand/10"
         >
           + Nouvelle
         </button>
@@ -548,24 +548,24 @@ function ThreadList({
               }`}
             >
               <span className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[11px] text-muted">
+                <span className="font-mono text-[13px] text-muted">
                   {thread.reference}
                 </span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${
+                  className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
                     STATUS_STYLES[thread.status] ?? ""
                   }`}
                 >
                   {SUPPORT_STATUS_LABELS[thread.status] ?? thread.status}
                 </span>
                 {thread.claim && (
-                  <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-medium text-rose-300">
+                  <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-300">
                     Réclamation
                   </span>
                 )}
               </span>
               <span className="text-sm font-medium">{thread.subject}</span>
-              <span className="text-[11px] text-muted">
+              <span className="text-[13px] text-muted">
                 {thread.messages.length} message
                 {thread.messages.length > 1 ? "s" : ""}
                 {thread.trackingNumber ? ` · ${thread.trackingNumber}` : ""}
@@ -604,9 +604,9 @@ function ThreadView({ thread }: { thread: SupportThread }) {
   return (
     <section className="flex h-full flex-col rounded-xl border border-line bg-surface">
       <header className="border-b border-line px-4 py-3">
-        <p className="font-mono text-[11px] text-muted">{thread.reference}</p>
+        <p className="font-mono text-[13px] text-muted">{thread.reference}</p>
         <h3 className="text-sm font-semibold">{thread.subject}</h3>
-        <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted">
+        <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] text-muted">
           {SUPPORT_TOPIC_LABELS[thread.topic] ?? thread.topic}
           {thread.trackingNumber ? ` · ${thread.trackingNumber}` : ""}
           <span
@@ -618,7 +618,7 @@ function ThreadView({ thread }: { thread: SupportThread }) {
           </span>
         </p>
         {thread.claim && (
-          <p className="mt-1 text-[11px] text-rose-300">
+          <p className="mt-1 text-[13px] text-rose-300">
             Réclamation · gravité {CLAIM_SEVERITY_LABELS[thread.claim.severity]}
             {thread.claim.claimedAmount
               ? ` · montant demandé ${thread.claim.claimedAmount} ${thread.claim.currency ?? ""}`
@@ -645,7 +645,7 @@ function ThreadView({ thread }: { thread: SupportThread }) {
                     : "bg-brand-soft text-brand-dark"
               }`}
             >
-              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide opacity-70">
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide opacity-70">
                 {mine
                   ? "Vous"
                   : message.author === "ASSISTANT"
@@ -653,7 +653,7 @@ function ThreadView({ thread }: { thread: SupportThread }) {
                     : (message.authorName ?? "Support")}
               </p>
               <p className="whitespace-pre-line leading-relaxed">{message.body}</p>
-              <p className="mt-1 text-[10px] opacity-60">
+              <p className="mt-1 text-xs opacity-60">
                 {new Date(message.createdAt).toLocaleString("fr-FR", {
                   dateStyle: "short",
                   timeStyle: "short",

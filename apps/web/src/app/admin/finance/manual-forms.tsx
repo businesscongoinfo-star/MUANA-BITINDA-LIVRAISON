@@ -27,7 +27,7 @@ export function EntryForm({
   return (
     <form action={action} className="mt-4 space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-[11px] font-medium">
+        <label className="block text-[13px] font-medium">
           {text("finance/type")}
           <select
             name="type"
@@ -38,7 +38,7 @@ export function EntryForm({
             <option value="DEPENSE">{text("finance/type-depense")}</option>
           </select>
         </label>
-        <label className="block text-[11px] font-medium">
+        <label className="block text-[13px] font-medium">
           {text("finance/montant")}
           <input
             name="amount"
@@ -50,7 +50,7 @@ export function EntryForm({
             className="mt-1 h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-sm focus:border-brand"
           />
         </label>
-        <label className="block text-[11px] font-medium">
+        <label className="block text-[13px] font-medium">
           {text("finance/devise")}
           <select
             name="currency"
@@ -64,7 +64,7 @@ export function EntryForm({
             ))}
           </select>
         </label>
-        <label className="block text-[11px] font-medium">
+        <label className="block text-[13px] font-medium">
           {text("finance/th-date")}
           <input
             name="date"
@@ -74,7 +74,7 @@ export function EntryForm({
             className="mt-1 h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-sm focus:border-brand"
           />
         </label>
-        <label className="block text-[11px] font-medium">
+        <label className="block text-[13px] font-medium">
           {text("finance/agence")}
           <select
             name="agencyId"
@@ -90,7 +90,7 @@ export function EntryForm({
             ))}
           </select>
         </label>
-        <label className="block text-[11px] font-medium">
+        <label className="block text-[13px] font-medium">
           {text("finance/note")}
           <input
             name="note"
@@ -104,7 +104,7 @@ export function EntryForm({
       <button
         type="submit"
         disabled={pending}
-        className="h-10 w-full rounded-md bg-brand text-[11px] font-bold uppercase tracking-wide text-brand-fg shadow-brand transition hover:bg-brand-hover disabled:opacity-60 sm:w-auto sm:px-6"
+        className="min-h-11 w-full rounded-lg bg-brand px-6 text-sm font-semibold transition hover:bg-brand-dark disabled:opacity-60 sm:w-auto"
       >
         {text("finance/enregistrer")}
       </button>
@@ -124,7 +124,7 @@ export function PaymentForm() {
   return (
     <form action={action} className="mt-4 space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-[11px] font-medium">
+        <label className="block text-[13px] font-medium">
           {text("finance/suivi-numero")}
           <input
             name="trackingNumber"
@@ -134,7 +134,7 @@ export function PaymentForm() {
             className="mt-1 h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-sm focus:border-brand"
           />
         </label>
-        <label className="block text-[11px] font-medium">
+        <label className="block text-[13px] font-medium">
           {text("finance/montant-recu")}
           <input
             name="amount"
@@ -150,7 +150,7 @@ export function PaymentForm() {
       <button
         type="submit"
         disabled={pending}
-        className="h-10 w-full rounded-md bg-success-soft px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-success-text shadow-soft transition hover:opacity-90 disabled:opacity-60 sm:w-auto"
+        className="min-h-11 w-full rounded-lg bg-brand px-6 text-sm font-semibold transition hover:bg-brand-dark disabled:opacity-60 sm:w-auto"
       >
         {text("finance/encaisser-btn")}
       </button>
@@ -168,7 +168,7 @@ export function EntriesList({ entries }: { entries: FinanceEntry[] }) {
     <section className="rounded-xl border border-line bg-surface p-5">
       <h2 className="text-sm font-semibold">{text("finance/ecritures-titre")}</h2>
       <div className="mt-3 overflow-x-auto">
-        <table className="w-full text-left text-[11px]">
+        <table className="w-full text-left text-[13px]">
           <thead>
             <tr className="border-b border-line text-muted">
               <th className="py-2 pr-3 font-medium">{text("finance/th-date")}</th>
@@ -207,8 +207,8 @@ function EntryRow({ entry }: { entry: FinanceEntry }) {
         <span
           className={
             income
-              ? "rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300"
-              : "rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700"
+              ? "rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-bold text-emerald-300"
+              : "rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-700"
           }
         >
           {income ? text("finance/recette") : text("finance/depense")}
@@ -227,13 +227,13 @@ function EntryRow({ entry }: { entry: FinanceEntry }) {
           <button
             type="submit"
             disabled={pending}
-            className="text-[11px] text-red-600 hover:underline disabled:opacity-50"
+            className="text-[13px] text-red-600 hover:underline disabled:opacity-50"
           >
             {text("finance/supprimer")}
           </button>
         </form>
         {state.error ? (
-          <span className="ml-2 text-[10px] text-red-600">{state.error}</span>
+          <span className="ml-2 text-xs text-red-600">{state.error}</span>
         ) : null}
       </td>
     </tr>
@@ -244,10 +244,10 @@ function EntryRow({ entry }: { entry: FinanceEntry }) {
 
 function StateMessage({ state }: { state: ActionState }) {
   if (state.error) {
-    return <p className="text-[11px] text-red-600">{state.error}</p>;
+    return <p className="text-[13px] text-red-600">{state.error}</p>;
   }
   if (state.ok) {
-    return <p className="text-[11px] font-medium text-brand-dark">{state.ok}</p>;
+    return <p className="text-[13px] font-medium text-brand-dark">{state.ok}</p>;
   }
   return null;
 }

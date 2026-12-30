@@ -54,9 +54,6 @@ export default async function HelpPage() {
       <SiteHeader />
 
       <main className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand">
-        {t.helpPage.eyebrow}
-      </p>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
         {t.helpPage.title}
       </h1>
@@ -82,7 +79,7 @@ export default async function HelpPage() {
             href={telHref(entry.phone)}
             className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand"
           >
-            <p className="text-[11px] uppercase tracking-wide text-muted">
+            <p className="text-sm text-muted">
               {index === 0
                 ? t.helpPage.byPhone
                 : t.helpPage.branch.replace("{label}", entry.label)}
@@ -102,7 +99,7 @@ export default async function HelpPage() {
           target="_blank"
           rel="noreferrer"
         >
-          <p className="text-[11px] uppercase tracking-wide text-muted">
+          <p className="text-sm text-muted">
             {t.helpPage.whatsapp}
           </p>
           <p className="mt-1 font-semibold">{site.whatsapp}</p>
@@ -112,7 +109,7 @@ export default async function HelpPage() {
           href={`mailto:${site.supportEmail}`}
           className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand"
         >
-          <p className="text-[11px] uppercase tracking-wide text-muted">
+          <p className="text-sm text-muted">
             {t.helpPage.emailSupport}
           </p>
           {/* `break-all` coupait l'adresse en plein milieu (« muanabitinda.si /
@@ -161,7 +158,7 @@ export default async function HelpPage() {
         <h2 className="text-sm font-semibold">{t.helpPage.contactTitle}</h2>
         <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-[11px] uppercase tracking-wide text-muted">
+            <dt className="text-sm text-muted">
               {t.helpPage.address}
             </dt>
             <dd className="mt-0.5">
@@ -169,7 +166,7 @@ export default async function HelpPage() {
             </dd>
           </div>
           <div>
-            <dt className="text-[11px] uppercase tracking-wide text-muted">
+            <dt className="text-sm text-muted">
               {t.helpPage.hours}
             </dt>
             <dd className="mt-0.5">{site.hours}</dd>

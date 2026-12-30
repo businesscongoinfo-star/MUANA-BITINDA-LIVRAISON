@@ -50,7 +50,7 @@ export function AgencyStaffRoster({
 
   return (
     <div className="mt-3 rounded-lg border border-line bg-background px-3 py-2">
-      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
         <span className="font-medium text-foreground">
           Effectif : {active.length}
         </span>
@@ -81,12 +81,12 @@ export function AgencyStaffRoster({
       </div>
 
       {active.length > 0 && (
-        <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
+        <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[13px]">
           {active.map((member) => (
             <li key={member.id} className="flex items-center gap-1">
               <span className="text-foreground">{member.fullName}</span>
               {member.isManager && (
-                <span className="rounded bg-brand/10 px-1 text-[10px] font-medium text-brand-dark">
+                <span className="rounded bg-brand/10 px-1 text-xs font-medium text-brand-dark">
                   responsable
                 </span>
               )}
@@ -112,7 +112,7 @@ export function AgencyStaffRoster({
         <form action={formAction} className="mt-2 space-y-2 border-t border-line pt-2">
           <input type="hidden" name="agencyId" value={agencyId} />
           {candidates.length === 0 ? (
-            <p className="text-[11px] text-muted">
+            <p className="text-[13px] text-muted">
               Aucun membre sans affectation. Les agents déjà rattachés à un
               autre dépôt ne sont pas proposés : les déplacer viderait le dépôt
               d&apos;origine. Pour en créer un, utilisez{" "}
@@ -120,7 +120,7 @@ export function AgencyStaffRoster({
             </p>
           ) : (
             <>
-              <label className="block text-[11px] font-medium text-muted">{text("agencies/agent-a-rattacher")}<select
+              <label className="block text-[13px] font-medium text-muted">{text("agencies/agent-a-rattacher")}<select
                   name="userId"
                   required
                   defaultValue=""
@@ -134,7 +134,7 @@ export function AgencyStaffRoster({
                   ))}
                 </select>
               </label>
-              <p className="text-[11px] text-muted">{text("agencies/il-conserve")}</p>
+              <p className="text-[13px] text-muted">{text("agencies/il-conserve")}</p>
               <button
                 type="submit"
                 disabled={pending}
@@ -144,8 +144,8 @@ export function AgencyStaffRoster({
               </button>
             </>
           )}
-          {state.error && <p className="text-[11px] text-red-700">{state.error}</p>}
-          {state.ok && <p className="text-[11px] text-emerald-300">{state.ok}</p>}
+          {state.error && <p className="text-[13px] text-red-700">{state.error}</p>}
+          {state.ok && <p className="text-[13px] text-emerald-300">{state.ok}</p>}
         </form>
       )}
     </div>

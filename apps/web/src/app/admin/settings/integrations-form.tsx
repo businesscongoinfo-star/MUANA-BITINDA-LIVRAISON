@@ -61,7 +61,7 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
               <p className="text-xs font-semibold uppercase tracking-wider text-muted">
                 {text("integrations/sms-titre")}
               </p>
-              <p className="mt-0.5 text-[11px] text-muted">
+              <p className="mt-0.5 text-[13px] text-muted">
                 {status.sms.configured
                   ? `${text("integrations/transport-pret")}${status.sms.provider ? ` · ${status.sms.provider}` : ""}.`
                   : text("integrations/aucun-transport")}
@@ -139,7 +139,7 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
               />
             </div>
           </div>
-          <p className="mt-2 text-[11px] text-muted">
+          <p className="mt-2 text-[13px] text-muted">
             {text("integrations/sms-note")}
           </p>
         </div>
@@ -151,7 +151,7 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
               <p className="text-xs font-semibold uppercase tracking-wider text-muted">
                 {text("integrations/autres-titre")}
               </p>
-              <p className="mt-0.5 text-[11px] text-muted">
+              <p className="mt-0.5 text-[13px] text-muted">
                 {text("integrations/autres-aide")}
               </p>
             </div>
@@ -165,7 +165,7 @@ export function IntegrationsForm({ status }: { status: IntegrationsStatus }) {
           </div>
 
           {rows.length === 0 ? (
-            <p className="mt-3 text-[11px] text-muted">
+            <p className="mt-3 text-[13px] text-muted">
               {text("integrations/aucun-service")}
             </p>
           ) : (

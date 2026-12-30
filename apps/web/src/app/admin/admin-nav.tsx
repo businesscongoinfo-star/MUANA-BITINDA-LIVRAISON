@@ -420,7 +420,7 @@ export function AdminNav({
           <nav className="mt-2 space-y-4">
             {groups.map((group) => (
               <div key={group.section}>
-                <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+                <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
                   {group.label}
                 </p>
                 <div className="space-y-0.5">
@@ -448,7 +448,7 @@ export function AdminNav({
                         />
                         {labelOf(link)}
                         {"badge" in link && unreadMessages > 0 && (
-                          <span className="ml-auto rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-semibold">
+                          <span className="ml-auto rounded-full bg-brand px-1.5 py-0.5 text-xs font-semibold">
                             {unreadMessages}
                           </span>
                         )}
@@ -470,7 +470,7 @@ export function AdminNav({
           )}
 
           <div className="mt-4 rounded-lg border border-line bg-surface p-3">
-            <div className="flex items-center gap-2 text-[11px] font-medium text-muted">
+            <div className="flex items-center gap-2 text-[13px] font-medium text-muted">
               <IconGrid className="size-3.5" />
               {t.admin.nav.shortcuts}
             </div>
@@ -490,7 +490,7 @@ export function AdminNav({
 
           {(name || email) && (
             <div className="mt-4 rounded-lg border border-line bg-surface p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
                 {t.admin.nav.signedIn}
               </p>
               <div className="mt-1 flex items-center gap-2">
@@ -502,7 +502,7 @@ export function AdminNav({
                     className="size-7 shrink-0 rounded-full border border-line object-cover"
                   />
                 ) : (
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[10px] font-semibold uppercase text-brand-dark">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold uppercase text-brand-dark">
                     {(name ?? email ?? "?").slice(0, 2)}
                   </span>
                 )}
@@ -511,16 +511,16 @@ export function AdminNav({
                 </p>
               </div>
               {name && email && (
-                <p className="truncate text-[11px] text-muted">{email}</p>
+                <p className="truncate text-[13px] text-muted">{email}</p>
               )}
               {role && (
-                <p className="mt-1 inline-flex rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand-dark">
+                <p className="mt-1 inline-flex rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-dark">
                   {t.admin.roles[role as keyof typeof t.admin.roles] ?? role}
                 </p>
               )}
               <Link
                 href="/admin/settings"
-                className="mt-2 inline-block text-[11px] font-medium text-brand hover:underline"
+                className="mt-2 inline-block text-[13px] font-medium text-brand hover:underline"
               >
                 {t.admin.nav.accountSettings}
               </Link>
@@ -548,7 +548,7 @@ export function AdminNav({
                 {labelOf(link)}
                 {"badge" in link && unreadMessages > 0 && (
                   <span
-                    className={`rounded-full px-1.5 text-[10px] font-semibold ${
+                    className={`rounded-full px-1.5 text-xs font-semibold ${
                       active ? "bg-surface/25" : "bg-brand/15 text-brand-dark"
                     }`}
                   >

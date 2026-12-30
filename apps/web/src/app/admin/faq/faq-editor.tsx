@@ -32,11 +32,11 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold">{entry.question}</p>
-          <p className="mt-0.5 line-clamp-2 text-[11px] text-muted">
+          <p className="mt-0.5 line-clamp-2 text-[13px] text-muted">
             {entry.answer}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2 text-[10px]">
+        <div className="flex shrink-0 items-center gap-2 text-xs">
           <span className="rounded-full bg-background px-2 py-0.5 font-medium text-muted ring-1 ring-line">
             #{entry.order} · {entry.category}
           </span>
@@ -56,7 +56,7 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
-          className="rounded-lg border border-line px-2.5 py-1 text-[11px] font-medium hover:border-brand"
+          className="rounded-lg border border-line px-2.5 py-1 text-[13px] font-medium hover:border-brand"
         >
           {open ? text("faq/fermer") : text("faq/modifier")}
         </button>
@@ -72,17 +72,17 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
                 ? undefined
                 : text("faq/enregistrez-dabord")
             }
-            className="rounded-lg border border-line px-2.5 py-1 text-[11px] font-medium hover:border-brand disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg border border-line px-2.5 py-1 text-[13px] font-medium hover:border-brand disabled:cursor-not-allowed disabled:opacity-50"
           >
             {entry.isActive ? text("faq/retirer-du-site") : text("faq/republier")}
           </button>
         </form>
 
         {toggleState.error && (
-          <span className="text-[11px] text-rose-300">{toggleState.error}</span>
+          <span className="text-[13px] text-rose-300">{toggleState.error}</span>
         )}
         {toggleState.ok && (
-          <span className="text-[11px] text-emerald-300">{toggleState.ok}</span>
+          <span className="text-[13px] text-emerald-300">{toggleState.ok}</span>
         )}
       </div>
 
@@ -90,17 +90,17 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
         <form action={save} className="mt-3 border-t border-line pt-3">
           <input type="hidden" name="id" value={stored ? entry.id : ""} />
           {state.error && (
-            <p className="mb-2 rounded-lg bg-rose-500/15 p-2 text-[11px] text-rose-300">
+            <p className="mb-2 rounded-lg bg-rose-500/15 p-2 text-[13px] text-rose-300">
               {state.error}
             </p>
           )}
           {state.ok && (
-            <p className="mb-2 rounded-lg bg-emerald-500/15 p-2 text-[11px] text-emerald-300">
+            <p className="mb-2 rounded-lg bg-emerald-500/15 p-2 text-[13px] text-emerald-300">
               {state.ok}
             </p>
           )}
 
-          <label className="text-[11px] font-medium text-muted">
+          <label className="text-[13px] font-medium text-muted">
             Question
             <input
               name="question"
@@ -110,7 +110,7 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
               className={inputClass}
             />
           </label>
-          <label className="mt-2 block text-[11px] font-medium text-muted">
+          <label className="mt-2 block text-[13px] font-medium text-muted">
             {text("faq/reponse")}
             <textarea
               name="answer"
@@ -122,7 +122,7 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
             />
           </label>
           <div className="mt-2 grid grid-cols-2 gap-2">
-            <label className="text-[11px] font-medium text-muted">
+            <label className="text-[13px] font-medium text-muted">
               {text("faq/categorie")}
               <input
                 name="category"
@@ -130,7 +130,7 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
                 className={inputClass}
               />
             </label>
-            <label className="text-[11px] font-medium text-muted">
+            <label className="text-[13px] font-medium text-muted">
               Ordre d&apos;affichage
               <input
                 name="order"
@@ -144,7 +144,7 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
           <button
             type="submit"
             disabled={saving}
-            className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
+            className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-[13px] font-semibold hover:bg-brand-dark disabled:opacity-60"
           >
             {saving ? "Enregistrement…" : "Enregistrer"}
           </button>
@@ -162,35 +162,35 @@ export function FaqCreate() {
   return (
     <form action={action} className="rounded-2xl border border-line bg-surface p-4">
       <p className="text-sm font-semibold">{text("faq/ajouter-une-question")}</p>
-      <p className="mt-0.5 text-[11px] text-muted">
+      <p className="mt-0.5 text-[13px] text-muted">
         {text("faq/elle-apparaitra")}
       </p>
 
       {state.error && (
-        <p className="mt-2 rounded-lg bg-rose-500/15 p-2 text-[11px] text-rose-300">
+        <p className="mt-2 rounded-lg bg-rose-500/15 p-2 text-[13px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="mt-2 rounded-lg bg-emerald-500/15 p-2 text-[11px] text-emerald-300">
+        <p className="mt-2 rounded-lg bg-emerald-500/15 p-2 text-[13px] text-emerald-300">
           {state.ok}
         </p>
       )}
 
-      <label className="mt-2 block text-[11px] font-medium text-muted">
+      <label className="mt-2 block text-[13px] font-medium text-muted">
         Question
         <input name="question" required minLength={3} className={inputClass} />
       </label>
-      <label className="mt-2 block text-[11px] font-medium text-muted">
+      <label className="mt-2 block text-[13px] font-medium text-muted">
         {text("faq/reponse")}
         <textarea name="answer" required minLength={3} rows={3} className={inputClass} />
       </label>
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <label className="text-[11px] font-medium text-muted">
+        <label className="text-[13px] font-medium text-muted">
           {text("faq/categorie")}
           <input name="category" defaultValue="general" className={inputClass} />
         </label>
-        <label className="text-[11px] font-medium text-muted">
+        <label className="text-[13px] font-medium text-muted">
           Ordre
           <input name="order" type="number" min={0} className={inputClass} />
         </label>
@@ -198,7 +198,7 @@ export function FaqCreate() {
       <button
         type="submit"
         disabled={pending}
-        className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold hover:bg-brand-dark disabled:opacity-60"
+        className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-[13px] font-semibold hover:bg-brand-dark disabled:opacity-60"
       >
         {pending ? text("faq/ajout-encours") : text("faq/ajouter-la-question")}
       </button>

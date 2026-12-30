@@ -237,12 +237,11 @@ export type PublicTracking = {
    * Destinataire réduit au strict nécessaire.
    *
    * Le nom complet n'est plus servi publiquement (page indexable) : seule la
-   * ville aide le client à reconnaître son colis, et les 4 derniers chiffres
-   * servent à la vérification du suivi.
+   * ville aide le client à reconnaître son colis. Les 4 derniers chiffres du
+   * téléphone, second facteur du suivi vérifié, ne sont jamais renvoyés.
    */
-  recipient: { city: string | null; phoneEnding: string | null } | null;
-  sender?: { city: string | null; phoneEnding: string | null } | null;
-  contactEnding?: string | null;
+  recipient: { city: string | null } | null;
+  sender?: { city: string | null } | null;
   events: TrackingEvent[];
   /** true quand l'API sert le jeu de données de démonstration. */
   demo?: boolean;
@@ -4937,6 +4936,8 @@ export type ShopStats = {
   vendors: number;
   pendingVendors: number;
   commissionCents: number;
+  /** Par devise. Absent d'une API plus ancienne. */
+  commissions?: Record<string, number>;
   vendorSalesCents: number;
 };
 

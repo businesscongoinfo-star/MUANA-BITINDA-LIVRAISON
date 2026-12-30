@@ -463,6 +463,8 @@ ${entries}
     vendors: number;
     pendingVendors: number;
     commissionCents: number;
+    /** Par devise : additionner des francs et des dollars ne veut rien dire. */
+    commissions: Record<string, number>;
     vendorSalesCents: number;
   }> {
     const items = await this.products.list().catch(() => [] as ProductRecord[]);
@@ -484,6 +486,12 @@ ${entries}
       vendors: vendors.filter((vendor) => vendor.status === 'ACTIVE').length,
       pendingVendors: vendors.filter((vendor) => vendor.status === 'PENDING').length,
       commissionCents: orders.reduce((sum, order) => sum + (order.commissionCents ?? 0), 0),
+      commissions: orders.reduce<Record<string, number>>((totals, order) => {
+        if (order.commissionCents) {
+          totals[order.currency] = (totals[order.currency] ?? 0) + order.commissionCents;
+        }
+        return totals;
+      }, {}),
       vendorSalesCents: orders.reduce(
         (sum, order) =>
           sum +

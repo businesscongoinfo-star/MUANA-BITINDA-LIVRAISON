@@ -128,7 +128,7 @@ export default async function AdminDeliveryRequests({
         {Object.entries(counts).map(([value, count]) => (
           <span
             key={value}
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-medium ring-1 ring-inset ${
               REQUEST_STYLES[value] ?? ""
             }`}
           >
@@ -153,13 +153,13 @@ export default async function AdminDeliveryRequests({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset ${
+                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[13px] font-medium ring-1 ring-inset ${
                         REQUEST_STYLES[request.status] ?? ""
                       }`}
                     >
                       {REQUEST_STATUS_LABELS[request.status] ?? request.status}
                     </span>
-                    <span className="text-[11px] text-muted">
+                    <span className="text-[13px] text-muted">
                       {formatDate(request.createdAt)}
                     </span>
                   </div>
@@ -197,7 +197,7 @@ export default async function AdminDeliveryRequests({
                 </div>
 
                 <div className="text-right">
-                  <p className="text-[11px] uppercase tracking-wider text-muted">
+                  <p className="text-[13px] uppercase tracking-wider text-muted">
                     Devis
                   </p>
                   <p className="text-sm font-semibold">

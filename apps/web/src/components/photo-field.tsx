@@ -164,7 +164,7 @@ export function PhotoField({
           onClick={() => camera.current?.click()}
           className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-medium transition-colors hover:border-brand disabled:opacity-50"
         >
-          📷 Prendre une photo
+          Prendre une photo
         </button>
         <button
           type="button"
@@ -172,7 +172,7 @@ export function PhotoField({
           onClick={() => gallery.current?.click()}
           className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-medium transition-colors hover:border-brand disabled:opacity-50"
         >
-          🖼️ Choisir dans la galerie
+          Choisir dans la galerie
         </button>
         {busy && <span className="text-xs text-muted">Envoi de la photo…</span>}
         {url && !busy && (
@@ -214,7 +214,7 @@ export function PhotoField({
         }}
       />
 
-      {hint && !error && <p className="mt-1 text-[11px] text-muted">{hint}</p>}
+      {hint && !error && <p className="mt-1 text-[13px] text-muted">{hint}</p>}
 
       {preview && (
         <div className="mt-2 flex items-start gap-3">
@@ -224,7 +224,7 @@ export function PhotoField({
             alt="Aperçu de la photo du colis"
             className="size-20 rounded-lg border border-line object-cover"
           />
-          <p className="text-[11px] leading-relaxed text-muted">
+          <p className="text-[13px] leading-relaxed text-muted">
             {busy
               ? "Enregistrement en cours…"
               : url
@@ -234,8 +234,8 @@ export function PhotoField({
         </div>
       )}
 
-      {notice && <p className="mt-1 text-[11px] text-emerald-300">{notice}</p>}
-      {error && <p className="mt-1 text-[11px] text-red-700">{error}</p>}
+      {notice && <p className="mt-1 text-[13px] text-emerald-300">{notice}</p>}
+      {error && <p className="mt-1 text-[13px] text-red-700">{error}</p>}
 
       {/* Récupération : une photo transmise reste rattachable même après un
           formulaire abandonné. Le bouton n'apparaît qu'après un échec ou sur
@@ -246,26 +246,26 @@ export function PhotoField({
             type="button"
             disabled={disabled || busy}
             onClick={() => void loadRecents()}
-            className="text-[11px] text-muted underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+            className="text-[13px] text-muted underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
           >
             Retrouver une photo déjà envoyée
           </button>
         ) : (
           <div className="rounded-xl border border-line bg-background p-2">
             <div className="flex items-center justify-between">
-              <p className="text-[11px] font-medium">
+              <p className="text-[13px] font-medium">
                 Mes derniers envois ({recents.length})
               </p>
               <button
                 type="button"
                 onClick={() => setShowRecents(false)}
-                className="text-[11px] text-muted hover:text-foreground"
+                className="text-[13px] text-muted hover:text-foreground"
               >
                 Fermer
               </button>
             </div>
             {recents.length === 0 ? (
-              <p className="mt-1 text-[11px] text-muted">
+              <p className="mt-1 text-[13px] text-muted">
                 Aucun envoi récent pour ce dossier.
               </p>
             ) : (

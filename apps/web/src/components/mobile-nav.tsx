@@ -63,14 +63,14 @@ export function MobileNav({
                   }`}
                 >
                   <span className="text-sm font-semibold">{item.label}</span>
-                  <span className="text-[11px] text-muted">{item.hint}</span>
+                  <span className="text-[13px] text-muted">{item.hint}</span>
                 </Link>
               </li>
             ))}
           </ul>
           {language && (
             <div className="mt-3 flex items-center justify-between rounded-xl border border-line px-3 py-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+              <span className="text-[13px] font-semibold uppercase tracking-wider text-muted">
                 {labels.language}
               </span>
               {language}
@@ -78,7 +78,7 @@ export function MobileNav({
           )}
           {theme && (
             <div className="mt-3 flex items-center justify-between rounded-xl border border-line px-3 py-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+              <span className="text-[13px] font-semibold uppercase tracking-wider text-muted">
                 {labels.theme}
               </span>
               {theme}

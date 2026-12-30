@@ -75,7 +75,7 @@ export default async function RatesPage() {
         <p className="mt-1 max-w-2xl text-sm text-muted">{text("tarifs/intro")}</p>
       </div>
 
-      <div className="mt-4 rounded-xl border border-line bg-surface p-4 text-[12px] leading-relaxed text-muted">
+      <div className="mt-4 rounded-xl border border-line bg-surface p-4 text-[13px] leading-relaxed text-muted">
         <p className="font-semibold text-foreground">{text("tarifs/comment-calcule")}</p>
         <ul className="mt-2 list-disc space-y-1 pl-4">
           <li>{text("tarifs/prevaut-la")} <strong>{text("tarifs/prevaut-forte")}</strong> {text("tarifs/prevaut-emporte")}<code className="mx-1">CG → CD</code> {text("tarifs/prevaut-passe")}{" "}
