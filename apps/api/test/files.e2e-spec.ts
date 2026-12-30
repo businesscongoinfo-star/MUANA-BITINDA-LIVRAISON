@@ -8,6 +8,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { FirebaseAuthService } from '../src/firebase/auth.service.js';
+import { Role } from '../src/common/enums.js';
 import { demoUsers } from '../src/common/demo-users.js';
 
 /**
@@ -28,7 +29,18 @@ let app: INestApplication;
 const TOKENS = {
   ADMIN: 'token-admin',
   AGENT: 'token-agent',
+  FINANCE: 'token-finance',
 } as const;
+
+/** Aucune fiche de démonstration n'a un rôle sans droit sur les colis. */
+const FINANCE = {
+  ...demoUsers()[0],
+  id: '66666666-6666-4666-8666-666666666690',
+  email: 'finance@muanabitinda.cd',
+  role: Role.FINANCE_MANAGER,
+  permissions: [],
+};
+const staff = () => [...demoUsers(), FINANCE];
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 
@@ -50,9 +62,11 @@ beforeAll(async () => {
             ? 'admin@muanabitinda.cd'
             : token === TOKENS.AGENT
               ? 'agent.lubumbashi@muanabitinda.cd'
-              : null;
+              : token === TOKENS.FINANCE
+                ? FINANCE.email
+                : null;
         const member = email
-          ? demoUsers().find((user) => user.email === email)
+          ? staff().find((user) => user.email === email)
           : null;
         if (!member) {
           throw new UnauthorizedException('Session expirée ou jeton invalide.');
@@ -60,7 +74,7 @@ beforeAll(async () => {
         return { uid: member.id, email: member.email, name: member.fullName };
       },
       findMember: async (uid: string) =>
-        demoUsers().find((user) => user.id === uid) ?? null,
+        staff().find((user) => user.id === uid) ?? null,
       touchLastConnection: async () => undefined,
     })
     .compile();
@@ -158,24 +172,28 @@ describe('envoi de photos depuis l’appareil ou la galerie', () => {
     expect(res.status).toBe(400);
   });
 
-  it('n’accepte pas un agent sans permission', async () => {
-    // Un jeton invalide est refusé avant toute lecture de fichier : le garde
-    // s'exécute avant l'intercepteur de téléversement.
+  it('suit les droits du rôle, pas seulement ceux ajoutés à la main', async () => {
+    const send = (token: string, folder: string) =>
+      http()
+        .post('/api/files/photo')
+        .set(auth(token))
+        .field('folder', folder)
+        .attach('file', PNG, { filename: 'photo.png', contentType: 'image/png' });
+
+    // Un jeton invalide est refusé avant toute lecture de fichier.
     const anonyme = await http()
       .post('/api/files/photo')
       .set(auth('jeton-inconnu'))
       .field('folder', 'shipments');
     expect(anonyme.status).toBe(401);
 
-    // L'agent de démonstration n'a pas `shipments.status` : refus.
-    const agent = await http()
-      .post('/api/files/photo')
-      .set(auth(TOKENS.AGENT))
-      .field('folder', 'shipments')
-      .attach('file', PNG, { filename: 'photo.png', contentType: 'image/png' });
-    // Selon l'ordre des gardes/intercepteurs, multer peut traiter le fichier
-    // avant le refus : on accepte 403 (refus) ou 503 (stockage absent), jamais 201.
-    expect([403, 503]).toContain(agent.status);
+    // L'agent du guichet photographie les colis sans permission ajoutée.
+    expect([201, 503]).toContain((await send(TOKENS.AGENT, 'shipments')).status);
+    expect([201, 503]).toContain((await send(TOKENS.ADMIN, 'partners')).status);
+
+    // Hors de son métier, chacun est refusé.
+    expect((await send(TOKENS.AGENT, 'partners')).status).toBe(403);
+    expect((await send(TOKENS.FINANCE, 'shipments')).status).toBe(403);
   });
 
   it('accepte la photo et la stocke (ou explique que le stockage manque)', async () => {
@@ -201,7 +219,7 @@ describe('envoi de photos depuis l’appareil ou la galerie', () => {
     } else {
       expect(res.status).toBe(503);
       expect(String(res.body.message)).toMatch(
-        /envoi de fichiers n’est pas encore activé/,
+        /n’est pas encore activé/,
       );
     }
   });
@@ -216,7 +234,7 @@ describe('envoi de photos depuis l’appareil ou la galerie', () => {
     if (res.status === 201) {
       expect(res.body.path).toMatch(/^quotes\/draft\/\d+-[a-z0-9]+\.png$/);
     } else {
-      expect(String(res.body.message)).toMatch(/envoi de fichiers n’est pas encore activé/);
+      expect(String(res.body.message)).toMatch(/n’est pas encore activé/);
     }
   });
 

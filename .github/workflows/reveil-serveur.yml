@@ -1,0 +1,27 @@
+name: Réveil du serveur
+
+# Le plan gratuit de Render endort l'API sans visite : les e-mails à relancer,
+# les paiements en attente et les rappels d'abonnement attendraient le prochain
+# visiteur. Un passage toutes les deux heures suffit : au réveil, l'API reprend
+# d'elle-même ce travail (1 à 5 minutes après son démarrage).
+#
+# Pas plus souvent : la garder éveillée en permanence épuiserait les 750 heures
+# gratuites par mois, partagées avec le site.
+
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  reveil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Appeler la sonde
+        run: >-
+          curl --fail --silent --show-error --max-time 120
+          --retry 3 --retry-delay 15 --retry-all-errors
+          https://muana-bitinda-livraison-3.onrender.com/health

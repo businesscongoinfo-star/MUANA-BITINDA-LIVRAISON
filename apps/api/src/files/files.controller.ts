@@ -20,6 +20,7 @@ import {
   StaffOnlyGuard,
   type AuthenticatedRequest,
 } from '../firebase/auth.guard.js';
+import { effectivePermissions } from '../common/permissions.js';
 import { FileStorageService, type StoredFile } from './file-storage.service.js';
 import { SupabaseStorageService } from './supabase-storage.service.js';
 import { UploadsService } from './uploads.service.js';
@@ -241,22 +242,21 @@ export class FilesController {
     @Req() request: AuthenticatedRequest,
   ) {
     const shopFolder = dto.folder === 'shop';
+    // Les droits du rôle comptent autant que ceux ajoutés à la main : lire
+    // seulement `user.permissions` refusait l'envoi à toute l'équipe.
+    const granted = effectivePermissions(
+      request.user?.role as never,
+      request.user?.permissions,
+    );
     // Dossier des partenaires : réservé aux gestionnaires du site — un
     // fournisseur ou un client ne doit pas y déposer de logo.
     if (dto.folder === 'partners') {
-      const canManage = Boolean(
-        request.user?.permissions?.includes('settings.manage') ||
-          request.user?.permissions?.includes('shipments.status'),
-      );
-      if (!canManage) {
+      if (!granted.includes('settings.manage')) {
         throw new ForbiddenException(
           'Votre compte ne permet pas d’ajouter des partenaires.',
         );
       }
-    } else if (
-      !shopFolder &&
-      !request.user?.permissions?.includes('shipments.status')
-    ) {
+    } else if (!shopFolder && !granted.includes('shipments.status')) {
       throw new ForbiddenException(
         'Votre compte ne permet pas d’envoyer de photos dans ce dossier.',
       );
