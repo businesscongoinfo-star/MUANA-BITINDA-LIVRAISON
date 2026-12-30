@@ -9,7 +9,8 @@ import {
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { FirebaseAccountsService } from '../firebase/firebase-accounts.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
-import { MailerService } from '../notifications/mailer.service.js';
+import { MailerService, type MailCategory } from '../notifications/mailer.service.js';
+import type { Mail } from '../notifications/mail-layout.js';
 import { publicSiteUrl } from '../common/public-site.js';
 import { FxService } from '../payments/fx.service.js';
 import { toGatewayMinor } from '../payments/gateway-countries.js';
@@ -21,6 +22,7 @@ import {
 import {
   shopReceivedEmail,
   shopReviewEmail,
+  shopToReviewEmail,
   subscriptionReminderEmail,
   subscriptionResultEmail,
   vendorInviteEmail,
@@ -491,6 +493,7 @@ export class ShopVendorService {
             code: record.code,
             expiresAt: record.expiresAt,
           }),
+          category: 'shop',
         })
         .catch(() => undefined);
     }
@@ -1385,6 +1388,9 @@ export class ShopVendorService {
       created,
       shopReceivedEmail({ name: created.name, approved: created.status === 'ACTIVE' }),
     );
+    if (created.status === 'PENDING') {
+      void this.mailer?.sendToTeam(shopToReviewEmail(created)).catch(() => undefined);
+    }
     return created;
   }
 
@@ -1437,13 +1443,10 @@ export class ShopVendorService {
    * publié en secours). Sans transport configuré, l'action continue : le mail
    * est un complément, jamais un frein.
    */
-  private sendToOwner(
-    vendor: VendorRecord,
-    mail: { subject: string; text: string; html: string },
-  ): void {
+  sendToOwner(vendor: VendorRecord, mail: Mail, category: MailCategory = 'shop'): void {
     const to = vendor.ownerEmail ?? vendor.email;
     if (!this.mailer || !to) return;
-    void this.mailer.send({ to, ...mail }).catch(() => undefined);
+    void this.mailer.send({ to, ...mail, category }).catch(() => undefined);
   }
 
   /**

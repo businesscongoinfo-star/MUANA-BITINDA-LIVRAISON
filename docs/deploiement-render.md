@@ -158,9 +158,10 @@ Firebase est maintenant autorisé).
 
 ## Ce qui reste à faire plus tard (facultatif)
 
-- **E-mails** : ajouter `RESEND_API_KEY`, `MAIL_FROM` (et
-  `RESEND_ACCOUNT_EMAIL`) côté API → les confirmations de commande partent.
-  Sans ces clés, les messages sont seulement journalisés (rien ne casse).
+- **E-mails** : dans **Administration → E-mails**, choisir Brevo ou Resend, coller
+  la clé et l'adresse d'expéditeur validée. Sans clé, les messages attendent
+  48 h dans le journal, puis partent dès qu'elle est enregistrée. Le SMTP
+  (Gmail compris) ne fonctionne pas sur le plan gratuit de Render.
 - **SMS / WhatsApp** : variables `TWILIO_*` / `WHATSAPP_*`.
 - **Cron WhatsApp** (facultatif) : Render → *New +* → *Cron Job*,
   commande `curl -fsS -H "x-cron-secret: $WHATSAPP_CRON_SECRET" https://muana-bitinda-api.onrender.com/api/whatsapp/cron`,

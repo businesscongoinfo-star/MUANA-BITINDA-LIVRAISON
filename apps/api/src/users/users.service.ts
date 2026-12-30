@@ -255,6 +255,9 @@ export class UsersService {
     void this.mailer.send({
       to: email,
       ...teamCredentialsEmail({ fullName, email, password }),
+      category: 'account',
+      // Un mot de passe ne s'écrit jamais en base, même en attente d'envoi.
+      retry: false,
     });
   }
 

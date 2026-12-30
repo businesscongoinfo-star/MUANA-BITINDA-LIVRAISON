@@ -46,10 +46,10 @@ describe('NewsletterService', () => {
     });
 
     expect(preview.html).toContain('/newsletter/desinscription?client=');
-    expect(preview.text).toContain('Désinscription :');
+    expect(preview.text).toContain('Se désinscrire :');
     expect(preview.html).toContain('Tarifs de janvier');
     // Deux paragraphes distincts.
-    expect(preview.html.match(/<p style="margin:0 0 14px/g)?.length).toBe(2);
+    expect(preview.html.match(/<p style="margin:0 0 16px/g)?.length).toBe(2);
   });
 
   it('refuse un envoi sans destinataire joignable', async () => {

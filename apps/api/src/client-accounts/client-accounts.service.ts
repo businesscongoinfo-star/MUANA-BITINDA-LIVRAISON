@@ -155,7 +155,13 @@ export class ClientAccountsService {
   private sendWelcome(email: string, fullName: string, verificationCode?: string): void {
     if (!this.mailer) return;
     const mail = accountWelcomeEmail({ fullName, email, verificationCode });
-    void this.mailer.send({ to: email, ...mail });
+    void this.mailer.send({
+      to: email,
+      ...mail,
+      category: 'account',
+      // Un code valable 15 minutes n'a plus de sens après une relance.
+      retry: !verificationCode,
+    });
   }
 
   /** Vérifie l'adresse e-mail du client avec le code reçu. */
@@ -233,7 +239,12 @@ export class ClientAccountsService {
   private sendVerificationCode(email: string, fullName: string, code: string): void {
     if (!this.mailer) return;
     void this.mailer
-      .send({ to: email, ...emailVerificationCodeEmail({ fullName, code }) })
+      .send({
+        to: email,
+        ...emailVerificationCodeEmail({ fullName, code }),
+        category: 'account',
+        retry: false,
+      })
       .catch(() => undefined);
   }
 

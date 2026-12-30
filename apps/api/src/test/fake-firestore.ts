@@ -42,6 +42,31 @@ function deepMerge(previous: unknown, next: unknown): unknown {
   return merged;
 }
 
+/** `==` se fait à part ; ici, les bornes sur les dates et les nombres. */
+function compare(value: unknown, wanted: unknown, operator: string): boolean {
+  if (operator === '<') return Number(value) < Number(wanted);
+  if (operator === '>=') return Number(value) >= Number(wanted);
+  return false;
+}
+
+/** Requête à une seule condition, avec `limit()` : ce que l'API utilise. */
+function query(docs: Map<string, Doc>, apply: (rows: Doc[]) => Doc[], max = Infinity) {
+  return {
+    limit: (count: number) => query(docs, apply, count),
+    get: async () => {
+      const found = apply([...docs.values()])
+        .slice(0, max)
+        .map((doc) => ({
+          id: doc.id,
+          data: () => doc,
+          get: (name: string) => doc[name],
+          ref: { delete: async () => void docs.delete(doc.id) },
+        }));
+      return { docs: found, empty: found.length === 0, size: found.length };
+    },
+  };
+}
+
 export function createFakeFirestore(initial: Record<string, Doc[]> = {}) {
   const store = new Map<string, Map<string, Doc>>();
 
@@ -96,18 +121,18 @@ export function createFakeFirestore(initial: Record<string, Doc[]> = {}) {
           docs.delete(id);
         },
       }),
-      // Égalité seulement ; les autres opérateurs restent sans résultat.
-      where: (field: string, operator: string, wanted: unknown) => ({
-        get: async () => ({
-          docs: [...docs.values()]
-            .filter((doc) => operator === '==' && doc[field] === wanted)
-            .map((doc) => ({
-              id: doc.id,
-              data: () => doc,
-              get: (name: string) => doc[name],
-            })),
-        }),
-      }),
+      where: (field: string, operator: string, wanted: unknown) =>
+        query(docs, (rows) =>
+          rows.filter((doc) =>
+            operator === '==' ? doc[field] === wanted : compare(doc[field], wanted, operator),
+          ),
+        ),
+      orderBy: (field: string, direction: 'asc' | 'desc' = 'asc') =>
+        query(docs, (rows) =>
+          [...rows].sort(
+            (a, b) => (Number(a[field]) - Number(b[field])) * (direction === 'desc' ? -1 : 1),
+          ),
+        ),
       get: async () => ({
         docs: [...docs.values()].map((doc) => ({ id: doc.id, data: () => doc })),
       }),

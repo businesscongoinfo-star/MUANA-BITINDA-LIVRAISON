@@ -7,6 +7,7 @@ import {
   readAll,
   readOne,
 } from '../firebase/firestore.utils.js';
+import { composeMail, type Mail } from '../notifications/mail-layout.js';
 import { MailerService } from '../notifications/mailer.service.js';
 import { isDemoMode } from '../common/demo-data.js';
 import { demoDb } from '../common/demo-store.js';
@@ -108,9 +109,7 @@ export class NewsletterService {
     const first = recipients[0];
     return {
       audience: recipients.length,
-      subject: dto.subject,
-      html: this.html(dto, first?.id ?? 'apercu', campaignId),
-      text: this.text(dto, first?.id ?? 'apercu', campaignId),
+      ...this.mail(dto, first?.id ?? 'apercu', campaignId),
     };
   }
 
@@ -187,9 +186,11 @@ export class NewsletterService {
       try {
         const outcome = await this.mailer.send({
           to: recipient.email,
-          subject: dto.subject,
-          html: this.html(dto, recipient.id, campaignId),
-          text: this.text(dto, recipient.id, campaignId),
+          ...this.mail(dto, recipient.id, campaignId),
+          headers: { 'List-Unsubscribe': `<${unsubscribeUrl(recipient.id, campaignId)}>` },
+          category: 'newsletter',
+          // Le bilan de la campagne compte les échecs : pas d'envoi après coup.
+          retry: false,
         });
         if (outcome.status === 'sent') {
           sent += 1;
@@ -330,68 +331,17 @@ export class NewsletterService {
     return { ok: true, campaignId: campaignId ?? null };
   }
 
-  /** Gabarit HTML : sobre, lisible sur mobile, un seul lien de désinscription. */
-  private html(dto: NewsletterDto, customerId: string, campaignId: string): string {
-    const site = publicSiteUrl();
-    const brand = process.env.MAIL_BRAND ?? 'NATAPHIL GLOBAL LOGISTICS';
-    const contact = process.env.CONTACT_EMAIL ?? 'contact@muanabitinda.site';
-    const unsubscribe = `${site}/newsletter/desinscription?client=${encodeURIComponent(customerId)}&campagne=${encodeURIComponent(campaignId)}`;
-    const paragraphs = dto.body
-      .split(/\n{2,}/)
-      .map(
-        (block) =>
-          `<p style="margin:0 0 14px;font-size:14px;line-height:1.65;color:#334155;">${block
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/\n/g, '<br />')}</p>`,
-      )
-      .join('');
-
-    return `<!doctype html>
-<html lang="fr">
-  <body style="margin:0;padding:24px;background:#f7f8fa;font-family:ui-sans-serif,system-ui,'Segoe UI',Arial,sans-serif;color:#14181f;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e3e7ec;border-radius:14px;">
-      <tr>
-        <td style="padding:22px 24px;border-bottom:1px solid #e3e7ec;">
-          <p style="margin:0;font-size:15px;font-weight:700;color:#024809;">${brand}</p>
-          <p style="margin:2px 0 0;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748b;">Informations et nouveautés</p>
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:24px;">
-          <h1 style="margin:0 0 14px;font-size:19px;line-height:1.3;">${dto.subject}</h1>
-          ${paragraphs}
-          <p style="margin:22px 0 0;">
-            <a href="${site}" style="display:inline-block;background:#024809;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 18px;border-radius:10px;">Visiter le site</a>
-          </p>
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:16px 24px;border-top:1px solid #e3e7ec;background:#fafbfc;">
-          <p style="margin:0 0 6px;font-size:11px;color:#64748b;">
-            ${brand} — <a href="mailto:${contact}" style="color:#024809;text-decoration:none;">${contact}</a>
-          </p>
-          <p style="margin:0;font-size:10px;color:#94a3b8;">
-            Vous recevez ces informations parce que vous êtes client.
-            <a href="${unsubscribe}" style="color:#64748b;">Se désinscrire</a>.
-          </p>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`;
-  }
-
-  private text(dto: NewsletterDto, customerId: string, campaignId: string): string {
-    const site = publicSiteUrl();
-    return [
-      dto.subject,
-      '',
-      dto.body,
-      '',
-      `Site : ${site}`,
-      `Désinscription : ${site}/newsletter/desinscription?client=${encodeURIComponent(customerId)}&campagne=${encodeURIComponent(campaignId)}`,
-    ].join('\n');
+  /** Message d'un destinataire, avec son propre lien de désinscription. */
+  private mail(dto: NewsletterDto, customerId: string, campaignId: string): Mail {
+    return composeMail({
+      subject: dto.subject,
+      paragraphs: dto.body.split(/\n{2,}/).filter((block) => block.trim()),
+      button: { label: 'Visiter le site', href: publicSiteUrl() },
+      footnote: 'Vous recevez ces informations parce que vous êtes client.',
+      unsubscribe: unsubscribeUrl(customerId, campaignId),
+    });
   }
 }
+
+const unsubscribeUrl = (customerId: string, campaignId: string) =>
+  `${publicSiteUrl()}/newsletter/desinscription?client=${encodeURIComponent(customerId)}&campagne=${encodeURIComponent(campaignId)}`;

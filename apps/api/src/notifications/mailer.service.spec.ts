@@ -40,7 +40,7 @@ describe('MailerService', () => {
 
     expect(result.sent).toBe(false);
     expect(result.provider).toBe('aucun');
-    expect(result.error).toContain('RESEND_API_KEY');
+    expect(result.error).toContain('Aucun fournisseur');
   });
 
   it('remonte le message d’erreur exact de Resend', async () => {

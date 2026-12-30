@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { QuotesService } from './quotes.service.js';
 import { asFirestoreService, createFakeFirestore } from '../test/fake-firestore.js';
 import type { MailerService } from '../notifications/mailer.service.js';
-import type { SiteService } from '../site/site.service.js';
 
 /**
  * Demandes de devis : ce qui est promis au visiteur.
@@ -24,17 +23,14 @@ function build(mailStatus: 'sent' | 'failed' = 'sent') {
       mails.push(message);
       return { channel: 'email', status: mailStatus, provider: 'test' };
     },
+    sendToTeam: async (message: { subject: string }) => {
+      mails.push({ ...message, to: 'support@muana-bitinda.test' });
+      return null;
+    },
   } as unknown as MailerService;
-  const site = {
-    read: async () => ({
-      phone: '+242 06 417 79 09',
-      email: 'contact@muana-bitinda.test',
-      supportEmail: 'support@muana-bitinda.test',
-    }),
-  } as unknown as SiteService;
 
   return {
-    service: new QuotesService(asFirestoreService(fake) as never, mailer, site),
+    service: new QuotesService(asFirestoreService(fake) as never, mailer),
     fake,
     mails,
   };

@@ -48,6 +48,9 @@ services:
         value: "22"
       - key: NODE_ENV
         value: "production"
+      # E-mails : la clé se saisit aussi dans Administration → E-mails (prioritaire).
+      - key: BREVO_API_KEY
+        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: RESEND_ACCOUNT_EMAIL
@@ -60,6 +63,7 @@ services:
         sync: false
       - key: MAIL_BRAND
         sync: false
+      # Le plan gratuit de Render bloque les ports SMTP : préférer Brevo ou Resend.
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT

@@ -175,41 +175,22 @@ export class AuthController {
   @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
   async settings(@Req() request: AuthenticatedRequest) {
     const member = request.user!;
-    // État SMS : case cochée et transport saisi dans Réglages (Firestore),
-    // variables d'environnement en repli.
-    const smsState = await this.integrations.readStatus();
+    // Réglages (Firestore) d'abord, variables d'environnement en repli.
+    const { sms, email } = await this.integrations.readStatus();
 
     return {
       database: this.firestore.ready ? 'firestore' : 'demo',
       email: {
-        configured: Boolean(
-          (process.env.SMTP_HOST &&
-            process.env.SMTP_USER &&
-            process.env.SMTP_PASS) ||
-            process.env.RESEND_API_KEY,
-        ),
-        provider: process.env.RESEND_API_KEY
-          ? 'resend'
-          : process.env.SMTP_HOST
-            ? 'smtp'
-            : null,
-        from:
-          process.env.MAIL_FROM ??
-          process.env.RESEND_FROM ??
-          process.env.SMTP_USER ??
-          'NATAPHIL GLOBAL LOGISTICS <onboarding@resend.dev>',
+        configured: email.configured,
+        provider: email.provider,
+        from: email.from ?? '',
         /** Vrai quand l'expéditeur est le bac à sable Resend (tests). */
-        sandbox: (
-          (process.env.MAIL_FROM ??
-            process.env.RESEND_FROM ??
-            process.env.SMTP_USER ??
-            '') || 'onboarding@resend.dev'
-        ).includes('@resend.dev'),
+        sandbox: email.sandbox,
         defaultEnabled: process.env.NOTIFY_EMAIL !== '0',
       },
       sms: {
-        enabled: smsState.sms.enabled,
-        provider: smsState.sms.provider,
+        enabled: sms.enabled,
+        provider: sms.provider,
       },
       site: process.env.PUBLIC_SITE_URL ?? null,
       account: {

@@ -156,17 +156,22 @@ courte au destinataire.
 
 | Canal  | Transport                                                       | Variables                                                       |
 | ------ | --------------------------------------------------------------- | --------------------------------------------------------------- |
-| E-mail | SMTP (Gmail + mot de passe d'application, Brevo, Mailgun, OVH…) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` |
-| E-mail | API Resend (**transport utilisé**)                              | `RESEND_API_KEY`, `MAIL_FROM` ou `RESEND_FROM`                   |
+| E-mail | Brevo ou Resend, saisis dans **Administration → E-mails**       | aucune (prioritaire sur les variables)                          |
+| E-mail | API Brevo                                                       | `BREVO_API_KEY`, `MAIL_FROM`                                    |
+| E-mail | API Resend                                                      | `RESEND_API_KEY`, `MAIL_FROM` ou `RESEND_FROM`                   |
+| E-mail | SMTP (bloqué par le plan gratuit de Render)                     | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` |
 | SMS    | Twilio                                                          | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM`    |
 
-- **Gratuit, sans fournisseur payant** : avec `SMTP_*` renseignés (ex. Gmail +
-  mot de passe d'application), l'envoi est **local** — `RESEND_API_KEY` devient
-  inutile et peut être retirée (le repli Resend sert uniquement si SMTP est vide).
+- **Journal et relances** : chaque e-mail (commandes, boutiques, retraits, comptes,
+  support, colis) est inscrit dans la collection `mails` et visible dans
+  **Administration → E-mails**. Un envoi refusé repart après 5 min, 15 min, 1 h,
+  4 h puis 12 h, dans la limite de 48 h. Les mots de passe et codes ne sont jamais
+  enregistrés : ils ne sont donc pas relancés.
+- Si un fournisseur refuse, le suivant configuré est essayé.
 - **E-mail activé par défaut**, **SMS désactivé** (`NOTIFY_SMS=1` pour l'activer :
   chaque SMS est facturé). `NOTIFY_EMAIL=0` coupe les e-mails.
-- Sans transport configuré, les messages sont **simulés** et journalisés
-  (`[mail:dry-run]`, `[sms:dry-run]`) : l'application reste utilisable.
+- Sans fournisseur, les e-mails attendent dans le journal et les SMS sont simulés
+  (`[sms:dry-run]`) : l'application reste utilisable.
 - L'envoi est **non bloquant** : une panne SMTP/SMS ne fait jamais échouer
   l'enregistrement du colis.
 - Chaque tentative est tracée dans la collection Firestore `notifications`
@@ -178,11 +183,8 @@ courte au destinataire.
 ### Vérifier l'envoi avec Resend (2 minutes)
 
 1. Créer une clé sur [resend.com/api-keys](https://resend.com/api-keys)
-   (permission *Sending*), puis la définir dans Vercel sur le projet **api** :
-   `RESEND_API_KEY`. Elle survit aux redéploiements, aucun code à changer.
-2. Onglet **Réglages → Tester l'envoi** : l'adresse du compte connecté est
-   pré-remplie. Le panneau affiche le **message exact du fournisseur**
-   (« The domain is not verified. », clé refusée, identifiant `re_…`).
+   (permission *Sending*), puis l'enregistrer dans **Administration → E-mails**.
+2. Même écran, **Vérifier l'envoi** : la cause d'un refus s'affiche en clair.
 3. En bac à sable, l'expéditeur est `onboarding@resend.dev` et **seule
    l'adresse du compte Resend reçoit** les messages. Pour servir de vrais
    clients : Resend → *Domains* → ajouter le domaine, publier les
@@ -355,7 +357,7 @@ Sur le projet **api** :
   clé de compte de service, champ par champ (recommandé) ; ou
   `FIREBASE_SERVICE_ACCOUNT` — le même JSON complet sur **une seule ligne**
 - `PUBLIC_SITE_URL` — URL publique du site (liens des e-mails/SMS)
-- `RESEND_API_KEY` — **e-mail client (transport utilisé)** ; `MAIL_FROM` ou
+- `BREVO_API_KEY` ou `RESEND_API_KEY` — e-mails (inutile si la clé est saisie dans l'administration) ; `MAIL_FROM` ou
   `RESEND_FROM` pour l'expéditeur (par défaut `onboarding@resend.dev`, bac à
   sable) ; `SMTP_*` reste possible en repli
 - `NOTIFY_EMAIL` (`1` par défaut) et `NOTIFY_SMS` (`1` pour activer les SMS)

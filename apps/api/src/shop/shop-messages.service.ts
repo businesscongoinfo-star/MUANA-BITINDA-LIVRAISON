@@ -9,6 +9,7 @@ import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
 import { documentStore } from '../common/document-store.js';
 import { newId } from '../firebase/firestore.utils.js';
+import { composeMail } from '../notifications/mail-layout.js';
 import { MailerService } from '../notifications/mailer.service.js';
 import { publicSiteUrl } from '../common/public-site.js';
 import { ShopService } from './shop.service.js';
@@ -464,20 +465,16 @@ export class ShopMessagesService {
       const email = conversation.vendorEmail;
       if (!email) return;
       const link = `${publicSiteUrl()}/fournisseur/messages`;
-      const lines = [
-        `${conversation.clientName} vous a écrit :`,
-        '',
-        conversation.lastMessage ?? '',
-        '',
-        `Répondre : ${link}`,
-      ];
       await this.mailer.send({
         to: email,
-        subject: `Nouveau message client — ${conversation.vendorName}`,
-        text: lines.join('\n'),
-        html: `<p style="font-family:sans-serif;font-size:14px">${lines
-          .map((line) => escapeXml(line))
-          .join('<br>')}</p>`,
+        ...composeMail({
+          subject: `Nouveau message client : ${conversation.vendorName}`,
+          title: `${conversation.clientName} vous a écrit`,
+          paragraphs: ['Une réponse rapide aide souvent à conclure la vente.'],
+          quote: conversation.lastMessage ?? '',
+          button: { label: 'Répondre au client', href: link },
+        }),
+        category: 'shop',
       });
     } catch (cause) {
       // Un e-mail manquant ne doit pas perdre le message : il est en base.
@@ -494,20 +491,16 @@ export class ShopMessagesService {
     if (!conversation.clientEmail) return;
     try {
       const link = `${publicSiteUrl()}/compte/espace/messages`;
-      const lines = [
-        `${authorName} (${conversation.vendorName}) vous a répondu :`,
-        '',
-        body,
-        '',
-        `Lire la conversation : ${link}`,
-      ];
       await this.mailer.send({
         to: conversation.clientEmail,
-        subject: `Réponse de ${conversation.vendorName}`,
-        text: lines.join('\n'),
-        html: `<p style="font-family:sans-serif;font-size:14px">${lines
-          .map((line) => escapeXml(line))
-          .join('<br>')}</p>`,
+        ...composeMail({
+          subject: `Réponse de ${conversation.vendorName}`,
+          to: conversation.clientName,
+          paragraphs: [`${authorName} (${conversation.vendorName}) vous a répondu.`],
+          quote: body,
+          button: { label: 'Lire la conversation', href: link },
+        }),
+        category: 'shop',
       });
     } catch (cause) {
       this.logger.warn(`Notification client non envoyée : ${String(cause)}`);
@@ -541,14 +534,6 @@ function byRecent(a: ShopConversation, b: ShopConversation): number {
     new Date(b.lastMessageAt ?? b.updatedAt).getTime() -
     new Date(a.lastMessageAt ?? a.updatedAt).getTime()
   );
-}
-
-function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 function cleanBody(value: string): string {

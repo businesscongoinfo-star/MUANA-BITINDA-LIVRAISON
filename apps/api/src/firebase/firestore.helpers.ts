@@ -24,6 +24,8 @@ export const COLLECTIONS = {
    * bureau ne clôture pas un colis qu'il n'a jamais vu.
    */
   shipmentStops: 'shipment_stops',
+  /** Journal des e-mails : statut, tentatives et messages en attente. */
+  mails: 'mails',
   /** File d'envoi des notifications (idempotence, tentatives, statuts). */
   notificationQueue: 'notification_queue',
   /** Messages internes adressés à un bureau (« nouvelles expéditions »). */

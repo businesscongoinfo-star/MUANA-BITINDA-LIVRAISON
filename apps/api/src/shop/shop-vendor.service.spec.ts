@@ -30,6 +30,7 @@ function build() {
       status: 'sent',
       provider: 'test',
     })),
+    sendToTeam: vi.fn(async (_message: unknown) => null),
   };
   const monerails = {
     configured: true,

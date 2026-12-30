@@ -3,6 +3,7 @@ import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
 import { newId } from '../firebase/firestore.utils.js';
 import { documentStore, type DocumentStore } from '../common/document-store.js';
+import { composeMail } from '../notifications/mail-layout.js';
 import { MailerService } from '../notifications/mailer.service.js';
 import { SiteService } from '../site/site.service.js';
 import { FaqService } from '../catalog/faq.service.js';
@@ -417,35 +418,32 @@ export class PublicSupportService {
 
   private async acknowledge(thread: PublicSupportThread) {
     try {
-      const site = await this.site.read();
+      const rows = [
+        { label: 'Référence', value: thread.reference, strong: true },
+        { label: 'Sujet', value: thread.subject },
+        { label: 'Catégorie', value: SUPPORT_TOPIC_LABELS[thread.topic] },
+      ];
       await this.mailer.send({
         to: thread.email,
-        subject: `Votre demande a été enregistrée — ${thread.reference}`,
-        text: [
-          `Bonjour ${thread.fullName},`,
-          '',
-          `Votre demande a bien été enregistrée sous la référence ${thread.reference}.`,
-          `Sujet : ${thread.subject}`,
-          `Catégorie : ${SUPPORT_TOPIC_LABELS[thread.topic]}`,
-          '',
-          'L’équipe répond par e-mail à cette adresse. Pour un suivi immédiat :',
-          `${publicSiteUrl()}/aide`,
-          '',
-          `${site.brandName} — ${site.email}`,
-        ].join('\n'),
-        html: `
-          <p>Bonjour ${escapeHtml(thread.fullName)},</p>
-          <p>Votre demande a bien été enregistrée sous la référence
-             <strong>${escapeHtml(thread.reference)}</strong>.</p>
-          <ul>
-            <li>Sujet : ${escapeHtml(thread.subject)}</li>
-            <li>Catégorie : ${escapeHtml(SUPPORT_TOPIC_LABELS[thread.topic])}</li>
-          </ul>
-          <p>L’équipe répond par e-mail à cette adresse.</p>
-          <p style="color:#5c6b62;font-size:12px">
-            ${escapeHtml(site.brandName)} — ${escapeHtml(site.email)}
-          </p>
-        `,
+        ...composeMail({
+          subject: `Votre demande a été enregistrée : ${thread.reference}`,
+          title: 'Votre demande est enregistrée',
+          to: thread.fullName,
+          paragraphs: ['L’équipe vous répond par e-mail, à cette adresse.'],
+          rows,
+          button: { label: 'Consulter l’aide', href: `${publicSiteUrl()}/aide` },
+        }),
+        category: 'support',
+      });
+      await this.mailer.sendToTeam({
+        ...composeMail({
+          subject: `Demande du site ${thread.reference}`,
+          title: thread.subject,
+          paragraphs: [`${thread.fullName} (${thread.email}) attend une réponse.`],
+          rows,
+          button: { label: 'Répondre', href: `${publicSiteUrl()}/admin/support` },
+        }),
+        category: 'support',
       });
     } catch (cause) {
       // Sans e-mail, le ticket existe toujours côté équipe : rien n'est perdu.
@@ -455,30 +453,16 @@ export class PublicSupportService {
 
   private async notifyReply(thread: PublicSupportThread, body: string) {
     try {
-      const site = await this.site.read();
       await this.mailer.send({
         to: thread.email,
-        subject: `Réponse du support — ${thread.reference}`,
-        text: [
-          `Bonjour ${thread.fullName},`,
-          '',
-          `L’équipe a répondu à votre demande ${thread.reference}.`,
-          '',
-          body,
-          '',
-          `${site.brandName} — ${site.email}`,
-        ].join('\n'),
-        html: `
-          <p>Bonjour ${escapeHtml(thread.fullName)},</p>
-          <p>L’équipe a répondu à votre demande
-             <strong>${escapeHtml(thread.reference)}</strong>.</p>
-          <blockquote style="border-left:3px solid #016239;margin:0;padding-left:12px">
-            ${escapeHtml(body).replace(/\n/g, '<br/>')}
-          </blockquote>
-          <p style="color:#5c6b62;font-size:12px">
-            ${escapeHtml(site.brandName)} — ${escapeHtml(site.email)}
-          </p>
-        `,
+        ...composeMail({
+          subject: `Réponse du support : ${thread.reference}`,
+          title: 'L’équipe vous a répondu',
+          to: thread.fullName,
+          paragraphs: [`Voici la réponse à votre demande ${thread.reference}.`],
+          quote: body,
+        }),
+        category: 'support',
       });
     } catch (cause) {
       this.logger.warn(`Réponse de ticket non envoyée : ${String(cause)}`);
@@ -499,12 +483,4 @@ function normalise(value: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }

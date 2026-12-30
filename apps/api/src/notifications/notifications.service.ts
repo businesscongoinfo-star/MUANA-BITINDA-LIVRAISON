@@ -5,11 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import {
-  MailerService,
-  type DeliveryOutcome,
-  type MailAttachment,
-} from './mailer.service.js';
+import { MailerService, type DeliveryOutcome } from './mailer.service.js';
 import { SmsService } from './sms.service.js';
 import {
   shipmentEmail,
@@ -21,13 +17,13 @@ import {
   type ShipmentForMessage,
 } from './notification-templates.js';
 import { buildReceiptPdf, type ReceiptData } from './receipt-pdf.js';
-import { encodeQrPng } from './qr-png.js';
+import { qrAttachment } from './qr-attachment.js';
 import { SHIPMENT_STATUS_LABELS } from './labels.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { SiteService, type SiteSettings } from '../site/site.service.js';
 import { COLLECTIONS, toPlain } from '../firebase/firestore.helpers.js';
 import { patchOne, readOne } from '../firebase/firestore.utils.js';
-import { publicSiteUrl, publicTrackingUrl } from '../common/public-site.js';
+import { publicSiteUrl } from '../common/public-site.js';
 
 /**
  * Notifications client d'une expédition : e-mail + SMS.
@@ -152,6 +148,7 @@ export class NotificationsService {
       const outcome = await this.mailer.send({
         to: recipient.email,
         ...message,
+        category: 'shipment',
         attachments: qr ? [qr] : undefined,
       });
       report.email = outcome;
@@ -222,6 +219,7 @@ export class NotificationsService {
       const outcome = await this.mailer.send({
         to: emailTarget.email,
         ...message,
+        category: 'shipment',
         attachments: [
           ...(qr ? [qr] : []),
           ...(attachReceipt && receipt
@@ -368,6 +366,19 @@ export class NotificationsService {
       return { received: true, kind, matched: 0 };
     }
 
+    const bounced = kind === 'email.bounced' || kind === 'email.complained';
+    if (bounced || kind === 'email.delivered') {
+      await this.mailer.applyDelivery(
+        providerMessageId,
+        bounced ? 'failed' : 'delivered',
+        kind === 'email.bounced'
+          ? 'Adresse inexistante ou boîte pleine (rebond du fournisseur).'
+          : bounced
+            ? 'Le destinataire a signalé le message comme indésirable.'
+            : null,
+      );
+    }
+
     const snapshot = await this.firestore.client
       .collection(COLLECTIONS.notifications)
       .where('providerMessageId', '==', providerMessageId)
@@ -507,27 +518,6 @@ export class NotificationsService {
       recipientPhone: '',
       senderName: await customerName(doc.senderId),
     };
-  }
-}
-
-/**
- * Image QR intégrée au corps de l'e-mail (`cid:qr`).
- *
- * Gmail et Outlook bloquent les images distantes mais affichent une image
- * jointe : c'est le seul moyen fiable de faire scanner le colis depuis le
- * téléphone. Un échec d'encodage ne doit jamais empêcher l'envoi.
- */
-function qrAttachment(trackingNumber: string): MailAttachment | null {
-  try {
-    const link = publicTrackingUrl(trackingNumber);
-    return {
-      filename: `qr-${trackingNumber}.png`,
-      content: encodeQrPng(link),
-      contentType: 'image/png',
-      cid: 'qr',
-    };
-  } catch {
-    return null;
   }
 }
 

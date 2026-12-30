@@ -132,6 +132,13 @@ const LINKS = [
     roles: GOVERNANCE_ROLES,
   },
   {
+    href: "/admin/emails",
+    section: "communication",
+    label: "emails" as const,
+    icon: IconMail,
+    roles: ["SUPER_ADMIN", "ADMIN"],
+  },
+  {
     href: "/admin/whatsapp",
     section: "communication",
     // Super administrateur et administrateur seulement : le canal se règle au

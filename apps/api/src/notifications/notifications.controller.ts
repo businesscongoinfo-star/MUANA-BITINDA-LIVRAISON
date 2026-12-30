@@ -16,6 +16,7 @@ import type { Request } from 'express';
 import { NotificationsService } from './notifications.service.js';
 import { MailerService } from './mailer.service.js';
 import { SmsService } from './sms.service.js';
+import { IntegrationsService } from '../site/integrations.service.js';
 import { FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard } from '../firebase/auth.guard.js';
 
 class TestEmailDto {
@@ -50,6 +51,7 @@ export class NotificationsController {
     private readonly notifications: NotificationsService,
     private readonly mailer: MailerService,
     private readonly sms: SmsService,
+    private readonly integrations: IntegrationsService,
   ) {}
 
   @Get('status')
@@ -57,17 +59,13 @@ export class NotificationsController {
   async status() {
     // État SMS complet : case cochée dans Réglages + transport (clés saisies
     // dans l'interface ou variables d'environnement).
-    const sms = await this.sms.status();
+    const [sms, { email }] = await Promise.all([this.sms.status(), this.integrations.readStatus()]);
     return {
       email: {
-        configured: this.mailer.configured,
-        provider: process.env.SMTP_HOST
-          ? 'smtp'
-          : process.env.RESEND_API_KEY
-            ? 'resend'
-            : null,
-        from: this.mailer.from,
-        sandbox: this.mailer.usingResendSandbox,
+        configured: email.configured,
+        provider: email.provider,
+        from: email.from ?? '',
+        sandbox: email.sandbox,
         enabledByDefault: process.env.NOTIFY_EMAIL !== '0',
       },
       sms: {
@@ -91,6 +89,28 @@ export class NotificationsController {
     if (!email) throw new BadRequestException('Adresse e-mail requise.');
 
     return { to: email, ...(await this.mailer.sendTest(email)) };
+  }
+
+  /** Journal des e-mails de toute la plateforme, sans leur contenu. */
+  @Get('mails')
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('settings.manage'))
+  mails() {
+    return this.mailer.journal();
+  }
+
+  /** Relance tout de suite les e-mails en attente. */
+  @Post('mails/flush')
+  @HttpCode(200)
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('settings.manage'))
+  flushMails() {
+    return this.mailer.flush({ force: true });
+  }
+
+  @Post('mails/:id/resend')
+  @HttpCode(200)
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('settings.manage'))
+  resendMail(@Param('id') id: string) {
+    return this.mailer.resend(id);
   }
 
   /** SMS de test : le diagnostic du fournisseur, tel quel. */
