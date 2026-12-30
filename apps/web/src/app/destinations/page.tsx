@@ -265,7 +265,7 @@ export default async function DestinationsPage() {
             <div className="rise-delay-1 relative">
               <div className="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-br from-brand/15 via-transparent to-amber-200/30 blur-2xl" />
               <Photo
-                name="hero-fret"
+                name="route-conteneurs"
                 priority
                 sizes="(min-width: 1024px) 46vw, 100vw"
                 className="aspect-4/3 w-full border border-line shadow-xl shadow-black/[0.08]"
@@ -311,25 +311,25 @@ export default async function DestinationsPage() {
           <div className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 py-14 sm:px-6 lg:grid-cols-2 lg:gap-12 lg:py-16">
             <div className="grid gap-4 sm:grid-cols-2">
               <Photo
-                name="port-conteneurs"
+                name="terminal-conteneurs"
                 rounded="rounded-2xl"
                 sizes="(min-width: 640px) 24vw, 50vw"
                 className="aspect-square w-full border border-line"
               />
               <Photo
-                name="entrepot-colis"
+                name="magasinier-cartons"
                 rounded="rounded-2xl"
                 sizes="(min-width: 640px) 24vw, 50vw"
                 className="aspect-square w-full border border-line"
               />
               <Photo
-                name="camion-livraison"
+                name="livraison-colis"
                 rounded="rounded-2xl"
                 sizes="(min-width: 640px) 24vw, 50vw"
                 className="aspect-square w-full border border-line"
               />
               <Photo
-                name="fret-aerien"
+                name="avion-chargement"
                 rounded="rounded-2xl"
                 sizes="(min-width: 640px) 24vw, 50vw"
                 className="aspect-square w-full border border-line"

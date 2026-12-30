@@ -1,4 +1,3 @@
-import { Scene3d } from "@/components/scene-3d";
 import Image from "next/image";
 import Link from "next/link";
 import { SiteFooter, SiteHeader, FloatingWhatsapp } from "@/components/site-chrome";
@@ -491,9 +490,19 @@ export default async function Home() {
         {/* ------------------------------------------------------------------ */}
         {/* Héros                                                              */}
         {/* ------------------------------------------------------------------ */}
-        <section className="relative overflow-hidden bg-[#0e1113] text-white">
-          <div className="relative mx-auto grid w-full max-w-7xl gap-4 px-4 pb-6 pt-10 sm:px-6 sm:pt-12 lg:grid-cols-[1fr_1.08fr] lg:items-center lg:gap-6 lg:pb-8 lg:pt-10">
-            <div className="rise">
+        <section className="relative isolate overflow-hidden bg-[#0e1113] text-white">
+          <Image
+            src={PHOTOS["terminal-conteneurs"].src}
+            alt={PHOTOS["terminal-conteneurs"].alt}
+            fill
+            priority
+            sizes="100vw"
+            className="-z-20 object-cover object-[25%_50%] lg:object-center"
+          />
+          {/* Voile : le texte reste lisible quelle que soit la photo dessous. */}
+          <div className="absolute inset-0 -z-10 bg-[#0e1113]/60 lg:bg-transparent lg:bg-gradient-to-r lg:from-[#0e1113]/95 lg:via-[#0e1113]/75 lg:to-[#0e1113]/10" />
+          <div className="mx-auto w-full max-w-7xl px-4 pb-10 pt-14 sm:px-6 sm:pt-20 lg:pb-16 lg:pt-28">
+            <div className="rise max-w-2xl">
               {/* Le sur-titre d'origine répète la seconde ligne du titre : il ne
                   s'affiche que s'il a été réécrit depuis l'administration. */}
               {hero.eyebrow.trim().toLowerCase() !== hero.titleHighlight.trim().toLowerCase() && (
@@ -545,8 +554,6 @@ export default async function Home() {
                 ))}
               </ul>
             </div>
-
-            <Scene3d className="mx-auto w-full max-w-xl lg:max-w-none" />
           </div>
           <div className="relative mx-auto w-full max-w-7xl px-4 pb-10 sm:px-6 lg:pb-12">
             <TrackingPanel latest={latest} t={t} locale={locale} />
@@ -568,7 +575,7 @@ export default async function Home() {
             <div className="lg:sticky lg:top-24 lg:self-start">
               <SectionHead title={t.services.title} intro={t.services.intro} />
               <Photo
-                name="fret-aerien"
+                name="avion-chargement"
                 rounded="rounded-2xl"
                 sizes="(min-width: 1024px) 38vw, 100vw"
                 className="mt-6 hidden aspect-4/3 w-full lg:block"
@@ -689,7 +696,7 @@ export default async function Home() {
 
             <div className="overflow-hidden rounded-3xl border border-line">
               <Photo
-                name="port-conteneurs"
+                name="route-conteneurs"
                 rounded="rounded-none"
                 sizes="(min-width: 1024px) 48vw, 100vw"
                 className="aspect-16/10 w-full"
@@ -705,7 +712,7 @@ export default async function Home() {
           <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
             <div className="overflow-hidden rounded-3xl border border-line">
               <Photo
-                name="camion-livraison"
+                name="livraison-colis"
                 rounded="rounded-none"
                 sizes="(min-width: 1024px) 48vw, 100vw"
                 className="aspect-16/10 w-full"
@@ -871,13 +878,11 @@ export default async function Home() {
           className="scroll-mt-20 border-b border-line bg-surface"
         >
           <div className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:gap-14 lg:py-16">
-            <Image
-              src="/3d/boutique.webp"
-              alt=""
-              width={1200}
-              height={1000}
-              unoptimized
-              className="mx-auto w-full max-w-lg lg:order-last lg:max-w-none"
+            <Photo
+              name="boutique-wax"
+              rounded="rounded-2xl"
+              sizes="(min-width: 1024px) 48vw, 100vw"
+              className="aspect-3/2 w-full lg:order-last"
             />
             <div>
               <SectionHead title={t.shop.bvTitle} intro={t.shop.bvIntro} />
@@ -961,7 +966,7 @@ export default async function Home() {
             </div>
             <div className="overflow-hidden rounded-3xl border border-line">
               <Photo
-                name="entrepot-colis"
+                name="magasinier-cartons"
                 rounded="rounded-none"
                 sizes="(min-width: 1024px) 42vw, 100vw"
                 className="aspect-4/3 w-full"
@@ -1200,7 +1205,7 @@ export default async function Home() {
           <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1fr] lg:items-center lg:py-20">
             <div className="overflow-hidden rounded-3xl border border-line">
               <Photo
-                name="marque-atelier"
+                name="reunion-travail"
                 rounded="rounded-none"
                 sizes="(min-width: 1024px) 48vw, 100vw"
                 className="aspect-4/3 w-full"
@@ -1266,7 +1271,7 @@ export default async function Home() {
           <div className="relative isolate mx-auto w-full max-w-7xl overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f2e21] via-[#123a29] to-[#0e1113] px-6 py-10 text-white sm:px-10 sm:py-12">
             <div className="absolute inset-0 -z-10">
               <Image
-                src={PHOTOS["camion-livraison"].src}
+                src={PHOTOS["livraison-moto"].src}
                 alt=""
                 aria-hidden
                 fill
