@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PUBLIC_SITE_URL, publicSiteUrl, publicTrackingUrl } from './public-site.js';
+import { DEFAULT_PUBLIC_SITE_URL, publicSiteUrl, publicTrackingUrl, returnSiteUrl } from './public-site.js';
 
 /**
  * L'adresse publique est utilisée dans des e-mails et des messages WhatsApp :
@@ -9,13 +9,13 @@ import { DEFAULT_PUBLIC_SITE_URL, publicSiteUrl, publicTrackingUrl } from './pub
  */
 describe('adresse publique du site', () => {
   it('pointe par défaut vers l’alias de production, pas vers un déploiement', () => {
-    expect(DEFAULT_PUBLIC_SITE_URL).toBe('https://muanabitindalogistique.vercel.app');
+    expect(DEFAULT_PUBLIC_SITE_URL).toBe('https://muana-bitinda-livraison-2.onrender.com');
     expect(publicSiteUrl()).toBe(DEFAULT_PUBLIC_SITE_URL);
   });
 
   it('produit un lien de suivi absolu et encodé', () => {
     expect(publicTrackingUrl('MB-2026-000042')).toBe(
-      'https://muanabitindalogistique.vercel.app/suivi?numero=MB-2026-000042',
+      'https://muana-bitinda-livraison-2.onrender.com/suivi?numero=MB-2026-000042',
     );
     expect(publicTrackingUrl('MB 42/2026')).toContain('MB%2042%2F2026');
   });
@@ -36,5 +36,12 @@ describe('adresse publique du site', () => {
       if (previous === undefined) delete process.env.PUBLIC_SITE_URL;
       else process.env.PUBLIC_SITE_URL = previous;
     }
+  });
+
+  it('ne renvoie un client que vers une adresse connue du site', () => {
+    const known = 'https://muana-bitinda-livraison-2.onrender.com';
+    expect(returnSiteUrl(known)).toBe(known);
+    expect(returnSiteUrl('https://faux-site.example')).toBe(publicSiteUrl());
+    expect(returnSiteUrl(undefined)).toBe(publicSiteUrl());
   });
 });

@@ -7,6 +7,7 @@ import {
   IsEmail,
   IsIn,
   IsInt,
+  Length,
   IsNumber,
   IsOptional,
   IsString,
@@ -306,6 +307,18 @@ export class CreateOrderDto {
   @IsString()
   @MaxLength(24)
   paymentPhone?: string;
+
+  /** Pays depuis lequel le client paie (défaut : Congo). */
+  @IsOptional()
+  @IsString()
+  @Length(2, 2)
+  paymentCountry?: string;
+
+  /** Montant affiché au client dans sa devise : refusé s'il a changé depuis. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  paymentAmount?: number;
 
   /** Bureau de retrait souhaité (identifiant d'agence publiée). */
   @IsOptional()
@@ -779,6 +792,25 @@ export class SubscriptionConfigDto {
   @IsOptional()
   @IsBoolean()
   active?: boolean;
+
+  /** Ferme la vitrine des boutiques en retard, une fois le délai passé. */
+  @IsOptional()
+  @IsBoolean()
+  enforce?: boolean;
+
+  /** Jours offerts à une nouvelle boutique. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(365)
+  trialDays?: number;
+
+  /** Jours accordés après l'échéance avant la fermeture. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(60)
+  graceDays?: number;
 }
 
 /** Validation ou refus d'un paiement en attente, côté administration. */
@@ -799,10 +831,16 @@ export class SubscriptionActionDto {
 
 /** Paiement d'abonnement par Mobile Money (push USSD au numéro du vendeur). */
 export class PaySubscriptionOnlineDto {
+  /** Demandé au Congo seulement : ailleurs, la page de paiement le demande. */
+  @IsOptional()
   @IsString()
-  @MinLength(6)
   @MaxLength(24)
-  phone!: string;
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(2, 2)
+  country?: string;
 }
 
 /** État d'une commande pour le client qui attend la confirmation. */

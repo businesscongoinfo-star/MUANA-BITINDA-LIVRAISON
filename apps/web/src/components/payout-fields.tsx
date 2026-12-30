@@ -5,6 +5,8 @@ import { fieldLabel, input } from "@/app/fournisseur/styles";
 import type { MobileOperator, PayoutStatus } from "@/lib/api";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 
+export type PayoutMethod = "MOBILE" | "BANK";
+
 const OPERATORS: { id: MobileOperator; label: string }[] = [
   { id: "MTN", label: "MTN MoMo" },
   { id: "AIRTEL", label: "Airtel Money" },
@@ -12,10 +14,12 @@ const OPERATORS: { id: MobileOperator; label: string }[] = [
 
 /** Numéro, opérateur et titulaire du compte Mobile Money qui reçoit l'argent. */
 export function RecipientFields({
+  method = "MOBILE",
   nameLabel,
   phone: initialPhone = "",
   name = "",
 }: {
+  method?: PayoutMethod;
   nameLabel: string;
   phone?: string;
   name?: string;
@@ -26,6 +30,42 @@ export function RecipientFields({
   // 05 = Airtel, 06 = MTN : proposé d'après le numéro, modifiable.
   const local = phone.replace(/\D/g, "").replace(/^(00)?242/, "");
   const operator = chosen ?? (/^0?5/.test(local) ? "AIRTEL" : "MTN");
+  const holder = (
+    <label className="block">
+      <span className={fieldLabel}>{nameLabel}</span>
+      <input
+        name="recipientName"
+        defaultValue={name}
+        required
+        minLength={2}
+        maxLength={80}
+        autoComplete="name"
+        className={input}
+      />
+    </label>
+  );
+  if (method === "BANK") {
+    return (
+      <>
+        <label className="block">
+          <span className={fieldLabel}>{text("portefeuille/banque-nom")}</span>
+          <input name="bankName" required minLength={2} maxLength={80} className={input} />
+        </label>
+        <label className="block">
+          <span className={fieldLabel}>{text("portefeuille/banque-compte")}</span>
+          <input
+            name="accountNumber"
+            required
+            minLength={5}
+            maxLength={40}
+            autoComplete="off"
+            className={`${input} tabular-nums`}
+          />
+        </label>
+        {holder}
+      </>
+    );
+  }
   return (
     <>
       <label className="block">
@@ -57,20 +97,68 @@ export function RecipientFields({
           ))}
         </select>
       </label>
-      <label className="block">
-        <span className={fieldLabel}>{nameLabel}</span>
-        <input
-          name="recipientName"
-          defaultValue={name}
-          required
-          minLength={2}
-          maxLength={80}
-          autoComplete="name"
-          className={input}
-        />
-      </label>
+      {holder}
     </>
   );
+}
+
+/** Mobile Money ou virement : le choix décide des coordonnées demandées. */
+export function PayoutMethods({
+  value,
+  onChange,
+  mobile,
+}: {
+  value: PayoutMethod;
+  onChange: (next: PayoutMethod) => void;
+  mobile: boolean;
+}) {
+  const text = useAdminText();
+  return (
+    <fieldset>
+      <legend className={fieldLabel}>{text("portefeuille/methode")}</legend>
+      <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+        {(
+          [
+            ["MOBILE", text("portefeuille/mobile"), text("portefeuille/mobile-aide")],
+            ["BANK", text("portefeuille/banque"), text("portefeuille/banque-aide")],
+          ] as const
+        ).map(([id, label, help]) => (
+          <label
+            key={id}
+            className={`flex items-start gap-3 rounded-lg border px-3 py-2.5 ${
+              value === id ? "border-foreground" : "border-line"
+            } ${id === "MOBILE" && !mobile ? "opacity-50" : "cursor-pointer"}`}
+          >
+            <input
+              type="radio"
+              name="method"
+              value={id}
+              checked={value === id}
+              disabled={id === "MOBILE" && !mobile}
+              onChange={() => onChange(id)}
+              className="mt-1 size-4 accent-[var(--brand)]"
+            />
+            <span>
+              <span className="block text-[15px] font-medium">{label}</span>
+              <span className="block text-[13px] text-muted">{help}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Où part l'argent, en une ligne. */
+export function payoutTarget(item: {
+  method?: PayoutMethod;
+  phone: string;
+  bankName?: string | null;
+  accountNumber?: string | null;
+}): string {
+  return item.method === "BANK"
+    ? `${item.bankName}, ${item.accountNumber}`
+    : phoneText(item.phone);
 }
 
 const TONES: Record<PayoutStatus, string> = {

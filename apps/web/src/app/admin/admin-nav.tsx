@@ -265,6 +265,13 @@ const LINKS = [
     roles: ["SUPER_ADMIN", "ADMIN", "FINANCE_MANAGER"],
   },
   {
+    href: "/admin/paiements",
+    section: "administration",
+    label: "countryPayments" as const,
+    icon: IconGlobe,
+    roles: ["SUPER_ADMIN", "ADMIN", "FINANCE_MANAGER"],
+  },
+  {
     href: "/admin/contenus",
     section: "site",
     label: "contents" as const,

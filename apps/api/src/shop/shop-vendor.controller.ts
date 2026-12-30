@@ -6,6 +6,7 @@ import {
   ForbiddenException,
   Res,
   Get,
+  Headers,
   NotFoundException,
   Param,
   Patch,
@@ -14,6 +15,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { returnSiteUrl } from '../common/public-site.js';
 import {
   FirebaseAuthGuard,
   ManagerGuard,
@@ -136,8 +138,14 @@ export class ShopVendorController {
   paySubscriptionOnline(
     @Req() request: AuthenticatedRequest,
     @Body() dto: PaySubscriptionOnlineDto,
+    @Headers('origin') origin?: string,
   ) {
-    return this.vendors.paySubscriptionOnline(request.user!.uid, dto.phone);
+    return this.vendors.paySubscriptionOnline(
+      request.user!.uid,
+      dto.phone ?? '',
+      dto.country,
+      returnSiteUrl(origin),
+    );
   }
 
   /** Chiffres de la boutique : articles, ventes, commandes à préparer. */

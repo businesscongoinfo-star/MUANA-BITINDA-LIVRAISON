@@ -39,6 +39,8 @@ const ACTION_LABELS: Record<string, string> = {
   'site.update': 'Mise à jour des informations du site',
   'agency.delete': 'Suppression d’une agence',
   'payout.send': 'Décaissement envoyé',
+  'payout.settle': 'Virement enregistré',
+  'fx.update': 'Taux et frais modifiés',
   'payout.refuse': 'Décaissement refusé',
 };
 

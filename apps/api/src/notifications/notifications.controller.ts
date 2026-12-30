@@ -10,7 +10,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { IsEmail, IsIn } from 'class-validator';
+import { IsEmail, IsIn, IsString, MaxLength, MinLength } from 'class-validator';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
 import { NotificationsService } from './notifications.service.js';
@@ -37,6 +37,13 @@ class ResendDto {
  * branchés : l'interface peut ainsi prévenir l'agent avant qu'il compte sur un
  * envoi qui n'aurait pas lieu.
  */
+class TestSmsDto {
+  @IsString()
+  @MinLength(6)
+  @MaxLength(24)
+  to!: string;
+}
+
 @Controller('notifications')
 export class NotificationsController {
   constructor(
@@ -84,6 +91,17 @@ export class NotificationsController {
     if (!email) throw new BadRequestException('Adresse e-mail requise.');
 
     return { to: email, ...(await this.mailer.sendTest(email)) };
+  }
+
+  /** SMS de test : le diagnostic du fournisseur, tel quel. */
+  @Post('test-sms')
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('settings.manage'))
+  async testSms(@Body() dto: TestSmsDto) {
+    const result = await this.sms.send(
+      dto.to,
+      'NATAPHIL GLOBAL LOGISTICS : ce SMS confirme que les notifications fonctionnent.',
+    );
+    return { to: this.sms.normalize(dto.to) ?? dto.to, ...result };
   }
 
   /** Journal des notifications d'une expédition. */

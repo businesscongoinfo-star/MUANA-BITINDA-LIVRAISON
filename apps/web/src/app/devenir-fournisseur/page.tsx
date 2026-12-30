@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
@@ -32,9 +33,22 @@ export default async function BecomeVendorPage() {
   return (
     <>
       <SiteHeader />
-      <main id="main" className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t.bvTitle}</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">{t.bvIntro}</p>
+      <main id="main" className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
+        <div className="grid items-center gap-6 md:grid-cols-[1fr_1fr] md:gap-10">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t.bvTitle}</h1>
+            <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">{t.bvIntro}</p>
+          </div>
+          <Image
+            src="/3d/boutique.webp"
+            alt=""
+            width={1200}
+            height={1000}
+            priority
+            unoptimized
+            className="mx-auto w-full max-w-sm md:max-w-none"
+          />
+        </div>
 
         <ol className="mt-8 grid gap-4 sm:grid-cols-3">
           {steps.map((step, i) => (

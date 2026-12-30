@@ -214,11 +214,20 @@ export class NotificationQueueService {
    * Appelé après une action métier (création, réception…) **et** par le cron
    * Vercel : c'est ce second appel qui rattrape les pannes du fournisseur.
    */
-  async run(options: { limit?: number; channel?: QueueChannel } = {}) {
+  async run(
+    options: {
+      limit?: number;
+      channel?: QueueChannel;
+      /** Ignore les messages plus anciens : une nouvelle périmée ne part plus. */
+      maxAgeHours?: number;
+    } = {},
+  ) {
     const limit = options.limit ?? 20;
     const now = new Date();
+    const oldest = options.maxAgeHours ? now.getTime() - options.maxAgeHours * 3_600_000 : 0;
 
     const due = (await this.all())
+      .filter((entry) => entry.createdAt.getTime() >= oldest)
       .filter(
         (entry) =>
           !options.channel || entry.channel === options.channel,
@@ -356,6 +365,14 @@ export class NotificationQueueService {
   private async sendSms(entry: QueueEntry): Promise<DeliveryOutcome> {
     if (!entry.recipient) {
       return { channel: 'sms', status: 'skipped', provider: 'aucun' };
+    }
+    if (!(await this.sms.status()).enabled) {
+      return {
+        channel: 'sms',
+        status: 'skipped',
+        provider: 'aucun',
+        error: 'SMS désactivés dans Réglages.',
+      };
     }
     const result = await this.sms.send(entry.recipient, entry.body ?? '');
     return {

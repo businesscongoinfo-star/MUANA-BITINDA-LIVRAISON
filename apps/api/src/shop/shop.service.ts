@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   BadRequestException,
   ForbiddenException,
   Injectable,
@@ -30,7 +31,14 @@ import {
   paymentFailedEmail,
   paymentRequestEmail,
 } from '../notifications/notification-templates.js';
-import { MonerailsService, settledStatus } from '../payments/monerails.service.js';
+import { publicSiteUrl } from '../common/public-site.js';
+import { FxService, type PaymentQuote } from '../payments/fx.service.js';
+import { toGatewayMinor } from '../payments/gateway-countries.js';
+import {
+  MonerailsService,
+  settledCheckout,
+  settledStatus,
+} from '../payments/monerails.service.js';
 import { buildInvoicePdf, invoiceNumber } from './shop-invoice-pdf.js';
 
 export type ProductRecord = {
@@ -131,6 +139,8 @@ export type OrderRecord = {
   paymentStatus?: 'PENDING' | 'PAID' | 'COD' | 'FAILED' | 'EXPIRED';
   paymentPhone?: string | null;
   paymentCollectionId?: string | null;
+  /** Ce que paie le client dans sa devise, taux et frais figés. */
+  payment?: OrderPayment | null;
   /**
    * Compte client qui a **revendiqué** cette commande.
    *
@@ -143,6 +153,18 @@ export type OrderRecord = {
   claimedUid?: string | null;
   createdAt: Date;
   updatedAt: Date;
+};
+
+/** Part d'une boutique, par devise, en unités entières. */
+export type VendorEarnings = Record<string, { available: number; pending: number }>;
+
+/**
+ * Paiement en ligne d'une commande. `PUSH` : demande sur le téléphone
+ * (Congo) ; `CHECKOUT` : page de paiement hébergée (autres pays).
+ */
+export type OrderPayment = PaymentQuote & {
+  channel: 'PUSH' | 'CHECKOUT';
+  url: string | null;
 };
 
 /** Ce que la vitrine voit d'un article : jamais le document brut. */
@@ -208,15 +230,20 @@ export class ShopService {
     @Optional() private readonly monerails?: MonerailsService,
     /** Réglages de la vitrine : ouverture et frais de livraison. */
     @Optional() private readonly settings?: ShopSettingsService,
+    /** Taux de change et frais par pays. */
+    @Optional() private readonly fx?: FxService,
   ) {}
 
   /** Boutiques visibles ; vide quand la place de marché n'est pas branchée. */
   private async visibleVendors(): Promise<Map<string, { slug: string; name: string }>> {
     if (!this.vendors) return new Map();
-    const list = await this.vendors.list().catch(() => []);
+    const [list, open] = await Promise.all([
+      this.vendors.list().catch(() => []),
+      this.vendors.visibleVendorIds(),
+    ]);
     return new Map(
       list
-        .filter((vendor) => vendor.status === 'ACTIVE' && vendor.open !== false)
+        .filter((vendor) => open.has(vendor.id))
         .map((vendor) => [vendor.id, { slug: vendor.slug, name: vendor.name }]),
     );
   }
@@ -592,7 +619,11 @@ ${entries}
    * commande : le navigateur n'envoie que des identifiants et des quantités.
    * Une commande rejouée avec la même clé renvoie la commande existante.
    */
-  async createOrder(dto: CreateOrderDto): Promise<{
+  async createOrder(
+    dto: CreateOrderDto,
+    site = publicSiteUrl(),
+  ): Promise<{
+    payment?: ReturnType<typeof publicPayment>;
     id: string | null;
     reference: string;
     accepted: boolean;
@@ -647,6 +678,8 @@ ${entries}
     const vendorList = this.vendors ? await this.vendors.list().catch(() => []) : [];
     const vendorById = new Map(vendorList.map((vendor) => [vendor.id, vendor]));
 
+    const openVendors = this.vendors ? await this.vendors.visibleVendorIds() : new Set<string>();
+
     const lines: OrderLineRecord[] = [];
     for (const line of dto.lines) {
       const product = byId.get(line.productId);
@@ -658,7 +691,7 @@ ${entries}
       }
       const vendor = product.vendorId ? vendorById.get(product.vendorId) : null;
       if (product.vendorId) {
-        if (!vendor || vendor.status !== 'ACTIVE' || vendor.open === false) {
+        if (!vendor || !openVendors.has(vendor.id)) {
           throw new BadRequestException(`« ${product.name} » n’est plus en vente.`);
         }
       }
@@ -703,18 +736,20 @@ ${entries}
     // Mobile Money : tout ce qui peut être refusé l'est avant de réserver.
     const paymentMethod = dto.paymentMethod === 'ONLINE' ? ('ONLINE' as const) : ('RETRAIT' as const);
     const payPhone = dto.paymentPhone?.trim() ?? '';
+    let payment: OrderPayment | null = null;
     if (paymentMethod === 'ONLINE') {
-      if (currency !== 'XAF') {
-        throw new BadRequestException(
-          'Le paiement Mobile Money n’est disponible qu’en francs CFA (XAF) : choisissez le paiement au retrait pour cette commande.',
-        );
-      }
-      if (payPhone.length < 6) {
-        throw new BadRequestException('Indiquez votre numéro Mobile Money pour payer maintenant.');
-      }
       if (!this.monerails?.configured) {
         throw new BadRequestException(
           'Paiement Mobile Money indisponible pour le moment : choisissez le paiement au retrait.',
+        );
+      }
+      payment = await this.quotePayment(totalCents, currency, dto.paymentCountry ?? 'CG');
+      if (payment.channel === 'PUSH' && payPhone.length < 6) {
+        throw new BadRequestException('Indiquez votre numéro Mobile Money pour payer maintenant.');
+      }
+      if (dto.paymentAmount !== undefined && dto.paymentAmount !== payment.amount) {
+        throw new ConflictException(
+          'Le montant à payer vient de changer. Vérifiez le nouveau total avant de payer.',
         );
       }
     }
@@ -757,8 +792,9 @@ ${entries}
       claimedUid: null,
       paymentMethod,
       paymentStatus: paymentMethod === 'ONLINE' ? 'PENDING' : 'COD',
-      paymentPhone: paymentMethod === 'ONLINE' ? payPhone : null,
+      paymentPhone: payment?.channel === 'PUSH' ? payPhone : null,
       paymentCollectionId: null,
+      payment,
       createdAt: now,
       updatedAt: now,
     };
@@ -784,26 +820,24 @@ ${entries}
     // La commande est écrite AVANT la demande de paiement : l'inverse pouvait
     // encaisser un client dont la commande n'était pas enregistrée. Si la
     // passerelle refuse, on efface la commande et on rend le stock.
-    let collection: { id: string; message: string | null; ussdCode: string | null } | null = null;
-    if (paymentMethod === 'ONLINE') {
+    let collection: Awaited<ReturnType<ShopService['requestPayment']>> | null = null;
+    if (payment) {
       try {
-        collection = await this.monerails!.createCollection({
-          amountMinor: Math.round(totalCents / 100),
-          currency: 'XAF',
+        collection = await this.requestPayment(payment, {
+          reference,
           phone: payPhone,
           customerName: dto.fullName,
-          description: `Commande ${reference}`,
-          clientReference: reference,
-          metadata: { order_reference: reference },
-          idempotencyKey: `order-${reference}`,
+          site,
         });
+        payment = { ...payment, url: collection.url };
       } catch (error) {
         await this.orders.remove(id).catch(() => undefined);
         await this.returnStock(stockHeld);
         throw error;
       }
       record.paymentCollectionId = collection.id;
-      await this.orders.put(id, { paymentCollectionId: collection.id }, { merge: true });
+      record.payment = payment;
+      await this.orders.put(id, { paymentCollectionId: collection.id, payment }, { merge: true });
     }
 
     // Tâche de fond : un échec de mail ne doit jamais faire échouer une
@@ -828,7 +862,58 @@ ${entries}
       paymentHint: collection
         ? { message: collection.message, ussdCode: collection.ussdCode }
         : null,
+      payment: publicPayment(record),
     };
+  }
+
+  /** Devis de paiement ; sans service de change, francs CFA au Congo seulement. */
+  private async quotePayment(
+    totalCents: number,
+    currency: string,
+    country: string,
+  ): Promise<OrderPayment> {
+    if (this.fx) {
+      const quote = await this.fx.quote(totalCents, currency, country);
+      return { ...quote, channel: quote.country === 'CG' ? 'PUSH' : 'CHECKOUT', url: null };
+    }
+    if (currency !== 'XAF' || country !== 'CG') {
+      throw new BadRequestException(
+        'Le paiement Mobile Money n’est disponible qu’en francs CFA (XAF) : choisissez le paiement au retrait pour cette commande.',
+      );
+    }
+    const amount = Math.round(totalCents / 100);
+    return { country, currency, rate: 1, base: amount, fee: 0, amount, channel: 'PUSH', url: null };
+  }
+
+  /** Demande sur le téléphone au Congo, page de paiement ailleurs. */
+  private async requestPayment(
+    payment: OrderPayment,
+    order: { reference: string; phone: string; customerName: string; site: string },
+  ): Promise<{ id: string; message: string | null; ussdCode: string | null; url: string | null }> {
+    const { reference } = order;
+    if (payment.channel === 'CHECKOUT') {
+      const session = await this.monerails!.createCheckout({
+        amountMinor: toGatewayMinor(payment.amount, payment.currency),
+        currency: payment.currency,
+        country: payment.country,
+        title: `Commande ${reference}`,
+        clientReference: reference,
+        returnUrl: `${order.site}/boutique/panier`,
+        idempotencyKey: `order-${reference}`,
+      });
+      return { id: session.id, message: null, ussdCode: null, url: session.url };
+    }
+    const collection = await this.monerails!.createCollection({
+      amountMinor: payment.amount,
+      currency: payment.currency,
+      phone: order.phone,
+      customerName: order.customerName,
+      description: `Commande ${reference}`,
+      clientReference: reference,
+      metadata: { order_reference: reference },
+      idempotencyKey: `order-${reference}`,
+    });
+    return { ...collection, url: null };
   }
 
   /**
@@ -853,20 +938,44 @@ ${entries}
       items.find((item) => item.paymentCollectionId === collectionId) ??
       items.find((item) => item.reference === reference);
     if (!order) return;
+    // Sur la page hébergée, un essai refusé n'est pas la fin : le client peut
+    // recommencer tant que la page est ouverte. Seule sa clôture compte.
+    if (
+      status !== 'PAID' &&
+      order.payment?.channel === 'CHECKOUT' &&
+      order.paymentCollectionId !== collectionId
+    ) {
+      return;
+    }
 
     // Relu dans la transaction : deux webhooks simultanés n'envoient qu'un reçu.
     const applied = await this.orders.transact([order.id], (docs) => {
       const current = docs.get(order.id);
-      const pending = current && payableStatus(current) === 'PENDING';
+      const before = current ? payableStatus(current) : null;
+      // Un paiement arrivé après l'expiration a bien été encaissé : on ne
+      // l'ignore pas, on le signale (l'article a pu être vendu entre-temps).
+      const late = status === 'PAID' && (before === 'EXPIRED' || before === 'FAILED');
+      const patch =
+        current && (before === 'PENDING' || late)
+          ? {
+              paymentStatus: status,
+              updatedAt: new Date(),
+              ...(late
+                ? {
+                    internalNote: [LATE_PAYMENT_NOTE, current.internalNote]
+                      .filter(Boolean)
+                      .join('\n'),
+                  }
+                : {}),
+            }
+          : null;
       return {
-        writes: new Map<string, Record<string, unknown>>(
-          pending ? [[order.id, { paymentStatus: status, updatedAt: new Date() }]] : [],
-        ),
-        result: pending ? current : null,
+        writes: new Map<string, Record<string, unknown>>(patch ? [[order.id, patch]] : []),
+        result: patch ? { ...current!, ...patch } : null,
       };
     });
     if (!applied) return;
-    const updated: OrderRecord = { ...applied, paymentStatus: status };
+    const updated: OrderRecord = applied;
     if (status !== 'PAID') await this.releaseOrderStock(order.id);
 
     if (status === 'PAID') {
@@ -926,7 +1035,10 @@ ${entries}
     if (this.paymentChecks.size > 500) this.paymentChecks.clear();
     this.paymentChecks.set(order.id, now);
     try {
-      const status = settledStatus((await this.monerails.getCollection(collectionId)).status);
+      const status =
+        order.payment?.channel === 'CHECKOUT'
+          ? settledCheckout((await this.monerails.getCheckout(collectionId)).status)
+          : settledStatus((await this.monerails.getCollection(collectionId)).status);
       if (status) await this.applyPaymentOutcome(order.reference, collectionId, status);
       return status;
     } catch (error) {
@@ -937,6 +1049,23 @@ ${entries}
       );
       return null;
     }
+  }
+
+  /**
+   * Relit les paiements restés en attente plus d'une heure (webhook perdu,
+   * page abandonnée) : sans cela, leur stock restait réservé indéfiniment.
+   */
+  async sweepPayments(): Promise<number> {
+    const limit = Date.now() - 3_600_000;
+    const stuck = (await this.orders.list())
+      .filter(
+        (order) =>
+          payableStatus(order) === 'PENDING' && new Date(order.createdAt).getTime() < limit,
+      )
+      .slice(0, 20);
+    let settled = 0;
+    for (const order of stuck) if (await this.refreshPayment(order)) settled += 1;
+    return settled;
   }
 
   /** Demande de paiement Mobile Money envoyée : le client valide sur son téléphone. */
@@ -1489,25 +1618,33 @@ ${entries}
   }
 
   /**
-   * Ce que l'opérateur doit à une boutique, en francs CFA entiers.
+   * Ce que l'opérateur doit à une boutique, par devise, en unités entières.
    *
    * Seules comptent les commandes **encaissées en ligne** : l'argent d'une
    * commande payée au retrait n'est jamais passé par la passerelle. La part
    * devient disponible à la livraison ; avant, elle reste en attente. Les frais
    * de livraison et la commission ne reviennent pas au vendeur.
    */
-  async vendorEarnings(vendorId: string): Promise<{ available: number; pending: number }> {
-    let available = 0;
-    let pending = 0;
+  async vendorEarnings(vendorId: string): Promise<VendorEarnings> {
+    const cents = new Map<string, { available: number; pending: number }>();
     for (const order of await this.orders.list()) {
-      if (order.currency !== 'XAF' || !isSale(order) || payableStatus(order) !== 'PAID') continue;
-      const cents = order.lines
-        .filter((line) => line.vendorId === vendorId)
-        .reduce((sum, line) => sum + line.lineTotalCents - (line.commissionCents ?? 0), 0);
-      if (order.status === 'DELIVERED') available += cents;
-      else pending += cents;
+      if (!isSale(order) || payableStatus(order) !== 'PAID') continue;
+      const mine = order.lines.filter((line) => line.vendorId === vendorId);
+      if (mine.length === 0) continue;
+      const share = mine.reduce(
+        (sum, line) => sum + line.lineTotalCents - (line.commissionCents ?? 0),
+        0,
+      );
+      const row = cents.get(order.currency) ?? { available: 0, pending: 0 };
+      row[order.status === 'DELIVERED' ? 'available' : 'pending'] += share;
+      cents.set(order.currency, row);
     }
-    return { available: Math.floor(available / 100), pending: Math.floor(pending / 100) };
+    return Object.fromEntries(
+      [...cents].map(([currency, row]) => [
+        currency,
+        { available: Math.floor(row.available / 100), pending: Math.floor(row.pending / 100) },
+      ]),
+    );
   }
 
   /**
@@ -1751,7 +1888,25 @@ function replayOf(order: OrderRecord) {
     lines: order.lines.map(publicLine),
     paymentStatus: payableStatus(order),
     paymentHint: null,
+    payment: publicPayment(order),
   };
+}
+
+const LATE_PAYMENT_NOTE =
+  'Paiement reçu après expiration : vérifiez que l’article est encore disponible.';
+
+/** Ce que le client a à payer, dans sa devise. */
+function publicPayment(order: { payment?: OrderPayment | null }) {
+  const payment = order.payment;
+  return payment
+    ? {
+        country: payment.country,
+        currency: payment.currency,
+        amount: payment.amount,
+        fee: payment.fee,
+        url: payment.url,
+      }
+    : null;
 }
 
 function isOnSale(item: { priceCents: number; compareAtCents: number | null }): boolean {

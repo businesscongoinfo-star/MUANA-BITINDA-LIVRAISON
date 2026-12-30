@@ -21,6 +21,8 @@ export async function notifyShipmentCreated(options: {
   shipment: EventShipment;
   contact: ClientContact;
   prefs?: { email?: boolean; sms?: boolean } | null;
+  /** Adresses qui reçoivent déjà le reçu PDF. */
+  emailed?: (string | null | undefined)[];
   agencyId?: string | null;
   createdById?: string | null;
   logger?: Logger;
@@ -31,6 +33,9 @@ export async function notifyShipmentCreated(options: {
       contact: options.contact,
       event: 'RECEIVED_AT_WAREHOUSE',
       prefs: options.prefs ?? null,
+      ...(options.contact.email && options.emailed?.includes(options.contact.email)
+        ? { channel: 'sms' as const }
+        : {}),
       agencyId: options.agencyId ?? null,
       createdById: options.createdById ?? null,
     });

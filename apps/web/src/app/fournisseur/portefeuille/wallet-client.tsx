@@ -1,9 +1,9 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
-import { PayoutPill, RecipientFields, phoneText } from "@/components/payout-fields";
+import { PayoutMethods, PayoutPill, RecipientFields, payoutTarget } from "@/components/payout-fields";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
-import type { VendorWallet } from "@/lib/api";
+import type { VendorWallet, WalletBalance } from "@/lib/api";
 import { useLocale } from "@/lib/i18n/client";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { localeTag, shopMoney } from "@/lib/shop-format";
@@ -23,31 +23,53 @@ export function WalletClient({
 }) {
   const text = useAdminText();
   const locale = useLocale();
-  const money = (francs: number) => shopMoney(francs * 100, "XAF", locale);
+  const [currency, setCurrency] = useState(wallet.balances[0].currency);
+  const balance = wallet.balances.find((item) => item.currency === currency) ?? wallet.balances[0];
+  const money = (amount: number, unit = balance.currency) => shopMoney(amount * 100, unit, locale);
   const [state, action, busy] = useActionState(withdraw, EMPTY_ACTION_STATE);
-  const canWithdraw = wallet.configured && wallet.available >= wallet.minimum;
+  // Mobile Money : francs CFA au Congo, dès le minimum. Le virement, lui, reste
+  // possible dans toutes les devises et sans passerelle.
+  const mobile =
+    wallet.configured && balance.currency === "XAF" && balance.available >= wallet.minimum;
 
   return (
     <div className="space-y-5">
       <section className={`${card} p-5 sm:p-6`}>
+        {wallet.balances.length > 1 && (
+          <div role="group" aria-label={text("portefeuille/devise")} className="mb-5 flex flex-wrap gap-2">
+            {wallet.balances.map((item) => (
+              <button
+                key={item.currency}
+                type="button"
+                aria-pressed={item === balance}
+                onClick={() => setCurrency(item.currency)}
+                className={`min-h-11 rounded-lg border px-4 text-sm font-semibold tabular-nums ${
+                  item === balance ? "border-foreground" : "border-line text-muted"
+                }`}
+              >
+                {money(item.available, item.currency)}
+              </button>
+            ))}
+          </div>
+        )}
         <p className="text-sm text-muted">{text("portefeuille/disponible")}</p>
         <p className="mt-1 text-4xl font-bold tabular-nums tracking-tight">
-          {money(wallet.available)}
+          {money(balance.available)}
         </p>
         <p className="mt-1 text-sm text-muted">{text("portefeuille/disponible-aide")}</p>
         <dl className="mt-5 grid gap-4 border-t border-line pt-4 sm:grid-cols-3">
           <div>
             <dt className="text-sm text-muted">{text("portefeuille/attente")}</dt>
-            <dd className="mt-0.5 text-lg font-semibold tabular-nums">{money(wallet.pending)}</dd>
+            <dd className="mt-0.5 text-lg font-semibold tabular-nums">{money(balance.pending)}</dd>
             <dd className="text-[13px] text-muted">{text("portefeuille/attente-aide")}</dd>
           </div>
           <div>
             <dt className="text-sm text-muted">{text("portefeuille/en-cours")}</dt>
-            <dd className="mt-0.5 text-lg font-semibold tabular-nums">{money(wallet.inProgress)}</dd>
+            <dd className="mt-0.5 text-lg font-semibold tabular-nums">{money(balance.inProgress)}</dd>
           </div>
           <div>
             <dt className="text-sm text-muted">{text("portefeuille/verse")}</dt>
-            <dd className="mt-0.5 text-lg font-semibold tabular-nums">{money(wallet.paid)}</dd>
+            <dd className="mt-0.5 text-lg font-semibold tabular-nums">{money(balance.paid)}</dd>
           </div>
         </dl>
       </section>
@@ -58,18 +80,17 @@ export function WalletClient({
           <div className="mt-3 space-y-4">
             {state.ok && <Notice tone="ok">{state.ok}</Notice>}
             {state.error && <Notice tone="danger">{state.error}</Notice>}
-            {!wallet.configured ? (
-              <Notice>{text("portefeuille/inactif")}</Notice>
-            ) : canWithdraw ? (
+            {balance.available > 0 ? (
               // Remonté après chaque demande : nouvelle clé, champs remis à zéro.
               <WithdrawForm
-                key={wallet.items[0]?.id ?? "first"}
+                key={`${wallet.items[0]?.id ?? "first"}-${balance.currency}`}
                 action={action}
                 busy={busy}
-                wallet={wallet}
+                balance={balance}
+                mobile={mobile}
                 phone={phone}
                 holder={holder}
-                minimum={money(wallet.minimum)}
+                minimum={money(wallet.minimum, "XAF")}
               />
             ) : (
               !state.ok && <p className="text-sm text-muted">{text("portefeuille/rien")}</p>
@@ -86,15 +107,20 @@ export function WalletClient({
               {wallet.items.map((item) => (
                 <li key={item.id} className="flex items-start justify-between gap-3 px-5 py-3.5">
                   <div className="min-w-0">
-                    <p className="font-semibold tabular-nums">{money(item.amount)}</p>
+                    <p className="font-semibold tabular-nums">{money(item.amount, item.currency ?? "XAF")}</p>
                     <p className="text-[13px] text-muted">
-                      {phoneText(item.phone)},{" "}
+                      {payoutTarget(item)},{" "}
                       {new Date(item.createdAt).toLocaleDateString(localeTag(locale), {
                         day: "numeric",
                         month: "short",
                         year: "numeric",
                       })}
                     </p>
+                    {item.bankReference && (
+                      <p className="text-[13px] text-muted">
+                        {text("decaissement/reference")} {item.bankReference}
+                      </p>
+                    )}
                     {item.note && <p className="mt-1 text-[13px] text-danger">{item.note}</p>}
                   </div>
                   <PayoutPill status={item.status} vendor />
@@ -112,20 +138,23 @@ export function WalletClient({
 function WithdrawForm({
   action,
   busy,
-  wallet,
+  balance,
+  mobile,
   phone,
   holder,
   minimum,
 }: {
   action: (formData: FormData) => void;
   busy: boolean;
-  wallet: VendorWallet;
+  balance: WalletBalance;
+  mobile: boolean;
   phone: string;
   holder: string;
   minimum: string;
 }) {
   const text = useAdminText();
   const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<"MOBILE" | "BANK">(mobile ? "MOBILE" : "BANK");
   const [clientKey] = useState(() => crypto.randomUUID());
   return (
     <form
@@ -138,33 +167,42 @@ function WithdrawForm({
       }}
       className="space-y-4"
     >
+      <input type="hidden" name="currency" value={balance.currency} />
+      <PayoutMethods value={method} onChange={setMethod} mobile={mobile} />
       <div>
         <label className="block">
-          <span className={fieldLabel}>{text("portefeuille/montant")}</span>
+          <span className={fieldLabel}>
+            {text("portefeuille/montant-simple")} ({balance.currency})
+          </span>
           <input
             name="amount"
             value={amount}
             onChange={(event) => setAmount(event.target.value.replace(/\D/g, ""))}
             required
             inputMode="numeric"
-            maxLength={8}
+            maxLength={10}
             className={`${input} tabular-nums`}
           />
         </label>
         <div className="mt-1 flex items-center justify-between gap-3 text-[13px] text-muted">
           <span>
-            {text("portefeuille/minimum")} {minimum}
+            {method === "MOBILE" && `${text("portefeuille/minimum")} ${minimum}`}
           </span>
           <button
             type="button"
-            onClick={() => setAmount(String(wallet.available))}
+            onClick={() => setAmount(String(balance.available))}
             className="min-h-11 font-semibold text-foreground underline underline-offset-2"
           >
             {text("portefeuille/tout")}
           </button>
         </div>
       </div>
-      <RecipientFields nameLabel={text("portefeuille/titulaire")} phone={phone} name={holder} />
+      <RecipientFields
+        method={method}
+        nameLabel={text("portefeuille/titulaire")}
+        phone={phone}
+        name={holder}
+      />
       <button type="submit" disabled={busy} className={`${button} w-full sm:w-auto`}>
         {busy ? text("portefeuille/envoi") : text("portefeuille/envoyer")}
       </button>

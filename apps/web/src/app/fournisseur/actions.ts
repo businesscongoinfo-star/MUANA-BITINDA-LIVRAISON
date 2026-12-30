@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { API_URL, apiFetch } from "@/lib/api";
 import type { ActionState } from "@/lib/action-state";
 import { readSession } from "@/lib/server-api";
@@ -126,24 +127,29 @@ export async function paySubscription(
   return send("/shop/vendor/subscription/pay", "POST", { reference }, "Référence transmise, en attente de validation.");
 }
 
+export type OnlinePaymentState = ActionState & { url: string | null };
+
 /** Abonnement par Mobile Money : push au numéro, confirmation par webhook. */
 export async function paySubscriptionOnline(
-  _state: ActionState,
+  _state: OnlinePaymentState,
   formData: FormData,
-): Promise<ActionState> {
+): Promise<OnlinePaymentState> {
   const phone = text(formData.get("phone"));
-  if (phone.replace(/\D/g, "").length < 6) {
-    return { error: "Numéro Mobile Money requis.", ok: null };
+  const country = text(formData.get("country")) || "CG";
+  if (country === "CG" && phone.replace(/\D/g, "").length < 6) {
+    return { error: "Numéro Mobile Money requis.", ok: null, url: null };
   }
   const session = await readSession();
   try {
     const response = await apiFetch(`${API_URL}/shop/vendor/subscription/pay-online`, {
       method: "POST",
       headers: {
+        // Retour de la page de paiement sur la même adresse du site.
+        origin: (await headers()).get("origin") ?? "",
         "content-type": "application/json",
         ...(session.token ? { authorization: `Bearer ${session.token}` } : {}),
       },
-      body: JSON.stringify({ phone }),
+      body: JSON.stringify({ phone, country }),
       cache: "no-store",
     });
     if (!response.ok) {
@@ -151,17 +157,21 @@ export async function paySubscriptionOnline(
       const message = Array.isArray(payload?.message)
         ? payload.message.join(" · ")
         : (payload?.message ?? `Erreur ${response.status}`);
-      return { error: message, ok: null };
+      return { error: message, ok: null, url: null };
     }
-    const data = (await response.json().catch(() => null)) as { ussdCode?: string | null } | null;
+    const data = (await response.json().catch(() => null)) as {
+      ussdCode?: string | null;
+      url?: string | null;
+    } | null;
     return {
       error: null,
+      url: data?.url ?? null,
       ok: `Demande envoyée : validez sur votre téléphone${
         data?.ussdCode ? ` (code USSD ${data.ussdCode})` : ""
       }.`,
     };
   } catch {
-    return { error: "Service injoignable. Réessayez.", ok: null };
+    return { error: "Service injoignable. Réessayez.", ok: null, url: null };
   }
 }
 

@@ -14,7 +14,12 @@ import {
   type AuthenticatedRequest,
 } from '../firebase/auth.guard.js';
 import { ShopVendorService } from '../shop/shop-vendor.service.js';
-import { CreatePayoutDto, RefusePayoutDto, RequestPayoutDto } from './payouts.dto.js';
+import {
+  CreatePayoutDto,
+  RefusePayoutDto,
+  RequestPayoutDto,
+  SettlePayoutDto,
+} from './payouts.dto.js';
 import { PayoutsService } from './payouts.service.js';
 
 const actorOf = (request: AuthenticatedRequest) =>
@@ -87,6 +92,16 @@ export class PayoutsAdminController {
   check(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
     this.assertHeadOffice(request);
     return this.payouts.check(id);
+  }
+
+  @Post(':id/settle')
+  settle(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() dto: SettlePayoutDto,
+  ) {
+    this.assertHeadOffice(request);
+    return this.payouts.settle(id, actorOf(request), dto.reference);
   }
 
   @Post(':id/refuse')
