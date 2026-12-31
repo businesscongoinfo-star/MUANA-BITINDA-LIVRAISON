@@ -140,11 +140,5 @@ services:
       # cible réelle du relais côté serveur.
       - key: API_PROXY_TARGET
         sync: false
-      - key: SUPABASE_URL
-        sync: false
-      - key: SUPABASE_SERVICE_ROLE_KEY
-        sync: false
-      - key: SUPABASE_STORAGE_BUCKET
-        value: "photos"
       - key: NODE_VERSION
         value: "22"

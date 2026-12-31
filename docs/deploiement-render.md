@@ -37,8 +37,7 @@ Render ne lit pas les variables de Vercel.
 2. Ouvrir le fichier téléchargé dans un éditeur de texte : il contient
    toutes les valeurs, une par ligne.
 3. Faire de même pour le projet web (`muana-bitinda-livraison-web`) : on y
-   prendra `NEXT_PUBLIC_FIREBASE_API_KEY`, `SUPABASE_URL`,
-   `SUPABASE_SERVICE_ROLE_KEY`.
+   prendra `NEXT_PUBLIC_FIREBASE_API_KEY`.
 
 Garder ce fichier ouvert : c'est la seule source à copier.
 
@@ -112,8 +111,8 @@ Variables (4 obligatoires) :
 | `NEXT_PUBLIC_FIREBASE_API_KEY` | fichier `.env` du projet web |
 | `API_PROXY_TARGET` | `https://muana-bitinda-api.onrender.com` (sans `/api`) |
 
-Facultatif, pour les photos d'articles : `SUPABASE_URL` et
-`SUPABASE_SERVICE_ROLE_KEY` (valeurs du projet API Vercel).
+Ne mettez **jamais** `SUPABASE_SERVICE_ROLE_KEY` sur le site : les photos
+passent par l'API, seule à détenir cette clé.
 
 > `NEXT_PUBLIC_*` est gravé **au moment du build**. Toute correction
 > ultérieure de ces valeurs impose *Manual Deploy* → *Clear build cache*.

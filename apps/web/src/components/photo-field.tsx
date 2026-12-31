@@ -2,9 +2,9 @@
 
 import { useRef, useState } from "react";
 import { ApiError, getRecentUploads, type RecentUpload, type UploadedPhoto } from "@/lib/api";
-import { UploadError, uploadPhotoResilient } from "@/lib/photo-upload";
+import { UploadError, sendPhoto } from "@/lib/photo-upload";
 import { currentIdToken } from "@/lib/auth-token";
-import { compressImage, formatSize } from "@/lib/image-compress";
+import { formatSize } from "@/lib/image-compress";
 
 /**
  * Choix d'une photo de colis.
@@ -43,8 +43,6 @@ export type PhotoFieldProps = {
   /** Appelé après un envoi réussi (aperçu, message…). */
   onUploaded?: (photo: UploadedPhoto) => void;
 };
-
-const MAX_BYTES = 6 * 1024 * 1024;
 
 export function PhotoField({
   name = "photoUrl",
@@ -88,43 +86,18 @@ export function PhotoField({
       setError("Ce fichier n’est pas une image : choisissez une photo.");
       return;
     }
-    if (file.size > MAX_BYTES) {
-      setError(
-        `Photo trop lourde (${Math.round(file.size / 1024 / 1024)} Mo) : 6 Mo maximum.`,
-      );
-      return;
-    }
-
     // Aperçu local immédiat : l'agent voit ce qu'il a choisi, même avant envoi.
     const localPreview = URL.createObjectURL(file);
     setPreview(localPreview);
     setBusy(true);
 
     try {
-      // Une photo de téléphone pèse facilement 8 Mo : on la réduit **avant**
-      // le réseau. C'est la cause la plus fréquente de l'échec d'envoi au
-      // guichet, et le serveur n'a pas à recevoir des images inutilement
-      // lourdes pour une preuve de dépôt.
-      const { file: payload, compressed, originalSize } = await compressImage(file);
-      const token = await currentIdToken();
-      if (!token) {
-        setError("Session expirée : reconnectez-vous avant d’envoyer la photo.");
-        return;
-      }
-
-      // Envoi résilient : si l'API n'a pas encore le droit d'écrire dans le
-      // bucket (503), la photo part directement vers Storage avec la session
-      // de l'agent, au lieu de bloquer la preuve de dépôt au guichet.
-      const uploaded = await uploadPhotoResilient(
-        payload,
-        { folder, entityId: entityId ?? draftId },
-        { token },
-      );
+      const uploaded = await sendPhoto(file, { folder, entityId: entityId ?? draftId });
       setUrl(uploaded.url);
       setPreview(uploaded.url);
       setNotice(
-        compressed
-          ? `Photo enregistrée (${formatSize(uploaded.size)}, réduite depuis ${formatSize(originalSize)}).`
+        uploaded.compressed
+          ? `Photo enregistrée (${formatSize(uploaded.size)}, réduite depuis ${formatSize(uploaded.originalSize)}).`
           : `Photo enregistrée (${formatSize(uploaded.size)}).`,
       );
       onUploaded?.(uploaded);

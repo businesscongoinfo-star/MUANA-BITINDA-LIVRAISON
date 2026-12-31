@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   explainSupabaseFailure,
   publicUrl,
   readSupabaseConfig,
   supabaseConfigured,
+  SupabaseStorageService,
 } from './supabase-storage.service.js';
 
 /**
@@ -74,5 +75,25 @@ describe('explainSupabaseFailure', () => {
 
   it('reprend le détail pour un cas inconnu', () => {
     expect(explainSupabaseFailure(418, 'théière')).toContain('théière');
+  });
+});
+
+describe('adresse des photos', () => {
+  it('porte un UUID complet : on ne la devine pas', async () => {
+    vi.stubEnv('SUPABASE_URL', 'https://x.supabase.co');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'cle');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
+    try {
+      const { path } = await new SupabaseStorageService().upload({
+        buffer: Buffer.from('x'),
+        contentType: 'image/jpeg',
+        folder: 'shipments',
+        entityId: '../abc',
+      });
+      expect(path).toMatch(/^shipments\/abc\/\d+-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.jpg$/);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
   });
 });
