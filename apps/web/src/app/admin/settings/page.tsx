@@ -10,6 +10,7 @@ import {
   getProfile,
   getSettings,
   getSiteSettings,
+  getTwoFactor,
   type IntegrationSettings,
   type IntegrationsStatus,
   type Profile,
@@ -17,6 +18,7 @@ import {
 import { readSession } from "@/lib/server-api";
 import { SettingsForms } from "./forms";
 import { StorageCard } from "./storage-card";
+import { TwoFactorCard } from "./two-factor-card";
 import { SiteForm } from "./site-form";
 import { IntegrationsForm } from "./integrations-form";
 import { adminText, type AdminTranslator } from "@/lib/i18n/screens";
@@ -37,7 +39,7 @@ export default async function SettingsPage() {
   // toute la page inaccessible (profil, mot de passe et photo restent utiles).
   // `getIntegrations` répond 403 aux rôles sans `settings.manage` : le résultat
   // est simplement ignoré, le formulaire n'est pas affiché.
-  const [profileResult, settingsResult, integrationsResult, site] =
+  const [profileResult, settingsResult, integrationsResult, site, twoFactor] =
     await Promise.all([
       getProfile(session).then(
         (value) => ({ ok: true as const, value }),
@@ -52,6 +54,7 @@ export default async function SettingsPage() {
         () => ({ ok: false as const }),
       ),
       getSiteSettings(),
+      getTwoFactor(session).catch(() => null),
     ]);
 
   if (profileResult.ok) profile = profileResult.value;
@@ -85,6 +88,7 @@ export default async function SettingsPage() {
       {profile ? (
         <div className="mt-5 space-y-5">
           <SettingsForms profile={profile} />
+          {twoFactor && <TwoFactorCard status={twoFactor} />}
           {/* Les réglages publics (nom, téléphone, adresse imprimés sur les
               reçus) sont réservés à l'administrateur : le responsable les voit
               en lecture, il ne peut pas les modifier. */}

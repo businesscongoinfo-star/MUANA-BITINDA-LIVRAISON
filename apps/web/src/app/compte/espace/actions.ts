@@ -5,6 +5,7 @@ import {
   ApiError,
   cancelClientRequest,
   createClientRequest,
+  deleteClientMe,
   saveClientMe,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
@@ -39,6 +40,16 @@ function failure(cause: unknown, fallback: string): ActionState {
     error: cause instanceof ApiError ? cause.message : fallback,
     ok: null,
   };
+}
+
+/** Supprime le compte connecté ; `code` dit pourquoi l'API refuse. */
+export async function removeAccount(): Promise<{ ok: boolean; code?: string }> {
+  try {
+    await deleteClientMe(await readSession());
+    return { ok: true };
+  } catch (cause) {
+    return { ok: false, code: cause instanceof ApiError ? cause.code : undefined };
+  }
 }
 
 /** Dépose une demande de livraison. */

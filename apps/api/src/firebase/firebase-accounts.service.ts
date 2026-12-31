@@ -173,6 +173,13 @@ export class FirebaseAccountsService {
     });
   }
 
+  /** Supprime le compte de connexion. Déjà supprimé : c'est ce qu'on voulait. */
+  async deleteAccount(uid: string): Promise<void> {
+    await this.adminCall('accounts:delete', { localId: uid }).catch((error: unknown) => {
+      if (!String((error as Error).message).includes('USER_NOT_FOUND')) throw error;
+    });
+  }
+
   /** Appel d'administration : autorisé par le compte de service, sans clé web. */
   private async adminCall<T>(method: string, payload: unknown): Promise<T> {
     const accessToken = await this.accessToken();

@@ -9,6 +9,7 @@ import type { Request } from 'express';
 import { FirebaseAuthService } from '../firebase/auth.service.js';
 import {
   bearerToken,
+  twoFactorPending,
   type AuthenticatedRequest,
 } from '../firebase/auth.guard.js';
 
@@ -54,17 +55,21 @@ export class ClientAuthGuard implements CanActivate {
       throw new ForbiddenException('Ce compte a été désactivé.');
     }
 
+    // Un membre qui n'a pas encore donné son code n'est ici qu'un client.
+    const pending = member !== null && twoFactorPending(member, decoded.auth_time);
+
     request.user = {
       uid: decoded.uid,
       email: decoded.email,
       name: decoded.name ?? member?.fullName,
-      role: member?.role ?? null,
-      permissions: member?.permissions ?? [],
+      role: pending ? null : (member?.role ?? null),
+      permissions: pending ? [] : (member?.permissions ?? []),
       memberId: member?.id ?? null,
       agencyId: member?.agencyId ?? null,
       countries: member?.countries ?? [],
       adminCountry: member?.country ?? null,
       fullName: member?.fullName ?? decoded.name ?? null,
+      authTime: typeof decoded.auth_time === 'number' ? decoded.auth_time : undefined,
     };
 
     return true;

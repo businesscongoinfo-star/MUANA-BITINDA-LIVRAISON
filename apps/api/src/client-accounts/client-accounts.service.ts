@@ -7,6 +7,7 @@ import {
   NotFoundException,
   Optional,
   ServiceUnavailableException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { FirebaseAuthService } from '../firebase/auth.service.js';
 import { randomInt } from 'node:crypto';
@@ -66,6 +67,10 @@ export type CustomerAccountDoc = {
   emailVerified?: boolean | null;
   /** Code de vérification en attente (TTL 15 minutes). */
   emailVerification?: { code: string; expiresAt: string } | null;
+  /** Compte supprimé par son titulaire (voir `account-deletion.service.ts`). */
+  deletedAt?: Date | null;
+  /** Ancien identifiant de connexion : un jeton encore valide ne recrée rien. */
+  deletedUid?: string | null;
   searchKey: string;
   createdAt: Date;
   updatedAt: Date;
@@ -399,9 +404,11 @@ export class ClientAccountsService {
     // Une fiche existante créée au guichet (même e-mail ou même téléphone) est
     // rattachée au compte plutôt que dupliquée : le client retrouve ainsi les
     // colis déjà enregistrés à son nom.
+    // Jamais une fiche supprimée : son titulaire a voulu rompre ce lien.
+    const free = existing.filter((customer) => !customer.uid && !customer.deletedAt);
     const orphan =
-      existing.find((customer) => !customer.uid && (customer.email ?? '').toLowerCase() === email) ??
-      existing.find((customer) => !customer.uid && phoneDigits(customer.phone) === digits);
+      free.find((customer) => (customer.email ?? '').toLowerCase() === email) ??
+      free.find((customer) => phoneDigits(customer.phone) === digits);
 
     if (orphan) {
       const freshCode = orphan.emailVerified === true ? undefined : this.newVerification();
@@ -565,6 +572,9 @@ export class ClientAccountsService {
     );
     const byUid = customers.find((customer) => customer.uid === uid);
     if (byUid) return byUid;
+    if (customers.some((customer) => customer.deletedUid === uid)) {
+      throw new UnauthorizedException('Ce compte a été supprimé.');
+    }
 
     if (!email) return null;
     const needle = email.trim().toLowerCase();

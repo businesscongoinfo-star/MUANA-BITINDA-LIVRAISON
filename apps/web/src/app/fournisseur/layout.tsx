@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { decodeSessionUser } from "@/lib/firebase-session";
 import {
   getVendorSession,
+  isTwoFactorRequired,
   listVendorConversations,
   listVendorOrders,
 } from "@/lib/api";
@@ -10,6 +11,7 @@ import { currentLocale } from "@/lib/i18n/server";
 import { effectiveStatus } from "@/lib/vendor-sales";
 import { readSession } from "@/lib/server-api";
 import { SHOP_OPEN, SHOP_SIGN_IN } from "@/lib/shop-account";
+import { TwoFactorGate } from "@/components/two-factor-gate";
 import { ShopNav, type ShopNavGroup } from "./shop-nav";
 
 export const instant = false;
@@ -40,6 +42,7 @@ export default async function VendorLayout({ children }: { children: React.React
   let roleLabel = text("fournisseur/proprietaire");
   let accountEmail: string | null = user.email ?? null;
   let noShop = false;
+  let codeRequired = false;
 
   try {
     const vendorSession = await getVendorSession(session);
@@ -73,9 +76,13 @@ export default async function VendorLayout({ children }: { children: React.React
       // perdue, elle mérite son compteur dans le menu.
       unreadMessages = conversations.reduce((sum, row) => sum + row.unread, 0);
     }
-  } catch {
+  } catch (cause) {
+    codeRequired = isTwoFactorRequired(cause);
     // API muette : le menu s'affiche quand même, les pages expliqueront l'erreur.
   }
+
+  // Un membre du personnel qui tient aussi une boutique donne son code ici.
+  if (codeRequired) return <TwoFactorGate />;
 
   // Pas encore de boutique : la page d'ouverture, sans menu vide autour.
   // Hors du `try` : `redirect` lève une exception.
