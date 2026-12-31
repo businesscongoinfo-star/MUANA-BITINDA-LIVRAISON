@@ -309,7 +309,7 @@ function StatusRow({
         </span>
       </div>
       <p className="mt-1 break-words text-[13px] text-muted">{detail}</p>
-      {note && <p className="mt-1 text-[13px] text-muted/80">{note}</p>}
+      {note && <p className="mt-1 text-[13px] text-muted">{note}</p>}
     </div>
   );
 }

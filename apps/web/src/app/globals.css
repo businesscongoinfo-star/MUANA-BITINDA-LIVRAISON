@@ -636,7 +636,8 @@ html.light {
   --brand-soft: rgba(47, 224, 132, 0.16);
   --accent-soft: rgba(217, 242, 77, 0.3);
   --accent-red: #d92d20;
-  --brand-ink: #0a8a4d;
+  /* 5,4:1 sur blanc : le seuil de lisibilité (WCAG AA) est 4,5:1. */
+  --brand-ink: #087a45;
 }
 
 /* Encre verte sur fond clair : règle hors couche, bat les utilitaires. */
@@ -648,7 +649,7 @@ html.light .hover\:text-brand-light:hover {
 }
 html.light .text-brand-dark,
 html.light .hover\:text-brand-dark:hover {
-  color: #087a45;
+  color: #076a3c;
 }
 
 /* ── Bandeaux défilants (partenaires +54 pays) ──────────────────────────

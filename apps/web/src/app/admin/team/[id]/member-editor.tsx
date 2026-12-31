@@ -105,7 +105,7 @@ export function MemberEditor({
                 <label
                   key={permission}
                   className={`flex items-center gap-2 rounded-md px-1 py-1 text-xs ${
-                    inheritedPermission ? "text-muted/70" : "text-muted"
+                    inheritedPermission ? "text-muted" : "text-muted"
                   }`}
                 >
                   <input

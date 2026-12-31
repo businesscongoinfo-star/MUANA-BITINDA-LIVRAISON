@@ -269,7 +269,7 @@ export default async function ClientDashboard() {
         )}
 
         {error && (
-          <p className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/15 p-3 text-xs text-rose-300">
+          <p role="alert" className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/15 p-3 text-xs text-rose-300">
             {error}
           </p>
         )}

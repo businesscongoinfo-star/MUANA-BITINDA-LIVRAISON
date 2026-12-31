@@ -82,7 +82,7 @@ export function PublicTicketReply({ ticket }: { ticket: PublicTicket }) {
         </p>
       )}
       {error && (
-        <p className="mb-2 rounded bg-rose-500/15 p-2 text-[13px] text-rose-300">
+        <p role="alert" className="mb-2 rounded bg-rose-500/15 p-2 text-[13px] text-rose-300">
           {error}
         </p>
       )}

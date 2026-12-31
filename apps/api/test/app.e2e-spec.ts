@@ -3,6 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
+import { securityHeaders } from './../src/common/security-headers.js';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -13,6 +14,7 @@ describe('AppController (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    app.use(securityHeaders);
     await app.init();
   });
 
@@ -21,6 +23,13 @@ describe('AppController (e2e)', () => {
       .get('/')
       .expect(200)
       .expect({ ok: true, service: 'api', health: '/health' });
+  });
+
+  it('pose les en-têtes de sécurité et tait la technologie', async () => {
+    const { headers } = await request(app.getHttpServer()).get('/health');
+    expect(headers['x-content-type-options']).toBe('nosniff');
+    expect(headers['strict-transport-security']).toContain('max-age=');
+    expect(headers['x-powered-by']).toBeUndefined();
   });
 
   afterEach(async () => {

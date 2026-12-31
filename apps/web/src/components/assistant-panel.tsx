@@ -218,7 +218,7 @@ export function AssistantPanel({
         )}
 
         {error && (
-          <p className="rounded-lg bg-rose-500/15 p-2.5 text-xs leading-relaxed text-rose-300">
+          <p role="alert" className="rounded-lg bg-rose-500/15 p-2.5 text-xs leading-relaxed text-rose-300">
             {error}
           </p>
         )}

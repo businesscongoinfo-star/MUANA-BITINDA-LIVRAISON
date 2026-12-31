@@ -1,7 +1,31 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 
+/**
+ * Ce que le navigateur a le droit de charger et d'appeler.
+ *
+ *  - scripts : les nôtres seulement. `unsafe-inline` reste nécessaire, Next
+ *    écrit ses données dans des balises `<script>` de pages pré-rendues ;
+ *  - appels : le site (qui relaie l'API) et Google, pour la connexion Firebase
+ *    et l'envoi direct de photos ;
+ *  - images : toute adresse `https`, une boutique peut coller celle d'une photo ;
+ *  - aucun autre site ne peut afficher le nôtre dans un cadre.
+ */
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  `connect-src 'self' https://*.googleapis.com${process.env.NODE_ENV === "development" ? " ws:" : ""}`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   // Le paquet partagé `@mb/shared` vit à la racine du monorepo (sources TS).
   transpilePackages: ["@mb/shared"],
   outputFileTracingRoot: path.join(process.cwd(), "../../"),
@@ -11,6 +35,22 @@ const nextConfig: NextConfig = {
   // noms de clients, téléphones et adresses.
   async headers() {
     return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+        ],
+      },
+      {
+        // Sauf le relais de l'API : il sert aussi des PDF, que `object-src`
+        // empêcherait certains navigateurs d'afficher.
+        source: "/((?!api-proxy).*)",
+        headers: [{ key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY }],
+      },
       {
         source: "/admin/:path*",
         headers: [

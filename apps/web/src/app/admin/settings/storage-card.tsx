@@ -139,7 +139,7 @@ export function StorageCard() {
       </p>
 
       {message && <p className="mt-2 text-[13px] text-emerald-300">{message}</p>}
-      {error && <p className="mt-2 text-[13px] text-red-700">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-[13px] text-red-700">{error}</p>}
     </section>
   );
 }

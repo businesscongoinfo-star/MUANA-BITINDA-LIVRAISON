@@ -135,7 +135,7 @@ export function PasswordCard({ locale }: { locale: Locale }) {
         </button>
       </div>
       {error && (
-        <p className="rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-danger sm:col-span-3">
+        <p role="alert" className="rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-danger sm:col-span-3">
           {error}
         </p>
       )}

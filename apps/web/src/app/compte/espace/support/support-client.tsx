@@ -262,7 +262,7 @@ function AssistantCard({
         </form>
 
         {error && (
-          <p className="rounded-lg bg-rose-500/15 p-2.5 text-xs text-rose-300">
+          <p role="alert" className="rounded-lg bg-rose-500/15 p-2.5 text-xs text-rose-300">
             {error}
           </p>
         )}
@@ -666,7 +666,7 @@ function ThreadView({ thread }: { thread: SupportThread }) {
 
       <form onSubmit={send} className="border-t border-line p-3">
         {error && (
-          <p className="mb-2 rounded-lg bg-rose-500/15 p-2 text-xs text-rose-300">
+          <p role="alert" className="mb-2 rounded-lg bg-rose-500/15 p-2 text-xs text-rose-300">
             {error}
           </p>
         )}

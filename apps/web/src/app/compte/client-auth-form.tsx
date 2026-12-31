@@ -192,7 +192,7 @@ export function ClientAuthForm({
         </p>
       )}
       {error && (
-        <p className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/15 p-3 text-xs leading-relaxed text-rose-300">
+        <p role="alert" className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/15 p-3 text-xs leading-relaxed text-rose-300">
           {error}
         </p>
       )}

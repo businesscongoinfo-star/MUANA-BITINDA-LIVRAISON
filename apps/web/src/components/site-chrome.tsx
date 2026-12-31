@@ -323,7 +323,7 @@ export function DemoBanner({
   return (
     <div className="border-b border-amber-500/30 bg-amber-500/15">
       <div className="mx-auto w-full max-w-7xl px-4 py-2 text-[13px] leading-relaxed text-amber-200 sm:px-6 sm:text-xs">
-        <span className="mr-1.5 inline-flex items-center rounded-full bg-amber-200/70 px-2 py-0.5 font-semibold ">
+        <span className="mr-1.5 inline-flex items-center rounded-full bg-amber-200 text-amber-950 px-2 py-0.5 font-semibold ">
           {text("demo/bandeau-titre")}
         </span>
         {fill(text("demo/bandeau-texte"), {

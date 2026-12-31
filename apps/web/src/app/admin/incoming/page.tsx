@@ -256,7 +256,7 @@ export default async function IncomingPage({
       </header>
 
       {error && (
-        <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+        <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
       )}
 
       <nav className="flex flex-wrap gap-1.5">

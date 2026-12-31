@@ -1,5 +1,11 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
-import { getAuth, type Auth } from "firebase/auth";
+import {
+  browserLocalPersistence,
+  browserSessionPersistence,
+  indexedDBLocalPersistence,
+  initializeAuth,
+  type Auth,
+} from "firebase/auth";
 
 /**
  * Configuration de l'application Firebase côté navigateur.
@@ -45,6 +51,15 @@ let authInstance: Auth | undefined;
 
 /** Service d'authentification (singleton navigateur). */
 export function getFirebaseAuth(): Auth {
-  authInstance ??= getAuth(getFirebaseApp());
+  // Mêmes emplacements de session que `getAuth`, sans la connexion par fenêtre
+  // (Google, Facebook…) : le site ne l'utilise pas, et elle chargeait un script
+  // de Google sur chaque téléphone.
+  authInstance ??= initializeAuth(getFirebaseApp(), {
+    persistence: [
+      indexedDBLocalPersistence,
+      browserLocalPersistence,
+      browserSessionPersistence,
+    ],
+  });
   return authInstance;
 }

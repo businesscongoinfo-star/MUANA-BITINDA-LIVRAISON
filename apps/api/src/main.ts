@@ -1,6 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DatabaseExceptionFilter } from './common/database.filter.js';
+import { securityHeaders } from './common/security-headers.js';
 import { AppModule, ObserveInstrument } from './app.module.js';
 
 async function bootstrap() {
@@ -9,6 +10,8 @@ async function bootstrap() {
     // Signature du webhook WhatsApp (voir whatsapp-webhook.controller.ts).
     rawBody: true,
   });
+
+  app.use(securityHeaders);
 
   // Autorise le front Next.js (dev) à appeler l'API.
   app.enableCors({
