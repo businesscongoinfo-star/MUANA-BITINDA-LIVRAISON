@@ -13,10 +13,9 @@ import type { StoredFile, UploadInput } from './file-storage.service.js';
  * bancaire) ; l'entreprise dispose déjà d'un projet Supabase actif.
  *
  * Ici, l'écriture passe par la clé `service_role` (jamais exposée au
- * navigateur) : le bucket est privé côté écriture, et les photos sont lues par
- * leur URL publique. Une photo de colis n'est pas un secret — elle est déjà
- * montrée au client sur son bordereau — mais l'écriture reste réservée au
- * serveur.
+ * navigateur) : le bucket est privé côté écriture, et personne ne peut le
+ * lister. Une photo se lit par son URL publique, qui porte un UUID complet :
+ * sans avoir reçu l'adresse, on ne peut pas la deviner.
  */
 
 const BUCKET = process.env.SUPABASE_STORAGE_BUCKET?.trim() || 'photos';
@@ -174,7 +173,7 @@ export class SupabaseStorageService {
     const extension = EXTENSIONS[input.contentType] ?? 'bin';
     const safeEntity = input.entityId.replace(/[^a-zA-Z0-9_-]/g, '');
     // Nom d'objet fabriqué côté serveur : aucun chemin fourni par le client.
-    const path = `${input.folder}/${safeEntity}/${Date.now()}-${randomUUID().slice(0, 8)}.${extension}`;
+    const path = `${input.folder}/${safeEntity}/${Date.now()}-${randomUUID()}.${extension}`;
 
     const response = await fetch(
       `${config.url}/storage/v1/object/${config.bucket}/${path

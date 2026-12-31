@@ -1,8 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ApiError } from "@/lib/api";
-import { uploadProductImage } from "@/lib/shop-image-upload";
+import { UploadError, sendPhoto } from "@/lib/photo-upload";
 
 /**
  * Photos d'un article de boutique.
@@ -17,7 +16,6 @@ import { uploadProductImage } from "@/lib/shop-image-upload";
  * voyagent ensuite dans deux champs cachés (`imageUrl`, `images`).
  */
 
-const MAX_BYTES = 6 * 1024 * 1024;
 const MAX_IMAGES = 8;
 
 export function ProductImages({
@@ -63,18 +61,12 @@ export function ProductImages({
         setError(`« ${file.name} » n’est pas une image.`);
         continue;
       }
-      if (file.size > MAX_BYTES) {
-        setError(`« ${file.name} » dépasse 6 Mo : compressez-la ou choisissez-en une autre.`);
-        continue;
-      }
 
       try {
-        // L'envoi choisit lui-même le chemin (API, puis Storage direct si le
-        // serveur n'a pas le stockage). Voir `lib/shop-image-upload.ts`.
-        uploaded.push(await uploadProductImage(file));
+        uploaded.push((await sendPhoto(file, { folder: "shop" })).url);
       } catch (cause) {
         setError(
-          cause instanceof ApiError
+          cause instanceof UploadError
             ? cause.message
             : "Envoi impossible : vérifiez la connexion et réessayez.",
         );

@@ -51,9 +51,9 @@
   (`ManagerGuard`) — le guichet, l'agent de réception et l'encadrement.
 - Les clients du portail n'écrivent pas dans le bucket ; les règles
   (`storage.rules`) n'autorisent aucune écriture directe depuis le navigateur.
-- Lecture : URL de téléchargement à jeton (non devinable, révocable en
-  régénérant le jeton côté Firebase) ou membre authentifié. `storage.rules` à
-  déployer avec `firebase deploy --only storage`.
+- Lecture : par l'adresse de la photo seulement (non devinable). Aucun compte
+  ne peut lister le stockage. En production, les photos sont dans Supabase ;
+  `storage.rules` ne sert que si Firebase Storage est activé un jour.
 
 ## Déploiement / réglages
 
@@ -104,10 +104,3 @@ téléphone (procédure ci-dessous).
    (création du bucket par défaut), puis réessayer. Si l'envoi dit « Stockage
    des photos non configuré », c'est le compte de service
    (`FIREBASE_SERVICE_ACCOUNT` / les trois `FIREBASE_*`) qui manque sur Vercel.
-
-## Vérification rapide en ligne
-
-`/apercu-photo` : mêmes deux boutons que le formulaire d'expédition, envoi réel
-vers `POST /api/uploads/photo` (Supabase Storage). La vignette et l'URL
-affichées prouvent que le fichier est bien arrivé ; aucune expédition n'est
-créée par cet écran.

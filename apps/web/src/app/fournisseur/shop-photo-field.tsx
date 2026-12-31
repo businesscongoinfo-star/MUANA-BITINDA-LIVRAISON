@@ -3,8 +3,7 @@
 import { useRef, useState } from "react";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { ghost } from "./styles";
-import { compressImage } from "@/lib/image-compress";
-import { uploadProductImage } from "@/lib/shop-image-upload";
+import { sendPhoto } from "@/lib/photo-upload";
 
 /**
  * Photos d'un article de boutique.
@@ -55,8 +54,7 @@ export function ShopPhotoField({
     setBusy(chosen.length);
     for (const file of chosen) {
       try {
-        const { file: ready } = await compressImage(file);
-        const url = await uploadProductImage(ready);
+        const { url } = await sendPhoto(file, { folder: "shop" });
         // Mise à jour fonctionnelle : deux envois simultanés ne s'écrasent pas.
         setPhotos((current) => (current.length >= max ? current : [...current, url]));
       } catch (cause) {
@@ -221,8 +219,7 @@ export function ShopLogoField({
     setError(null);
     setBusy(true);
     try {
-      const { file: ready } = await compressImage(file);
-      setUrl(await uploadProductImage(ready));
+      setUrl((await sendPhoto(file, { folder: "shop" })).url);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {

@@ -1,40 +1,19 @@
 rules_version = '2';
 
-// Photos de colis et d'incidents (Storage).
+// Firebase Storage : tout est fermé.
 //
-// Les écritures sont faites uniquement par l'API Nest (compte de service,
-// Firebase Admin) : depuis le navigateur, personne n'écrit directement.
-// Les lectures passent par des URL signées de 7 jours renvoyées par l'API,
-// ou par une session Firebase authentifiée et autorisée.
+// L'API est la seule à écrire (SDK Admin, qui ne passe pas par ces règles), et
+// les photos se lisent par leur adresse à jeton, qui n'en dépend pas non plus.
+// Aucun navigateur n'a donc besoin d'un accès direct. L'ancienne règle ouvrait
+// la lecture et la **liste** de tout le bucket à n'importe quel compte connecté,
+// clients compris.
+//
+// En production, les photos sont dans Supabase Storage : ces règles ne servent
+// que le jour où Firebase Storage serait activé.
 service firebase.storage {
   match /b/{bucket}/o {
-    // Lecture : membre connecté du personnel (le portail client n'accède pas
-    // au bucket ; ses photos passent par l'API et des URL signées).
-    function isStaff() {
-      return request.auth != null;
-    }
-
     match /{allPaths=**} {
-      allow read: if isStaff();
-      allow write: if false;
-    }
-
-    // Repli navigateur, quand l'API n'a pas le stockage (compte de service
-    // sans droit Storage) : le personnel connecté envoie la photo directement,
-    // avec sa session. Chacun n'écrit que sous son propre identifiant,
-    // l'écriture reste limitée aux images de moins de 6 Mo, et rien ne peut
-    // être modifié ensuite.
-    //
-    // Couvre les photos d'articles (`shop`) et, depuis que le guichet peut être
-    // bloqué par le même 503, les photos de colis, incidents, livraisons,
-    // conteneurs et clients.
-    match /{folder}/{uid}/{allPaths=**} {
-      allow write: if isStaff()
-        && folder in ['shop', 'shipments', 'incidents', 'deliveries', 'containers', 'customers']
-        && request.auth.uid == uid
-        && request.resource.size < 6 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
-      allow update, delete: if false;
+      allow read, write: if false;
     }
   }
 }
