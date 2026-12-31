@@ -117,6 +117,7 @@ export default async function AdminSupport({
         <form action="/admin/support" className="flex flex-wrap gap-2">
           <select
             name="status"
+            aria-label={text("boutique/statut")}
             defaultValue={status}
             className="h-10 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-brand"
           >

@@ -1318,7 +1318,7 @@ export default async function Home() {
         type="application/ld+json"
         // Données structurées : entreprise de déménagement/logistique,
         // adresse et pays desservis. Pas de note ni d'avis inventés.
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
     </>
   );

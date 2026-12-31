@@ -136,7 +136,7 @@ export function SettingsForms({ profile }: { profile: Profile }) {
                 {text("settings/jpeg-ou-png-recadree-en-carre-rien-ne-quitte")}
               </p>
               {avatarError && (
-                <p className="text-[13px] text-rose-300">{avatarError}</p>
+                <p role="alert" className="text-[13px] text-rose-300">{avatarError}</p>
               )}
             </div>
             <input

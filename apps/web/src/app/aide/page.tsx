@@ -174,11 +174,11 @@ export default async function HelpPage() {
         </dl>
         <p className="mt-3 text-xs text-muted">
           {t.helpPage.claim}{" "}
-          <Link href="/confidentialite" className="text-brand hover:underline">
+          <Link href="/confidentialite" className="text-brand underline underline-offset-2">
             {t.helpPage.privacyLink}
           </Link>{" "}
           {t.helpPage.and}{" "}
-          <Link href="/conditions" className="text-brand hover:underline">
+          <Link href="/conditions" className="text-brand underline underline-offset-2">
             {t.helpPage.termsLink}
           </Link>
           .

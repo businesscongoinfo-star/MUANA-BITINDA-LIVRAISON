@@ -21,7 +21,7 @@ export function Notice({
     ok: "bg-emerald-500/12 text-ok",
   }[tone];
   return (
-    <p role="status" className={`rounded-lg px-4 py-3 text-sm ${style}`}>
+    <p role={tone === "danger" ? "alert" : "status"} className={`rounded-lg px-4 py-3 text-sm ${style}`}>
       {children}
     </p>
   );
@@ -51,7 +51,7 @@ export function FilterTabs<T extends string>({
               : "text-muted hover:bg-surface-2 hover:text-foreground"
           }`}
         >
-          {item.label} <span className="tabular-nums opacity-70">{item.count}</span>
+          {item.label} <span className="tabular-nums">{item.count}</span>
         </button>
       ))}
     </div>

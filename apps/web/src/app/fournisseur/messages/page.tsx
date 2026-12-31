@@ -71,7 +71,7 @@ export default async function VendorMessagesPage() {
       </header>
 
       {error && (
-        <p className="mb-3 rounded-lg border border-rose-500/30 bg-rose-500/15 p-3 text-xs text-danger">
+        <p role="alert" className="mb-3 rounded-lg border border-rose-500/30 bg-rose-500/15 p-3 text-xs text-danger">
           {error}
         </p>
       )}

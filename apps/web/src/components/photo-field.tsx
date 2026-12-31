@@ -235,7 +235,7 @@ export function PhotoField({
       )}
 
       {notice && <p className="mt-1 text-[13px] text-emerald-300">{notice}</p>}
-      {error && <p className="mt-1 text-[13px] text-red-700">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-[13px] text-red-700">{error}</p>}
 
       {/* Récupération : une photo transmise reste rattachable même après un
           formulaire abandonné. Le bouton n'apparaît qu'après un échec ou sur

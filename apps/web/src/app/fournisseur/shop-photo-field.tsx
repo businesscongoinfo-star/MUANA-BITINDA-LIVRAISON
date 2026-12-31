@@ -179,7 +179,7 @@ export function ShopPhotoField({
         onChange={(event) => void send(event.target.files)}
       />
 
-      {error && <p className="mt-1 text-[13px] text-danger">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-[13px] text-danger">{error}</p>}
       <p className="mt-1 text-xs text-muted">
         {text("vendeur/photo-aide")}
       </p>
@@ -279,7 +279,7 @@ export function ShopLogoField({
           )}
           {busy && <span className="self-center text-[13px] text-muted">{text("vendeur/msg-envoi")}</span>}
         </div>
-        {error && <p className="mt-1 text-[13px] text-danger">{error}</p>}
+        {error && <p role="alert" className="mt-1 text-[13px] text-danger">{error}</p>}
       </div>
       <input
         ref={camera}

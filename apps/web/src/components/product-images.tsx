@@ -247,7 +247,7 @@ export function ProductImages({
         </button>
       </div>
 
-      {error && <p className="mt-1 text-[13px] text-rose-300">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-[13px] text-rose-300">{error}</p>}
       <p className="mt-1 text-[13px] text-muted">
         JPEG, PNG ou WEBP, 6 Mo maximum par photo. La première photo sert de vignette dans le
         catalogue.

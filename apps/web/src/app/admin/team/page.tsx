@@ -214,7 +214,7 @@ export default async function AdminTeam({
                       }`}
                     >
                       {t.admin.roles[option]}
-                      <span className="tabular-nums opacity-70">
+                      <span className="tabular-nums">
                         {overview.byRole[option]}
                       </span>
                     </Link>
