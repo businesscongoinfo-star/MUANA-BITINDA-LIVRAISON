@@ -639,13 +639,13 @@ export const pt: Dictionary = {
         {
           heading: 'Os seus direitos',
           paragraphs: [
-            'Pode pedir o acesso aos seus dados, a sua retificação, a sua eliminação quando a lei o permita, ou opor-se à sua utilização comercial. Escreva para {email} com o número de rastreio em causa: respondemos em trinta dias. Pode também contactar a autoridade de proteção de dados do seu país.',
+            'Pode pedir o acesso aos seus dados, a sua retificação, a sua eliminação quando a lei o permita, ou opor-se à sua utilização comercial. Pode eliminar a sua conta de cliente na sua área, no fundo da página. Para o resto, escreva para {email} com o número de rastreio em causa: respondemos em trinta dias. Pode também contactar a autoridade de proteção de dados do seu país.',
           ],
         },
         {
           heading: 'Segurança',
           paragraphs: [
-            'Os acessos à área administrativa são nominais, protegidos por palavra-passe e por função; os segredos de infraestrutura nunca são expostos ao navegador. Os pagamentos não são armazenados nos nossos servidores.',
+            'Os acessos à área administrativa são nominais, protegidos por palavra-passe e por função, com autenticação de dois fatores opcional; os segredos de infraestrutura nunca são expostos ao navegador. Os pagamentos não são armazenados nos nossos servidores.',
           ],
         },
       ],
@@ -717,6 +717,25 @@ export const pt: Dictionary = {
       'Não foi possível iniciar sessão. Verifique o e-mail e a palavra-passe e tente novamente.',
   },
   clientSpace: {
+    deletion: {
+      title: 'Eliminar a minha conta',
+      intro: 'O seu acesso, e-mail, endereço, pedidos e conversas com o apoio são apagados. Esta ação é definitiva.',
+      kept: 'Os registos das suas encomendas (com o seu nome e telefone) e as suas faturas são guardados durante o prazo imposto por lei.',
+      password: 'A sua palavra-passe',
+      action: 'Eliminar definitivamente',
+      busy: 'A eliminar…',
+      done: 'A sua conta foi eliminada.',
+      wrongPassword: 'Palavra-passe incorreta.',
+      session: 'A sua sessão expirou. Entre novamente e repita.',
+      failed: 'A eliminação não foi concluída. Tente novamente daqui a pouco.',
+      reasons: {
+        REAUTH_REQUIRED: 'Introduza a sua palavra-passe para confirmar.',
+        ACCOUNT_STAFF: 'Esta conta pertence ao pessoal: só um superadministrador a pode retirar.',
+        ACCOUNT_SHOP: 'Esta conta gere uma loja. Escreva-nos através do apoio para a fechar primeiro.',
+        ACCOUNT_PARCELS: 'Uma encomenda ainda está a caminho. Poderá eliminar a sua conta após a entrega.',
+        ACCOUNT_ORDERS: 'Um pedido ainda está em curso. Poderá eliminar a sua conta depois.',
+      } as Record<string, string>,
+    },
     kicker: 'Área de cliente NATAPHIL',
     greeting: (name: string) => `Olá ${name}`,
     noEmail: 'Sem e-mail',

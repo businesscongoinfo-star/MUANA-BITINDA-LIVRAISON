@@ -144,7 +144,7 @@ export async function SiteHeader({
         <Link
           href="/"
           className="flex shrink-0 items-center"
-          aria-label={`${t.nav.home} — NATAPHIL GLOBAL LOGISTICS`}
+          aria-label={`NATAPHIL Global Logistics, ${t.nav.home}`}
         >
           <LogoLockup size="xs" priority />
         </Link>

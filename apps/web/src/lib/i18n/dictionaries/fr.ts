@@ -652,13 +652,13 @@ export const fr = {
         {
           heading: 'Vos droits',
           paragraphs: [
-            'Vous pouvez demander l’accès à vos données, leur rectification, leur effacement lorsque la loi le permet, ou vous opposer à leur usage commercial. Écrivez à {email} avec le numéro de suivi concerné : nous répondons sous trente jours. Vous pouvez également saisir l’autorité de protection des données de votre pays.',
+            'Vous pouvez demander l’accès à vos données, leur rectification, leur effacement lorsque la loi le permet, ou vous opposer à leur usage commercial. Vous supprimez vous-même votre compte client depuis votre espace, en bas de page. Pour le reste, écrivez à {email} avec le numéro de suivi concerné : nous répondons sous trente jours. Vous pouvez également saisir l’autorité de protection des données de votre pays.',
           ],
         },
         {
           heading: 'Sécurité',
           paragraphs: [
-            'Les accès à l’espace d’administration sont nominatifs, protégés par mot de passe et par rôle ; les secrets d’infrastructure ne sont jamais exposés au navigateur. Les paiements ne sont pas stockés sur nos serveurs.',
+            'Les accès à l’espace d’administration sont nominatifs, protégés par mot de passe et par rôle, avec double authentification possible ; les secrets d’infrastructure ne sont jamais exposés au navigateur. Les paiements ne sont pas stockés sur nos serveurs.',
           ],
         },
       ],
@@ -730,6 +730,25 @@ export const fr = {
       'Connexion impossible. Vérifiez votre e-mail et votre mot de passe, puis réessayez.',
   },
   clientSpace: {
+    deletion: {
+      title: 'Supprimer mon compte',
+      intro: 'Votre connexion, votre e-mail, votre adresse, vos demandes et vos échanges avec le support sont effacés. Cette action est définitive.',
+      kept: 'Les dossiers de vos colis (avec votre nom et votre téléphone) et vos factures sont gardés le temps imposé par la loi.',
+      password: 'Votre mot de passe',
+      action: 'Supprimer définitivement',
+      busy: 'Suppression…',
+      done: 'Votre compte est supprimé.',
+      wrongPassword: 'Mot de passe incorrect.',
+      session: 'Votre session a expiré. Reconnectez-vous, puis recommencez.',
+      failed: 'La suppression n’a pas abouti. Réessayez dans un instant.',
+      reasons: {
+        REAUTH_REQUIRED: 'Saisissez votre mot de passe pour confirmer.',
+        ACCOUNT_STAFF: 'Ce compte appartient au personnel : seul un super administrateur peut le retirer.',
+        ACCOUNT_SHOP: 'Ce compte gère une boutique. Écrivez-nous depuis le support pour la fermer d’abord.',
+        ACCOUNT_PARCELS: 'Un colis est encore en route. Vous pourrez supprimer votre compte après sa livraison.',
+        ACCOUNT_ORDERS: 'Une commande est encore en cours. Vous pourrez supprimer votre compte ensuite.',
+      } as Record<string, string>,
+    },
     kicker: 'Espace client NATAPHIL',
     greeting: (name: string) => `Bonjour ${name}`,
     noEmail: 'Sans e-mail',

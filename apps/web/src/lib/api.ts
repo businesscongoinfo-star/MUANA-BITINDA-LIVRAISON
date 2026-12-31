@@ -278,6 +278,8 @@ export type TeamMember = {
   } | null;
   stats?: { assigned: number; delivered: number };
   demo?: boolean;
+  /** Double authentification active sur ce compte. */
+  twoFactorEnabled?: boolean;
 };
 
 export type TeamOverview = {
@@ -541,6 +543,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** Motif stable renvoyé par l'API, pour traduire ou réagir sans lire la phrase. */
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -552,7 +556,7 @@ async function parse<T>(response: Response): Promise<T> {
   // du JSON : sans cette garde, `JSON.parse` lève une exception muette et
   // l'écran n'affiche qu'un message d'erreur générique. On la traite comme
   // une réponse d'erreur portant son vrai code HTTP.
-  let body: { message?: unknown } | null = null;
+  let body: { message?: unknown; code?: unknown } | null = null;
   if (text) {
     try {
       body = JSON.parse(text);
@@ -572,7 +576,11 @@ async function parse<T>(response: Response): Promise<T> {
       : (typeof body?.message === "string"
           ? body.message
           : `Erreur ${response.status}`);
-    throw new ApiError(message, response.status);
+    throw new ApiError(
+      message,
+      response.status,
+      typeof body?.code === "string" ? body.code : undefined,
+    );
   }
 
   return body as T;
@@ -1781,6 +1789,10 @@ export const AUDIT_LABELS: Record<string, string> = {
   "customer.update": "Modification de fiche client",
   "user.create": "Création de membre",
   "user.update": "Modification de membre",
+  "user.2fa.enable": "Double authentification activée",
+  "user.2fa.disable": "Double authentification désactivée",
+  "user.2fa.reset": "Double authentification réinitialisée",
+  "customer.delete": "Compte client supprimé par son titulaire",
   "site.update": "Mise à jour des informations du site",
   "agency.delete": "Suppression d’une agence",
 };
@@ -2929,6 +2941,70 @@ export async function getProfile(
     headers: authHeaders(session),
   });
   return parse<Profile>(response);
+}
+
+/* ------------------------------------------------- double authentification */
+
+export type TwoFactorStatus = { enabled: boolean; recoveryLeft: number };
+/** Secret à recopier, et le même en QR code (tracé SVG d'une unité par module). */
+export type TwoFactorSetup = { secret: string; qr: { size: number; path: string } };
+
+/** Vrai quand l'API attend le code de sécurité de cette connexion. */
+export function isTwoFactorRequired(cause: unknown): boolean {
+  return cause instanceof ApiError && cause.code === "TWO_FACTOR_REQUIRED";
+}
+
+export async function getTwoFactor(
+  session: ApiSession = NO_SESSION,
+): Promise<TwoFactorStatus> {
+  const response = await apiFetch(`${API_URL}/auth/2fa`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<TwoFactorStatus>(response);
+}
+
+async function postTwoFactor<T>(
+  step: "setup" | "enable" | "verify" | "disable",
+  body: Record<string, unknown>,
+  session: ApiSession,
+): Promise<T> {
+  const response = await apiFetch(`${API_URL}/auth/2fa/${step}`, {
+    method: "POST",
+    ...json(body, session),
+  });
+  return parse<T>(response);
+}
+
+export const setupTwoFactor = (session: ApiSession) =>
+  postTwoFactor<TwoFactorSetup>("setup", {}, session);
+export const enableTwoFactor = (code: string, session: ApiSession) =>
+  postTwoFactor<{ recoveryCodes: string[] }>("enable", { code }, session);
+export const verifyTwoFactor = (code: string, session: ApiSession) =>
+  postTwoFactor<{ recoveryLeft: number }>("verify", { code }, session);
+export const disableTwoFactor = (code: string, session: ApiSession) =>
+  postTwoFactor<{ enabled: boolean }>("disable", { code }, session);
+
+/** Téléphone perdu : retire la protection d'un membre (super administrateur). */
+export async function resetMemberTwoFactor(
+  id: string,
+  session: ApiSession,
+): Promise<void> {
+  const response = await apiFetch(
+    `${API_URL}/auth/2fa/members/${encodeURIComponent(id)}`,
+    { method: "DELETE", headers: authHeaders(session) },
+  );
+  await parse<unknown>(response);
+}
+
+/** Le client supprime son propre compte. */
+export async function deleteClientMe(session: ApiSession): Promise<void> {
+  const response = await apiFetch(
+    `${API_URL}/client/me`,
+    { method: "DELETE", headers: authHeaders(session) },
+    25_000,
+  );
+  await parse<unknown>(response);
 }
 
 /** Met à jour le nom, le téléphone ou la photo du compte connecté. */

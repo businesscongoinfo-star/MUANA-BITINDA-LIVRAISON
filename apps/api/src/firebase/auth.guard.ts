@@ -2,8 +2,10 @@ import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
+  HttpStatus,
   Injectable,
   mixin,
+  SetMetadata,
   UnauthorizedException,
   type Type,
 } from '@nestjs/common';
@@ -32,10 +34,23 @@ export type RequestUser = {
    * réelle (jeton Firebase signé) mais il n'a aucun droit sur l'entreprise.
    */
   external?: boolean;
+  /** Heure de connexion signée dans le jeton : elle identifie la session. */
+  authTime?: number;
 };
 
 /** Requête enrichie de l'utilisateur authentifié. */
 export type AuthenticatedRequest = Request & { user?: RequestUser };
+
+const PENDING_TWO_FACTOR = 'allow-pending-two-factor';
+
+/** Ouvre une route à une connexion qui n'a pas encore donné son code. */
+export const AllowPendingTwoFactor = () => SetMetadata(PENDING_TWO_FACTOR, true);
+
+/** Vrai si ce membre doit encore saisir son code pour cette connexion. */
+export function twoFactorPending(member: MemberRecord, authTime: unknown): boolean {
+  if (member.twoFactorEnabled !== true) return false;
+  return typeof authTime !== 'number' || !(member.twoFactorSessions ?? []).includes(authTime);
+}
 
 /**
  * Refuse les comptes extérieurs même sur une route qui n'exige qu'une session.
@@ -173,6 +188,17 @@ export class FirebaseAuthGuard implements CanActivate {
       throw new ForbiddenException('Ce compte a été désactivé.');
     }
 
+    if (
+      twoFactorPending(member, decoded.auth_time) &&
+      !Reflect.getMetadata(PENDING_TWO_FACTOR, context.getHandler())
+    ) {
+      throw new ForbiddenException({
+        statusCode: HttpStatus.FORBIDDEN,
+        code: 'TWO_FACTOR_REQUIRED',
+        message: 'Saisissez votre code de sécurité pour continuer.',
+      });
+    }
+
     request.user = {
       uid: decoded.uid,
       email: decoded.email,
@@ -184,6 +210,7 @@ export class FirebaseAuthGuard implements CanActivate {
       countries: member.countries ?? [],
       adminCountry: member.country ?? null,
       fullName: member.fullName ?? null,
+      authTime: typeof decoded.auth_time === 'number' ? decoded.auth_time : undefined,
     };
 
     // Rattrapage non bloquant de la date de dernière connexion.

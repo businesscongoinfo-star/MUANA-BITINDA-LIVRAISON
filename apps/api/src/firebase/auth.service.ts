@@ -78,6 +78,10 @@ export type MemberRecord = {
   email?: string | null;
   fullName?: string;
   lastConnectionAt?: Date;
+  /** Double authentification exigée à la connexion. */
+  twoFactorEnabled?: boolean;
+  /** Connexions déjà vérifiées par un code (`auth_time` du jeton). */
+  twoFactorSessions?: number[];
 };
 
 /**

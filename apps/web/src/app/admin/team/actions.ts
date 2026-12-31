@@ -6,6 +6,7 @@ import {
   deleteTeamMember,
   createTeamMember,
   renewTeamAccess,
+  resetMemberTwoFactor,
   updateTeamMember,
 } from "@/lib/api";
 import { adminText } from "@/lib/i18n/screens";
@@ -195,6 +196,26 @@ export async function renewMemberAccess(
   } catch (cause) {
     return {
       error: cause instanceof ApiError ? cause.message : "Accès non créé. Réessayez.",
+      ok: null,
+    };
+  }
+}
+
+/** Téléphone perdu : retire la double authentification (super administrateur). */
+export async function resetMemberProtection(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const id = text(formData.get("id"));
+  if (!id) return { error: "Membre introuvable.", ok: null };
+  const t = adminText(await currentLocale());
+  try {
+    await resetMemberTwoFactor(id, await readSession());
+    revalidatePath(`/admin/team/${id}`);
+    return { error: null, ok: t("2fa/membre-ok") };
+  } catch (cause) {
+    return {
+      error: cause instanceof ApiError ? cause.message : t("2fa/erreur-autre"),
       ok: null,
     };
   }

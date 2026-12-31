@@ -80,7 +80,7 @@ export function LogoLockup({
       <span className="flex flex-col leading-tight">
         <span className="text-sm font-semibold tracking-tight">
           {BRAND_SHORT}
-        </span>
+        </span>{" "}
         <span className="text-[11px] text-muted">
           {subtitle}
         </span>

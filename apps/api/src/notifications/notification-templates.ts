@@ -235,6 +235,19 @@ export function accountWelcomeEmail(options: {
   });
 }
 
+/** Compte supprimé par son titulaire : confirmation, et alerte si ce n'est pas lui. */
+export function accountDeletedEmail(): Mail {
+  return composeMail({
+    subject: 'Votre compte NATAPHIL est supprimé',
+    title: 'Compte supprimé',
+    paragraphs: [
+      'Votre compte client et vos coordonnées de connexion sont effacés.',
+      'Les dossiers de vos colis et vos factures sont gardés le temps imposé par la loi.',
+    ],
+    footnote: 'Vous n’avez rien demandé ? Répondez vite à cet e-mail.',
+  });
+}
+
 /** Membre d'équipe ajouté : coordonnées et identifiants initiaux. */
 export function teamCredentialsEmail(options: {
   fullName: string;

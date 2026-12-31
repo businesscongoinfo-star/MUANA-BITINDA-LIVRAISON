@@ -23,6 +23,7 @@ import { readSession } from "@/lib/server-api";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { CancelButton, ProfileForm, RequestForm } from "./forms";
 import { ClientShopConversations } from "@/components/shop-contact";
+import { DeleteAccount } from "./delete-account";
 import { ClaimOrderForm } from "./claim-order";
 import { LogoutButton } from "./logout-button";
 import { currentLocale } from "@/lib/i18n/server";
@@ -604,6 +605,8 @@ export default async function ClientDashboard() {
         <p className="mt-8 rounded-xl border border-dashed border-line p-3 text-xs leading-relaxed text-muted">
           {t.priceNote}
         </p>
+
+        <DeleteAccount locale={locale} />
       </main>
 
       <SiteFooter />

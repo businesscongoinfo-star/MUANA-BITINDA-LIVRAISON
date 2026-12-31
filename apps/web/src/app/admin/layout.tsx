@@ -6,7 +6,8 @@ import {
 } from "@/components/site-chrome";
 import { decodeSessionUser } from "@/lib/firebase-session";
 import { readSession } from "@/lib/server-api";
-import { getProfile, internalUnreadCount } from "@/lib/api";
+import { getProfile, internalUnreadCount, isTwoFactorRequired } from "@/lib/api";
+import { TwoFactorGate } from "@/components/two-factor-gate";
 import { AdminNav } from "./admin-nav";
 import { AccessGate } from "./access-notice";
 import { NotStaff } from "./not-staff";
@@ -29,7 +30,22 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   // L'adresse affichée vient du jeton ; le nom et le rôle affichés viennent de
   // l'API (source de vérité). Une API indisponible ne doit pas bloquer la page :
   // chaque écran affiche déjà son propre diagnostic.
-  const profile = await getProfile(session).catch(() => null);
+  const answer = await getProfile(session).then(
+    (profile) => ({ profile, codeRequired: false }),
+    (cause: unknown) => ({ profile: null, codeRequired: isTwoFactorRequired(cause) }),
+  );
+  const { profile } = answer;
+
+  // Mot de passe accepté, code pas encore saisi : l'API ne livre rien d'ici là.
+  if (answer.codeRequired) {
+    return (
+      <>
+        <SiteHeader />
+        <TwoFactorGate />
+        <SiteFooter compact />
+      </>
+    );
+  }
 
   // Compte authentique, mais pas du personnel : un client ou une boutique. Lui
   // montrer le tableau de bord ne ferait qu'aligner des refus.

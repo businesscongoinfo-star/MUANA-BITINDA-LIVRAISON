@@ -56,6 +56,7 @@ type UserRecord = {
   isActive?: boolean | null;
   uid?: string | null;
   lastConnectionAt?: Date | null;
+  twoFactorEnabled?: boolean;
   createdAt?: Date | null;
   updatedAt?: Date | null;
   searchKey?: string | null;
@@ -74,6 +75,7 @@ type UserDoc = {
   isActive: boolean;
   uid?: string | null;
   lastConnectionAt: Date | null;
+  twoFactorEnabled?: boolean;
   createdAt: Date;
   updatedAt: Date;
   searchKey: string;
@@ -477,6 +479,7 @@ export class UsersService {
       isActive: user.isActive !== false,
       uid: user.uid ?? null,
       lastConnectionAt: user.lastConnectionAt ?? null,
+      twoFactorEnabled: user.twoFactorEnabled === true,
       createdAt: user.createdAt ?? new Date(0),
       updatedAt: user.updatedAt ?? user.createdAt ?? new Date(0),
       searchKey:

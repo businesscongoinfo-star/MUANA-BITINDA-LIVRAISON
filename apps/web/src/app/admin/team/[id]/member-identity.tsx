@@ -9,6 +9,7 @@ import type { TeamMember } from "@/lib/api";
 import {
   removeMember,
   renewMemberAccess,
+  resetMemberProtection,
   saveMemberIdentity,
   setMemberActive,
   type FormState,
@@ -49,6 +50,10 @@ export function MemberIdentity({
   );
   const [accessState, accessAction, accessPending] = useActionState(
     renewMemberAccess,
+    initial,
+  );
+  const [resetState, resetAction, resetPending] = useActionState(
+    resetMemberProtection,
     initial,
   );
   const [removeState, removeAction, removePending] = useActionState(
@@ -220,6 +225,38 @@ export function MemberIdentity({
               {accessPending ? "…" : text("team/acces-bouton")}
             </button>
           </form>
+        </section>
+      )}
+
+      {canManage && !isSelf && (member.twoFactorEnabled || resetState.ok) && (
+        <section className="rounded-xl border border-line bg-surface p-5">
+          <h2 className="text-sm font-semibold">
+            {resetState.ok ? text("2fa/titre") : text("2fa/membre-titre")}
+          </h2>
+          {resetState.ok ? (
+            <div className="mt-3"><Notice tone="ok">{resetState.ok}</Notice></div>
+          ) : (
+            <>
+              <p className="mt-1 text-[13px] leading-relaxed text-muted">{text("2fa/membre-texte")}</p>
+              {resetState.error && (
+                <div className="mt-3"><Notice tone="danger">{resetState.error}</Notice></div>
+              )}
+              <form action={resetAction} className="mt-3">
+                <input type="hidden" name="id" value={member.id} />
+                <button
+                  type="submit"
+                  disabled={resetPending}
+                  className={ghost}
+                  onClick={(event) => {
+                    const question = text("2fa/membre-confirmer").replace("{name}", member.fullName);
+                    if (!window.confirm(question)) event.preventDefault();
+                  }}
+                >
+                  {resetPending ? "…" : text("2fa/membre-action")}
+                </button>
+              </form>
+            </>
+          )}
         </section>
       )}
 

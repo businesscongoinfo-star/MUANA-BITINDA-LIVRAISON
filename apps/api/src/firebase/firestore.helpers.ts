@@ -154,6 +154,8 @@ export const COLLECTIONS = {
    */
   internalThreads: 'internal_threads',
   users: 'users',
+  /** Secrets de double authentification : hors de `users`, lisible par son titulaire. */
+  twoFactor: 'two_factor',
   customers: 'customers',
   shipments: 'shipments',
   /**

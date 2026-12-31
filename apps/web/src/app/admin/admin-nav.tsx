@@ -310,7 +310,6 @@ const DENIED: Record<
   SUPER_ADMIN: [],
   MANAGER: [
     { pattern: /^\/admin\/whatsapp/, screen: "whatsapp" as const },
-    { pattern: /^\/admin\/settings/, screen: "settings" as const },
     { pattern: /^\/admin\/contenus/, screen: "contents" as const },
     { pattern: /^\/admin\/finance/, screen: "finance" as const },
   ],
@@ -498,13 +497,13 @@ export function AdminNav({
             </div>
             <Link
               href="/client"
-              className="mt-2 block text-xs font-medium text-brand hover:underline"
+              className="mt-1 block py-1.5 text-xs font-medium text-brand hover:underline"
             >
               {t.admin.nav.clientSpace}
             </Link>
             <Link
               href="/suivi"
-              className="mt-1 block text-xs font-medium text-brand hover:underline"
+              className="block py-1.5 text-xs font-medium text-brand hover:underline"
             >
               {t.admin.nav.publicTracking}
             </Link>

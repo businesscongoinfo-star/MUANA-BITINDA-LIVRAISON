@@ -76,6 +76,12 @@ export default async function AccountEntry({
             {t.intro}
           </p>
 
+          {params.supprime === "1" && (
+            <p role="status" className="mb-4 mt-4 rounded-lg bg-emerald-500/12 px-4 py-3 text-sm text-ok">
+              {dictionary(locale).clientSpace.deletion.done}
+            </p>
+          )}
+
           <ClientAuthForm next={next} initialMode={initialMode} locale={locale} />
         </div>
 

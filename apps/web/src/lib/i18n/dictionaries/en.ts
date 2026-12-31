@@ -637,13 +637,13 @@ export const en: Dictionary = {
         {
           heading: 'Your rights',
           paragraphs: [
-            'You may request access to your data, its correction, its erasure where the law allows, or object to its commercial use. Write to {email} with the tracking number concerned: we answer within thirty days. You may also contact the data protection authority of your country.',
+            'You may request access to your data, its correction, its erasure where the law allows, or object to its commercial use. You can delete your customer account yourself, at the bottom of your customer area. For anything else, write to {email} with the tracking number concerned: we answer within thirty days. You may also contact the data protection authority of your country.',
           ],
         },
         {
           heading: 'Security',
           paragraphs: [
-            'Access to the admin workspace is named, protected by password and role; infrastructure secrets are never exposed to the browser. Payments are not stored on our servers.',
+            'Access to the admin workspace is named, protected by password and role, with optional two-step verification; infrastructure secrets are never exposed to the browser. Payments are not stored on our servers.',
           ],
         },
       ],
@@ -714,6 +714,25 @@ export const en: Dictionary = {
       'Cannot connect. Check your email and password, then try again.',
   },
   clientSpace: {
+    deletion: {
+      title: 'Delete my account',
+      intro: 'Your sign-in, email, address, requests and support conversations are erased. This cannot be undone.',
+      kept: 'Your parcel records (with your name and phone number) and your invoices are kept for as long as the law requires.',
+      password: 'Your password',
+      action: 'Delete permanently',
+      busy: 'Deleting…',
+      done: 'Your account has been deleted.',
+      wrongPassword: 'Wrong password.',
+      session: 'Your session has expired. Sign in again, then retry.',
+      failed: 'The deletion did not go through. Try again in a moment.',
+      reasons: {
+        REAUTH_REQUIRED: 'Enter your password to confirm.',
+        ACCOUNT_STAFF: 'This is a staff account: only a super administrator can remove it.',
+        ACCOUNT_SHOP: 'This account runs a shop. Write to us through support to close it first.',
+        ACCOUNT_PARCELS: 'A parcel is still on its way. You can delete your account once it is delivered.',
+        ACCOUNT_ORDERS: 'An order is still in progress. You can delete your account afterwards.',
+      } as Record<string, string>,
+    },
     kicker: 'NATAPHIL customer area',
     greeting: (name: string) => `Hello ${name}`,
     noEmail: 'No email',

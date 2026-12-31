@@ -10,6 +10,8 @@ import { ShopSettingsService } from './shop-settings.service.js';
 import { ShopVendorService } from './shop-vendor.service.js';
 import { ShopMessagesService } from './shop-messages.service.js';
 import { ClientShopController } from './client-shop.controller.js';
+import { AccountDeletionController } from '../client-accounts/account-deletion.controller.js';
+import { AccountDeletionService } from '../client-accounts/account-deletion.service.js';
 import { ClientAccountsModule } from '../client-accounts/client-accounts.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
@@ -45,8 +47,11 @@ import {
     ShopVendorsAdminController,
     ClientShopController,
     MonerailsWebhookController,
+    // Ici et non dans `ClientAccountsModule`, qui ne peut pas dépendre de la
+    // boutique : la suppression vérifie que le compte n'en gère aucune.
+    AccountDeletionController,
   ],
-  providers: [ShopService, ShopSettingsService, ShopVendorService, ShopMessagesService, PayoutsService, ShopTasksService],
+  providers: [ShopService, ShopSettingsService, ShopVendorService, ShopMessagesService, PayoutsService, ShopTasksService, AccountDeletionService],
   exports: [ShopService, ShopVendorService, ShopMessagesService],
 })
 export class ShopModule {}

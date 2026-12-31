@@ -103,7 +103,7 @@ export function AccountMenu({ locale = "fr" }: { locale?: Locale }) {
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        aria-label={t.myAccount}
+        aria-label={initials ? `${initials}, ${t.myAccount}` : t.myAccount}
         className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-2.5 text-xs font-medium transition-colors hover:border-brand"
       >
         <span className="grid size-7 place-items-center overflow-hidden rounded-full bg-brand/10 text-[13px] font-bold text-brand-dark">
