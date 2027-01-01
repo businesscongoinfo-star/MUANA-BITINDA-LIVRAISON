@@ -33,6 +33,7 @@ import {
   settledCheckout,
   settledStatus,
 } from '../payments/monerails.service.js';
+import { PushService } from '../notifications/push.service.js';
 import { OrderNotifier } from './order-notifier.js';
 
 export type ProductRecord = {
@@ -227,8 +228,10 @@ export class ShopService {
     @Optional() private readonly settings?: ShopSettingsService,
     /** Taux de change et frais par pays. */
     @Optional() private readonly fx?: FxService,
+    /** Alertes sur téléphone, en plus des e-mails de commande. */
+    @Optional() push?: PushService,
   ) {
-    this.notifier = new OrderNotifier(firestore, mailer, vendors);
+    this.notifier = new OrderNotifier(firestore, mailer, vendors, push);
   }
 
   private readonly notifier: OrderNotifier;

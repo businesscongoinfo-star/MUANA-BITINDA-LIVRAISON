@@ -1,4 +1,6 @@
 import { adminText } from "@/lib/i18n/screens";
+import { PushAlerts } from "@/components/push-alerts";
+import { dictionary } from "@/lib/i18n";
 import { currentLocale } from "@/lib/i18n/server";
 import { loadVendor } from "../data";
 import { Notice, PageHeader } from "../ui";
@@ -37,6 +39,7 @@ export default async function VendorSettingsPage() {
           description={text("fournisseur/reglages-identite-contacts-retrait-et-mot-de")}
         />
         <Notice>{text("vendeur/reserve")}</Notice>
+        <PushAlerts labels={dictionary(locale).push} locale={locale} intro="shop" />
         <div className="rounded-xl border border-line bg-surface">
           <PasswordCard locale={locale} />
         </div>
@@ -71,6 +74,7 @@ export default async function VendorSettingsPage() {
           accentColor: vendor.accentColor ?? "",
         }}
       />
+      <PushAlerts labels={dictionary(locale).push} locale={locale} intro="shop" />
       {subscription && subscription.status !== "none" && (
         <SubscriptionCard
           key={`${subscription.paidUntil ?? ""}-${subscription.pending?.at ?? ""}`}

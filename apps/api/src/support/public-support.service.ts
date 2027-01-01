@@ -5,6 +5,8 @@ import { newId } from '../firebase/firestore.utils.js';
 import { documentStore, type DocumentStore } from '../common/document-store.js';
 import { composeMail } from '../notifications/mail-layout.js';
 import { MailerService } from '../notifications/mailer.service.js';
+import { PushService } from '../notifications/push.service.js';
+import { supportRequestAlert } from '../notifications/push-texts.js';
 import { SiteService } from '../site/site.service.js';
 import { FaqService } from '../catalog/faq.service.js';
 import { publicSiteUrl } from '../common/public-site.js';
@@ -90,6 +92,7 @@ export class PublicSupportService {
     private readonly mailer: MailerService,
     private readonly site: SiteService,
     private readonly faq: FaqService,
+    private readonly push?: PushService,
   ) {}
 
   private get store(): DocumentStore<PublicSupportThread> {
@@ -322,6 +325,7 @@ export class PublicSupportService {
 
     await this.store.put(thread.id, thread as unknown as Record<string, unknown>);
     await this.acknowledge(thread);
+    void this.push?.toTeam('support.manage', supportRequestAlert(thread.reference));
 
     return {
       thread: {

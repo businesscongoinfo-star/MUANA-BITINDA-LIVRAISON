@@ -4,6 +4,8 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { PushService } from '../notifications/push.service.js';
+import { supportReplyAlert, supportRequestAlert } from '../notifications/push-texts.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
 import { newId } from '../firebase/firestore.utils.js';
@@ -88,6 +90,7 @@ export class SupportService {
     private readonly mailer: MailerService,
     private readonly accounts: ClientAccountsService,
     private readonly shipments: ShipmentsService,
+    private readonly push?: PushService,
   ) {}
 
   private get store(): DocumentStore<SupportThread> {
@@ -240,6 +243,7 @@ export class SupportService {
     // Accusé de réception : le client a une preuve écrite de sa réclamation,
     // avec une référence qu'il peut citer au téléphone.
     await this.acknowledge(account.email, account.fullName, thread);
+    void this.push?.toTeam('support.manage', supportRequestAlert(thread.reference));
 
     return this.view(thread);
   }
@@ -270,6 +274,7 @@ export class SupportService {
     };
 
     await this.store.put(next.id, next as unknown as Record<string, unknown>);
+    void this.push?.toTeam('support.manage', supportRequestAlert(next.reference));
     return this.view(next);
   }
 
@@ -320,6 +325,10 @@ export class SupportService {
 
     if (dto.message.trim()) {
       await this.notifyClientReply(thread, dto.message.trim());
+      void this.push?.toUsers(
+        [thread.uid],
+        supportReplyAlert(thread.reference, `/compte/espace/support/${thread.id}`),
+      );
     }
 
     return next;

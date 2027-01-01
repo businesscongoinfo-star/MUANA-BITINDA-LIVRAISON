@@ -113,3 +113,65 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(asset(event, false));
   }
 });
+
+/* ------------------------------------------------- alertes sur téléphone */
+
+self.addEventListener("push", (event) => {
+  let alert = {};
+  try {
+    alert = event.data?.json() ?? {};
+  } catch {
+    // Message illisible : le navigateur exige quand même une notification.
+  }
+  event.waitUntil(
+    self.registration.showNotification(alert.title || "NATAPHIL GLOBAL LOGISTICS", {
+      body: alert.body,
+      lang: alert.lang,
+      icon: "/brand/icon-192.png",
+      tag: alert.tag,
+      // Même étiquette : l'alerte remplace l'ancienne, mais sonne de nouveau.
+      renotify: Boolean(alert.tag),
+      data: { url: alert.url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const home = self.location.origin;
+  let target = new URL(event.notification.data?.url || "/", home);
+  if (target.origin !== home) target = new URL("/", home);
+
+  event.waitUntil(
+    (async () => {
+      const pages = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const open = pages.find((client) => client.url === target.href);
+      if (!open) return self.clients.openWindow(target.href);
+      // Déjà ouverte : la page relit ses données sans perdre un texte en cours.
+      open.postMessage("refresh");
+      return open.focus();
+    })(),
+  );
+});
+
+/** Le navigateur renouvelle parfois l'adresse d'envoi : le site doit la connaître. */
+self.addEventListener("pushsubscriptionchange", (event) => {
+  const previous = event.oldSubscription;
+  if (!previous) return;
+  event.waitUntil(
+    (async () => {
+      const subscription =
+        event.newSubscription ??
+        (await self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: previous.options.applicationServerKey,
+        }));
+      const { endpoint, keys } = subscription.toJSON();
+      await fetch("/api-proxy/push/rotate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ previous: previous.endpoint, subscription: { endpoint, keys } }),
+      });
+    })(),
+  );
+});

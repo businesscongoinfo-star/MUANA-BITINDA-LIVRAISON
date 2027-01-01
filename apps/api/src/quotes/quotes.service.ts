@@ -6,6 +6,8 @@ import { documentStore } from '../common/document-store.js';
 import { publicSiteUrl } from '../common/public-site.js';
 import { composeMail } from '../notifications/mail-layout.js';
 import { MailerService } from '../notifications/mailer.service.js';
+import { PushService } from '../notifications/push.service.js';
+import { quoteRequestAlert } from '../notifications/push-texts.js';
 import {
   CreateQuoteDto,
   QUOTE_STATUSES,
@@ -66,6 +68,7 @@ export class QuotesService {
   constructor(
     private readonly firestore: FirestoreService,
     private readonly mailer: MailerService,
+    private readonly push?: PushService,
   ) {}
 
   /** Même moteur en production (Firestore) qu'en démonstration (mémoire). */
@@ -125,6 +128,7 @@ export class QuotesService {
 
     await this.store.put(id, record, { merge: false });
 
+    void this.push?.toTeam('support.manage', quoteRequestAlert(record.reference));
     const email = await this.notify(record);
     return { id, reference, accepted: true, email };
   }

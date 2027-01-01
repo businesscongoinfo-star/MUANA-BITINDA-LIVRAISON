@@ -5,6 +5,8 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { PushService } from '../notifications/push.service.js';
+import { teamMessageAlert } from '../notifications/push-texts.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
 import { newId } from '../firebase/firestore.utils.js';
@@ -104,6 +106,7 @@ export class TeamMessagingService {
     private readonly users: UsersService,
     private readonly agencies: AgenciesService,
     private readonly shipments: ShipmentsService,
+    private readonly push?: PushService,
   ) {}
 
   private get store(): DocumentStore<StoredThread> {
@@ -275,6 +278,7 @@ export class TeamMessagingService {
     };
 
     await this.store.put(thread.id, thread as unknown as Record<string, unknown>);
+    this.alert(thread, memberId);
     return this.view(thread, memberId, known);
   }
 
@@ -380,7 +384,16 @@ export class TeamMessagingService {
     };
 
     await this.store.put(next.id, next as unknown as Record<string, unknown>);
+    this.alert(next, actor.memberId);
     return this.view(next, actor.memberId, this.directory(await this.team()));
+  }
+
+  /** Prévient le téléphone des autres participants, sans retarder l'envoi. */
+  private alert(thread: StoredThread, authorId: string): void {
+    void this.push?.toMembers(
+      thread.participantIds.filter((id) => id !== authorId),
+      teamMessageAlert(thread.id, thread.lastAuthorName ?? 'NATAPHIL'),
+    );
   }
 
   private view(

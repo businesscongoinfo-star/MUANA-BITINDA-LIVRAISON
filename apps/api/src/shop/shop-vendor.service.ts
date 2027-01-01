@@ -662,6 +662,17 @@ export class ShopVendorService {
       );
   }
 
+  /** Comptes à prévenir : le propriétaire et son équipe, selon leurs droits. */
+  async teamUids(vendorId: string, forOrders = false): Promise<string[]> {
+    const [vendor, members] = await Promise.all([this.get(vendorId), this.listMembers(vendorId)]);
+    return [
+      vendor.ownerUid,
+      ...members
+        .filter((member) => !forOrders || member.canManageOrders)
+        .map((member) => member.memberUid),
+    ].filter((uid): uid is string => Boolean(uid));
+  }
+
   /** Rattache une fiche `users` à la boutique, ou met à jour ses droits. */
   async addMember(
     vendorId: string,

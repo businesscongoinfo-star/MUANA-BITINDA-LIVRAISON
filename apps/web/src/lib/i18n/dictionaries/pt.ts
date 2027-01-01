@@ -599,7 +599,7 @@ export const pt: Dictionary = {
     privacy: {
       kicker: 'Dados pessoais',
       title: 'Política de privacidade',
-      updated: 'Última atualização: dezembro de 2026',
+      updated: 'Última atualização: janeiro de 2027',
       sections: [
         {
           heading: 'Quem trata os seus dados',
@@ -613,6 +613,7 @@ export const pt: Dictionary = {
             'Identidade e contacto: nome, telefone, e-mail, endereço, cidade — do remetente e do destinatário, para encaminhar e entregar a encomenda.',
             'Detalhe do envio: descrição, peso, dimensões, valor declarado, preço, agência de partida e de chegada.',
             'Rastreio: etapas da encomenda (data, estado, local) e notificações enviadas (canal, estado, endereço usado).',
+            'Alertas no telefone, se os ativar: o endereço de envio dado pelo seu navegador, o seu idioma e as encomendas seguidas. É apagado quando os desativa, ou na entrega quando segue uma encomenda sem conta.',
             'Conta interna: nome, e-mail, função e fotografia de perfil dos membros da equipa, para acesso à área administrativa.',
           ],
         },
@@ -627,7 +628,7 @@ export const pt: Dictionary = {
           bullets: [
             'O cliente acede às suas próprias encomendas na área de cliente, após introduzir o seu número de telefone.',
             'Os membros da equipa acedem aos dados necessários à sua função, limitados aos países e agências que lhes estão atribuídos.',
-            'Os prestadores técnicos (alojamento, base de dados, envio de e-mails, SMS) tratam os dados por nossa conta, com compromissos de confidencialidade.',
+            'Os prestadores técnicos (alojamento, base de dados, envio de e-mails, SMS, alertas) tratam os dados por nossa conta, com compromissos de confidencialidade.',
           ],
         },
         {
@@ -1387,6 +1388,25 @@ export const pt: Dictionary = {
     title: 'Um volume para enviar ou seguir?',
     text: 'Introduza o seu número de seguimento, peça um orçamento ou contacte a agência mais próxima para entregar um volume.',
     quote: 'Pedir orçamento',
+  },
+  push: {
+    title: 'Alertas neste aparelho',
+    parcel: 'Seja avisado em cada etapa desta encomenda, mesmo com o site fechado. Não precisa de conta.',
+    client: 'Envios, encomendas, mensagens e respostas do suporte: seja avisado mesmo com o site fechado.',
+    shop: 'Novas encomendas e mensagens de clientes: seja avisado mesmo com o site fechado.',
+    staff: 'Pedidos de clientes, mensagens da equipa e encomendas a entregar: seja avisado mesmo com o site fechado.',
+    enable: 'Ativar os alertas',
+    enabling: 'A ativar…',
+    disable: 'Deixar de me avisar',
+    on: 'Os alertas estão ativados neste aparelho.',
+    test: 'Enviar um teste',
+    sent: 'Um alerta acabou de sair. Aparece dentro de alguns segundos.',
+    late: 'Os alertas estão ativados, mas o alerta de teste não saiu. A próxima novidade chegará normalmente.',
+    denied: 'As notificações estão bloqueadas para este site. Autorize-as nas definições do navegador e recarregue a página.',
+    ios: 'No iPhone e no iPad, adicione primeiro o site ao ecrã principal: toque em Partilhar e depois em «Adicionar ao ecrã principal». Abra então a NATAPHIL a partir desse ícone e volte a esta página.',
+    unsupported: 'Este navegador não recebe alertas. Abra o site no Chrome, Firefox, Edge ou Safari.',
+    failed: 'Não foi possível ativar os alertas. Tente novamente dentro de instantes.',
+    retry: 'A operação não foi concluída. Tente novamente dentro de instantes.',
   },
   trackingPage: {
     title: 'Seguir uma encomenda',
