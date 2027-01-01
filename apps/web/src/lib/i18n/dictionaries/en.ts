@@ -597,7 +597,7 @@ export const en: Dictionary = {
     privacy: {
       kicker: 'Personal data',
       title: 'Privacy policy',
-      updated: 'Last updated: December 2026',
+      updated: 'Last updated: January 2027',
       sections: [
         {
           heading: 'Who processes your data',
@@ -611,6 +611,7 @@ export const en: Dictionary = {
             'Identity and contact: name, phone, email, address, city — for both sender and recipient, to carry and deliver the parcel.',
             'Shipment details: description, weight, dimensions, declared value, price, departure and arrival agency.',
             'Tracking: parcel milestones (date, status, place) and notifications sent (channel, status, address served).',
+            'Phone alerts, if you turn them on: the delivery address given by your browser, your language and the parcels you follow. It is erased when you turn alerts off, or on delivery when you follow a parcel without an account.',
             'Internal account: name, email, role and profile photo of team members, for access to the admin workspace.',
           ],
         },
@@ -625,7 +626,7 @@ export const en: Dictionary = {
           bullets: [
             'The customer accesses their own parcels in the customer area, after entering their phone number.',
             'Team members access the data needed for their role, limited to the countries and agencies assigned to them.',
-            'Technical providers (hosting, database, email, SMS) process the data on our behalf, under confidentiality commitments.',
+            'Technical providers (hosting, database, email, SMS, alerts) process the data on our behalf, under confidentiality commitments.',
           ],
         },
         {
@@ -1384,6 +1385,25 @@ export const en: Dictionary = {
     title: 'A parcel to send or to track?',
     text: 'Enter your tracking number, request a quote, or contact your nearest agency to drop off a parcel.',
     quote: 'Request a quote',
+  },
+  push: {
+    title: 'Alerts on this device',
+    parcel: 'Get told about every step of this parcel, even when the site is closed. No account needed.',
+    client: 'Parcels, orders, messages and support replies: get told even when the site is closed.',
+    shop: 'New orders and customer messages: get told even when the site is closed.',
+    staff: 'Customer requests, team messages and parcels to deliver: get told even when the site is closed.',
+    enable: 'Turn on alerts',
+    enabling: 'Turning on…',
+    disable: 'Stop alerting me',
+    on: 'Alerts are on for this device.',
+    test: 'Send a test',
+    sent: 'An alert is on its way. It shows up within a few seconds.',
+    late: 'Alerts are on, but the test alert was not sent. Your next update will arrive as usual.',
+    denied: 'Notifications are blocked for this site. Allow them in your browser settings, then reload the page.',
+    ios: 'On iPhone and iPad, add the site to your home screen first: tap Share, then “Add to Home Screen”. Then open NATAPHIL from that icon and come back to this page.',
+    unsupported: 'This browser cannot receive alerts. Open the site in Chrome, Firefox, Edge or Safari.',
+    failed: 'Alerts could not be turned on. Try again in a moment.',
+    retry: 'That did not work. Try again in a moment.',
   },
   trackingPage: {
     title: 'Track a parcel',

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PushAlerts } from "@/components/push-alerts";
 import { StatusBadge } from "@/components/status-badge";
 import { AssistantDock } from "@/components/assistant-panel";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
@@ -11,7 +12,7 @@ import {
   type PublicTracking,
 } from "@/lib/api";
 import { currentLocale } from "@/lib/i18n/server";
-import { dictionary, fill, type Dictionary } from "@/lib/i18n";
+import { dictionary, fill, type Dictionary, type Locale } from "@/lib/i18n";
 
 
 // Page de données : rendu à la requête (pas de pré-rendu statique).
@@ -94,7 +95,7 @@ export default async function TrackingPage({
           </div>
         )}
 
-        {shipment && <TrackingResult shipment={shipment} t={t} />}
+        {shipment && <TrackingResult shipment={shipment} t={t} locale={locale} />}
       </main>
 
       <AssistantDock locale={locale} />
@@ -107,9 +108,11 @@ export default async function TrackingPage({
 function TrackingResult({
   shipment,
   t,
+  locale,
 }: {
   shipment: PublicTracking;
   t: Dictionary;
+  locale: Locale;
 }) {
   const tp = t.trackingPage;
   const origin = shipment.originCity ?? shipment.originAgency?.city ?? null;
@@ -197,6 +200,15 @@ function TrackingResult({
             })}
           </ol>
         </section>
+      )}
+
+      {!terminalIssue && shipment.status !== "DELIVERED" && (
+        <PushAlerts
+          labels={t.push}
+          locale={locale}
+          intro="parcel"
+          parcel={shipment.trackingNumber}
+        />
       )}
 
       <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">

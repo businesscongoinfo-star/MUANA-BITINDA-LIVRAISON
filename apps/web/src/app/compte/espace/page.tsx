@@ -1,3 +1,4 @@
+import { PushAlerts } from "@/components/push-alerts";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { StatusBadge } from "@/components/status-badge";
@@ -274,6 +275,10 @@ export default async function ClientDashboard() {
             {error}
           </p>
         )}
+
+        <div className="mt-4">
+          <PushAlerts labels={dictionary(locale).push} locale={locale} intro="client" />
+        </div>
 
         {/* --- Colis ------------------------------------------------------- */}
         <section className="mt-8">

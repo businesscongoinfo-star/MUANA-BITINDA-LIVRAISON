@@ -6,6 +6,7 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { PushService } from '../notifications/push.service.js';
 import { documentStore } from '../common/document-store.js';
 import { FirebaseAccountsService } from '../firebase/firebase-accounts.service.js';
 import { FirebaseAuthService } from '../firebase/auth.service.js';
@@ -66,6 +67,7 @@ export class AccountDeletionService {
     private readonly logins: FirebaseAccountsService,
     private readonly vendors: ShopVendorService,
     private readonly mailer: MailerService,
+    private readonly push?: PushService,
   ) {}
 
   async deleteOwn(user: {
@@ -143,6 +145,7 @@ export class AccountDeletionService {
       });
     }
     await this.eraseExchanges(uid);
+    await this.push?.forgetUser(uid);
     for (const order of ownOrders) {
       if (order.claimedUid) await patchOne(db, COLLECTIONS.shopOrders, order.id, { claimedUid: null });
     }

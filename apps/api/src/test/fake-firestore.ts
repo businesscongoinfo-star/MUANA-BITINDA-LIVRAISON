@@ -124,9 +124,14 @@ export function createFakeFirestore(initial: Record<string, Doc[]> = {}) {
       where: (field: string, operator: string, wanted: unknown) =>
         query(docs, (rows) =>
           rows.filter((doc) =>
-            operator === '==' ? doc[field] === wanted : compare(doc[field], wanted, operator),
+            operator === '=='
+              ? doc[field] === wanted
+              : operator === 'array-contains'
+                ? Array.isArray(doc[field]) && doc[field].includes(wanted)
+                : compare(doc[field], wanted, operator),
           ),
         ),
+      limit: (count: number) => query(docs, (rows) => rows, count),
       orderBy: (field: string, direction: 'asc' | 'desc' = 'asc') =>
         query(docs, (rows) =>
           [...rows].sort(

@@ -5,6 +5,8 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { PushService } from '../notifications/push.service.js';
+import { deliveryAssignedAlert } from '../notifications/push-texts.js';
 import { FieldValue } from 'firebase-admin/firestore';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS, searchKey, toPlain } from '../firebase/firestore.helpers.js';
@@ -195,6 +197,8 @@ export class TransitService {
      * main, et un canal absent ne doit jamais empêcher une réception.
      */
     private readonly whatsapp?: WhatsappNotifierService,
+    /** Alertes sur téléphone. Facultatives, comme WhatsApp. */
+    private readonly push?: PushService,
   ) {}
 
   private get db() {
@@ -573,6 +577,10 @@ export class TransitService {
 
     if (dto.courierId) {
       await this.enqueueEvent(shipment, 'OUT_FOR_DELIVERY', { agencyId, actor });
+      void this.push?.toMembers(
+        [dto.courierId],
+        deliveryAssignedAlert(shipment.id, shipment.trackingNumber),
+      );
     }
 
     return {
@@ -1380,6 +1388,8 @@ export class TransitService {
       extra?: Record<string, unknown>;
     },
   ): Promise<void> {
+    void this.push?.parcel(shipment, event);
+
     const recipient = shipment.recipient;
     if (!recipient?.phone) return;
 

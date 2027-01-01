@@ -11,6 +11,7 @@ import {
 } from "firebase/auth";
 import { dictionary } from "@/lib/i18n";
 import type { Locale } from "@mb/shared";
+import { forgetAccountPush } from "./push";
 import { getFirebaseAuth, isFirebaseConfigured } from "./firebase";
 import { SESSION_COOKIE } from "./session-cookie";
 
@@ -96,6 +97,7 @@ export async function signUp(
 }
 
 export async function logOut(): Promise<void> {
+  await forgetAccountPush();
   setSessionCookie(null);
   await signOut(getFirebaseAuth());
 }

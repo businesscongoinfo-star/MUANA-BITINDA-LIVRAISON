@@ -165,6 +165,8 @@ export const COLLECTIONS = {
    * hors ligne, frais payés) — indépendantes d'un colis.
    */
   financeEntries: 'finance_entries',
+  /** Téléphones qui reçoivent les alertes : adresse d'envoi, compte, colis suivis. */
+  pushSubscriptions: 'push_subscriptions',
   trackingCounters: 'tracking_counters',
   notifications: 'notifications',
   meta: 'meta',

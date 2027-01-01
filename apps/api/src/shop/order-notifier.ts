@@ -1,4 +1,6 @@
 import { Logger } from '@nestjs/common';
+import type { PushService } from '../notifications/push.service.js';
+import { newOrderAlert, orderAlert, orderCancelledAlert, type PushAlert } from '../notifications/push-texts.js';
 import type { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
 import type { MailerService, MailMessage } from '../notifications/mailer.service.js';
@@ -37,10 +39,17 @@ export class OrderNotifier {
     private readonly firestore: FirestoreService,
     private readonly mailer?: MailerService,
     private readonly vendors?: ShopVendorService,
+    private readonly push?: PushService,
   ) {}
 
   /** Commande acquise : payée en ligne, ou à régler au retrait. */
   async created(order: OrderRecord, products: ProductRecord[]): Promise<void> {
+    void this.alertCustomer(order, 'NEW');
+    void this.alertVendors(order, newOrderAlert(order.reference, '/fournisseur/commandes'));
+    void this.push?.toTeam(
+      'settings.manage',
+      newOrderAlert(order.reference, '/admin/boutique'),
+    );
     await this.guard(order, async () => {
       const vendors = await this.vendorsOf(order);
       const paid = payableStatus(order) === 'PAID';
@@ -123,6 +132,7 @@ export class OrderNotifier {
   }
 
   async paymentFailed(order: OrderRecord, expired: boolean): Promise<void> {
+    void this.alertCustomer(order, 'PAYMENT_FAILED');
     await this.guard(order, async () => {
       if (!order.email) return;
       await this.send(
@@ -134,11 +144,13 @@ export class OrderNotifier {
 
   /** L'équipe a fait avancer la commande. */
   async statusChanged(order: OrderRecord): Promise<void> {
+    const step = order.status;
+    const pay = payableStatus(order);
+    // Jamais payée : ni le client ni la boutique ne l'attendent.
+    if (!isOrderStep(step) || (pay !== 'PAID' && pay !== 'COD')) return;
+    void this.alertCustomer(order, step);
+    if (step === 'CANCELLED') void this.alertVendors(order, orderCancelledAlert(order.reference));
     await this.guard(order, async () => {
-      const step = order.status;
-      const pay = payableStatus(order);
-      // Jamais payée : ni le client ni la boutique ne l'attendent.
-      if (!isOrderStep(step) || (pay !== 'PAID' && pay !== 'COD')) return;
       const vendors = await this.vendorsOf(order);
       const work: Promise<unknown>[] = [];
       if (order.email) {
@@ -179,6 +191,23 @@ export class OrderNotifier {
         }),
       ),
     );
+  }
+
+  /** Le compte qui a rattaché la commande, sinon celui de la même adresse. */
+  private async alertCustomer(order: OrderRecord, step: string): Promise<void> {
+    const alert = orderAlert(order.reference, step);
+    if (!alert) return;
+    if (order.claimedUid) await this.push?.toUsers([order.claimedUid], alert);
+    else await this.push?.toCustomerEmail(order.email, alert);
+  }
+
+  private async alertVendors(order: OrderRecord, alert: PushAlert): Promise<void> {
+    if (!this.push || !this.vendors) return;
+    const ids = [...new Set(order.lines.map((line) => line.vendorId))];
+    const teams = await Promise.all(
+      ids.map((id) => (id ? this.vendors!.teamUids(id, true).catch(() => []) : [])),
+    );
+    await this.push.toUsers(teams.flat(), alert);
   }
 
   private send(to: string, message: Omit<MailMessage, 'to'>) {

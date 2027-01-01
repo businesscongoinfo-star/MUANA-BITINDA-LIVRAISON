@@ -21,13 +21,16 @@ import { StorageCard } from "./storage-card";
 import { TwoFactorCard } from "./two-factor-card";
 import { SiteForm } from "./site-form";
 import { IntegrationsForm } from "./integrations-form";
+import { PushAlerts } from "@/components/push-alerts";
+import { dictionary } from "@/lib/i18n";
 import { adminText, type AdminTranslator } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 
 export default async function SettingsPage() {
-  const text = adminText(await currentLocale());
+  const locale = await currentLocale();
+  const text = adminText(locale);
   const session = await readSession();
 
   let profile: Profile | null = null;
@@ -88,6 +91,7 @@ export default async function SettingsPage() {
       {profile ? (
         <div className="mt-5 space-y-5">
           <SettingsForms profile={profile} />
+          <PushAlerts labels={dictionary(locale).push} locale={locale} intro="staff" />
           {twoFactor && <TwoFactorCard status={twoFactor} />}
           {/* Les réglages publics (nom, téléphone, adresse imprimés sur les
               reçus) sont réservés à l'administrateur : le responsable les voit

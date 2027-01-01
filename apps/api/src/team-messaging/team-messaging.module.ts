@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { UsersModule } from '../users/users.module.js';
 import { AgenciesModule } from '../agencies/agencies.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { ShipmentsModule } from '../shipments/shipments.module.js';
 import { TeamMessagingController } from './team-messaging.controller.js';
 import { TeamMessagingService } from './team-messaging.service.js';
@@ -14,7 +15,7 @@ import { TeamMessagingService } from './team-messaging.service.js';
  * de messagerie, seulement leur identifiant.
  */
 @Module({
-  imports: [UsersModule, AgenciesModule, ShipmentsModule],
+  imports: [UsersModule, AgenciesModule, ShipmentsModule, NotificationsModule],
   controllers: [TeamMessagingController],
   providers: [TeamMessagingService],
   exports: [TeamMessagingService],

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 /**
@@ -14,6 +15,18 @@ import { useEffect } from "react";
  * silencieux : le site reste utilisable, simplement sans mode hors ligne.
  */
 export function ServiceWorkerRegistrar() {
+  const router = useRouter();
+
+  // Alerte touchée alors que la page est déjà ouverte : ses données se relisent.
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.data === "refresh") router.refresh();
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [router]);
+
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") return;
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;

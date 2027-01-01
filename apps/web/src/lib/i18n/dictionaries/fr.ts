@@ -612,7 +612,7 @@ export const fr = {
     privacy: {
       kicker: 'Données personnelles',
       title: 'Politique de confidentialité',
-      updated: 'Dernière mise à jour : décembre 2026',
+      updated: 'Dernière mise à jour : janvier 2027',
       sections: [
         {
           heading: 'Qui traite vos données',
@@ -626,6 +626,7 @@ export const fr = {
             'Identité et contact : nom, téléphone, e-mail, adresse, ville — de l’expéditeur comme du destinataire, pour acheminer et livrer le colis.',
             'Détail de l’envoi : description, poids, dimensions, valeur déclarée, prix, agence de départ et d’arrivée.',
             'Suivi : étapes du colis (date, statut, lieu) et notifications envoyées (canal, statut, adresse servie).',
+            'Alertes sur téléphone, si vous les activez : l’adresse d’envoi donnée par votre navigateur, votre langue et les colis suivis. Elle est effacée quand vous les désactivez, ou à la livraison pour un suivi sans compte.',
             'Compte interne : nom, e-mail, rôle et photo de profil des membres de l’équipe, pour l’accès à l’espace d’administration.',
           ],
         },
@@ -640,7 +641,7 @@ export const fr = {
           bullets: [
             'Le client accède à ses propres colis dans l’espace client, après saisie de son numéro de téléphone.',
             'Les membres de l’équipe accèdent aux données nécessaires à leur rôle, limitées aux pays et agences qui leur sont assignés.',
-            'Les prestataires techniques (hébergement, base de données, envoi d’e-mails, SMS) traitent les données pour notre compte, avec des engagements de confidentialité.',
+            'Les prestataires techniques (hébergement, base de données, envoi d’e-mails, SMS, alertes) traitent les données pour notre compte, avec des engagements de confidentialité.',
           ],
         },
         {
@@ -1403,6 +1404,25 @@ export const fr = {
     title: 'Un colis à envoyer ou à suivre ?',
     text: 'Saisissez votre numéro de suivi, demandez un devis, ou contactez votre agence la plus proche pour déposer un colis.',
     quote: 'Demander un devis',
+  },
+  push: {
+    title: 'Alertes sur cet appareil',
+    parcel: 'Soyez prévenu à chaque étape de ce colis, même quand le site est fermé. Aucun compte n’est nécessaire.',
+    client: 'Colis, commandes, messages et réponses du support : soyez prévenu même quand le site est fermé.',
+    shop: 'Nouvelles commandes et messages de clients : soyez prévenu même quand le site est fermé.',
+    staff: 'Demandes de clients, messages de l’équipe et colis à livrer : soyez prévenu même quand le site est fermé.',
+    enable: 'Activer les alertes',
+    enabling: 'Activation…',
+    disable: 'Ne plus m’alerter',
+    on: 'Les alertes sont activées sur cet appareil.',
+    test: 'Envoyer un essai',
+    sent: 'Une alerte vient de partir. Elle s’affiche dans quelques secondes.',
+    late: 'Les alertes sont activées, mais l’alerte d’essai n’est pas partie. La prochaine nouvelle arrivera normalement.',
+    denied: 'Les notifications sont bloquées pour ce site. Autorisez-les dans les réglages du navigateur, puis rechargez la page.',
+    ios: 'Sur iPhone et iPad, ajoutez d’abord le site à l’écran d’accueil : touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez ensuite NATAPHIL depuis cette icône et revenez à cette page.',
+    unsupported: 'Ce navigateur ne reçoit pas les alertes. Ouvrez le site dans Chrome, Firefox, Edge ou Safari.',
+    failed: 'L’activation n’a pas abouti. Réessayez dans un instant.',
+    retry: 'L’opération n’a pas abouti. Réessayez dans un instant.',
   },
   trackingPage: {
     title: 'Suivre un colis',

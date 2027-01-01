@@ -5,6 +5,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { PushService } from '../notifications/push.service.js';
+import { deliveryAssignedAlert } from '../notifications/push-texts.js';
 import { FieldValue } from 'firebase-admin/firestore';
 import { phoneDigits, samePhone } from '../common/phone.js';
 import { ShipmentStatus, TERMINAL_STATUSES } from '../common/enums.js';
@@ -560,6 +562,8 @@ export class ShipmentsService {
      * manque. Un canal absent ne doit jamais bloquer le guichet.
      */
     private readonly whatsapp?: WhatsappNotifierService,
+    /** Alertes sur téléphone. Facultatives, comme les autres canaux. */
+    private readonly push?: PushService,
   ) {}
 
   private get db() {
@@ -1243,6 +1247,13 @@ export class ShipmentsService {
 
     await patchOne(db, COLLECTIONS.shipments, id, patch);
 
+    if (dto.courierId && dto.courierId !== existing.courierId) {
+      void this.push?.toMembers(
+        [dto.courierId],
+        deliveryAssignedAlert(id, existing.trackingNumber),
+      );
+    }
+
     if (
       dto.destinationAgencyId &&
       dto.destinationAgencyId !== existing.destinationAgencyId
@@ -1368,6 +1379,7 @@ export class ShipmentsService {
 
     // Notification de changement de statut (best-effort, jamais bloquante).
     void this.notifyStatusChange(id, dto.status);
+    void this.push?.parcel(shipment, dto.status);
 
     return this.findOne(id);
   }

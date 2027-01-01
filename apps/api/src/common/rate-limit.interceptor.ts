@@ -54,6 +54,14 @@ const QUOTAS: { pattern: RegExp; limit: number; windowMs: number; key: string }[
   { pattern: /^\/api\/payments\/order-status/, limit: 40, windowMs: 60_000, key: 'pay-status' },
   // Codes d'invitation d'équipe : devinables seulement par essais répétés.
   { pattern: /^\/api\/shop\/vendor-invites/, limit: 20, windowMs: 10 * 60_000, key: 'shop-invite' },
+  // Alertes sur téléphone : chaque activation enregistre un appareil et lui
+  // envoie une confirmation. Large, car un réseau mobile partage son adresse.
+  {
+    pattern: /^\/api\/push\/(parcel|account|test|rotate)$/,
+    limit: 60,
+    windowMs: 10 * 60_000,
+    key: 'push-write',
+  },
   // Assistant public : une question est bon marché, mais la route est ouverte
   // sans session. Large assez pour une conversation, borné pour un script.
   {

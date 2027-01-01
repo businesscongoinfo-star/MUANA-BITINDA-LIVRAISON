@@ -5,6 +5,8 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { PushService } from '../notifications/push.service.js';
+import { shopMessageAlert } from '../notifications/push-texts.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
 import { documentStore } from '../common/document-store.js';
@@ -106,6 +108,7 @@ export class ShopMessagesService {
     private readonly shop: ShopService,
     private readonly vendors: ShopVendorService,
     private readonly mailer: MailerService,
+    private readonly push?: PushService,
   ) {}
 
   private get conversations() {
@@ -459,8 +462,17 @@ export class ShopMessagesService {
     return found;
   }
 
+  private async alertVendor(conversation: ShopConversation): Promise<void> {
+    if (!this.push) return;
+    await this.push.toUsers(
+      await this.vendors.teamUids(conversation.vendorId).catch(() => []),
+      shopMessageAlert(conversation.id, '/fournisseur/messages'),
+    );
+  }
+
   /** Courriel à la boutique : une question qui dort est une vente perdue. */
   private async notifyVendor(conversation: ShopConversation): Promise<void> {
+    void this.alertVendor(conversation);
     try {
       const email = conversation.vendorEmail;
       if (!email) return;
@@ -488,6 +500,10 @@ export class ShopMessagesService {
     body: string,
     authorName: string,
   ): Promise<void> {
+    void this.push?.toUsers(
+      [conversation.clientUid],
+      shopMessageAlert(conversation.id, '/compte/espace/messages', conversation.vendorName),
+    );
     if (!conversation.clientEmail) return;
     try {
       const link = `${publicSiteUrl()}/compte/espace/messages`;
