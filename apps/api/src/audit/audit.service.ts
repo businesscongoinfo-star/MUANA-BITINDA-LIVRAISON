@@ -33,6 +33,7 @@ export type AuditEntry = {
 const ACTION_LABELS: Record<string, string> = {
   'shipment.update': 'Correction d’expédition',
   'shipment.status': 'Changement de statut',
+  'shipment.deliver': 'Colis remis',
   'customer.update': 'Modification de fiche client',
   'user.create': 'Création de membre',
   'user.update': 'Modification de membre',

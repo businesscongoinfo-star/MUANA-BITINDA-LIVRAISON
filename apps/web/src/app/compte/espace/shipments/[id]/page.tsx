@@ -5,6 +5,7 @@ import {
   ApiError,
   formatDate,
   formatMoney,
+  getClientDeliveryProof,
   getClientMe,
   listClientShipments,
   PAYMENT_LABELS,
@@ -12,9 +13,10 @@ import {
   type ClientAccount,
   type Shipment,
 } from "@/lib/api";
+import { DeliveryProofCard } from "@/components/delivery-proof-card";
 import { readSession } from "@/lib/server-api";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import { currentDictionary } from "@/lib/i18n/server";
+import { currentDictionary, currentLocale } from "@/lib/i18n/server";
 
 export const instant = false;
 /*
@@ -60,6 +62,11 @@ export default async function ClientShipmentDetail({
   }
 
   if (!shipment) notFound();
+
+  const proof =
+    shipment.status === "DELIVERED"
+      ? await getClientDeliveryProof(id, session).then((data) => data.proof).catch(() => null)
+      : null;
 
   const recipient = shipment.recipient;
   const steps = [
@@ -185,6 +192,12 @@ export default async function ClientShipmentDetail({
             </dl>
           </div>
         </section>
+
+        {proof && (
+          <div className="mt-4">
+            <DeliveryProofCard proof={proof} locale={await currentLocale()} />
+          </div>
+        )}
 
         <div className="mt-6 flex flex-wrap gap-2">
           {account?.phone && (

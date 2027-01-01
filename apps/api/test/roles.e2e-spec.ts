@@ -106,7 +106,7 @@ afterAll(async () => {
 });
 
 /** Colis du jeu de démonstration, et la fin du téléphone de son destinataire. */
-const DEMO_TRACKING = 'MB-2026-000003';
+const DEMO_TRACKING = `MB-${new Date().getFullYear()}-000003`;
 const DEMO_PHONE_ENDING = '0021';
 
 describe('Routes publiques (sans session)', () => {
@@ -322,6 +322,13 @@ describe('ADMIN — accès complet', () => {
 
     const detail = await http().get(`/api/shipments/${id}`).set(auth('ADMIN')).expect(200);
     expect(detail.body.status).toBe('IN_TRANSIT');
+
+    // L'étiquette scannée ouvre ce même colis ; sans session, rien ne répond.
+    const label = `/api/shipments/scan/${detail.body.trackingNumber}`;
+    const scanned = await http().get(label).set(auth('ADMIN')).expect(200);
+    expect(scanned.body).toMatchObject({ id, next: ['OUT_FOR_DELIVERY'], deliverable: true });
+    await http().get(label).expect(401);
+    await http().get(`/api/shipments/${id}/proof`).expect(401);
 
     const audit = await http().get('/api/audit?limit=50').set(auth('ADMIN')).expect(200);
     expect(Array.isArray(audit.body.entries)).toBe(true);

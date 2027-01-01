@@ -65,24 +65,31 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
 
   return (
     <>
-      <SiteHeader active="admin" />
-      <DemoBannerGate />
+      {/* Le cadre du site ne s'imprime pas : il sortait avec les étiquettes. */}
+      <div className="contents print:hidden">
+        <SiteHeader active="admin" />
+        <DemoBannerGate />
+      </div>
 
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col items-start gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:gap-8 lg:py-8">
-        <AdminNav
-          email={user.email ?? null}
-          name={displayName}
-          role={role}
-          avatarUrl={profile?.avatarUrl ?? null}
-          unreadMessages={unread}
-        />
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col items-start gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:gap-8 lg:py-8 print:block print:max-w-none print:p-0">
+        <div className="contents print:hidden">
+          <AdminNav
+            email={user.email ?? null}
+            name={displayName}
+            role={role}
+            avatarUrl={profile?.avatarUrl ?? null}
+            unreadMessages={unread}
+          />
+        </div>
         <main className="w-full min-w-0 flex-1">
           <AccessGate role={role}>{children}</AccessGate>
         </main>
       </div>
 
       {/* Pied de page réduit : l'espace de travail n'est pas une page vitrine. */}
-      <SiteFooter compact />
+      <div className="contents print:hidden">
+        <SiteFooter compact />
+      </div>
     </>
   );
 }

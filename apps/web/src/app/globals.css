@@ -562,18 +562,9 @@ h2 {
 }
 
 @media print {
-  @page talon-100 {
-    size: 100mm 150mm;
-    margin: 0;
-  }
-
-  @page talon-a4 {
-    size: A4 portrait;
-    margin: 8mm;
-  }
-
+  /* Le format de papier est posé par la page des étiquettes elle-même : un
+     `@page` nommé ajoutait une feuille blanche après la dernière. */
   .label-sheet--roll {
-    page: talon-100;
     width: 100mm;
     height: 150mm;
     border: none;
@@ -584,8 +575,13 @@ h2 {
     aspect-ratio: auto;
   }
 
+  /* Pas de page blanche après la dernière étiquette. */
+  .label-sheet--roll:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
   .label-sheet--a4 {
-    page: talon-a4;
     min-height: 0;
     border-width: 1px;
     page-break-inside: avoid;

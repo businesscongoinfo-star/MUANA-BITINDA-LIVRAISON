@@ -3,12 +3,14 @@ import { notFound } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { getShipment } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
+import { QrCode } from "@/components/qr-code";
+import { absoluteUrl } from "@/lib/site-url";
 import {
   ApiErrorPanel,
   describeApiProblem,
   type AdminApiProblem,
 } from "@/components/admin-api-error";
-import { LabelToolbar, parseLabelFormat } from "../format";
+import { LabelToolbar } from "../format";
 
 export const instant = false;
 
@@ -37,7 +39,7 @@ export default async function LabelPage({
 
   const { id } = await params;
   const query = await searchParams;
-  const format = parseLabelFormat(query.format);
+  const format = query.format === "a4" ? "a4" : "label";
 
   // Une panne d'API (réveil Render, timeout) n'est pas une « expédition
   // introuvable » : on affiche le panneau de problème avec son bouton
@@ -76,6 +78,11 @@ export default async function LabelPage({
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 print:max-w-none print:p-0">
+      <style>
+        {format === "label"
+          ? "@page{size:100mm 150mm;margin:0}@media print{html,body{height:auto;min-height:0}}"
+          : "@page{size:A4 portrait;margin:8mm}"}
+      </style>
       <div className="mb-4 print:hidden">
         <Link
           href={`/admin/shipments/${shipment.id}`}
@@ -94,7 +101,7 @@ export default async function LabelPage({
       <div
         className={
           format === "label"
-            ? "flex flex-col gap-4"
+            ? "flex flex-col gap-4 print:block"
             : "grid grid-cols-1 gap-4 sm:grid-cols-2 print:grid-cols-2"
         }
       >
@@ -190,9 +197,16 @@ function Label({
         Tél. destinataire : <span className="font-semibold">{shipment.recipient?.phone ?? "—"}</span>
       </p>
 
-      <footer className="mt-2 text-[9px] uppercase tracking-wide text-black/50">
-        Muana Bitinda Logistique
-      </footer>
+      {/* Même lien que le reçu : l'équipe ouvre la fiche avec « Scanner un
+          colis », le client ouvre son suivi avec son propre téléphone. */}
+      <div className="mt-2 flex items-center gap-3">
+        <QrCode
+          value={absoluteUrl(`/suivi?numero=${encodeURIComponent(shipment.trackingNumber)}`)}
+          label={`QR code du colis ${shipment.trackingNumber}`}
+          className="size-[48mm] shrink-0"
+        />
+        <p className="text-[11px] leading-snug">Scannez ce code pour suivre le colis.</p>
+      </div>
     </article>
   );
 }

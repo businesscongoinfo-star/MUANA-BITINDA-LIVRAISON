@@ -12,6 +12,7 @@ import {
   IconMail,
   IconPackage,
   IconReceipt,
+  IconScan,
   IconTruck,
   IconShield,
   IconUsers,
@@ -90,6 +91,13 @@ const LINKS = [
     section: "operations",
     label: "shipments" as const,
     icon: IconPackage,
+    roles: OPS_ROLES,
+  },
+  {
+    href: "/admin/scan",
+    section: "operations",
+    label: "scan" as const,
+    icon: IconScan,
     roles: OPS_ROLES,
   },
   {

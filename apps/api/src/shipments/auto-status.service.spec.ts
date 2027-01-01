@@ -195,20 +195,17 @@ describe('ShipmentsService — un statut final se confirme à la main', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('accepte la même confirmation quand elle vient d’une personne autorisée', async () => {
-    const { fake, shipments } = harness([
-      stale('livraison', ShipmentStatus.OUT_FOR_DELIVERY),
-    ]);
+  it('accepte un statut final quand il vient d’une personne autorisée', async () => {
+    const { fake, shipments } = harness([stale('retour', ShipmentStatus.OUT_FOR_DELIVERY)]);
 
     await shipments.updateStatus(
-      'livraison',
-      { status: ShipmentStatus.DELIVERED, note: 'Colis remis au destinataire' },
+      'retour',
+      { status: ShipmentStatus.RETURNED, note: 'Destinataire absent' },
       manager,
     );
 
-    const row = doc(fake, 'livraison');
-    expect(row.status).toBe(ShipmentStatus.DELIVERED);
-    expect(row.deliveredAt).toBeInstanceOf(Date);
+    const row = doc(fake, 'retour');
+    expect(row.status).toBe(ShipmentStatus.RETURNED);
     expect(row.events).toHaveLength(1);
   });
 });

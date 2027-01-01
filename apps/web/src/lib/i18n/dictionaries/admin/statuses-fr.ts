@@ -67,6 +67,7 @@ export const statusesFr = {
   audit: {
     "shipment.update": "Correction d’expédition",
     "shipment.status": "Changement de statut",
+    "shipment.deliver": "Colis remis",
     "customer.update": "Modification de fiche client",
     "user.create": "Création de membre",
     "user.update": "Modification de membre",

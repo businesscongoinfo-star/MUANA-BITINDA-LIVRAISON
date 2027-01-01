@@ -24,6 +24,12 @@ import {
   type OfficeBucket,
   type StopStatus,
 } from '../common/transit.js';
+import {
+  deliveryObstacle,
+  isRealSignature,
+  proofForClient,
+  type DeliveryProof,
+} from './delivery-proof.js';
 import { IncidentStatus, QueueStatus, ShipmentStatus } from '../common/enums.js';
 import { NotificationQueueService } from '../notifications/notification-queue.service.js';
 import { WhatsappNotifierService } from '../whatsapp/whatsapp-notifier.service.js';
@@ -58,6 +64,13 @@ import type {
  * un colis d'un autre bureau en modifiant une requête.
  */
 
+/** Preuves du mode démonstration : en mémoire, comme le reste. */
+const demoProofs = new Map<string, DeliveryProof>();
+
+function refuseIf(obstacle: string | null): void {
+  if (obstacle) throw new ConflictException(obstacle);
+}
+
 type ShipmentLite = {
   id: string;
   trackingNumber: string;
@@ -90,6 +103,7 @@ type ShipmentLite = {
   events?: Record<string, unknown>[];
   transportMode?: string | null;
   serviceLevel?: string | null;
+  availableForPickup?: boolean;
 };
 
 export type Stop = {
@@ -714,58 +728,148 @@ export class TransitService {
     return this.detailFor(shipmentId, actor);
   }
 
-  /** Retrait au guichet : clôt l'étape et le dossier. */
+  /**
+   * Remise du colis, au guichet ou à domicile : seul chemin vers « livré ».
+   *
+   * La preuve et le statut s'écrivent dans la même transaction : deux agents
+   * qui valident ensemble ne produisent ni double remise, ni preuve écrasée.
+   */
   async confirmPickup(
     shipmentId: string,
     dto: ConfirmPickupDto,
     actor?: ShipmentActor | null,
   ) {
-    const shipment = await this.loadShipment(shipmentId);
-    assertShipmentInScope(shipment, actor);
-
-    if (shipment.status === ShipmentStatus.DELIVERED) {
-      throw new ConflictException('Ce colis est déjà livré ou retiré.');
+    if (dto.signature ? !isRealSignature(dto.signature) : !dto.noSignatureReason) {
+      throw new BadRequestException(
+        'Faites signer la personne qui reçoit le colis, ou indiquez pourquoi elle ne signe pas.',
+      );
     }
-    if (shipment.paymentStatus !== 'PAID' && (shipment.price ?? 0) > 0) {
-      // Le colis peut être remis avec un solde, mais l'écart doit être assumé.
-      // On l'autorise et on le trace : bloquer au guichet créerait une file
-      // d'attente pour un règlement mobile déjà en cours.
-      this.logger.log(
-        `Retrait du colis ${shipment.trackingNumber} avec solde ${shipment.paymentStatus}.`,
+    if (!dto.signature && !dto.photoUrl) {
+      throw new BadRequestException(
+        'Sans signature, prenez une photo de la remise : c’est elle qui sert de preuve.',
       );
     }
 
+    const shipment = await this.loadShipment(shipmentId);
+    assertShipmentInScope(shipment, actor);
+
     const agencyId = actor?.agencyId ?? shipment.destinationAgencyId ?? null;
     const now = new Date();
-    const stop = stopFor(await this.stopsFor(shipmentId), agencyId) as Stop | null;
-    if (stop) {
-      await this.patchStop(stop.id, { status: 'CLOSED', updatedAt: now });
-    }
-
-    await this.appendEvent(shipment, {
-      status: ShipmentStatus.DELIVERED,
-      event: 'DELIVERED',
-      location: shipment.destinationCity ?? null,
-      note:
-        dto.note ??
-        `Colis retiré au guichet${dto.pickedUpBy ? ` par ${dto.pickedUpBy}` : ''}`,
+    const proof: DeliveryProof = {
+      id: shipmentId,
+      trackingNumber: shipment.trackingNumber,
+      receivedBy: dto.pickedUpBy,
+      relation: dto.relation ?? 'RECIPIENT',
+      pieceId: dto.pieceId?.trim() || null,
+      signature: dto.signature ?? null,
+      noSignatureReason: dto.signature ? null : (dto.noSignatureReason ?? null),
+      photoUrl: dto.photoUrl ?? null,
+      note: dto.note?.trim() || null,
+      deliveredAt: now,
+      handedById: actor?.memberId ?? null,
+      handedByName: actor?.fullName ?? null,
       agencyId,
-      actor,
-      attachments: dto.photoUrl ? [dto.photoUrl] : [],
-      now,
-    });
-
-    await this.persistShipment(shipmentId, {
+    };
+    const patch = {
       status: ShipmentStatus.DELIVERED,
       deliveredAt: now,
       availableForPickup: false,
-      pickedUpBy: dto.pickedUpBy ?? null,
       updatedAt: now,
-    });
+    };
+    // Visible dans le suivi public : ni nom, ni note interne.
+    const event = {
+      status: ShipmentStatus.DELIVERED,
+      event: 'DELIVERED',
+      location: shipment.destinationCity ?? null,
+      note: dto.signature ? 'Colis remis contre signature' : 'Colis remis, photo à l’appui',
+      agencyId,
+      createdById: actor?.memberId ?? null,
+      actorName: actor?.fullName ?? null,
+      attachments: [],
+      createdAt: now,
+    };
 
-    await this.enqueueEvent(shipment, 'DELIVERED', { agencyId, actor });
+    if (isDemoMode()) {
+      refuseIf(deliveryObstacle(shipment));
+      await this.persistShipment(shipmentId, patch);
+      demoDb().shipments.find((item) => item.id === shipmentId)?.events.push(event as never);
+      demoProofs.set(shipmentId, proof);
+    } else {
+      const shipmentRef = this.db.collection(COLLECTIONS.shipments).doc(shipmentId);
+      const proofRef = this.db.collection(COLLECTIONS.deliveryProofs).doc(shipmentId);
+      await this.db.runTransaction(async (tx) => {
+        const current = (await tx.get(shipmentRef)).data() as ShipmentLite | undefined;
+        refuseIf(deliveryObstacle(current ?? shipment));
+        tx.set(proofRef, toPlain(proof), { merge: true });
+        tx.set(
+          shipmentRef,
+          { ...patch, events: FieldValue.arrayUnion(toPlain(event)) },
+          { merge: true },
+        );
+      });
+      await this.auditDelivery(proof, actor);
+    }
 
-    return this.detailFor(shipmentId, actor);
+    const stop = stopFor(await this.stopsFor(shipmentId), agencyId) as Stop | null;
+    if (stop) await this.patchStop(stop.id, { status: 'CLOSED', updatedAt: now });
+
+    await this.enqueueEvent(await this.withRecipient(shipment), 'DELIVERED', { agencyId, actor });
+
+    return { ...(await this.detailFor(shipmentId, actor)), proof };
+  }
+
+  /** Preuve de livraison, pour le personnel qui a accès au colis. */
+  async proofOf(shipmentId: string, actor?: ShipmentActor | null) {
+    const shipment = await this.loadShipment(shipmentId);
+    assertShipmentInScope(shipment, actor);
+    return {
+      proof: await this.readProof(shipmentId),
+      deliverable: deliveryObstacle(shipment) === null,
+    };
+  }
+
+  /** La même, pour l'expéditeur ou le destinataire connecté. */
+  async proofForCustomer(shipmentId: string, customerId: string) {
+    const shipment = await this.loadShipment(shipmentId);
+    if (shipment.senderId !== customerId && shipment.recipientId !== customerId) {
+      throw new NotFoundException(`Expédition ${shipmentId} introuvable`);
+    }
+    const proof = await this.readProof(shipmentId);
+    return proof ? proofForClient(proof) : null;
+  }
+
+  private async readProof(shipmentId: string): Promise<DeliveryProof | null> {
+    if (isDemoMode()) return demoProofs.get(shipmentId) ?? null;
+    return readOne<DeliveryProof>(this.db, COLLECTIONS.deliveryProofs, shipmentId);
+  }
+
+  /** Colis anciens : les coordonnées ne sont que sur la fiche du client. */
+  private async withRecipient<T extends ShipmentLite>(shipment: T): Promise<T> {
+    if (shipment.recipient?.phone || !shipment.recipientId || isDemoMode()) return shipment;
+    const customer = await readOne<{ fullName?: string; email?: string | null; phone?: string }>(
+      this.db,
+      COLLECTIONS.customers,
+      shipment.recipientId,
+    ).catch(() => null);
+    return customer ? { ...shipment, recipient: customer } : shipment;
+  }
+
+  private async auditDelivery(proof: DeliveryProof, actor?: ShipmentActor | null): Promise<void> {
+    const id = newId();
+    await this.db
+      .collection(COLLECTIONS.audit)
+      .doc(id)
+      .set({
+        id,
+        action: 'shipment.deliver',
+        target: proof.trackingNumber,
+        fields: [proof.signature ? 'signature' : 'photo'],
+        actorId: actor?.memberId ?? null,
+        actorName: actor?.fullName ?? null,
+        actorRole: actor?.role ?? null,
+        createdAt: proof.deliveredAt,
+      })
+      .catch(() => undefined);
   }
 
   /** Marque le colis disponible au retrait (sans changement de statut). */

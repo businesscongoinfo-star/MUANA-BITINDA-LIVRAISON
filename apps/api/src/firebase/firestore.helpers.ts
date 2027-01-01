@@ -158,6 +158,8 @@ export const COLLECTIONS = {
   twoFactor: 'two_factor',
   customers: 'customers',
   shipments: 'shipments',
+  /** Nom et signature de qui a reçu le colis : hors de la fiche, relue en public. */
+  deliveryProofs: 'delivery_proofs',
   /**
    * Écritures de caisse saisies manuellement par la finance (encaissements
    * hors ligne, frais payés) — indépendantes d'un colis.

@@ -15,7 +15,7 @@ import {
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import { StatusBadge, PaymentBadge } from "@/components/status-badge";
-import { ReceiveForm, QuickAction, TransferForm } from "./actions-forms";
+import { ReceiveForm, AvailableAction, TransferForm } from "./actions-forms";
 import { adminText } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
 
@@ -144,8 +144,13 @@ async function Row({
           </details>
         ) : received ? (
           <div className="grid gap-3 sm:grid-cols-2">
-            <QuickAction id={shipment.id} kind="available" />
-            <QuickAction id={shipment.id} kind="pickup" />
+            <AvailableAction id={shipment.id} />
+            <Link
+              href={`/admin/shipments/${shipment.id}#remise`}
+              className="mt-2 inline-flex min-h-8 w-fit items-center self-start rounded-lg bg-emerald-700 px-3 py-1.5 text-[13px] font-semibold text-white"
+            >
+              {text("proof/remettre")}
+            </Link>
           </div>
         ) : null}
 
@@ -308,6 +313,7 @@ export default async function IncomingPage({
         />
         <select
           name="transportMode"
+          aria-label={text("incoming/transport")}
           defaultValue={transportMode}
           className="h-9 rounded-lg border border-line bg-surface px-2 text-sm"
         >
@@ -320,12 +326,16 @@ export default async function IncomingPage({
         <input
           type="date"
           name="createdFrom"
+          aria-label={text("incoming/enregistre-depuis")}
+          title={text("incoming/enregistre-depuis")}
           defaultValue={createdFrom}
           className="h-9 rounded-lg border border-line bg-surface px-2 text-sm"
         />
         <input
           type="date"
           name="etaFrom"
+          aria-label={text("incoming/arrivee-depuis")}
+          title={text("incoming/arrivee-depuis")}
           defaultValue={etaFrom}
           className="h-9 rounded-lg border border-line bg-surface px-2 text-sm"
         />

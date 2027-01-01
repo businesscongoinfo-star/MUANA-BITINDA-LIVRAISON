@@ -62,6 +62,7 @@ export const statusesPt: StatusDictionary = {
   audit: {
     "shipment.update": "Expedição corrigida",
     "shipment.status": "Estado alterado",
+    "shipment.deliver": "Encomenda entregue",
     "customer.update": "Ficha de cliente alterada",
     "user.create": "Membro da equipa criado",
     "user.update": "Membro da equipa alterado",
