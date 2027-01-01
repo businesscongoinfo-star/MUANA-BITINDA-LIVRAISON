@@ -17,6 +17,7 @@ import {
 } from '../firebase/auth.guard.js';
 import { ClientAuthGuard } from './client-auth.guard.js';
 import { ShipmentsService } from '../shipments/shipments.service.js';
+import { TransitService } from '../shipments/transit.service.js';
 import { ClientAccountsService } from './client-accounts.service.js';
 import {
   CreateDeliveryRequestDto,
@@ -40,6 +41,7 @@ export class ClientAccountsController {
   constructor(
     private readonly accounts: ClientAccountsService,
     private readonly shipments: ShipmentsService,
+    private readonly transit: TransitService,
   ) {}
 
   /** Fiche du client connecté (créée au besoin depuis son jeton). */
@@ -75,6 +77,17 @@ export class ClientAccountsController {
       throw new NotFoundException('Aucun compte client rattaché à cette session.');
     }
     return this.shipments.findAll({ customerId: customer.id, pageSize: 100 });
+  }
+
+  /** Preuve de livraison d'un colis du client connecté. */
+  @Get('shipments/:id/proof')
+  async proofOf(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    const user = request.user!;
+    const customer = await this.accounts.findByUid(user.uid, user.email);
+    if (!customer) {
+      throw new NotFoundException('Aucun compte client rattaché à cette session.');
+    }
+    return { proof: await this.transit.proofForCustomer(id, customer.id) };
   }
 
   /** Demandes de livraison du client connecté. */

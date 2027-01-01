@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import {
   ApiError,
-  confirmPickup,
   markAvailable,
   markInboxRead,
   receiveShipment,
@@ -102,30 +101,6 @@ export async function availableAction(
     revalidatePath("/admin/incoming");
     revalidatePath(`/admin/shipments/${id}`);
     return { error: null, message: "Colis marqué disponible au retrait." };
-  } catch (cause) {
-    return { error: explain(cause) };
-  }
-}
-
-export async function pickupAction(
-  _previous: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
-  const id = text(formData.get("shipmentId"));
-  if (!id) return { error: "Colis introuvable." };
-  try {
-    const session = await readSession();
-    await confirmPickup(
-      id,
-      {
-        pickedUpBy: text(formData.get("pickedUpBy")),
-        note: text(formData.get("note")),
-      },
-      session,
-    );
-    revalidatePath("/admin/incoming");
-    revalidatePath(`/admin/shipments/${id}`);
-    return { error: null, message: "Retrait confirmé, dossier clôturé." };
   } catch (cause) {
     return { error: explain(cause) };
   }

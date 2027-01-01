@@ -775,10 +775,32 @@ export async function markAvailable(id: string, session: ApiSession = NO_SESSION
   return parse(response);
 }
 
-/** Retrait au guichet (clôture du dossier). */
+export type DeliveryProof = {
+  receivedBy: string;
+  relation: "RECIPIENT" | "FAMILY" | "COLLEAGUE" | "OTHER";
+  /** Tracé SVG dans un cadre de 999 × 400. */
+  signature: string | null;
+  noSignatureReason: "UNABLE" | "REFUSED" | "DEVICE" | null;
+  photoUrl: string | null;
+  deliveredAt: string;
+  /** Réservé au personnel : absent de la version lue par le client. */
+  pieceId?: string | null;
+  note?: string | null;
+  handedByName?: string | null;
+};
+
+/** Remise du colis contre preuve (clôture du dossier). */
 export async function confirmPickup(
   id: string,
-  input: { pickedUpBy?: string; note?: string; photoUrl?: string },
+  input: {
+    pickedUpBy: string;
+    relation: DeliveryProof["relation"];
+    signature?: string;
+    noSignatureReason?: DeliveryProof["noSignatureReason"];
+    pieceId?: string;
+    photoUrl?: string;
+    note?: string;
+  },
   session: ApiSession = NO_SESSION,
 ) {
   const response = await apiFetch(`${API_URL}/shipments/${id}/pickup`, {
@@ -786,6 +808,46 @@ export async function confirmPickup(
     ...json(input, session),
   });
   return parse(response);
+}
+
+/** Preuve de livraison, et si le colis peut être remis maintenant. */
+export async function getDeliveryProof(id: string, session: ApiSession) {
+  const response = await apiFetch(`${API_URL}/shipments/${id}/proof`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<{ proof: DeliveryProof | null; deliverable: boolean }>(response);
+}
+
+/** La même preuve, pour le client connecté. */
+export async function getClientDeliveryProof(id: string, session: ApiSession) {
+  const response = await apiFetch(`${API_URL}/client/shipments/${id}/proof`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<{ proof: DeliveryProof | null }>(response);
+}
+
+export type ScannedShipment = {
+  id: string;
+  trackingNumber: string;
+  status: ShipmentStatus;
+  quantity: number;
+  originCity: string | null;
+  destinationCity: string | null;
+  recipientName: string | null;
+  /** Étapes proposées d'un geste ; les statuts finaux se posent sur la fiche. */
+  next: ShipmentStatus[];
+  deliverable: boolean;
+};
+
+/** Colis correspondant à une étiquette scannée. */
+export async function scanShipment(trackingNumber: string, session: ApiSession) {
+  const response = await apiFetch(
+    `${API_URL}/shipments/scan/${encodeURIComponent(trackingNumber)}`,
+    { cache: "no-store", headers: authHeaders(session) },
+  );
+  return parse<ScannedShipment>(response);
 }
 
 /** Transmission du dossier au bureau suivant (réception à confirmer). */
@@ -1786,6 +1848,7 @@ export type AuditEntry = {
 export const AUDIT_LABELS: Record<string, string> = {
   "shipment.update": "Correction d’expédition",
   "shipment.status": "Changement de statut",
+  "shipment.deliver": "Colis remis",
   "customer.update": "Modification de fiche client",
   "user.create": "Création de membre",
   "user.update": "Modification de membre",

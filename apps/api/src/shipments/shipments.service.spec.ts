@@ -152,14 +152,12 @@ describe('ShipmentsService — updateStatus', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it('renseigne deliveredAt lors de la livraison', async () => {
+  it('ne pose pas « livré » sans preuve de livraison', async () => {
     mount(ShipmentStatus.OUT_FOR_DELIVERY);
 
-    const result = await service.updateStatus('ship-1', {
-      status: ShipmentStatus.DELIVERED,
-    });
-
-    expect(result.deliveredAt).toBeInstanceOf(Date);
+    await expect(
+      service.updateStatus('ship-1', { status: ShipmentStatus.DELIVERED }),
+    ).rejects.toThrow('preuve');
   });
 
   it('refuse un utilisateur inconnu comme auteur', async () => {

@@ -8,6 +8,7 @@ import {
 import {
   formatDate,
   formatMoney,
+  getDeliveryProof,
   getProfile,
   getShipment,
   getShipmentNotifications,
@@ -28,6 +29,8 @@ import { NotifyPanel } from "./notify-panel";
 import { WhatsappPanel } from "./whatsapp-panel";
 import { ShipmentEditForm } from "./edit-form";
 import { StatusForm } from "./status-form";
+import { DeliveryForm } from "./delivery-form";
+import { DeliveryProofCard } from "@/components/delivery-proof-card";
 import { adminText, type AdminTranslator } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
 
@@ -47,7 +50,8 @@ export default async function ShipmentDetail({
   params,
   searchParams,
 }: PageProps<"/admin/shipments/[id]">) {
-  const text = adminText(await currentLocale());
+  const locale = await currentLocale();
+  const text = adminText(locale);
   const { id } = await params;
   const query = await searchParams;
   const justCreated = query.created === "1";
@@ -107,6 +111,9 @@ export default async function ShipmentDetail({
   const profile = await getProfile(session).catch(() => null);
   const canSend =
     profile?.effectivePermissions?.includes("shipments.status") ?? false;
+
+  // Un échec ici ne masque pas la fiche : la remise n'est simplement pas offerte.
+  const delivery = await getDeliveryProof(id, session).catch(() => null);
 
   const currentIndex = STATUS_FLOW.indexOf(shipment.status);
   const terminal = ["CANCELLED", "RETURNED"].includes(shipment.status);
@@ -201,7 +208,25 @@ export default async function ShipmentDetail({
             </section>
           )}
 
+          {delivery?.deliverable && canSend && (
+            <DeliveryForm
+              id={shipment.id}
+              recipientName={shipment.recipient?.fullName ?? ""}
+            />
+          )}
+          {delivery?.proof ? (
+            <DeliveryProofCard proof={delivery.proof} locale={locale} />
+          ) : (
+            delivery &&
+            shipment.status === "DELIVERED" && (
+              <p className="rounded-xl border border-line bg-surface p-5 text-sm text-muted">
+                {text("proof/ancien")}
+              </p>
+            )
+          )}
+
           <StatusForm
+            key={shipment.status}
             id={shipment.id}
             current={shipment.status}
             defaultLocation={shipment.destinationAgency?.city ?? ""}

@@ -23,8 +23,12 @@ export function StatusForm({
 }) {
   const text = useAdminText();
   const router = useRouter();
-  const options = ALLOWED_TRANSITIONS[current] ?? [];
-  const [target, setTarget] = useState<ShipmentStatus | "">(options[0] ?? "");
+  // « Livré » se pose par la remise signée, pas ici. Un retour ou une
+  // annulation n'est jamais présélectionné : un clic de trop suffirait.
+  const options = (ALLOWED_TRANSITIONS[current] ?? []).filter((item) => item !== "DELIVERED");
+  const [target, setTarget] = useState<ShipmentStatus | "">(
+    options.find((item) => item !== "RETURNED" && item !== "CANCELLED") ?? "",
+  );
   const [location, setLocation] = useState(defaultLocation);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +81,7 @@ export function StatusForm({
           <button
             key={option}
             type="button"
+            aria-pressed={target === option}
             onClick={() => setTarget(option)}
             className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
               target === option
@@ -103,7 +108,7 @@ export function StatusForm({
           <input
             value={note}
             onChange={(event) => setNote(event.target.value)}
-            placeholder="Ex. Remis en main propre"
+            placeholder="Ex. Départ par le vol du soir"
             className="mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-foreground outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
           />
         </label>

@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -10,7 +10,9 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUrl,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -19,6 +21,12 @@ import {
 } from 'class-validator';
 import { GoodsCondition, IncidentType, QueueStatus } from '../common/enums.js';
 import { TransportMode } from '../common/transit.js';
+import {
+  NO_SIGNATURE_REASONS,
+  RECEIVER_RELATIONS,
+  SIGNATURE_MAX,
+  SIGNATURE_PATTERN,
+} from './delivery-proof.js';
 
 /**
  * Objets d'entrée du module inter-bureaux.
@@ -151,23 +159,40 @@ export class MarkDepartedDto {
 }
 
 export class ConfirmPickupDto {
-  /** Nom de la personne qui retire le colis. */
-  @IsOptional()
+  /** Nom de la personne qui reçoit le colis : sans lui, pas de preuve. */
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
+  @MinLength(2, { message: 'Indiquez le nom de la personne qui reçoit le colis.' })
   @MaxLength(160)
-  pickedUpBy?: string;
+  pickedUpBy!: string;
+
+  @IsOptional()
+  @IsIn(RECEIVER_RELATIONS)
+  relation?: (typeof RECEIVER_RELATIONS)[number];
 
   @IsOptional()
   @IsString()
   @MaxLength(40)
   pieceId?: string;
 
-  /** Photo de la remise (URL). */
+  /** Tracé de la signature (voir `delivery-proof.ts`). */
   @IsOptional()
   @IsString()
+  @MaxLength(SIGNATURE_MAX, { message: 'Signature trop longue : effacez-la et recommencez.' })
+  @Matches(SIGNATURE_PATTERN, { message: 'Signature illisible : effacez-la et recommencez.' })
+  signature?: string;
+
+  @IsOptional()
+  @IsIn(NO_SIGNATURE_REASONS)
+  noSignatureReason?: (typeof NO_SIGNATURE_REASONS)[number];
+
+  /** Photo de la remise (URL). Affichée en lien : jamais un autre protocole. */
+  @IsOptional()
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
   @MaxLength(500)
   photoUrl?: string;
 
+  /** Note interne : elle n'apparaît pas dans le suivi public. */
   @IsOptional()
   @IsString()
   @MaxLength(500)

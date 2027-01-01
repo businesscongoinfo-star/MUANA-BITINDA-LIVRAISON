@@ -111,7 +111,14 @@ export class TransitController {
     return this.transit.markAvailable(id, actorOf(request));
   }
 
-  /** Retrait effectif du colis (clôture du dossier). */
+  /** Preuve de livraison : nom, signature, photo. */
+  @Get('shipments/:id/proof')
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
+  proof(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    return this.transit.proofOf(id, actorOf(request));
+  }
+
+  /** Remise du colis avec sa preuve (clôture du dossier). */
   @Post('shipments/:id/pickup')
   @UseGuards(FirebaseAuthGuard, ManagerGuard('shipments.status'))
   pickup(

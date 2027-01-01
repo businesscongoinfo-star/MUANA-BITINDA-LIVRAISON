@@ -24,6 +24,14 @@ export function IconPackage(props: IconProps) {
   );
 }
 
+export function IconScan(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 8.5V4h4.5M15.5 4H20v4.5M20 15.5V20h-4.5M8.5 20H4v-4.5M8 12h8" />
+    </svg>
+  );
+}
+
 export function IconTruck(props: IconProps) {
   return (
     <svg {...base} {...props}>

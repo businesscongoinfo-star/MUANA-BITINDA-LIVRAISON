@@ -18,10 +18,6 @@
 
 export type LabelFormat = "label" | "a4";
 
-export function parseLabelFormat(raw: string | undefined): LabelFormat {
-  return raw === "a4" ? "a4" : "label";
-}
-
 export function LabelToolbar({
   format,
   count,

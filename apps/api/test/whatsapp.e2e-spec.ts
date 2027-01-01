@@ -513,8 +513,17 @@ describe('1 → 5 : messages automatiques aux étapes du transit', () => {
       const pickedUp = await http()
         .post(`/api/shipments/${shipment.id}/pickup`)
         .set(auth(TOKENS.AGENT))
-        .send({ pickedUpBy: 'Le client en personne' });
+        .send({ pickedUpBy: 'Le client en personne', signature: 'M100 200L180 120L260 240' });
       expect([200, 201]).toContain(pickedUp.status);
+
+      const proof = await http()
+        .get(`/api/shipments/${shipment.id}/proof`)
+        .set(auth(TOKENS.AGENT))
+        .expect(200);
+      expect(proof.body).toMatchObject({
+        deliverable: false,
+        proof: { receivedBy: 'Le client en personne', signature: 'M100 200L180 120L260 240' },
+      });
     } finally {
       agent.agencyId = original;
     }

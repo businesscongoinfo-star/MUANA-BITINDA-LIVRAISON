@@ -5,7 +5,6 @@ import { useActionState } from "react";
 import { PhotoField } from "@/components/photo-field";
 import {
   availableAction,
-  pickupAction,
   receiveAction,
   transferAction,
   type ActionState,
@@ -133,44 +132,20 @@ export function ReceiveForm({
   );
 }
 
-/** Bouton simple (disponibilité, retrait). */
-export function QuickAction({
-  id,
-  kind,
-}: {
-  id: string;
-  kind: "available" | "pickup";
-}) {
+/** Colis prêt à être retiré. */
+export function AvailableAction({ id }: { id: string }) {
   const text = useAdminText();
-  const [state, action, pending] = useActionState(
-    kind === "available" ? availableAction : pickupAction,
-    initial,
-  );
+  const [state, action, pending] = useActionState(availableAction, initial);
 
   return (
     <form action={action} className="mt-2">
       <input type="hidden" name="shipmentId" value={id} />
-      {kind === "pickup" && (
-        <input
-          name="pickedUpBy"
-          placeholder={text("incoming/nom-retire")}
-          className={inputClass}
-        />
-      )}
       <button
         type="submit"
         disabled={pending}
-        className={`mt-2 rounded-lg px-3 py-1.5 text-[13px] font-semibold disabled:opacity-60 ${
-          kind === "pickup"
-            ? "bg-emerald-700 text-white"
-            : "border border-line bg-surface text-foreground"
-        }`}
+        className="rounded-lg border border-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-foreground disabled:opacity-60"
       >
-        {pending
-          ? "…"
-          : kind === "pickup"
-            ? text("incoming/confirmer-retrait")
-            : text("incoming/marquer-disponible")}
+        {pending ? "…" : text("incoming/marquer-disponible")}
       </button>
       <Feedback state={state} />
     </form>
@@ -191,7 +166,7 @@ export function TransferForm({
   return (
     <form action={action} className="mt-2 space-y-2">
       <input type="hidden" name="shipmentId" value={id} />
-      <select name="toAgencyId" className={inputClass} defaultValue="">
+      <select name="toAgencyId" aria-label={text("incoming/bureau-suivant")} className={inputClass} defaultValue="">
         <option value="">{text("incoming/bureau-suivant")}</option>
         {agencies.map((agency) => (
           <option key={agency.id} value={agency.id}>

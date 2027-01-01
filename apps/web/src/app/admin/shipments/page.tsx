@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { countryName, getCountry } from "@mb/shared";
 import { flag } from "@/lib/flag";
+import { ghost } from "@/app/fournisseur/styles";
+import { IconScan } from "@/components/icons";
 import {
   StatusBadge,
   PriorityBadge,
@@ -94,6 +96,11 @@ export default async function AdminShipments({
             {text("shipments/creez-recherchez-et-faites-avancer-les-colis-d")}
           </p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <Link href="/admin/scan" className={ghost}>
+          <IconScan className="size-5" />
+          {text("scan/titre")}
+        </Link>
         {canCreate && (
           <Link
             href="/admin/shipments/new"
@@ -102,6 +109,7 @@ export default async function AdminShipments({
             {text("shipments/nouvelle-expedition")}
           </Link>
         )}
+        </div>
       </div>
 
       <form

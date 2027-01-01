@@ -20,6 +20,7 @@ export const adminFr = {
     links: {
       dashboard: "Tableau de bord",
       shipments: "Expéditions",
+      scan: "Scanner un colis",
       incoming: "Entrantes",
       containers: "Conteneurs",
       incidents: "Incidents",

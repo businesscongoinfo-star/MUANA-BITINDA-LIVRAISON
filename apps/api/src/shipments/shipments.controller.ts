@@ -74,6 +74,16 @@ export class ShipmentsController {
     return this.shipments.couriers(actorOf(request));
   }
 
+  /** Colis scanné par le personnel : fiche courte et étapes possibles. */
+  @Get('scan/:trackingNumber')
+  @UseGuards(FirebaseAuthGuard, StaffOnlyGuard)
+  scan(
+    @Param('trackingNumber') trackingNumber: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.shipments.scan(trackingNumber, actorOf(request));
+  }
+
   /** Suivi public par numéro de suivi — volontairement ouvert. */
   @Get('track/:trackingNumber')
   async track(@Param('trackingNumber') trackingNumber: string) {

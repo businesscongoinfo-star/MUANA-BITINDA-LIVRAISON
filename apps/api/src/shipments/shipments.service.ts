@@ -22,6 +22,7 @@ import {
   readOne,
 } from '../firebase/firestore.utils.js';
 import { paginated, parsePagination } from '../common/utils.js';
+import { deliveryObstacle } from './delivery-proof.js';
 import { isDemoMode } from '../common/demo-data.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { NotificationQueueService } from '../notifications/notification-queue.service.js';
@@ -483,6 +484,14 @@ function isoDate(date: Date): string {
 
 function isoMonth(date: Date): string {
   return isoDate(date).slice(0, 7);
+}
+
+/** « Livré » exige une preuve : il se pose par la remise, jamais d'un clic. */
+function refuseBareDelivery(status: ShipmentStatus): void {
+  if (status !== ShipmentStatus.DELIVERED) return;
+  throw new BadRequestException(
+    'Un colis livré demande une preuve : ouvrez « Remettre le colis » et faites signer la personne qui le reçoit.',
+  );
 }
 
 export function assertShipmentInScope(
@@ -1112,6 +1121,56 @@ export class ShipmentsService {
     };
   }
 
+  /**
+   * Fiche courte d'un colis scanné.
+   *
+   * Lecture ciblée par numéro : une tournée enchaîne des dizaines de scans,
+   * relire toute la collection à chaque bip serait lent et coûteux.
+   */
+  async scan(trackingNumber: string, actor?: ShipmentActor | null) {
+    const wanted = trackingNumber.trim().toUpperCase();
+    const unknown = () =>
+      new NotFoundException(`Aucun colis ${wanted.slice(0, 40)} dans votre périmètre.`);
+
+    const shipment = isDemoMode()
+      ? demoDb().shipments.find((item) => item.trackingNumber === wanted)
+      : await this.db
+          .collection(COLLECTIONS.shipments)
+          .where('trackingNumber', '==', wanted)
+          .limit(1)
+          .get()
+          .then((found) => {
+            const doc = found.docs[0];
+            return doc ? ({ ...doc.data(), id: doc.id } as unknown as ShipmentDoc & { id: string }) : undefined;
+          });
+    if (!shipment || scopeShipments([shipment], actor).length === 0) throw unknown();
+
+    const view = shipment as unknown as {
+      recipient?: { fullName?: string } | null;
+      availableForPickup?: boolean;
+      receivedAt?: unknown;
+    };
+    const recipient = view.recipient?.fullName
+      ? view.recipient
+      : isDemoMode()
+        ? demoDb().customers.find((item) => item.id === shipment.recipientId)
+        : await readOne<CustomerLite>(this.db, COLLECTIONS.customers, shipment.recipientId);
+
+    return {
+      id: shipment.id,
+      trackingNumber: shipment.trackingNumber,
+      status: shipment.status,
+      quantity: shipment.quantity ?? 1,
+      originCity: shipment.originCity ?? null,
+      destinationCity: shipment.destinationCity ?? null,
+      recipientName: recipient?.fullName ?? null,
+      next: ALLOWED_TRANSITIONS[shipment.status].filter(
+        (status) => !TERMINAL_STATUSES.has(status),
+      ),
+      deliverable: deliveryObstacle({ ...view, status: shipment.status }) === null,
+    };
+  }
+
   async update(id: string, dto: UpdateShipmentDto, actor?: ShipmentActor | null) {
     if (isDemoMode()) return this.demoUpdate(id, dto);
 
@@ -1268,6 +1327,8 @@ export class ShipmentsService {
       );
     }
 
+    refuseBareDelivery(dto.status);
+
     if (dto.createdById) {
       const user = await readOne<UserLite>(
         db,
@@ -1294,7 +1355,6 @@ export class ShipmentsService {
       }),
     };
     if (dto.status === ShipmentStatus.PICKED_UP) patch.pickedUpAt = now;
-    if (dto.status === ShipmentStatus.DELIVERED) patch.deliveredAt = now;
     if (dto.status === ShipmentStatus.CANCELLED) patch.cancelledAt = now;
 
     await patchOne(db, COLLECTIONS.shipments, id, patch);
@@ -2580,11 +2640,12 @@ export class ShipmentsService {
       );
     }
 
+    refuseBareDelivery(dto.status);
+
     const now = new Date();
     record.status = dto.status;
     record.updatedAt = now;
     if (dto.status === ShipmentStatus.PICKED_UP) record.pickedUpAt = now;
-    if (dto.status === ShipmentStatus.DELIVERED) record.deliveredAt = now;
     if (dto.status === ShipmentStatus.CANCELLED) record.cancelledAt = now;
 
     record.events.push({

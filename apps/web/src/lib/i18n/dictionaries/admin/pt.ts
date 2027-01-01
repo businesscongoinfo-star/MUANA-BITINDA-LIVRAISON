@@ -15,6 +15,7 @@ export const adminPt: AdminDictionary = {
     links: {
       dashboard: "Painel",
       shipments: "Expedições",
+      scan: "Ler uma encomenda",
       incoming: "Entradas",
       containers: "Contentores",
       incidents: "Incidentes",

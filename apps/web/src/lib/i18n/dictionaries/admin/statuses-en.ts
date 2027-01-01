@@ -62,6 +62,7 @@ export const statusesEn: StatusDictionary = {
   audit: {
     "shipment.update": "Shipment corrected",
     "shipment.status": "Status changed",
+    "shipment.deliver": "Parcel handed over",
     "customer.update": "Customer record changed",
     "user.create": "Team member created",
     "user.update": "Team member changed",
