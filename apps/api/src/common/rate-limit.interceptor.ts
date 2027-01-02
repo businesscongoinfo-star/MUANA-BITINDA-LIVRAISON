@@ -56,6 +56,14 @@ const QUOTAS: { pattern: RegExp; limit: number; windowMs: number; key: string }[
   },
   // Attente d'un paiement : l'écran interroge toutes les quelques secondes.
   { pattern: /^\/api\/payments\/order-status/, limit: 40, windowMs: 60_000, key: 'pay-status' },
+  // Course à moto : commande publique, qui alerte l'équipe par e-mail et SMS.
+  { pattern: /^\/api\/moto\/orders\/?$/, limit: 10, windowMs: 10 * 60_000, key: 'moto-order' },
+  // Adresse et prix : l'écran redemande à chaque changement, et l'API
+  // interroge alors un service de cartes qui n'est pas à nous.
+  { pattern: /^\/api\/moto\/(places|place|quote)\/?$/, limit: 90, windowMs: 60_000, key: 'moto-map' },
+  // Suivi en direct : une lecture toutes les dix secondes, mais quatre chiffres
+  // ne doivent pas pouvoir s'essayer un à un.
+  { pattern: /^\/api\/moto\/track/, limit: 40, windowMs: 60_000, key: 'moto-track' },
   // Codes d'invitation d'équipe : devinables seulement par essais répétés.
   { pattern: /^\/api\/shop\/vendor-invites/, limit: 20, windowMs: 10 * 60_000, key: 'shop-invite' },
   // Alertes sur téléphone : chaque activation enregistre un appareil et lui

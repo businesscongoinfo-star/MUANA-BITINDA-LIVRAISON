@@ -20,6 +20,7 @@ export const FEATURES = [
   'quotes',
   'support',
   'assistant',
+  'moto',
 ] as const;
 export type Feature = (typeof FEATURES)[number];
 export type FeatureFlags = Record<Feature, boolean>;
@@ -31,6 +32,7 @@ export const ALL_FEATURES: FeatureFlags = {
   quotes: true,
   support: true,
   assistant: true,
+  moto: true,
 };
 
 const CLOSED: Record<Feature, string> = {
@@ -40,6 +42,7 @@ const CLOSED: Record<Feature, string> = {
   quotes: 'Les demandes de devis en ligne sont suspendues : appelez-nous.',
   support: 'La messagerie du site est fermée pour le moment : appelez-nous.',
   assistant: 'L’assistant est désactivé pour le moment.',
+  moto: 'La commande de course à moto est fermée pour le moment.',
 };
 
 let current: FeatureFlags = { ...ALL_FEATURES };

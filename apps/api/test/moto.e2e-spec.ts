@@ -1,0 +1,130 @@
+import { ValidationPipe, type INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AppModule } from '../src/app.module.js';
+import { resetRateLimits } from '../src/common/rate-limit.interceptor.js';
+import { FirebaseAuthService } from '../src/firebase/auth.service.js';
+import { FirestoreService } from '../src/firebase/firestore.service.js';
+import { MapService } from '../src/moto/map.service.js';
+import { asFirestoreService, createFakeFirestore } from '../src/test/fake-firestore.js';
+
+/** Qui entre où : l'équipe, un motard, un e-commerçant, un visiteur. */
+
+let app: INestApplication;
+const http = () => request(app.getHttpServer());
+const as = (uid: string) => ({ authorization: `Bearer ${uid}` });
+const STAFF: Record<string, string> = { direction: 'SUPER_ADMIN', gerant: 'MANAGER', livreur: 'COURIER' };
+const person = { phone: '+242061234567', active: true, zoneId: null, createdAt: new Date(), updatedAt: new Date() };
+const ZONE = {
+  name: 'Brazzaville', currency: 'XAF', active: true, depotAddress: 'Agence centrale', depotLat: -4.2634, depotLng: 15.2429, radiusKm: 20,
+  tiers: [{ upToKm: 5, price: 1000 }], extraPerKm: 200, mediumFee: 0, largeFee: 0, expressFee: 0, nightPercent: 0, nightFrom: 0, nightTo: 0, roundTo: 50,
+};
+const stop = (lat: number, lng: number) => ({ address: 'Rue 1', lat, lng, contactName: 'Awa', contactPhone: '+242061112233' });
+const ORDER = {
+  name: 'Awa Mbemba', phone: '+242061112233', pickup: stop(-4.2634, 15.2429), dropoff: stop(-4.2734, 15.2529),
+  description: 'Documents', size: 'SMALL', express: false, payer: 'SENDER', expectedPrice: 1000,
+};
+
+beforeAll(async () => {
+  const fake = createFakeFirestore({
+    // Sans membre réel, le premier compte connecté deviendrait administrateur.
+    users: [{ id: 'direction', uid: 'direction', email: 'direction@exemple.cg', role: 'SUPER_ADMIN' }],
+    moto_riders: [{ ...person, id: 'r1', uid: 'motard', name: 'Moïse', email: 'm@exemple.cg', percent: null, available: false, position: null }],
+    moto_merchants: [{ ...person, id: 'b1', uid: 'marchand', name: 'Mode', contactName: 'Fatou', email: 'f@exemple.sn', flatFee: 1500, feePayer: 'MERCHANT', closing: false, closingFee: 0 }],
+  });
+  const fixture = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(FirestoreService)
+    .useValue(asFirestoreService(fake))
+    .overrideProvider(FirebaseAuthService)
+    .useValue({
+      verifyIdToken: async (uid: string) => ({ uid, auth_time: 1 }),
+      findMember: async (uid: string) => (STAFF[uid] ? { id: uid, role: STAFF[uid], fullName: uid } : null),
+      touchLastConnection: async () => undefined,
+    })
+    .compile();
+  const map = fixture.get(MapService);
+  map.route = async (from, to) => map.estimate(from, to);
+  app = fixture.createNestApplication();
+  app.setGlobalPrefix('api');
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+  await app.init();
+  resetRateLimits();
+});
+
+afterAll(async () => {
+  await app?.close();
+});
+
+describe('livraison à moto', () => {
+  it('ferme les écrans de l’équipe à tous les autres', async () => {
+    for (const path of ['overview', 'rides', 'riders', 'merchants', 'due', 'settlements', 'settings']) {
+      await http().get(`/api/moto/team/${path}`).expect(401);
+      for (const uid of ['inconnu', 'motard', 'marchand', 'livreur']) {
+        await http().get(`/api/moto/team/${path}`).set(as(uid)).expect(403);
+      }
+      await http().get(`/api/moto/team/${path}`).set(as('gerant')).expect(200);
+    }
+  });
+
+  it('réserve grilles, commissions et comptes au super administrateur', async () => {
+    const rider = { name: 'Paul', phone: '+242061234568', email: 'p@exemple.cg' };
+    await http().post('/api/moto/team/zones').set(as('gerant')).send(ZONE).expect(403);
+    await http().patch('/api/moto/team/settings').set(as('gerant')).send({ riderPercent: 90 }).expect(403);
+    await http().post('/api/moto/team/riders').set(as('gerant')).send(rider).expect(403);
+    await http().patch('/api/moto/team/settings').set(as('direction')).send({ riderPercent: 120 }).expect(400);
+    await http().patch('/api/moto/team/settings').set(as('direction')).send({ riderPercent: 75 }).expect(200);
+    await http().post('/api/moto/team/zones').set(as('direction')).send({ ...ZONE, tiers: [] }).expect(400);
+    await http().post('/api/moto/team/zones').set(as('direction')).send(ZONE).expect(201);
+  });
+
+  it('commande, confie, livre et clôture d’un bout à l’autre', async () => {
+    const quote = await http().post('/api/moto/quote').send({ pickup: { lat: -4.2634, lng: 15.2429 }, dropoff: { lat: -4.2734, lng: 15.2529 }, size: 'SMALL', express: false }).expect(200);
+    expect(quote.body).toMatchObject({ price: 1000, currency: 'XAF', zoneName: 'Brazzaville' });
+    await http().post('/api/moto/orders').send({ ...ORDER, price: 1 }).expect(400);
+    await http().post('/api/moto/orders').send({ ...ORDER, phone: 'abc' }).expect(400);
+    const { body: placed } = await http().post('/api/moto/orders').send(ORDER).expect(201);
+    const key = new URL(`http://x${placed.trackingPath}`).searchParams.get('cle')!;
+    await http().post('/api/moto/track').send({ reference: placed.reference, key: '9999' }).expect(404);
+    expect((await http().post('/api/moto/track').send({ reference: placed.reference, key }).expect(200)).body.status).toBe('NEW');
+
+    const { body: rides } = await http().get('/api/moto/team/rides?open=1').set(as('gerant')).expect(200);
+    expect(rides).toHaveLength(1);
+    const id = rides[0].id;
+    await http().get(`/api/moto/rider/rides/${id}`).set(as('motard')).expect(404);
+    await http().post(`/api/moto/team/rides/${id}/assign`).set(as('gerant')).send({ riderId: 'r1' }).expect(200);
+
+    const { body: home } = await http().get('/api/moto/rider').set(as('motard')).expect(200);
+    expect(home.inHand[0]).toMatchObject({ reference: placed.reference, earning: 750, toCollect: 1000, percent: 75 });
+    await http().get('/api/moto/rider').set(as('marchand')).expect(403);
+    await http().post(`/api/moto/rider/rides/${id}/status`).set(as('motard')).send({ status: 'CANCELLED' }).expect(400);
+    await http().post(`/api/moto/rider/rides/${id}/status`).set(as('motard')).send({ status: 'PICKED_UP' }).expect(200);
+    await http().post('/api/moto/rider/position').set(as('motard')).send({ lat: -4.268, lng: 15.247 }).expect(200);
+    const live = (await http().post('/api/moto/track').send({ reference: placed.reference, key }).expect(200)).body;
+    expect(live).toMatchObject({ status: 'PICKED_UP', live: { lat: -4.268, lng: 15.247 }, rider: { name: 'Moïse' } });
+    await http().post(`/api/moto/rider/rides/${id}/status`).set(as('motard')).send({ status: 'DELIVERED' }).expect(200);
+
+    const { body: due } = await http().get('/api/moto/team/due').set(as('gerant')).expect(200);
+    expect(due.riders[0]).toMatchObject({ expected: 250 });
+    const { body: closing } = await http().post('/api/moto/team/settlements').set(as('gerant')).send({ kind: 'RIDER', partyId: 'r1', currency: 'XAF', rideIds: [id], paid: 250 }).expect(201);
+    expect(closing).toMatchObject({ gap: 0 });
+    await http().post(`/api/moto/team/settlements/${closing.id}/cancel`).set(as('gerant')).expect(403);
+    const { body: paid } = await http().get('/api/moto/rider/settlements').set(as('motard')).expect(200);
+    expect(paid).toHaveLength(1);
+  });
+
+  it('l’e-commerçant suit et demande ses livraisons, sans fixer le prix', async () => {
+    const wanted = { dropoff: ORDER.dropoff, description: 'Robe', size: 'SMALL', express: false, goodsAmount: 15000, price: 1, merchantId: 'autre' };
+    const { body } = await http().post('/api/moto/merchant/rides').set(as('marchand')).send(wanted).expect(201);
+    expect(body).toMatchObject({ status: 'NEW', price: 1500, merchantName: 'Mode' });
+    const { body: home } = await http().get('/api/moto/merchant').set(as('marchand')).expect(200);
+    expect(home).toMatchObject({ counts: { waiting: 1 }, merchant: { name: 'Mode' } });
+    await http().get('/api/moto/merchant').set(as('motard')).expect(403);
+    expect((await http().get('/api/moto/me').set(as('marchand')).expect(200)).body).toEqual({ rider: null, merchant: { name: 'Mode', active: true } });
+  });
+
+  it('refuse une période insensée', async () => {
+    await http().get('/api/moto/team/overview?from=2027-02-01&to=2027-01-01').set(as('gerant')).expect(400);
+    await http().get('/api/moto/team/overview?from=2020-01-01&to=2027-01-01').set(as('gerant')).expect(400);
+  });
+});

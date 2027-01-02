@@ -25,6 +25,7 @@ import { PaymentsModule } from './payments/payments.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { SiteModule } from './site/site.module.js';
 import { NewsletterModule } from './newsletter/newsletter.module.js';
+import { MotoModule } from './moto/moto.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { StatusController } from './status/status.controller.js';
 import { BootstrapController } from './auth/bootstrap.controller.js';
@@ -64,6 +65,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     SiteModule,
     NewsletterModule,
     AuditModule,
+    MotoModule,
   ],
   controllers: [AppController, StatusController, BootstrapController],
   providers: [

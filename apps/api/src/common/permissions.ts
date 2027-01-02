@@ -23,6 +23,7 @@ export const ALL_PERMISSIONS = [
   'support.manage',
   'audit.read',
   'settings.manage',
+  'moto.manage',
 ] as const;
 
 export type Permission = (typeof ALL_PERMISSIONS)[number];
@@ -49,8 +50,8 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   // (nom, téléphone, adresse imprimés sur les reçus) restent à l'administrateur
   // général.
   COUNTRY_ADMIN: GOVERNANCE.filter((permission) => permission !== 'settings.manage'),
-  MANAGER: [...OPS, 'customers.manage', 'users.manage', 'audit.read'],
-  LOGISTICS_MANAGER: [...OPS, 'containers.manage', 'support.manage', 'audit.read'],
+  MANAGER: [...OPS, 'customers.manage', 'users.manage', 'audit.read', 'moto.manage'],
+  LOGISTICS_MANAGER: [...OPS, 'containers.manage', 'support.manage', 'audit.read', 'moto.manage'],
   IMPORT_EXPORT_MANAGER: [
     ...OPS,
     'containers.manage',
@@ -58,7 +59,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'documents.manage',
   ],
   WAREHOUSE_MANAGER: [...OPS, 'warehouse.manage', 'documents.manage'],
-  DELIVERY_MANAGER: [...OPS, 'support.manage'],
+  DELIVERY_MANAGER: [...OPS, 'support.manage', 'moto.manage'],
   FINANCE_MANAGER: ['finance.manage', 'documents.manage', 'audit.read'],
   SALES_MANAGER: [
     'customers.manage',

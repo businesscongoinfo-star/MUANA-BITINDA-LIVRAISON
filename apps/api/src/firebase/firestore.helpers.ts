@@ -7,6 +7,13 @@
  */
 
 export const COLLECTIONS = {
+  /** Livraison locale à moto : courses, motards, e-commerçants, stock, caisse. */
+  motoRides: 'moto_rides',
+  motoRiders: 'moto_riders',
+  motoMerchants: 'moto_merchants',
+  motoProducts: 'moto_products',
+  motoMovements: 'moto_movements',
+  motoSettlements: 'moto_settlements',
   agencies: 'agencies',
   /** Référentiel des pays ouverts (réseau international). */
   countries: 'countries',

@@ -113,6 +113,7 @@ export class PushService {
     subscription: PushSubscription,
     locale: string | undefined,
     trackingNumber: string,
+    confirmation?: PushAlert,
   ): Promise<PushOutcome> {
     const tracking = normal(trackingNumber);
     const followers = await this.where('parcels', 'array-contains', tracking);
@@ -132,7 +133,7 @@ export class PushService {
         tracking,
       ].slice(-MAX_PARCELS),
     }));
-    return this.confirm(device, parcelFollowedAlert(tracking));
+    return this.confirm(device, confirmation ?? parcelFollowedAlert(tracking));
   }
 
   /** L'adresse d'envoi est un secret du navigateur : la connaître suffit. */
@@ -249,6 +250,13 @@ export class PushService {
         });
       }
     });
+  }
+
+  /** Téléphones qui suivent une référence sans compte (course à moto). */
+  async toFollowers(reference: string, alert: PushAlert): Promise<void> {
+    await this.guard(alert.tag, async () =>
+      this.deliver(await this.where('parcels', 'array-contains', normal(reference)), alert),
+    );
   }
 
   async toUsers(

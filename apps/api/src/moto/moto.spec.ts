@@ -1,0 +1,397 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FirebaseAccountsService } from '../firebase/firebase-accounts.service.js';
+import type { MailerService } from '../notifications/mailer.service.js';
+import type { PushService } from '../notifications/push.service.js';
+import type { SmsService } from '../notifications/sms.service.js';
+import { asFirestoreService, createFakeFirestore } from '../test/fake-firestore.js';
+import { MapService, straightKm, thin } from './map.service.js';
+import { MotoCashService } from './moto-cash.service.js';
+import { MotoLiveService } from './moto-live.service.js';
+import { MotoNotifier } from './moto-notifier.service.js';
+import { MotoPeopleService } from './moto-people.service.js';
+import { MotoRidesService } from './moto-rides.service.js';
+import { MotoSettingsService } from './moto-settings.service.js';
+import { MotoStockService } from './moto-stock.service.js';
+import type { OrderRideDto, TeamRideDto, ZoneDto } from './moto.dto.js';
+import { MotoStore } from './moto.store.js';
+import type { Zone } from './moto.types.js';
+import { customerRide, merchantRide, riderRide, teamRide } from './moto.views.js';
+import { localDay, priceRide, splitRide } from './pricing.js';
+
+const ZONE: ZoneDto = {
+  name: 'Brazzaville', currency: 'XAF', active: true, depotAddress: 'Agence centrale', depotLat: -4.2634, depotLng: 15.2429,
+  radiusKm: 20, tiers: [{ upToKm: 6, price: 2000 }, { upToKm: 3, price: 1000 }], extraPerKm: 300,
+  mediumFee: 500, largeFee: 1000, expressFee: 700, nightPercent: 0, nightFrom: 21, nightTo: 6, roundTo: 50,
+};
+const zone = { ...ZONE, id: 'z', depot: { lat: ZONE.depotLat, lng: ZONE.depotLng, address: 'x' }, sizeFees: { MEDIUM: 500, LARGE: 1000 } } as unknown as Zone;
+const stop = (lat: number, lng: number, name = 'Awa', phone = '+242 06 111 22 33') => ({ address: 'Rue 1', lat, lng, contactName: name, contactPhone: phone });
+const order = (over: Partial<OrderRideDto> = {}): OrderRideDto => ({
+  name: 'Awa Mbemba', phone: '+242 06 111 22 33', email: 'Awa@Exemple.cg',
+  pickup: stop(-4.2634, 15.2429), dropoff: stop(-4.2734, 15.2529, 'Jean', '+242 05 444 55 66'),
+  description: 'Documents', size: 'SMALL', express: false, payer: 'SENDER', expectedPrice: 1000, ...over,
+});
+const teamOrder = (over: Partial<TeamRideDto> = {}): TeamRideDto => ({
+  dropoff: stop(-4.2734, 15.2529, 'Cliente', '+242 05 444 55 66'), description: 'Robe', size: 'SMALL', express: false, ...over,
+});
+
+describe('Prix d’une course', () => {
+  it('prend le palier qui couvre la distance, quel que soit l’ordre de saisie', () => {
+    expect(priceRide(zone, { km: 2.9, size: 'SMALL', express: false }).price).toBe(1000);
+    expect(priceRide(zone, { km: 3, size: 'SMALL', express: false }).price).toBe(1000);
+    expect(priceRide(zone, { km: 3.1, size: 'SMALL', express: false }).price).toBe(2000);
+  });
+  it('compte chaque kilomètre entamé au-delà du dernier palier', () => {
+    expect(priceRide(zone, { km: 6.1, size: 'SMALL', express: false }).price).toBe(2300);
+    expect(priceRide(zone, { km: 8, size: 'SMALL', express: false }).price).toBe(2600);
+  });
+  it('détaille chaque majoration, et la somme fait le prix', () => {
+    const night = { ...zone, nightPercent: 15 };
+    const { price, breakdown } = priceRide(night, { km: 2, size: 'LARGE', express: true, at: new Date('2027-01-05T22:30:00Z') });
+    expect(breakdown.map((line) => line.kind)).toEqual(['DISTANCE', 'SIZE', 'EXPRESS', 'NIGHT']);
+    expect(price).toBe(2850);
+    expect(breakdown.reduce((sum, line) => sum + line.amount, 0)).toBe(price);
+  });
+  it('n’applique pas la nuit en journée, et arrondit au multiple supérieur', () => {
+    const grid = { ...zone, nightPercent: 15, tiers: [{ upToKm: 5, price: 1010 }] };
+    const { price, breakdown } = priceRide(grid, { km: 2, size: 'SMALL', express: false, at: new Date('2027-01-05T11:00:00Z') });
+    expect(price).toBe(1050);
+    expect(breakdown).toContainEqual({ kind: 'ROUNDING', amount: 40 });
+  });
+  it('partage la course sans toucher à la marchandise', () => {
+    const ride = { price: 1500, riderPercent: 70, payer: 'RECIPIENT' as const, closingFee: 200, currency: 'XAF' };
+    expect(splitRide(ride, 25_000)).toEqual({ riderEarning: 1050, serviceEarning: 650, goodsCollected: 25_000, cashCollected: 26_500 });
+    expect(splitRide({ ...ride, payer: 'MERCHANT' }, 25_000).cashCollected).toBe(25_000);
+  });
+});
+
+describe('Carte', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('estime la distance quand le service de trajets se tait', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('réseau')));
+    const route = await new MapService().route({ lat: -4.26, lng: 15.24 }, { lat: -4.28, lng: 15.26 });
+    expect(route.source).toBe('ESTIMATE');
+    expect(route.km).toBeGreaterThan(straightKm({ lat: -4.26, lng: 15.24 }, { lat: -4.28, lng: 15.26 }));
+    expect(route.path).toHaveLength(2);
+  });
+  it('lit le trajet routier et ne le redemande pas', async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ routes: [{ distance: 4260, duration: 600, geometry: { coordinates: [[15.24, -4.26], [15.26, -4.28]] } }] })));
+    vi.stubGlobal('fetch', fetch);
+    const map = new MapService();
+    const points = [{ lat: -4.26, lng: 15.24 }, { lat: -4.28, lng: 15.26 }] as const;
+    expect(await map.route(...points)).toMatchObject({ km: 4.3, minutes: 10, source: 'ROAD', path: [[-4.26, 15.24], [-4.28, 15.26]] });
+    await map.route(...points);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it('ne propose que des adresses de la zone', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ features: [
+      { geometry: { coordinates: [15.25, -4.26] }, properties: { name: 'Marché Total', city: 'Brazzaville' } },
+      { geometry: { coordinates: [2.35, 48.85] }, properties: { name: 'Total', city: 'Paris' } },
+    ] }))));
+    const places = await new MapService().search('total', { lat: -4.26, lng: 15.24 }, 20, 'fr');
+    expect(places?.map((place) => place.label)).toEqual(['Marché Total']);
+  });
+  it('allège un tracé en gardant ses extrémités', () => {
+    const path = Array.from({ length: 1000 }, (_, index) => [index, index] as [number, number]);
+    const light = thin(path, 50);
+    expect(light).toHaveLength(50);
+    expect([light[0], light.at(-1)]).toEqual([[0, 0], [999, 999]]);
+  });
+});
+
+describe('Livraison à moto', () => {
+  const sent = vi.fn().mockResolvedValue({ status: 'sent' });
+  const sms = vi.fn().mockResolvedValue({ status: 'sent' });
+  const toUsers = vi.fn().mockResolvedValue(undefined);
+  const toTeam = vi.fn().mockResolvedValue(undefined);
+  const toFollowers = vi.fn().mockResolvedValue(undefined);
+  const setPassword = vi.fn().mockResolvedValue(undefined);
+  const boss = { name: 'Direction', superAdmin: true };
+  const agent = { name: 'Agent', superAdmin: false };
+
+  function setup() {
+    const fake = createFakeFirestore({ users: [{ id: 'm1', uid: 'uid-staff', role: 'AGENT' }] });
+    const firestore = asFirestoreService(fake);
+    const store = new MotoStore(firestore);
+    const settings = new MotoSettingsService(firestore);
+    const map = new MapService();
+    vi.spyOn(map, 'route').mockImplementation(async (from, to) => map.estimate(from, to));
+    const mailer = { send: sent, sendToTeam: sent } as unknown as MailerService;
+    const notifier = new MotoNotifier(mailer, { send: sms } as unknown as SmsService, { toUsers, toTeam, toFollowers } as unknown as PushService, settings);
+    const accounts = {
+      ready: true,
+      createAccount: async ({ email }: { email: string }) => email.includes('connu') || email.includes('collegue') ? { uid: '', created: false } : { uid: `uid-${email}`, created: true },
+      findUidByEmail: async (email: string) => (email.includes('collegue') ? 'uid-staff' : 'uid-connu'),
+      setPassword,
+    } as unknown as FirebaseAccountsService;
+    const people = new MotoPeopleService(store, accounts, mailer, firestore);
+    const stock = new MotoStockService(store, people, notifier);
+    const live = new MotoLiveService(store, map);
+    const rides = new MotoRidesService(store, settings, map, people, stock, live, notifier);
+    const cash = new MotoCashService(store, people, rides, live, notifier);
+    return { fake, store, settings, people, stock, live, rides, cash };
+  }
+  type World = ReturnType<typeof setup>;
+  let world: World;
+
+  const withZone = () => world.settings.saveZone(null, ZONE);
+  const newRider = (over = {}) => world.people.addRider({ name: 'Moïse', phone: '+242061234567', email: 'moise@exemple.cg', ...over });
+  const newMerchant = (over = {}) =>
+    world.people.addMerchant({ name: 'Mode Dakar', contactName: 'Fatou', phone: '+221771234567', email: 'fatou@exemple.sn', feePayer: 'MERCHANT', ...over });
+  const deliver = async (id: string, riderId: string, over = {}) => {
+    await world.rides.assign(id, riderId, agent);
+    await world.rides.move(id, { status: 'PICKED_UP' }, agent);
+    return world.rides.move(id, { status: 'DELIVERED', ...over }, agent);
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    world = setup();
+  });
+
+  it('ne propose aucune ville tant que la direction n’a pas saisi de grille', async () => {
+    expect(await world.settings.openZones()).toEqual([]);
+    await expect(world.rides.order(order(), null)).rejects.toThrow('hors de nos zones');
+  });
+
+  it('chiffre la course au serveur et prévient l’équipe et le client', async () => {
+    await withZone();
+    await world.settings.update({ notifyEmails: ['Equipe@Exemple.cg '], notifyPhones: ['+242060000000'] });
+    const ride = await world.rides.order(order(), 'client');
+    expect(ride).toMatchObject({ status: 'NEW', price: 1000, currency: 'XAF', riderPercent: 70, uid: 'client', customer: { email: 'awa@exemple.cg' } });
+    expect(ride.reference).toMatch(/^MT-[A-Z2-9]{6}$/);
+    await vi.waitFor(() => expect(toTeam).toHaveBeenCalledWith('moto.manage', expect.anything()));
+    expect(sent.mock.calls.map(([mail]) => mail.to)).toEqual(expect.arrayContaining(['equipe@exemple.cg', 'awa@exemple.cg']));
+    expect(sms.mock.calls.map(([to]) => to)).toEqual(expect.arrayContaining(['+242060000000', '+242 06 111 22 33']));
+  });
+
+  it('refuse une commande si le prix affiché était plus bas', async () => {
+    await withZone();
+    await expect(world.rides.order(order({ expectedPrice: 100 }), null)).rejects.toThrow('prix vient de changer');
+  });
+
+  it('refuse les adresses hors zone', async () => {
+    await withZone();
+    await expect(world.rides.quote({ pickup: { lat: 48.8, lng: 2.3 }, dropoff: { lat: -4.27, lng: 15.25 }, size: 'SMALL', express: false })).rejects.toThrow('hors de nos zones');
+    await expect(world.rides.quote({ pickup: { lat: -4.26, lng: 15.24 }, dropoff: { lat: -4.77, lng: 11.86 }, size: 'SMALL', express: false })).rejects.toThrow('trop loin');
+  });
+
+  it('déroule une course complète : commission, dette du motard, clôture', async () => {
+    await withZone();
+    const rider = await newRider({ percent: 60 });
+    const ride = await world.rides.order(order(), null);
+    await world.rides.move(ride.id, { status: 'ACCEPTED' }, agent);
+    const done = await deliver(ride.id, rider.id, { receivedBy: 'Jean' });
+    expect(done).toMatchObject({ status: 'DELIVERED', riderPercent: 60, riderEarning: 600, serviceEarning: 400, cashCollected: 1000, receivedBy: 'Jean', open: false, riderDue: rider.id });
+    await vi.waitFor(() => expect(sent.mock.calls.some(([mail]) => mail.subject.startsWith('Livraison effectuée'))).toBe(true));
+
+    const [due] = await world.cash.due('RIDER');
+    expect(due).toMatchObject({ partyId: rider.id, cash: 1000, earnings: 600, expected: 400 });
+    const closing = await world.cash.settle({ kind: 'RIDER', partyId: rider.id, currency: 'XAF', rideIds: [ride.id], paid: 350 }, boss);
+    expect(closing).toMatchObject({ expected: 400, paid: 350, gap: -50, partyName: 'Moïse' });
+    expect(await world.cash.due('RIDER')).toEqual([]);
+    await expect(world.cash.settle({ kind: 'RIDER', partyId: rider.id, currency: 'XAF', rideIds: [ride.id], paid: 350 }, boss)).rejects.toThrow('vient d’être réglée');
+    await expect(world.rides.edit(ride.id, { price: 2000 }, boss)).rejects.toThrow('déjà réglée');
+
+    await world.cash.cancel(closing.id, boss);
+    expect((await world.cash.due('RIDER'))[0].expected).toBe(400);
+  });
+
+  it('garde une seule transition quand deux personnes agissent en même temps', async () => {
+    await withZone();
+    const rider = await newRider();
+    const ride = await world.rides.order(order(), null);
+    await world.rides.assign(ride.id, rider.id, agent);
+    await world.rides.move(ride.id, { status: 'PICKED_UP' }, agent);
+    const results = await Promise.allSettled([1, 2].map(() => world.rides.move(ride.id, { status: 'DELIVERED' }, agent)));
+    expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+  });
+
+  it('réserve au super administrateur le prix et la commission', async () => {
+    await withZone();
+    const ride = await world.rides.order(order(), null);
+    await expect(world.rides.edit(ride.id, { riderPercent: 80 }, agent)).rejects.toThrow('super administrateur');
+    await expect(world.rides.add(teamOrder({ pickup: stop(-4.26, 15.24), price: 5 }), agent)).rejects.toThrow('super administrateur');
+    expect(await world.rides.edit(ride.id, { riderPercent: 80, price: 3000 }, boss)).toMatchObject({ price: 3000, riderPercent: 80 });
+  });
+
+  it('recalcule les parts quand une course livrée est corrigée', async () => {
+    await withZone();
+    const rider = await newRider();
+    const ride = await world.rides.order(order(), null);
+    await deliver(ride.id, rider.id);
+    expect(await world.rides.edit(ride.id, { price: 2000 }, boss)).toMatchObject({ riderEarning: 1400, serviceEarning: 600, cashCollected: 2000 });
+  });
+
+  it('un motard ne touche que ses courses, et donne le code si la direction l’exige', async () => {
+    await withZone();
+    await world.settings.update({ requireCode: true });
+    const mine = await newRider();
+    const other = await newRider({ name: 'Autre', email: 'autre@exemple.cg' });
+    const ride = await world.rides.order(order(), null);
+    await world.rides.assign(ride.id, mine.id, agent);
+    const as = (rider: typeof mine) => ({ name: rider.name, rider });
+    await expect(world.rides.move(ride.id, { status: 'PICKED_UP' }, as(other))).rejects.toThrow('plus la vôtre');
+    await expect(world.rides.ownedBy(ride.id, 'riderId', other.id)).rejects.toThrow('pas la vôtre');
+    await world.rides.move(ride.id, { status: 'PICKED_UP' }, as(mine));
+    await expect(world.rides.move(ride.id, { status: 'DELIVERED', code: '0000' }, as(mine))).rejects.toThrow('code');
+    expect((await world.rides.move(ride.id, { status: 'DELIVERED', code: ride.code }, as(mine))).status).toBe('DELIVERED');
+  });
+
+  it('sort le stock au départ et le remet si la livraison échoue', async () => {
+    await withZone();
+    const rider = await newRider();
+    const merchant = await newMerchant();
+    const product = await world.stock.addProduct(merchant.id, { name: 'Robe', price: 15_000, quantity: 3, alertAt: 1 }, 'Agent');
+    const ride = await world.rides.add(teamOrder({ merchantId: merchant.id, goodsAmount: 30_000, items: [{ productId: product.id, quantity: 2 }] }), agent);
+    expect(ride).toMatchObject({ status: 'ACCEPTED', payer: 'MERCHANT', merchantName: 'Mode Dakar' });
+    await world.rides.assign(ride.id, rider.id, agent);
+    await world.rides.move(ride.id, { status: 'PICKED_UP' }, agent);
+    expect((await world.stock.products(merchant.id))[0].quantity).toBe(1);
+    await vi.waitFor(() => expect(sent.mock.calls.some(([mail]) => mail.subject.startsWith('Stock bas'))).toBe(true));
+    await expect(world.rides.move(ride.id, { status: 'FAILED' }, agent)).rejects.toThrow('raison');
+    await world.rides.move(ride.id, { status: 'FAILED', reason: 'Absent' }, agent);
+    expect((await world.stock.products(merchant.id))[0].quantity).toBe(3);
+    const day = localDay();
+    const moves = await world.stock.movements(merchant.id, day, day);
+    expect(moves.map(({ type, quantity }) => [type, quantity]).sort()).toEqual([['DELIVERY', -2], ['IN', 3], ['RETURN', 2]]);
+
+    // Relancée puis livrée : la marchandise ressort une seule fois.
+    await world.rides.move(ride.id, { status: 'REOPENED' }, agent);
+    await deliver(ride.id, rider.id);
+    expect((await world.stock.products(merchant.id))[0].quantity).toBe(1);
+  });
+
+  it('bloque le départ quand le dépôt n’a pas de quoi servir', async () => {
+    await withZone();
+    const rider = await newRider();
+    const merchant = await newMerchant();
+    const product = await world.stock.addProduct(merchant.id, { name: 'Robe', quantity: 1 }, null);
+    const ride = await world.rides.add(teamOrder({ merchantId: merchant.id, items: [{ productId: product.id, quantity: 2 }] }), agent);
+    await world.rides.assign(ride.id, rider.id, agent);
+    await expect(world.rides.move(ride.id, { status: 'PICKED_UP' }, agent)).rejects.toThrow('Stock insuffisant');
+    await expect(world.stock.move(product.id, { type: 'OUT', quantity: 5 }, null)).rejects.toThrow('que 1');
+    expect((await world.stock.move(product.id, { type: 'ADJUST', quantity: 9 }, null)).quantity).toBe(9);
+  });
+
+  it('confirme par téléphone avant de livrer, puis règle l’e-commerçant', async () => {
+    await withZone();
+    const rider = await newRider();
+    const merchant = await newMerchant({ closing: true, closingFee: 500, flatFee: 1500 });
+    const ride = await world.rides.add(teamOrder({ goodsAmount: 20_000 }), { name: merchant.name }, merchant);
+    expect(ride).toMatchObject({ status: 'TO_CONFIRM', source: 'MERCHANT', price: 1500, closingFee: 500 });
+    await expect(world.rides.assign(ride.id, rider.id, agent)).rejects.toThrow('maintenant');
+    expect((await world.rides.call(ride.id, { outcome: 'NO_ANSWER' }, agent)).status).toBe('TO_CONFIRM');
+    expect((await world.rides.call(ride.id, { outcome: 'CONFIRMED' }, agent)).status).toBe('ACCEPTED');
+    await deliver(ride.id, rider.id);
+
+    const [owed] = await world.cash.due('MERCHANT', merchant.id);
+    expect(owed).toMatchObject({ goods: 20_000, fees: 1500, closingFees: 500, expected: 18_000 });
+    const paid = await world.cash.settle({ kind: 'MERCHANT', partyId: merchant.id, currency: 'XAF', rideIds: [ride.id], adjustment: -1000, adjustmentLabel: 'Stockage', paid: 17_000 }, boss);
+    expect(paid).toMatchObject({ expected: 17_000, gap: 0 });
+    // Le motard doit encore sa caisse : 20 000 encaissés, 1 050 gagnés.
+    expect((await world.cash.due('RIDER'))[0]).toMatchObject({ cash: 20_000, earnings: 1050, expected: 18_950 });
+  });
+
+  it('attend un prix quand l’adresse n’est pas sur la carte', async () => {
+    await withZone();
+    const rider = await newRider();
+    const merchant = await newMerchant();
+    const ride = await world.rides.add(teamOrder({ merchantId: merchant.id, dropoff: { address: 'Quartier Nkombo', contactName: 'Lina', contactPhone: '+242051112233' } }), agent);
+    expect(ride.price).toBeNull();
+    await expect(world.rides.assign(ride.id, rider.id, agent)).rejects.toThrow('distance ou le prix');
+    expect(await world.rides.edit(ride.id, { manualKm: 5 }, agent)).toMatchObject({ price: 2000, distanceSource: 'MANUAL' });
+  });
+
+  it('montre la position en direct au client, pas une position périmée', async () => {
+    await withZone();
+    const rider = await newRider();
+    const ride = await world.rides.order(order(), null);
+    await world.rides.assign(ride.id, rider.id, agent);
+    const open = await world.rides.move(ride.id, { status: 'PICKED_UP' }, agent);
+    expect(await world.live.of(open)).toBeNull();
+    await world.live.report(rider, { lat: -4.2654, lng: 15.2449 });
+    await world.live.report(rider, { lat: -4.2694, lng: 15.2489 });
+    const live = await world.live.of(open);
+    expect(live).toMatchObject({ lat: -4.2694, lng: 15.2489 });
+    expect(live!.km).toBeGreaterThan(0);
+    vi.useFakeTimers({ now: Date.now() + 10 * 60_000, toFake: ['Date'] });
+    expect(await world.live.of(open)).toBeNull();
+    vi.useRealTimers();
+    const done = await world.rides.move(ride.id, { status: 'DELIVERED' }, agent);
+    expect(done.trail).toHaveLength(2);
+    expect((await world.rides.get(ride.id)).trail).toEqual([[-4.2654, 15.2449], [-4.2694, 15.2489]]);
+  });
+
+  it('ouvre le suivi avec la clé ou 4 chiffres, et ne dit rien d’autre', async () => {
+    await withZone();
+    const ride = await world.rides.order(order(), null);
+    expect((await world.rides.track(ride.reference.toLowerCase(), ride.key)).id).toBe(ride.id);
+    expect((await world.rides.track(ride.reference, '2233')).id).toBe(ride.id);
+    await expect(world.rides.track(ride.reference, '0000')).rejects.toThrow('Aucune course');
+    const seen = JSON.stringify(customerRide(ride, null, false));
+    for (const secret of [ride.key, 'awa@exemple.cg', '444 55 66', 'riderPercent']) expect(seen).not.toContain(secret);
+  });
+
+  it('ne montre à chacun que ce qui le regarde', async () => {
+    await withZone();
+    const merchant = await newMerchant();
+    const ride = await world.rides.add(teamOrder({ merchantId: merchant.id, email: 'cliente@exemple.cg' }), agent);
+    expect(merchantRide(ride)).not.toHaveProperty('riderPercent');
+    expect(JSON.stringify(merchantRide(ride))).not.toContain('Earning');
+    expect(JSON.stringify(riderRide(ride))).not.toMatch(/cliente@exemple|serviceEarning|"code"/);
+    expect(teamRide(ride)).not.toHaveProperty('key');
+  });
+
+  it('laisse le client annuler avant le motard, pas après', async () => {
+    await withZone();
+    const rider = await newRider();
+    const first = await world.rides.order(order(), null);
+    expect((await world.rides.cancelByCustomer(first.reference, first.key)).status).toBe('CANCELLED');
+    const second = await world.rides.order(order(), null);
+    await world.rides.assign(second.id, rider.id, agent);
+    await expect(world.rides.cancelByCustomer(second.reference, second.key)).rejects.toThrow('déjà confiée');
+  });
+
+  it('ouvre les accès sans toucher au mot de passe d’un collègue', async () => {
+    const rider = await newRider();
+    expect(rider).toMatchObject({ uid: 'uid-moise@exemple.cg', accountCreated: true });
+    expect(rider.initialPassword).toBeTruthy();
+    expect(JSON.stringify(world.fake._dump('moto_riders'))).not.toContain(rider.initialPassword);
+    await expect(newRider()).rejects.toThrow('déjà celle de');
+
+    expect((await newMerchant({ email: 'connu@exemple.cg' })).initialPassword).toBeTruthy();
+    expect(setPassword).toHaveBeenCalledTimes(1);
+    expect(await newRider({ email: 'collegue@exemple.cg' })).toMatchObject({ uid: 'uid-staff', initialPassword: null });
+    expect(setPassword).toHaveBeenCalledTimes(1);
+  });
+
+  it('bloque un accès, et refuse d’effacer quelqu’un à qui il reste une dette', async () => {
+    await withZone();
+    const rider = await newRider();
+    const ride = await world.rides.order(order(), null);
+    await deliver(ride.id, rider.id);
+    await expect(world.people.remove('rider', rider.id)).rejects.toThrow('à régler');
+    await world.people.editRider(rider.id, { active: false });
+    await expect(world.people.riderOf(rider.uid!)).rejects.toThrow('suspendu');
+    await expect(world.people.merchantOf(rider.uid!)).rejects.toThrow('pas d’espace');
+  });
+
+  it('résume une période par devise', async () => {
+    await withZone();
+    const rider = await newRider();
+    for (const _ of [1, 2]) await deliver((await world.rides.order(order(), null)).id, rider.id);
+    await world.rides.order(order(), null);
+    const day = localDay();
+    const view = await world.cash.overview({ from: day, to: day });
+    expect(view.counts).toMatchObject({ total: 3, new: 1, delivered: 2 });
+    expect(view.money).toEqual([{ currency: 'XAF', fees: 2000, riders: 1400, service: 600, goods: 0, cash: 2000, closing: 0 }]);
+    expect(view.days).toEqual([{ date: day, created: 3, delivered: 2 }]);
+    expect(view.riders[0]).toMatchObject({ name: 'Moïse', delivered: 2, earned: 1400 });
+  });
+
+  it('efface une ville retirée des réglages', async () => {
+    const { zones } = await withZone();
+    expect(zones[0].tiers.map((tier) => tier.upToKm)).toEqual([3, 6]);
+    expect((await world.settings.removeZone(zones[0].id)).zones).toEqual([]);
+  });
+});

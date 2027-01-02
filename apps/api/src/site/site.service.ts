@@ -111,6 +111,7 @@ export class FeaturesDto implements Partial<FeatureFlags> {
   @IsOptional() @IsBoolean() quotes?: boolean;
   @IsOptional() @IsBoolean() support?: boolean;
   @IsOptional() @IsBoolean() assistant?: boolean;
+  @IsOptional() @IsBoolean() moto?: boolean;
 }
 
 export type SiteSettings = {
