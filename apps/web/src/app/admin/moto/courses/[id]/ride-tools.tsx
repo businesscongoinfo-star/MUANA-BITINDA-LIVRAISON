@@ -5,9 +5,10 @@ import { button, card, fieldLabel, ghost, input } from "@/app/fournisseur/styles
 import { AddressField, nameOf, type Spot } from "@/components/moto/address-field";
 import { Message } from "@/components/moto/bits";
 import { RideMap } from "@/components/moto/map";
+import { MerchantSplit, PayerChoice, PriceView, useQuote } from "@/components/moto/price";
 import { useMoto, useSend } from "@/lib/moto/client";
 import type { MotoKey } from "@/lib/moto/text";
-import type { Payer, Rider, TeamRide } from "@/lib/moto/types";
+import type { Draft, Payer, Rider, TeamRide } from "@/lib/moto/types";
 
 /** Confier la course : les motards disponibles d'abord. */
 export function AssignRider({ ride, riders }: { ride: TeamRide; riders: Rider[] }) {
@@ -127,24 +128,64 @@ export function MoveRide({ ride }: { ride: TeamRide }) {
   );
 }
 
-/** Corriger l'adresse, la distance ou l'argent, avant la clôture. */
-export function CorrectRide({ ride, superAdmin }: { ride: TeamRide; superAdmin: boolean }) {
+const spotOf = ({ dropoff, addressMissing }: TeamRide): Spot => ({
+  address: addressMissing ? "" : dropoff.address,
+  details: dropoff.details ?? "",
+  point: dropoff.lat !== null && dropoff.lng !== null ? { lat: dropoff.lat, lng: dropoff.lng } : null,
+});
+const valuesOf = (ride: TeamRide) => ({
+  manualKm: String(ride.distanceKm ?? ""),
+  goodsAmount: String(["DELIVERED", "FAILED"].includes(ride.status) ? ride.goodsCollected : ride.goodsAmount),
+  price: String(ride.price ?? ""),
+  riderPercent: String(ride.riderPercent),
+});
+
+/**
+ * Destination, distance, payeur et argent, jusqu'à la clôture.
+ *
+ * `first` : la demande d'un e-commerçant attend sa destination ; le formulaire
+ * s'ouvre alors tout seul, en tête de fiche.
+ */
+export function CorrectRide({ ride, superAdmin, first = false }: { ride: TeamRide; superAdmin: boolean; first?: boolean }) {
   const { t, locale } = useMoto();
   const { busy, feedback, send } = useSend();
-  const [open, setOpen] = useState(false);
-  const [spot, setSpot] = useState<Spot>({
-    address: ride.dropoff.address,
-    details: ride.dropoff.details ?? "",
-    point: ride.dropoff.lat !== null && ride.dropoff.lng !== null ? { lat: ride.dropoff.lat, lng: ride.dropoff.lng } : null,
-  });
+  const [open, setOpen] = useState(first);
+  // La fiche se relit seule : on compare à ce qui était affiché à l'ouverture.
+  const [base, setBase] = useState(ride);
+  const [spot, setSpot] = useState<Spot>(() => spotOf(ride));
   const [moved, setMoved] = useState(false);
   const over = ride.status === "DELIVERED" || ride.status === "FAILED";
-  const goods = over ? ride.goodsCollected : ride.goodsAmount;
+  const [values, setValues] = useState(() => valuesOf(ride));
+  const [payer, setPayer] = useState<Payer>(ride.payer);
+  // Seuls les champs changés partent : un prix relu ne redevient pas un prix imposé.
+  const changed = (name: keyof typeof values) => {
+    const raw = values[name].trim();
+    return raw !== "" && raw !== valuesOf(base)[name] ? { [name]: Number(raw) } : {};
+  };
+  const start = () => {
+    setBase(ride);
+    setSpot(spotOf(ride));
+    setValues(valuesOf(ride));
+    setPayer(ride.payer);
+    setMoved(false);
+    setOpen(true);
+  };
+  const newKm = "manualKm" in changed("manualKm");
+  const pickup = ride.pickup.lat !== null && ride.pickup.lng !== null ? { lat: ride.pickup.lat, lng: ride.pickup.lng } : null;
+  const request = open && !over && ((moved && spot.point && pickup) || newKm)
+    ? JSON.stringify({ zoneId: ride.zoneId, merchantId: ride.merchantId, pickup, dropoff: spot.point, size: ride.size, express: ride.express, manualKm: newKm ? Number(values.manualKm) : null })
+    : "";
+  const answer = useQuote<Draft>("team/quote", request);
+  const newPrice = "price" in changed("price");
+  const price = newPrice ? Number(values.price) : request ? (answer.quote?.price ?? null) : ride.price;
+  const quote: Draft | null = newPrice
+    ? { ...ride, price, breakdown: [], distanceKm: answer.quote?.distanceKm ?? ride.distanceKm, durationMin: answer.quote?.durationMin ?? ride.durationMin }
+    : request ? answer.quote : ride.price === null ? null : ride;
   if (over && !superAdmin) return null;
   if (!open) {
     return (
       <>
-        <button type="button" onClick={() => setOpen(true)} className={`${ghost} mt-3`}>{t("correct")}</button>
+        <button type="button" onClick={start} className={`${ghost} mt-3`}>{t("correct")}</button>
         {feedback && <div className="mt-3"><Message tone={feedback.tone}>{feedback.text}</Message></div>}
       </>
     );
@@ -153,39 +194,32 @@ export function CorrectRide({ ride, superAdmin }: { ride: TeamRide; superAdmin: 
     setSpot(next);
     setMoved(true);
   };
-  const field = (name: string, label: string, value: number | null, max = 100_000_000) => (
+  const field = (name: keyof typeof values, label: string, max = 100_000_000) => (
     <label className="block">
       <span className={fieldLabel}>{label}</span>
-      <input name={name} type="number" inputMode="decimal" min={0} max={max} step="any" defaultValue={value ?? ""} className={`${input} tabular-nums`} />
+      <input type="number" inputMode="decimal" min={0} max={max} step="any" value={values[name]} onChange={(event) => setValues({ ...values, [name]: event.target.value })} className={`${input} tabular-nums`} />
     </label>
   );
   return (
     <form
-      className="mt-4 space-y-4 border-t border-line pt-4"
+      className={first ? "mt-4 space-y-4" : "mt-4 space-y-4 border-t border-line pt-4"}
       onSubmit={async (event) => {
         event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        // Seuls les champs changés partent : un prix relu ne redevient pas un prix imposé.
-        const changed = (name: string, before: number | null) => {
-          const raw = String(data.get(name) ?? "").trim();
-          return raw !== "" && Number(raw) !== before ? { [name]: Number(raw) } : {};
-        };
-        const payer = data.get("payer") as Payer | null;
-        const answer = await send(`team/rides/${ride.id}`, {
+        const saved = await send(`team/rides/${ride.id}`, {
           method: "PATCH",
           done: t("saved"),
           body: {
             ...(moved
               ? { dropoff: { address: spot.address.trim(), details: spot.details.trim() || null, ...(spot.point ?? {}), contactName: ride.dropoff.contactName, contactPhone: ride.dropoff.contactPhone } }
               : {}),
-            ...changed("manualKm", ride.distanceKm),
-            ...changed("goodsAmount", goods),
-            ...changed("price", ride.price),
-            ...changed("riderPercent", ride.riderPercent),
-            ...(payer && payer !== ride.payer ? { payer } : {}),
+            ...changed("manualKm"),
+            ...changed("goodsAmount"),
+            ...changed("price"),
+            ...changed("riderPercent"),
+            ...(payer !== base.payer ? { payer } : {}),
           },
         });
-        if (answer) setOpen(false);
+        if (saved) setOpen(false);
       }}
     >
       {!over && (
@@ -194,8 +228,9 @@ export function CorrectRide({ ride, superAdmin }: { ride: TeamRide; superAdmin: 
           <div className="overflow-hidden rounded-lg border border-line">
             <RideMap
               label={t("map-dropoff")}
-              pickup={ride.pickup.lat !== null && ride.pickup.lng !== null ? { lat: ride.pickup.lat, lng: ride.pickup.lng } : null}
+              pickup={pickup}
               dropoff={spot.point}
+              path={request ? answer.quote?.path : ride.path}
               onPick={async (point) => {
                 change({ ...spot, point });
                 const address = await nameOf(point, locale);
@@ -204,28 +239,27 @@ export function CorrectRide({ ride, superAdmin }: { ride: TeamRide; superAdmin: 
               className="h-56"
             />
           </div>
-          {field("manualKm", t("manual-km"), ride.distanceKm, 500)}
+          {field("manualKm", t("manual-km"), 500)}
         </>
       )}
-      {ride.merchantId && field("goodsAmount", t(over ? "goods-collected" : "goods-amount", { currency: ride.currency }), goods)}
-      <label className="block">
-        <span className={fieldLabel}>{t("who-pays")}</span>
-        <select name="payer" defaultValue={ride.payer} className={input}>
-          {(ride.merchantId ? (["RECIPIENT", "MERCHANT"] as const) : (["SENDER", "RECIPIENT"] as const)).map((payer) => (
-            <option key={payer} value={payer}>{t(`pays-${payer}` as MotoKey)}</option>
-          ))}
-        </select>
-      </label>
+      {ride.merchantId && field("goodsAmount", t(over ? "goods-collected" : "goods-amount", { currency: ride.currency }))}
+      <PayerChoice value={payer} options={ride.merchantId ? ["RECIPIENT", "MERCHANT"] : ["SENDER", "RECIPIENT"]} own={false} onChange={setPayer} />
       {superAdmin && (
         <div className="grid gap-4 sm:grid-cols-2">
-          {field("price", t("imposed-price", { currency: ride.currency }), ride.price)}
-          {field("riderPercent", t("rider-percent"), ride.riderPercent, 100)}
+          {field("price", t("imposed-price", { currency: ride.currency }))}
+          {field("riderPercent", t("rider-percent"), 100)}
         </div>
       )}
-      {feedback && <Message tone={feedback.tone}>{feedback.text}</Message>}
+      <div className="space-y-4 rounded-lg bg-surface-2 p-4">
+        {!over && <PriceView quote={quote} pricing={answer.pricing} empty={{ title: t("price-empty"), text: t("draft-empty") }} />}
+        {ride.merchantId && (
+          <MerchantSplit goods={Number(values.goodsAmount) || 0} price={price} closingFee={ride.closingFee} payer={payer} currency={ride.currency} own={false} />
+        )}
+      </div>
+      {(answer.problem ?? feedback?.text) && <Message tone={answer.problem ? "danger" : feedback!.tone}>{answer.problem ?? feedback!.text}</Message>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={busy} className={button}>{t("save")}</button>
-        <button type="button" onClick={() => setOpen(false)} className={ghost}>{t("back")}</button>
+        <button type="submit" disabled={busy || answer.pricing} className={button}>{t("save")}</button>
+        {!first && <button type="button" onClick={() => setOpen(false)} className={ghost}>{t("back")}</button>}
       </div>
     </form>
   );

@@ -51,6 +51,18 @@ export class QuoteDto {
   @IsBoolean() express!: boolean;
 }
 
+/** Prix d'une livraison en cours de saisie, par l'équipe ou un e-commerçant. */
+export class RideDraftDto {
+  @IsOptional() @IsString() @MaxLength(80) merchantId?: string | null;
+  @IsOptional() @IsString() @MaxLength(80) zoneId?: string | null;
+  /** Absent : le colis part du dépôt. */
+  @IsOptional() @ValidateNested() @Type(() => PointDto) pickup?: PointDto | null;
+  @IsOptional() @ValidateNested() @Type(() => PointDto) dropoff?: PointDto | null;
+  @IsIn(SIZES) size!: Size;
+  @IsBoolean() express!: boolean;
+  @IsOptional() @IsNumber() @Min(0) @Max(500) manualKm?: number | null;
+}
+
 class RideBaseDto {
   @IsDefined() @ValidateNested() @Type(() => StopDto) dropoff!: StopDto;
   @IsString() @MinLength(2) @MaxLength(300) description!: string;
@@ -81,12 +93,14 @@ export class RideItemDto {
 export class TeamRideDto extends RideBaseDto {
   @IsOptional() @IsString() @MaxLength(80) merchantId?: string | null;
   @IsOptional() @IsString() @MaxLength(80) zoneId?: string | null;
-  /** Absent pour un e-commerçant : le colis part du dépôt. */
+  /** Absent pour un e-commerçant quand le colis part de notre dépôt. */
   @IsOptional() @ValidateNested() @Type(() => StopDto) pickup?: StopDto;
   @IsOptional() @IsString() @MaxLength(120) name?: string;
   @IsOptional() @Matches(PHONE, { message: PHONE_MESSAGE }) phone?: string;
   @IsOptional() @IsEmail() @MaxLength(160) email?: string | null;
   @IsOptional() @IsIn(PAYERS) payer?: Payer;
+  /** L'e-commerçant n'a pas l'adresse : l'équipe la demande au destinataire. */
+  @IsOptional() @IsBoolean() addressMissing?: boolean;
   @IsOptional() @IsNumber() @Min(0) @Max(MAX_AMOUNT) goodsAmount?: number;
   @IsOptional() @IsArray() @ArrayMaxSize(40) @ValidateNested({ each: true }) @Type(() => RideItemDto) items?: RideItemDto[];
   /** Distance mesurée par l'équipe quand l'adresse n'est pas sur la carte. */

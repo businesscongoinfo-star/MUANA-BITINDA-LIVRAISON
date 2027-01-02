@@ -107,6 +107,8 @@ export type Ride = {
   uid: string | null;
   pickup: Stop;
   dropoff: Stop;
+  /** Destination à demander : aucun motard ne part avant. */
+  addressMissing?: boolean;
   description: string;
   size: Size;
   express: boolean;

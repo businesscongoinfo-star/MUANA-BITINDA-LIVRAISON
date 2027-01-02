@@ -44,17 +44,20 @@ export type MotoSettings = {
 
 export type Place = Point & { label: string; detail: string | null };
 
-export type Quote = {
+/** Prix d'une saisie en cours ; `null` tant que la distance manque. */
+export type Draft = {
   zoneId: string;
   zoneName: string;
   currency: string;
-  distanceKm: number;
-  durationMin: number;
-  distanceSource: "ROAD" | "ESTIMATE";
+  distanceKm: number | null;
+  durationMin: number | null;
+  distanceSource: "ROAD" | "ESTIMATE" | "MANUAL" | null;
   path: Path;
-  price: number;
+  price: number | null;
   breakdown: PriceLine[];
+  closingFee?: number;
 };
+export type Quote = Draft & { distanceKm: number; durationMin: number; price: number };
 
 export type Stop = {
   address: string;
@@ -77,6 +80,8 @@ export type RideCore = {
   currency: string;
   pickup: Stop;
   dropoff: Stop;
+  /** L'e-commerçant n'avait pas l'adresse : l'équipe doit la mettre. */
+  addressMissing: boolean;
   description: string;
   size: Size;
   express: boolean;
@@ -138,6 +143,8 @@ export type MerchantRide = RideCore & {
   closingFee: number;
   calls: Call[];
   net: number | null;
+  /** Ce qu'il recevra à la livraison, tant qu'elle est en cours. */
+  expected: number | null;
   settled: boolean;
 };
 

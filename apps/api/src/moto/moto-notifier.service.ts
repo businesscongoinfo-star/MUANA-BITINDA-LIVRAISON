@@ -85,9 +85,15 @@ export class MotoNotifier {
       const href = `${publicSiteUrl()}/admin/moto/courses/${ride.id}`;
       const mail = {
         ...composeMail({
-          subject: `Nouvelle course ${ride.reference} : ${ride.zoneName}`,
-          title: 'Une course attend votre accord',
-          paragraphs: [`${ride.customer.name} demande une course à moto.`],
+          subject: ride.merchantName
+            ? `Livraison demandée par ${ride.merchantName} : ${ride.reference}`
+            : `Nouvelle course ${ride.reference} : ${ride.zoneName}`,
+          title: ride.addressMissing ? 'Une livraison attend sa destination' : 'Une course attend votre accord',
+          paragraphs: [
+            ride.merchantName
+              ? `${ride.merchantName} vous confie une livraison pour ${ride.dropoff.contactName}.${ride.addressMissing ? ' Appelez ce client, puis mettez la destination : le prix se calcule aussitôt.' : ''}`
+              : `${ride.customer.name} demande une course à moto.`,
+          ],
           rows: [
             { label: 'Téléphone', value: ride.customer.phone },
             { label: 'Récupération', value: ride.pickup.address },
@@ -109,7 +115,11 @@ export class MotoNotifier {
           this.sms.send(to, `Nouvelle course ${ride.reference} (${ride.zoneName}), ${this.price(ride)}. Client ${ride.customer.phone}. ${href}`),
         ),
         this.push.toTeam('moto.manage', {
-          text: everywhere({ title: 'Nouvelle course moto', body: `${ride.reference} attend votre accord.` }),
+          text: everywhere(
+            ride.merchantName
+              ? { title: `Livraison demandée par ${ride.merchantName}`, body: `${ride.reference}${ride.addressMissing ? ', destination à mettre' : ''}` }
+              : { title: 'Nouvelle course moto', body: `${ride.reference} attend votre accord.` },
+          ),
           url: `/admin/moto/courses/${ride.id}`,
           tag: `moto-${ride.reference}`,
         }),
@@ -211,13 +221,31 @@ export class MotoNotifier {
     );
   }
 
-  /** L'e-commerçant a demandé une livraison depuis son espace. */
-  merchantRequest(ride: Ride): void {
+  /** L'équipe a mis la destination : l'e-commerçant apprend le prix et sa part. */
+  merchantPriced(ride: Ride, merchant: Merchant): void {
+    const charged = ride.payer === 'MERCHANT';
+    const net = ride.goodsAmount - (charged ? (ride.price ?? 0) : 0) - ride.closingFee;
     this.run(() =>
-      this.push.toTeam('moto.manage', {
-        text: everywhere({ title: `Livraison demandée par ${ride.merchantName}`, body: ride.reference }),
-        url: `/admin/moto/courses/${ride.id}`,
-        tag: `moto-${ride.reference}`,
+      this.mailer.send({
+        to: merchant.email,
+        ...composeMail({
+          subject: `${ride.reference} : livraison à ${this.price(ride)}`,
+          title: 'Le prix de votre livraison est connu',
+          to: merchant.contactName,
+          paragraphs: [
+            charged
+              ? 'Le prix de la course sera déduit de vos recettes.'
+              : 'Votre client paie la course au motard : rien n’est déduit de vos recettes pour ce trajet.',
+          ],
+          rows: [
+            { label: 'Client', value: ride.dropoff.contactName },
+            { label: 'Destination', value: ride.dropoff.address },
+            { label: 'Prix de la course', value: this.price(ride) },
+            { label: net < 0 ? 'Vous devrez' : 'Vous recevrez', value: this.amount(Math.abs(net), ride.currency), strong: true },
+          ],
+          button: { label: 'Voir mes livraisons', href: `${publicSiteUrl()}/partenaire/livraisons` },
+        }),
+        category: 'shipment',
       }),
     );
   }
@@ -266,15 +294,20 @@ export class MotoNotifier {
   credited(settlement: Settlement, person: Rider | Merchant): void {
     const isMerchant = 'contactName' in person;
     const path = isMerchant ? '/partenaire/portefeuille' : '/motard/portefeuille';
-    const amount = this.amount(settlement.walletCredit, settlement.currency);
+    const amount = this.amount(Math.abs(settlement.walletCredit), settlement.currency);
+    const taken = settlement.walletCredit < 0;
     this.run(() =>
       this.mailer.send({
         to: person.email,
         ...composeMail({
-          subject: `${amount} sur votre portefeuille`,
-          title: 'Votre portefeuille est crédité',
+          subject: taken ? `${amount} déduits de votre portefeuille` : `${amount} sur votre portefeuille`,
+          title: taken ? 'Frais de livraison déduits' : 'Votre portefeuille est crédité',
           to: isMerchant ? person.contactName : person.name,
-          paragraphs: ['Vous pouvez retirer cet argent quand vous voulez, depuis votre espace.'],
+          paragraphs: [
+            taken
+              ? 'Les courses à votre charge dépassaient l’argent encaissé pour vous : la différence est prise sur votre portefeuille.'
+              : 'Vous pouvez retirer cet argent quand vous voulez, depuis votre espace.',
+          ],
           rows: [
             { label: 'Montant', value: amount, strong: true },
             settlement.rides.length > 0
@@ -291,9 +324,9 @@ export class MotoNotifier {
       this.run(() =>
         this.push.toUsers([person.uid!], {
           text: {
-            fr: { title: `${amount} reçus`, body: 'Votre portefeuille est crédité.' },
-            en: { title: `${amount} received`, body: 'Your wallet has been credited.' },
-            pt: { title: `${amount} recebidos`, body: 'A sua carteira foi creditada.' },
+            fr: taken ? { title: `${amount} déduits`, body: 'Frais de livraison pris sur votre portefeuille.' } : { title: `${amount} reçus`, body: 'Votre portefeuille est crédité.' },
+            en: taken ? { title: `${amount} deducted`, body: 'Delivery fees taken from your wallet.' } : { title: `${amount} received`, body: 'Your wallet has been credited.' },
+            pt: taken ? { title: `${amount} deduzidos`, body: 'Taxas de entrega retiradas da sua carteira.' } : { title: `${amount} recebidos`, body: 'A sua carteira foi creditada.' },
           },
           url: path,
           tag: `moto-wallet-${settlement.id}`,

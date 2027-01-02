@@ -2,19 +2,25 @@
 
 import { useState } from "react";
 import { button, card, fieldLabel, ghost, input } from "@/app/fournisseur/styles";
-import { nameOf } from "@/components/moto/address-field";
+import { AddressField, nameOf, type Spot } from "@/components/moto/address-field";
 import { Message } from "@/components/moto/bits";
 import { RideMap } from "@/components/moto/map";
 import { useMoto, useSend } from "@/lib/moto/client";
 import type { Point, Zone } from "@/lib/moto/types";
 import { Field } from "../people-tools";
 
-/** Villes où la carte s'ouvre d'elle-même ; ailleurs, on cherche sur la carte. */
-const START: Point = { lat: -4.2634, lng: 15.2429 };
+/** Villes proposées d'office. Seuls la carte et les paliers de distance sont préremplis : les prix restent à la direction. */
+const CITIES: { name: string; center: Point }[] = [
+  { name: "Brazzaville", center: { lat: -4.2634, lng: 15.2429 } },
+  { name: "Pointe-Noire", center: { lat: -4.7974, lng: 11.8503 } },
+];
+const STEPS = ["3", "6", "10", "15"];
 
 export function Zones({ zones, editable }: { zones: Zone[]; editable: boolean }) {
   const { t, money, km } = useMoto();
   const [open, setOpen] = useState<string | null>(null);
+  const [city, setCity] = useState<(typeof CITIES)[number] | undefined>();
+  const left = CITIES.filter(({ name }) => !zones.some((zone) => zone.name.toLowerCase() === name.toLowerCase()));
   return (
     <section>
       <h2 className="text-xl normal-case">{t("cities-rates")}</h2>
@@ -59,22 +65,39 @@ export function Zones({ zones, editable }: { zones: Zone[]; editable: boolean })
         (open === "new" ? (
           <div className={`${card} mt-4 p-5`}>
             <h3 className="text-lg font-bold">{t("new-city")}</h3>
-            <ZoneForm onDone={() => setOpen(null)} />
+            {left.length > 0 && (
+              <div role="group" aria-label={t("city-start")} className="mt-3 flex flex-wrap items-center gap-2 text-[15px]">
+                <span className="text-muted">{t("city-start")}</span>
+                {left.map((item) => (
+                  <button key={item.name} type="button" aria-pressed={city === item} onClick={() => setCity(item)} className={`${ghost} ${city === item ? "border-brand bg-brand-soft text-brand-dark" : ""}`}>
+                    {item.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            <ZoneForm key={city?.name ?? ""} city={city} onDone={() => setOpen(null)} />
           </div>
         ) : (
-          <button type="button" onClick={() => setOpen("new")} className={`${button} mt-4`}>{t("new-city")}</button>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" onClick={() => { setCity(left[0]); setOpen("new"); }} className={button}>{t("new-city")}</button>
+            {zones.some((zone) => zone.active) && <a href="/course-moto" target="_blank" className={ghost}>{t("see-order-page")}</a>}
+          </div>
         ))}
     </section>
   );
 }
 
-function ZoneForm({ zone, onDone }: { zone?: Zone; onDone: () => void }) {
+function ZoneForm({ zone, city, onDone }: { zone?: Zone; city?: { name: string; center: Point }; onDone: () => void }) {
   const { t, locale } = useMoto();
   const { busy, feedback, setFeedback, send } = useSend();
-  const [depot, setDepot] = useState<Point | null>(zone ? { lat: zone.depot.lat, lng: zone.depot.lng } : null);
-  const [address, setAddress] = useState(zone?.depot.address ?? "");
+  const center = zone?.depot ?? city?.center ?? CITIES[0].center;
+  const [depot, setDepot] = useState<Spot>({
+    address: zone?.depot.address ?? "",
+    details: "",
+    point: zone ? { lat: zone.depot.lat, lng: zone.depot.lng } : null,
+  });
   const [tiers, setTiers] = useState(
-    zone ? zone.tiers.map((tier) => ({ upToKm: String(tier.upToKm), price: String(tier.price) })) : [{ upToKm: "", price: "" }],
+    zone ? zone.tiers.map((tier) => ({ upToKm: String(tier.upToKm), price: String(tier.price) })) : STEPS.map((upToKm) => ({ upToKm, price: "" })),
   );
   const [asking, setAsking] = useState(false);
   const amount = (name: string, label: string, value?: number, hint?: string) => (
@@ -85,7 +108,7 @@ function ZoneForm({ zone, onDone }: { zone?: Zone; onDone: () => void }) {
       className="mt-5 space-y-7 border-t border-line pt-5"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (!depot) return setFeedback({ tone: "danger", text: t("depot-missing") });
+        if (!depot.point) return setFeedback({ tone: "danger", text: t("depot-missing") });
         const form = new FormData(event.currentTarget);
         const number = (name: string) => Number(form.get(name)) || 0;
         const answer = await send(zone ? `team/zones/${zone.id}` : "team/zones", {
@@ -94,9 +117,9 @@ function ZoneForm({ zone, onDone }: { zone?: Zone; onDone: () => void }) {
             name: String(form.get("name")).trim(),
             currency: String(form.get("currency")).trim().toUpperCase(),
             active: form.get("active") === "on",
-            depotAddress: address.trim(),
-            depotLat: depot.lat,
-            depotLng: depot.lng,
+            depotAddress: depot.address.trim(),
+            depotLat: depot.point.lat,
+            depotLng: depot.point.lng,
             radiusKm: number("radiusKm"),
             tiers: tiers.filter((tier) => tier.upToKm && tier.price).map((tier) => ({ upToKm: Number(tier.upToKm), price: Number(tier.price) })),
             extraPerKm: number("extraPerKm"),
@@ -113,7 +136,7 @@ function ZoneForm({ zone, onDone }: { zone?: Zone; onDone: () => void }) {
       }}
     >
       <div className="grid gap-4 sm:grid-cols-3">
-        <Field name="name" label={t("city")} required minLength={2} maxLength={80} defaultValue={zone?.name} />
+        <Field name="name" label={t("city")} required minLength={2} maxLength={80} defaultValue={zone?.name ?? city?.name} />
         <Field name="currency" label={t("currency")} required minLength={3} maxLength={3} pattern="[A-Za-z]{3}" defaultValue={zone?.currency ?? "XAF"} />
         <Field name="radiusKm" type="number" label={t("radius")} required min={1} max={200} step="any" defaultValue={zone?.radiusKm ?? 20} />
       </div>
@@ -121,19 +144,18 @@ function ZoneForm({ zone, onDone }: { zone?: Zone; onDone: () => void }) {
       <div>
         <h4 className="text-base font-bold">{t("depot")}</h4>
         <p className="mt-1 text-sm text-muted">{t("depot-text")}</p>
-        <label className="mt-3 block">
-          <span className={fieldLabel}>{t("address")}</span>
-          <input value={address} required minLength={3} maxLength={240} onChange={(event) => setAddress(event.target.value)} className={input} />
-        </label>
+        <div className="mt-3">
+          <AddressField which="pickup" label={t("address")} zoneId={zone?.id ?? ""} near={center} details={false} value={depot} active onFocus={() => undefined} onChange={setDepot} />
+        </div>
         <div className="mt-3 overflow-hidden rounded-lg border border-line">
           <RideMap
             label={t("depot")}
-            center={depot ?? START}
-            pickup={depot}
+            center={depot.point ?? center}
+            pickup={depot.point}
             onPick={async (point) => {
-              setDepot(point);
+              setDepot((current) => ({ ...current, point }));
               const found = await nameOf(point, locale);
-              if (found) setAddress(found);
+              if (found) setDepot((current) => ({ ...current, address: found }));
             }}
             className="h-64"
           />

@@ -15,7 +15,7 @@ export function MerchantRides({ rides, tools, empty }: { rides: MerchantRide[]; 
             <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-4 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 flex-1 basis-60">
                 <span className="block truncate text-[15px] font-semibold">{ride.dropoff.contactName}</span>
-                <span className="block truncate text-sm text-muted">{ride.dropoff.address}</span>
+                <span className="block truncate text-sm text-muted">{ride.addressMissing ? t("address-missing") : ride.dropoff.address}</span>
               </span>
               <span className="hidden text-sm tabular-nums text-muted sm:block">{ride.reference}</span>
               <RidePill status={ride.status} t={t} />
@@ -34,6 +34,8 @@ export function MerchantRides({ rides, tools, empty }: { rides: MerchantRide[]; 
                     [t("the-rider"), ride.riderName],
                     [t("delivery-fee"), ride.price === null ? t("price-later") : `${money(ride.price, ride.currency)}, ${t(`paid-${ride.payer}` as MotoKey)}`],
                     [t("closing-fee"), ride.closingFee > 0 ? money(ride.closingFee, ride.currency) : null],
+                    [t("split-net-own"), ride.expected === null || ride.expected < 0 ? null : money(ride.expected, ride.currency)],
+                    [t("split-owe-own"), ride.expected !== null && ride.expected < 0 ? money(-ride.expected, ride.currency) : null],
                     [t("net"), ride.net === null ? null : money(ride.net, ride.currency)],
                     [t("received-who"), ride.receivedBy],
                     [t("reason"), ride.reason],

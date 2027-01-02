@@ -109,7 +109,8 @@ export class MotoWalletService implements OnModuleInit {
     }
   }
 
-  private async left(personId: string, currency: string): Promise<number> {
+  /** Argent encore sur le portefeuille, retraits en cours déduits. */
+  async left(personId: string, currency: string): Promise<number> {
     const [earnings, reserved] = await Promise.all([
       this.earnings(personId),
       this.payouts.reserved(accountOf(personId), currency),

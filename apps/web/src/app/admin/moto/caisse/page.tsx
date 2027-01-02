@@ -88,6 +88,8 @@ export default async function CashPage({ searchParams }: PageProps<"/admin/moto/
                     <p className="text-sm text-danger">{t("cancelled-by", { name: row.cancelledBy ?? "" })}</p>
                   ) : row.walletCredit > 0 ? (
                     <p className="text-sm text-ok">{t("sent-to-wallet", { amount: money(row.walletCredit, row.currency) })}</p>
+                  ) : row.walletCredit < 0 ? (
+                    <p className="text-sm text-muted">{t("taken-from-wallet", { amount: money(-row.walletCredit, row.currency) })}</p>
                   ) : row.gap !== 0 ? (
                     <p className="text-sm text-warn">{t("gap", { amount: money(row.gap, row.currency) })}</p>
                   ) : null}

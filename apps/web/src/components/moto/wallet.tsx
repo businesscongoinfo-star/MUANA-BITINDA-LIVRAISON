@@ -95,7 +95,7 @@ export function WalletView({
                 <div className="min-w-0">
                   <p className="text-[15px] font-medium">
                     {row.kind === "in"
-                      ? (row.rides > 0 ? t("credit-rides", { n: row.rides }) : row.label)
+                      ? (row.amount < 0 ? t("fees-taken") : row.rides > 0 ? t("credit-rides", { n: row.rides }) : row.label)
                       : t("debit", { to: payoutTarget(row) })}
                   </p>
                   <p className="text-sm text-muted">
@@ -105,8 +105,8 @@ export function WalletView({
                   {row.kind === "out" && row.note && <p className="mt-1 text-sm text-danger">{row.note}</p>}
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className={`font-bold tabular-nums ${row.kind === "in" ? "text-ok" : ""}`}>
-                    {row.kind === "in" ? "+" : "−"} {money(row.amount, row.currency)}
+                  <p className={`font-bold tabular-nums ${row.kind === "in" && row.amount >= 0 ? "text-ok" : ""}`}>
+                    {row.kind === "in" && row.amount >= 0 ? "+" : "−"} {money(Math.abs(row.amount), row.currency)}
                   </p>
                   {row.kind === "out" && <div className="mt-1.5"><PayoutPill status={row.status} vendor /></div>}
                 </div>
