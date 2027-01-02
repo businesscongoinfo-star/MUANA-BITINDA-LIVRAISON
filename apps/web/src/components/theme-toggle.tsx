@@ -64,9 +64,12 @@ function getServerSnapshot(): string {
 
 export function ThemeToggle({
   labels,
+  tone = "auto",
 }: {
   /** Libellés dans la langue de la vitrine (auto / sombre / clair). */
   labels: { auto: string; dark: string; light: string };
+  /** `dark` : posé sur le bandeau vert, dans les deux thèmes. */
+  tone?: "auto" | "dark";
 }) {
   const stored = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const mode: Mode = stored === "light" || stored === "dark" ? stored : "auto";
@@ -90,7 +93,11 @@ export function ThemeToggle({
       }}
       aria-label={currentLabel}
       title={currentLabel}
-      className="grid size-9 place-items-center rounded-lg border border-line text-foreground transition hover:border-brand hover:text-brand-dark"
+      className={`grid size-9 place-items-center rounded-lg border ${
+        tone === "dark"
+          ? "border-white/25 text-white hover:border-white"
+          : "border-line text-foreground hover:border-brand"
+      }`}
     >
       {mode === "auto" && (
         <svg

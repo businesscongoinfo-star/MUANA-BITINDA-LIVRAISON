@@ -89,6 +89,8 @@ export const COLLECTIONS = {
    * adresse, son dossier et son auteur ; l'écran peut la rattacher ensuite.
    */
   uploads: 'uploads',
+  /** Visiteurs inscrits à la newsletter depuis le site. */
+  newsletterSubscribers: 'newsletter_subscribers',
   /**
    * Boutiques des fournisseurs (place de marché).
    *

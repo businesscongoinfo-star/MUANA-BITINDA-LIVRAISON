@@ -1,83 +1,60 @@
 import Link from "next/link";
-import { listCustomers } from "@/lib/api";
-import { readSession } from "@/lib/server-api";
 import { ApiErrorPanel, describeApiProblem, type AdminApiProblem } from "@/components/admin-api-error";
-import { NewsletterForm } from "./newsletter-form";
+import { Notice } from "@/app/fournisseur/ui";
+import {
+  getIntegrations,
+  getNewsletterGroups,
+  listCampaigns,
+  type NewsletterCampaign,
+  type NewsletterList,
+} from "@/lib/api";
 import { adminText } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
+import { readSession } from "@/lib/server-api";
+import { NewsletterDesk } from "./newsletter-client";
 
 export const instant = false;
+export const metadata = { title: "Newsletter" };
 
-/**
- * Newsletter client.
- *
- * L'envoi réel exige une confirmation explicite (voir `NewsletterForm`) et le
- * lien de désinscription est ajouté par l'API : un client ne doit jamais
- * pouvoir être inscrit de force à une campagne.
- */
+/** Écrire, relire, envoyer, puis suivre chaque campagne. */
 export default async function AdminNewsletter() {
   const text = adminText(await currentLocale());
   const session = await readSession();
 
-  let customers: Awaited<ReturnType<typeof listCustomers>>["data"] = [];
+  let groups: Record<NewsletterList, number> | null = null;
+  let campaigns: NewsletterCampaign[] = [];
   let problem: AdminApiProblem | null = null;
-
+  let ready = true;
   try {
-    const result = await listCustomers({ pageSize: 100 }, session);
-    // Une réponse sans `data` (API plus ancienne, panne partielle) faisait
-    // planter la page entière : on isole le cas et on l'explique.
-    customers = Array.isArray(result?.data)
-      ? result.data.filter((customer) => Boolean(customer.email))
-      : [];
-    if (!Array.isArray(result?.data)) {
-      problem = {
-        status: 0,
-        message:
-          text("newsletter/lapi-a-repondu-sans-la-liste-des-clients-actua"),
-        notes: [],
-      };
-    }
+    [groups, campaigns, ready] = await Promise.all([
+      getNewsletterGroups(session),
+      listCampaigns(session),
+      // 403 pour un rôle qui écrit sans régler le service : on ne l'alarme pas.
+      getIntegrations(session).then(
+        ({ email }) => email.configured,
+        () => true,
+      ),
+    ]);
   } catch (cause) {
     problem = await describeApiProblem(cause);
   }
 
   return (
     <>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-            Newsletter
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            {text("newsletter/informez-vos-clients-dun-nouveau-depart-dun-ch")}
-          </p>
-        </div>
-        <Link
-          href="/admin/customers"
-          className="rounded-xl border border-line bg-surface px-4 py-2.5 text-center text-sm font-semibold"
-        >
-          Fiches clients
-        </Link>
-      </div>
-
+      <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{text("newsletter/titre")}</h1>
+      <p className="mt-1 max-w-2xl text-sm text-muted">{text("newsletter/intro")}</p>
       {problem && <ApiErrorPanel problem={problem} />}
-
-      {!problem && customers.length === 0 && (
-        <div className="mt-5 rounded-xl border border-dashed border-line bg-surface p-8 text-center text-sm text-muted">
-          {text("newsletter/aucun-client-na-encore-dadresse-e-mail-renseig")}
+      {!ready && (
+        <div className="mt-5">
+          <Notice>
+            {text("newsletter/sans-service")}{" "}
+            <Link href="/admin/integrations?service=email" className="font-semibold underline">
+              {text("newsletter/brancher")}
+            </Link>
+          </Notice>
         </div>
       )}
-
-      {!problem && customers.length > 0 && (
-        <section className="mt-5 rounded-xl border border-line bg-surface p-5">
-          <h2 className="text-sm font-semibold">{text("newsletter/nouvelle-campagne")}</h2>
-          <p className="mt-1 text-xs text-muted">
-            {customers.length} client(s) joignable(s) par e-mail. Les clients
-            désinscrits et les adresses invalides sont écartés automatiquement.
-          </p>
-          <NewsletterForm customers={customers} />
-        </section>
-      )}
+      {groups && <NewsletterDesk groups={groups} campaigns={campaigns} ready={ready} />}
     </>
   );
 }

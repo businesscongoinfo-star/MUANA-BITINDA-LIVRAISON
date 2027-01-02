@@ -1,9 +1,12 @@
+import Link from "next/link";
+import { ghost } from "@/app/fournisseur/styles";
+import { Notice } from "@/app/fournisseur/ui";
 import { ApiErrorPanel, describeApiProblem, type AdminApiProblem } from "@/components/admin-api-error";
 import { getIntegrations, listMails, type IntegrationsStatus, type MailEntry } from "@/lib/api";
 import { adminText } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
 import { readSession } from "@/lib/server-api";
-import { MailJournal, MailService } from "./emails-client";
+import { MailJournal } from "./emails-client";
 
 export const instant = false;
 export const metadata = { title: "E-mails" };
@@ -30,7 +33,16 @@ export default async function EmailsPage() {
       {problem && <ApiErrorPanel problem={problem} />}
       {status && (
         <div className="mt-6 space-y-8">
-          <MailService status={status} />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Notice tone={status.configured ? "ok" : "warn"}>
+              {status.configured
+                ? `${text("emails/etat-pret")} ${status.from}`
+                : text("emails/etat-aucun")}
+            </Notice>
+            <Link href="/admin/integrations?service=email" className={ghost}>
+              {text("emails/regler")}
+            </Link>
+          </div>
           <MailJournal mails={mails} />
         </div>
       )}

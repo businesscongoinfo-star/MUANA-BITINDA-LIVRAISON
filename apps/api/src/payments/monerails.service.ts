@@ -1,5 +1,13 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  OnApplicationBootstrap,
+  OnModuleDestroy,
+  Optional,
+} from '@nestjs/common';
+import { IntegrationsService, type StoredPayment } from '../site/integrations.service.js';
 
 /** Base REST MonéRails (docs : docs.monerails.com). */
 const BASE = 'https://api.monerails.com/v1';
@@ -50,6 +58,12 @@ const DEFINITIVE_REFUSALS = new Set([400, 401, 402, 403, 404, 405, 413]);
 /** Au-delà, on considère la réponse perdue. */
 const TIMEOUT_MS = 20_000;
 
+/** Relecture périodique des réglages de la passerelle. */
+const REFRESH_MS = 5 * 60_000;
+
+export const isMonerailsKey = (key: string): boolean =>
+  key.startsWith('mr_test_') || key.startsWith('mr_live_');
+
 /** Le stock est réservé pendant ce temps : assez pour payer, pas pour bloquer. */
 const CHECKOUT_TTL_MS = 45 * 60_000;
 
@@ -73,32 +87,93 @@ type OperatorInfo = { code: string; name: string };
  * Passerelle MonéRails : collections Mobile Money (MTN MoMo, Airtel Money)
  * au Congo-Brazzaville en XAF.
  *
- * Les clés vivent dans l'environnement (`MONERAIL_KEY`, test `mr_test_…` ou
- * live `mr_live_`, et `MONERAIL_WEBHOOK_SECRET` pour les webhooks signés) —
- * jamais dans le code ni dans le chat. Sans clé, la passerelle répond
- * « non configurée » : le paiement au retrait reste disponible.
+ * Les clés viennent de l'espace administrateur (`meta/integrations`), sinon de
+ * l'environnement (`MONERAIL_KEY`, `MONERAIL_WEBHOOK_SECRET`) — jamais du code.
+ * Sans clé, la passerelle répond « non configurée » : le paiement au retrait
+ * reste disponible.
  */
 @Injectable()
-export class MonerailsService {
+export class MonerailsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger('Monerails');
   /** Cache des opérateurs ouverts (l'API recommande 10 minutes max). */
   private operatorsCache: { at: number; data: OperatorInfo[] } | null = null;
+  /** Réglages de l'administrateur, gardés en mémoire : les paiements les lisent sans attendre. */
+  private saved: StoredPayment = {};
+  private timer: ReturnType<typeof setInterval> | null = null;
+
+  constructor(@Optional() private readonly integrations?: IntegrationsService) {}
+
+  async onApplicationBootstrap(): Promise<void> {
+    await this.refresh();
+    // Une autre instance a pu changer la clé, ou la base être absente au départ.
+    this.timer = setInterval(() => void this.refresh(), REFRESH_MS);
+    this.timer.unref();
+  }
+
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  async refresh(): Promise<void> {
+    const saved = await this.integrations?.paymentConfig();
+    if (!saved) return;
+    if (saved.apiKey !== this.saved.apiKey) this.operatorsCache = null;
+    this.saved = saved;
+  }
 
   get key(): string {
-    return process.env.MONERAIL_KEY ?? '';
+    return this.saved.apiKey || (process.env.MONERAIL_KEY ?? '');
   }
 
   get webhookSecret(): string {
-    return process.env.MONERAIL_WEBHOOK_SECRET ?? '';
+    // Le secret du serveur appartient à la clé du serveur : ne pas les mélanger.
+    return this.saved.apiKey
+      ? (this.saved.webhookSecret ?? '')
+      : (process.env.MONERAIL_WEBHOOK_SECRET ?? '');
   }
 
+  /** Une clé existe : les opérations déjà lancées peuvent être suivies. */
   get configured(): boolean {
-    return this.key.startsWith('mr_test_') || this.key.startsWith('mr_live_');
+    return isMonerailsKey(this.key);
+  }
+
+  /** De **nouveaux** paiements sont acceptés : une clé, et la passerelle allumée. */
+  get accepting(): boolean {
+    return this.configured && this.saved.enabled !== false;
+  }
+
+  /** État pour l'écran d'administration — aucune clé n'en sort. */
+  gatewayStatus() {
+    return {
+      provider: 'monerails' as const,
+      configured: this.configured,
+      enabled: this.saved.enabled !== false,
+      live: this.key.startsWith('mr_live_'),
+      source: this.saved.apiKey ? ('settings' as const) : this.configured ? ('env' as const) : null,
+      webhookSecretSet: Boolean(this.webhookSecret),
+    };
+  }
+
+  /**
+   * Essaie une clé sans rien facturer, en lisant le solde.
+   * `refused` : MonéRails ne la reconnaît pas ; `unreachable` : pas de réponse.
+   */
+  async checkKey(key: string): Promise<'ok' | 'refused' | 'unreachable'> {
+    try {
+      const res = await fetch(`${BASE}/balance`, {
+        headers: { authorization: `Bearer ${key}` },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (res.ok) return 'ok';
+      return res.status === 401 || res.status === 403 ? 'refused' : 'unreachable';
+    } catch {
+      return 'unreachable';
+    }
   }
 
   /** Ce que le front affiche pour proposer (ou masquer) le paiement en ligne. */
   methods(): { configured: boolean; currency: string; country: string } {
-    return { configured: this.configured, currency: 'XAF', country: 'CG' };
+    return { configured: this.accepting, currency: 'XAF', country: 'CG' };
   }
 
   /** Numéro congolais complet (24206…, 24205…) ou numéro de test MonéRails. */
@@ -177,7 +252,7 @@ export class MonerailsService {
   }): Promise<CollectionOutcome> {
     if (!this.configured) {
       throw new BadRequestException(
-        'Paiement Mobile Money indisponible : aucune clé API configurée sur le serveur.',
+        'Paiement Mobile Money indisponible : la passerelle n’est pas encore branchée.',
       );
     }
     const operator = await this.operatorCode(this.hintOf(input.phone));
@@ -355,7 +430,7 @@ export class MonerailsService {
     reference: string;
   }): Promise<PayoutAttempt> {
     if (!this.configured) {
-      return { kind: 'refused', message: 'Aucune clé MonéRails configurée sur le serveur.' };
+      return { kind: 'refused', message: 'La passerelle MonéRails n’est pas encore branchée.' };
     }
     try {
       const res = await fetch(`${BASE}/payouts`, {

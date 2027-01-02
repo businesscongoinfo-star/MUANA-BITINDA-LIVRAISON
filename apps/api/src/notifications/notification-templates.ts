@@ -1,6 +1,7 @@
 import { PAYMENT_STATUS_LABELS } from './labels.js';
 import { composeMail, type Mail } from './mail-layout.js';
 import { publicSiteUrl } from '../common/public-site.js';
+import { brandName, brandShort } from '../common/brand.js';
 
 /**
  * Modèles de messages client (français, texte + HTML sobre).
@@ -59,7 +60,6 @@ export type NotificationTarget = ClientContact & {
 export type ReceiptOwner = Partial<ClientContact> & { attachReceipt?: boolean };
 
 const SITE = publicSiteUrl();
-const BRAND = 'NATAPHIL GLOBAL LOGISTICS';
 
 /** Montant en unités entières (colis, retraits) ; un prix boutique est en centimes. */
 const money = (amount: number | null, currency: string): string =>
@@ -147,7 +147,7 @@ export function shipmentEmail(
 
 export function shipmentSms(shipment: ShipmentForMessage, recipient: ClientContact) {
   return (
-    `${BRAND}: bonjour ${firstName(recipient.fullName)}, ` +
+    `${brandName()}: bonjour ${firstName(recipient.fullName)}, ` +
     `votre colis ${shipment.trackingNumber} est enregistré ` +
     `(${shipment.originCity ?? '—'} → ${shipment.destinationCity ?? '—'}). ` +
     `Suivi: ${SITE}/suivi?numero=${encodeURIComponent(shipment.trackingNumber)}`
@@ -183,7 +183,7 @@ export function statusSms(
   recipient: ClientContact,
   statusLabel: string,
 ) {
-  return `${BRAND}: votre colis ${shipment.trackingNumber} est maintenant « ${statusLabel} ». Suivi: ${SITE}/suivi?numero=${encodeURIComponent(shipment.trackingNumber)}`;
+  return `${brandName()}: votre colis ${shipment.trackingNumber} est maintenant « ${statusLabel} ». Suivi: ${SITE}/suivi?numero=${encodeURIComponent(shipment.trackingNumber)}`;
 }
 
 /** Étape de transit : le texte de la file, mis en page. */
@@ -200,7 +200,7 @@ export function eventEmail(entry: {
     subject: entry.subject ?? `Colis ${entry.trackingNumber}`,
     title: entry.label,
     to: hello?.replace(/^Bonjour\s*|,$/g, '') ?? '',
-    paragraphs: lines.filter((line) => line !== BRAND && !/^Suivi\s*:/.test(line)),
+    paragraphs: lines.filter((line) => line !== brandName() && !/^Suivi\s*:/.test(line)),
     code: trackingCode(entry.trackingNumber),
     button: { label: 'Suivre le colis', href: trackingUrl(entry.trackingNumber) },
   });
@@ -216,8 +216,8 @@ export function accountWelcomeEmail(options: {
   verificationCode?: string;
 }): Mail {
   return composeMail({
-    subject: 'Votre compte NATAPHIL est ouvert : vos identifiants',
-    title: 'Bienvenue chez NATAPHIL',
+    subject: `Votre compte ${brandShort()} est ouvert : vos identifiants`,
+    title: `Bienvenue chez ${brandShort()}`,
     to: options.fullName,
     paragraphs: ['Votre compte client est créé. Vous y retrouvez vos colis, vos commandes et vos reçus.'],
     code: options.verificationCode
@@ -238,7 +238,7 @@ export function accountWelcomeEmail(options: {
 /** Compte supprimé par son titulaire : confirmation, et alerte si ce n'est pas lui. */
 export function accountDeletedEmail(): Mail {
   return composeMail({
-    subject: 'Votre compte NATAPHIL est supprimé',
+    subject: `Votre compte ${brandShort()} est supprimé`,
     title: 'Compte supprimé',
     paragraphs: [
       'Votre compte client et vos coordonnées de connexion sont effacés.',
@@ -255,7 +255,7 @@ export function teamCredentialsEmail(options: {
   password: string;
 }): Mail {
   return composeMail({
-    subject: 'Vos identifiants NATAPHIL : accès équipe',
+    subject: `Vos identifiants ${brandShort()} : accès équipe`,
     title: 'Votre accès équipe',
     to: options.fullName,
     paragraphs: ['Un compte équipe vient d’être ouvert pour vous. Voici vos identifiants.'],

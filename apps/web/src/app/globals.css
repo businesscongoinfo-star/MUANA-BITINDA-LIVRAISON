@@ -168,10 +168,7 @@ p {
 
 /* Bandeau sombre des sections institutionnelles (hero, engagements). */
 .band-forest {
-  background-image:
-    radial-gradient(circle at 82% 12%, rgba(47, 224, 132, 0.20), transparent 46%),
-    radial-gradient(circle at 10% 88%, rgba(217, 242, 77, 0.12), transparent 44%),
-    linear-gradient(160deg, #12261c, #101416);
+  background-color: #0a2a1f;
 }
 
 /* Filet doré qui sépare deux sections claires. */
@@ -702,9 +699,13 @@ html.light .hover\:text-brand-dark:hover {
   --info: #93c5fd;
   --violet: #c4b5fd;
   /* Couleur des graphiques : validée sur les deux surfaces. */
-  --chart: #1f9d5f;
+  --chart: #22b56c;
+  /* Deuxième série : vérifiée pour les daltoniens, sur fond clair et sombre. */
+  --chart-2: #4b8df0;
 }
 html.light {
+  --chart: #0f9d58;
+  --chart-2: #2f6fde;
   --ok: #046c4e;
   --warn: #8a4b00;
   --danger: #be123c;
@@ -799,5 +800,37 @@ body:has(.site-fab--whatsapp) .site-fab--chat {
   }
   body:has(.cart-bar) {
     padding-bottom: 5rem;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Tableaux de bord et bandeaux                                        *
+ * ------------------------------------------------------------------ */
+
+/* Les bords de la scène 3D se fondent dans la plaque : aucun cadre visible. */
+.scene-fade {
+  mask-image: radial-gradient(ellipse 62% 72% at 50% 50%, #000 62%, transparent 100%);
+}
+
+/* Une seule entrée animée par chargement : les barres poussent, la courbe se
+   dévoile de gauche à droite. */
+.bar-grow {
+  transform-origin: left;
+  animation: bar-grow 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+.chart-reveal {
+  animation: chart-reveal 900ms cubic-bezier(0.3, 0.6, 0.2, 1) both;
+}
+@keyframes chart-reveal {
+  from {
+    clip-path: inset(-10% 100% -10% 0);
+  }
+  to {
+    clip-path: inset(-10% -2% -10% 0);
   }
 }

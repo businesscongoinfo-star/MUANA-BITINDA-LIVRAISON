@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { AccountMenu } from "./account-menu";
 import { MobileNav } from "./mobile-nav";
-import { Logo, LogoLockup } from "./logo";
-import { IconArrowRight, IconPhone, IconSearch } from "./icons";
+import { LogoLockup } from "./logo";
+import { IconMail, IconPhone, IconSearch } from "./icons";
+import { NewsletterSignup } from "./newsletter-signup";
 import {
   getSiteSettings,
   getStats,
   type PublicOffice,
+  type SiteFeatures,
   type SiteSettings,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
@@ -17,6 +19,7 @@ import type { Locale } from "@mb/shared";
 import { LanguageSwitcher } from "./language-switcher";
 import { ThemeToggle } from "./theme-toggle";
 import { PHONE_DISPLAY, telHref, whatsappHref } from "@/lib/contact";
+import { brand } from "@/lib/brand";
 
 export type Section =
   | "suivi"
@@ -35,82 +38,29 @@ export type Section =
   | "aide";
 
 /**
- * Navigation principale (aussi utilisée par le menu mobile).
- *
- * Les entrées pointent vers des pages qui existent déjà, sauf les sections de
- * l'accueil : elles utilisent une ancre (`/#services`) plutôt qu'une page
- * vide. Aucun lien ne mène à une promesse sans contenu.
+ * Toutes les entrées, pour le tiroir du téléphone. Un service fermé par
+ * l'administration n'y figure pas : aucun lien ne mène à une porte close.
  */
-function navItems(t: Dictionary): { href: string; label: string; key: Section; hint: string }[] {
-  return [
-    { href: "/", label: t.nav.home, key: "suivi", hint: t.hero.eyebrow },
-    { href: "/#services", label: t.nav.services, key: "services", hint: "7" },
-    {
-      href: "/#import-export",
-      label: t.nav.importExport,
-      key: "import-export",
-      hint: t.importExport.toCongo,
-    },
-    {
-      href: "/#livraison",
-      label: t.nav.delivery,
-      key: "livraison",
-      hint: t.delivery.eyebrow,
-    },
-    {
-      href: "/destinations",
-      label: t.nav.destinations,
-      key: "destinations",
-      hint: t.destinations.openCorridors,
-    },
-    { href: "/boutique", label: t.nav.shop, key: "boutique", hint: t.shop.intro },
-    { href: "/devenir-fournisseur", label: t.shop.becomeVendor, key: "devenir", hint: "3" },
+function navItems(
+  t: Dictionary,
+  features: SiteFeatures,
+): { href: string; label: string; key: Section; hint: string }[] {
+  const items: { href: string; label: string; key: Section; hint: string; open?: boolean }[] = [
+    { href: "/suivi", label: t.nav.track, key: "suivi", hint: t.track.text },
+    { href: "/#services", label: t.nav.services, key: "services", hint: t.services.intro },
+    { href: "/destinations", label: t.nav.destinations, key: "destinations", hint: t.destinations.openCorridors },
     { href: "/tarifs", label: t.nav.rates, key: "tarifs", hint: t.nav.ratesHint },
-    { href: "/#apropos", label: t.nav.about, key: "apropos", hint: t.commitments.eyebrow },
+    { href: "/boutique", label: t.nav.shop, key: "boutique", hint: t.shop.intro, open: features.shop },
+    { href: "/devenir-fournisseur", label: t.shop.becomeVendor, key: "devenir", hint: t.shop.bvIntro, open: features.shop && features.vendorSignup },
+    { href: "/#devis", label: t.nav.askQuote, key: "devis", hint: t.quote.intro, open: features.quotes },
     { href: "/aide", label: t.nav.help, key: "aide", hint: t.help.title },
     { href: "/#contact", label: t.nav.contact, key: "contact", hint: t.contact.title },
   ];
+  return items.filter((item) => item.open !== false);
 }
 
-/**
- * Entrées de la barre horizontale.
- *
- * « Accueil » en est retiré : le bloc-marque à gauche ramène déjà à la page
- * d'accueil, et sa largeur (libellé + marges) suffisait à faire déborder la
- * barre entre 1024 et 1280 px une fois les actions ajoutées.
- */
-const desktopNav = (t: Dictionary) =>
-  navItems(t).filter((item) => item.key !== "suivi");
-
-/**
- * Paliers de la barre de navigation.
- *
- * Ils sont exprimés en **clés de section**, jamais en références d'objets :
- * `navItems()` reconstruit ses entrées à chaque appel, donc comparer les
- * objets ne matchait jamais et tous les libellés finissaient au même palier
- * (c'est ce qui laissait la barre déborder de 1280 à 1600 px).
- *
- * Depuis que « Boutique » et « Tarifs » sont dans la barre — les deux pages
- * que le client cherche en premier — les mesures (client 393 px au-delà de
- * 1280 px) donnent :
- * - **1024–1279 px** : Destinations, Boutique, Tarifs (226 px) ;
- * - **≥ 1280 px** : on ajoute Services et Livraison (375 px), soit cinq
- *   entrées qui tiennent exactement ;
- * - « À propos » et « Aide » restent dans le menu et le pied de page, comme
- *   « Import-export » (doublon des services) et « Contact ».
- */
-const NAV_UNTIL_LG = new Set(["destinations", "boutique", "tarifs"]);
-
-const NAV_UNTIL_XL = new Set(["services", "livraison"]);
-
-const NAV_NEVER = new Set(["import-export", "contact", "apropos", "aide"]);
-
-const navVisibility = (key: string): string => {
-  if (NAV_NEVER.has(key)) return "hidden";
-  if (NAV_UNTIL_LG.has(key)) return "";
-  if (NAV_UNTIL_XL.has(key)) return "hidden xl:block";
-  return "hidden xl:block";
-};
+/** La barre d'ordinateur garde l'essentiel ; l'aide attend les écrans larges. */
+const BAR: Section[] = ["services", "destinations", "tarifs", "boutique", "aide"];
 
 /**
  * Coordonnées publiées depuis Réglages.
@@ -130,181 +80,134 @@ export async function SiteHeader({
   // Langue de la vitrine : choix du visiteur, sinon réglage de l'administration.
   const locale = await currentLocale(contact.defaultLocale);
   const t = dictionary(locale);
-  const primary = desktopNav(t);
+  const items = navItems(t, contact.features);
+  const themeLabels = {
+    auto: t.nav.themeAuto,
+    dark: t.nav.themeDark,
+    light: t.nav.themeLight,
+  };
 
-  return (
-    <header className="sticky top-0 z-30 border-b border-line/80 bg-surface/95 backdrop-blur-md">
-      {/* Bandeau express : jaune + rouge en diagonale sur vert. Le motif
-          des véhicules de nuit, posé en permanence en haut de page. */}
-      <div aria-hidden className="speed-stripes h-1.5 w-full" />
-      {/* Sous 400 px (iPhone SE, petits Android) la barre est pleine : marges
-          et écarts se resserrent pour que le bouton de menu ne soit jamais
-          rogné par le bord droit. */}
-      <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-2 px-3 sm:h-16 sm:gap-4 sm:px-6 xl:h-[72px] xl:gap-5">
-        <Link
-          href="/"
-          className="flex shrink-0 items-center"
-          aria-label={`NATAPHIL Global Logistics, ${t.nav.home}`}
-        >
-          <LogoLockup size="xs" priority />
-        </Link>
-
-        {/*
-         * Navigation principale : une seule ligne, jamais de coupure au milieu
-         * d'un libellé. Quatre entrées de 1024 à 1279 px, les sept à partir de
-         * 1280 px. En dessous de 1024 px, c'est le menu déroulant qui prend le
-         * relais (voir `MobileNav`).
-         */}
-        {/* Dans l'espace de travail, les entrées vitrine (Services,
-            Destinations, À propos…) ne sont pas rendues : la navigation utile
-            est la barre latérale, et « Site public » ramène à la vitrine. */}
-        <nav
-          className={`${active === "admin" ? "hidden" : "hidden lg:flex"} min-w-0 shrink items-center justify-center gap-0.5 overflow-hidden`}
-          aria-label={t.nav.services}
-        >
-          {/* Une seule liste d'entrées : celles qui ne tiennent pas entre 1024
-              et 1279 px sont masquées à ce palier, sans être retirées du
-              document — pas de lien en double pour les moteurs de recherche. */}
-          {primary.map((item) => (
-            <Link
-              key={item.label}
-              href={item.href}
-              title={item.hint}
-              className={`whitespace-nowrap rounded-lg px-1.5 py-2 text-[13px] xl:px-[7px] font-medium transition-colors ${navVisibility(
-                item.key,
-              )} ${
-                active === item.key
-                  ? "bg-brand/10 text-brand-dark"
-                  : "text-muted hover:bg-brand-soft hover:text-brand-dark"
-              }`}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-
-        {/*
-         * Actions : un seul groupe aligné à droite, à largeurs stables.
-         *
-         * Paliers calculés sur la largeur réellement disponible (conteneur
-         * 1280 px moins les marges, moins le bloc-marque et la navigation) :
-         * - ≥ 640 px : « Devis » et le téléphone sous forme d'icône + « Appeler » ;
-         * - ≥ 1280 px : le téléphone (icône, le numéro est au pied de page), et
-         *   « Suivre un colis » (l'action la plus fréquente).
-         * Tous les libellés sont en `whitespace-nowrap` : un mot ne se coupe
-         * plus en deux, c'est la taille du bloc qui change.
-         */}
-        {/* `gap-1.5` sous 400 px : langue + compte + menu tenaient à peine. */}
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <a
-            href={telHref(contact.phone)}
-            title={PHONE_DISPLAY(contact.phone)}
-            aria-label={`${t.nav.call} ${PHONE_DISPLAY(contact.phone)}`}
-            // L'icône seule : le numéro écrit en entier poussait la navigation
-            // hors de sa place, et le premier onglet s'affichait coupé.
-            className="hidden items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-left text-[13px] font-medium leading-tight text-muted transition-colors hover:border-brand hover:text-brand-dark xl:flex"
-          >
-            <IconPhone className="size-4 shrink-0" />
-          </a>
-
-          {/* Le suivi et le devis sont des actions **du site public**. Dans
-              l'espace de travail, place au retour : c'est ce qui faisait
-              ressembler l'administration à une page vitrine (onglets
-              Services, Destinations, À propos…) alors qu'un agent travaille
-              sur des colis. */}
-          {active !== "admin" ? (
-            <>
-              {/* Le suivi est l'action la plus demandée : il reste visible dès
-                  640 px, avec le libellé complet, et sous 640 px c'est le mot
-                  court qui s'affiche (icône + « Suivre ») plutôt que rien. */}
-              {/* Sous 400 px, l'icône seule (le libellé reste en `title` et en
-                  `aria-label`) : la barre ne peut pas porter logo + suivi +
-                  compte + menu sur 320 px. Le lien textuel reste dans le menu. */}
-              <Link
-                href="/suivi"
-                title={t.nav.track}
-                aria-label={t.nav.track}
-                className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-brand/25 bg-brand-soft px-2.5 py-2 text-[13px] font-semibold text-brand-dark transition-colors hover:border-brand min-[360px]:flex sm:px-3 sm:text-[13px]"
-              >
-                <IconSearch className="size-4" />
-                <span className="hidden lg:inline">{t.nav.track}</span>
-              </Link>
-
-              <Link
-                href="/#devis"
-                className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3.5 py-2 text-[13px] font-semibold transition-colors hover:bg-brand-dark sm:flex"
-              >
-                {t.nav.quote}
-                <IconArrowRight className="size-4" />
-              </Link>
-            </>
-          ) : (
+  // Espace de travail : pas d'entrées de vitrine, la navigation utile est la
+  // barre latérale et « Site public » ramène à l'accueil.
+  if (active === "admin") {
+    return (
+      <header className="sticky top-0 z-30 border-b border-line bg-surface">
+        <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4 sm:px-6">
+          <Link href="/" className="flex shrink-0 items-center" aria-label={`${brand().name}, ${t.nav.home}`}>
+            <LogoLockup size="sm" priority />
+          </Link>
+          <div className="ml-auto flex items-center gap-2">
             <Link
               href="/"
-              className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-3 py-2 text-[13px] font-medium text-muted transition-colors hover:border-brand hover:text-brand-dark sm:flex"
+              className="hidden min-h-10 items-center rounded-lg border border-line px-3 text-sm font-medium text-muted hover:border-brand hover:text-foreground sm:flex"
             >
               {t.nav.publicSite}
             </Link>
-          )}
+            <ThemeToggle labels={themeLabels} />
+            <AccountMenu locale={locale} />
+          </div>
+        </div>
+      </header>
+    );
+  }
 
-          {/* Le sélecteur de langue n'a pas sa place dans l'espace de travail :
-              l'administration est en français, et la préférence enregistrée
-              s'applique dès le retour sur la vitrine.
-
-              Sur téléphone il quitte la barre (elle débordait à 320 px) pour
-              le tiroir du menu et le pied de page, qui restent accessibles. */}
-          {active !== "admin" && (
-            <span className="hidden md:block">
-              <LanguageSwitcher
-                locale={locale}
-                siteDefault={contact.defaultLocale}
-              />
-            </span>
-          )}
-          {/* Luminosité : automatique (système), sombre, claire —
-              même placement que la langue, dans la barre et le tiroir. */}
-          <span className="hidden md:block">
-            <ThemeToggle
-              labels={{
-                auto: t.nav.themeAuto,
-                dark: t.nav.themeDark,
-                light: t.nav.themeLight,
-              }}
-            />
-          </span>
-          <AccountMenu locale={locale} />
-          <MobileNav
-            items={navItems(t)}
-            active={active}
-            phone={contact.phone}
-            labels={{
-              open: t.nav.menuOpen,
-              close: t.nav.menuClose,
-              call: t.nav.callAgency,
-              language: t.nav.language,
-              theme: t.nav.theme,
-            }}
-            language={
-              active !== "admin" ? (
-                <LanguageSwitcher
-                  locale={locale}
-                  siteDefault={contact.defaultLocale}
-                />
-              ) : undefined
-            }
-            theme={
-              <ThemeToggle
-                labels={{
-                  auto: t.nav.themeAuto,
-                  dark: t.nav.themeDark,
-                  light: t.nav.themeLight,
-                }}
-              />
-            }
-          />
+  return (
+    <>
+      {/* Bandeau de service : joindre l'agence, changer de langue. Il défile
+          avec la page, la barre principale reste. */}
+      <div className="hidden bg-[#0a2a1f] text-white md:block">
+        <div className="mx-auto flex h-11 w-full max-w-7xl items-center gap-6 px-6 text-sm">
+          <a
+            href={telHref(contact.phone)}
+            className="flex items-center gap-2 font-medium tabular-nums hover:underline hover:underline-offset-4"
+          >
+            <IconPhone className="size-4 text-brand" />
+            {PHONE_DISPLAY(contact.phone)}
+          </a>
+          <a
+            href={`mailto:${contact.email}`}
+            className="hidden items-center gap-2 text-white/85 hover:underline hover:underline-offset-4 lg:flex"
+          >
+            <IconMail className="size-4 text-brand" />
+            {contact.email}
+          </a>
+          <p className="hidden min-w-0 truncate text-white/75 xl:block">{contact.hours}</p>
+          <div className="ml-auto flex items-center gap-2 text-foreground">
+            <LanguageSwitcher locale={locale} siteDefault={contact.defaultLocale} />
+            <ThemeToggle labels={themeLabels} tone="dark" />
+          </div>
         </div>
       </div>
-    </header>
+
+      <header className="sticky top-0 z-30 border-b border-line bg-surface">
+        {/* Sous 400 px (iPhone SE, petits Android) la barre est pleine : marges
+            et écarts se resserrent pour que le bouton de menu ne soit jamais
+            rogné par le bord droit. */}
+        <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-6 lg:h-[76px] xl:gap-8">
+          <Link href="/" className="flex shrink-0 items-center" aria-label={`${brand().name}, ${t.nav.home}`}>
+            <LogoLockup size="sm" priority />
+          </Link>
+
+          <nav className="hidden h-full min-w-0 items-stretch gap-1 lg:flex" aria-label={t.nav.services}>
+            {items
+              .filter((item) => BAR.includes(item.key))
+              .map((item) => (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  aria-current={active === item.key ? "page" : undefined}
+                  className={`relative flex items-center whitespace-nowrap px-2.5 text-[15px] font-medium xl:px-3.5 ${
+                    item.key === "aide" ? "max-xl:hidden" : ""
+                  } ${
+                    active === item.key
+                      ? "text-foreground after:absolute after:inset-x-2.5 after:bottom-0 after:h-[3px] after:bg-brand"
+                      : "text-muted hover:text-foreground"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              ))}
+          </nav>
+
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {/* Le suivi est l'action la plus demandée : il reste visible même
+                sur téléphone, réduit à son icône. */}
+            <Link
+              href="/suivi"
+              title={t.nav.track}
+              aria-label={t.nav.track}
+              className="hidden min-h-10 items-center gap-2 whitespace-nowrap rounded-lg border border-line px-3 text-sm font-semibold hover:border-brand min-[360px]:flex"
+            >
+              <IconSearch className="size-4" />
+              <span className="hidden xl:inline">{t.nav.track}</span>
+            </Link>
+            {contact.features.quotes && (
+              <Link
+                href="/#devis"
+                className="hidden min-h-10 items-center whitespace-nowrap rounded-lg bg-brand px-4 text-sm font-semibold hover:bg-brand-light sm:flex"
+              >
+                {t.nav.askQuote}
+              </Link>
+            )}
+            <AccountMenu locale={locale} />
+            <MobileNav
+              items={items}
+              active={active}
+              phone={contact.phone}
+              labels={{
+                open: t.nav.menuOpen,
+                close: t.nav.menuClose,
+                call: t.nav.callAgency,
+                language: t.nav.language,
+                theme: t.nav.theme,
+              }}
+              language={<LanguageSwitcher locale={locale} siteDefault={contact.defaultLocale} />}
+              theme={<ThemeToggle labels={themeLabels} />}
+            />
+          </div>
+        </div>
+      </header>
+    </>
   );
 }
 
@@ -427,21 +330,17 @@ export async function SiteFooter({
   if (compact) {
     return (
       <footer className="mt-auto border-t border-line bg-surface">
-        <div aria-hidden className="speed-stripes h-1.5 w-full" />
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-1.5 px-4 py-4 text-[13px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>
-            © {new Date().getFullYear()} NATAPHIL GLOBAL LOGISTICS —{" "}
-            {t.common.internalWorkspace}
+            © {new Date().getFullYear()} {brand().name}, {t.common.internalWorkspace}
           </p>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <a href={telHref(contact.phone)} className="hover:text-brand-dark">
               {PHONE_DISPLAY(contact.phone)}
             </a>
-            <span aria-hidden>·</span>
             <a href={`mailto:${contact.supportEmail ?? contact.email}`} className="hover:text-brand-dark">
               {contact.supportEmail ?? contact.email}
             </a>
-            <span aria-hidden>·</span>
             <Link href="/conditions" className="hover:text-brand-dark">
               {t.common.terms}
             </Link>
@@ -454,232 +353,122 @@ export async function SiteFooter({
     );
   }
 
+  const socials = (
+    [
+      ["Facebook", contact.facebook],
+      ["Instagram", contact.instagram],
+      ["LinkedIn", contact.linkedin],
+      ["WhatsApp", contact.whatsapp && whatsappHref(contact.whatsapp)],
+    ] as const
+  ).filter(([, href]) => href);
+  const columns: { title: string; links: [string, string][] }[] = [
+    {
+      title: t.common.services,
+      links: [
+        ["/#livraison", t.common.localDelivery],
+        ["/#import-export", t.nav.importExport],
+        ["/#services", t.common.freight],
+        ["/destinations", t.common.ourDestinations],
+        ["/tarifs", t.nav.rates],
+        ["/suivi", t.common.trackLink],
+      ],
+    },
+    {
+      title: t.common.information,
+      links: [
+        ["/#apropos", t.common.about],
+        ["/aide", t.common.help],
+        ["/#entreprises", t.common.partner],
+        ...(contact.features.shop ? [["/boutique", t.nav.shop] as [string, string]] : []),
+        ...(contact.features.shop && contact.features.vendorSignup
+          ? [["/devenir-fournisseur", t.shop.becomeVendor] as [string, string]]
+          : []),
+        ["/conditions#livraison", t.common.deliveryPolicy],
+        ["/conditions#remboursement", t.common.refundPolicy],
+      ],
+    },
+  ];
+  const link = "inline-block py-1 text-white/80 hover:text-white hover:underline hover:underline-offset-4";
+
   return (
-    <footer className="mt-auto border-t border-line bg-surface">
-      <div aria-hidden className="speed-stripes h-1.5 w-full" />
-      <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+    <footer className="mt-auto bg-[#0a2a1f] text-white">
+      <div className="border-b border-white/10">
+        <div className="mx-auto grid w-full max-w-7xl gap-5 px-4 py-9 sm:px-6 lg:grid-cols-2 lg:items-center lg:gap-14">
+          <div>
+            <h2 className="text-xl normal-case">{t.newsletter.title}</h2>
+            <p className="mt-1 text-[15px] text-white/80">{t.newsletter.text}</p>
+          </div>
+          <NewsletterSignup />
+        </div>
+      </div>
+
+      <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.3fr_1fr_1fr_1.2fr]">
         <div>
-          <div className="flex items-center gap-2.5">
-            <Logo size="sm" />
-            <span className="flex flex-col leading-tight">
-              <span className="text-sm font-semibold">NATAPHIL</span>
-              <span className="text-[11px] text-muted">
-                Global Logistics
-              </span>
+          <LogoLockup size="md" tone="dark" />
+          <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/80">{t.common.footerText}</p>
+          {socials.length > 0 && (
+            <ul className="mt-4 flex flex-wrap gap-x-5 text-sm">
+              {socials.map(([label, href]) => (
+                <li key={label}>
+                  <a href={href} target="_blank" rel="noopener noreferrer" className={link}>
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+          {/* Sur téléphone, le bandeau du haut n'est pas affiché : la langue
+              reste changeable ici. */}
+          <div className="mt-4 flex items-center gap-3 text-sm md:hidden">
+            {t.nav.language}
+            <span className="text-foreground">
+              <LanguageSwitcher locale={locale} siteDefault={contact.defaultLocale} />
             </span>
           </div>
-          <p className="mt-3 max-w-xs text-xs leading-relaxed text-muted">
-            {t.common.footerText}
-          </p>
-          {/* La langue doit rester changeable partout : sur téléphone, la
-              barre du haut ne propose plus le sélecteur, le pied de page si. */}
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold">
-              {t.nav.language}
-            </span>
-            <LanguageSwitcher
-              locale={locale}
-              siteDefault={contact.defaultLocale}
-            />
-          </div>
-          <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted">
-            {contact.facebook && (
-              <li>
-                <a
-                  href={contact.facebook}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-brand-dark"
-                >
-                  Facebook
-                </a>
-              </li>
-            )}
-            {contact.instagram && (
-              <li>
-                <a
-                  href={contact.instagram}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-brand-dark"
-                >
-                  Instagram
-                </a>
-              </li>
-            )}
-            {contact.linkedin && (
-              <li>
-                <a
-                  href={contact.linkedin}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-brand-dark"
-                >
-                  LinkedIn
-                </a>
-              </li>
-            )}
-            {contact.whatsapp && (
-              <li>
-                <a
-                  href={whatsappHref(contact.whatsapp)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-brand-dark"
-                >
-                  WhatsApp
-                </a>
-              </li>
-            )}
-          </ul>
         </div>
 
-        <div>
-          <p className="text-sm font-semibold">
-            {t.common.services}
-          </p>
-          <ul className="mt-3 space-y-2 text-sm">
-            <li>
-              <Link href="/#services" className="text-muted hover:text-brand-dark">
-                {t.common.localDelivery}
-              </Link>
-            </li>
-            <li>
-              <Link href="/#import-export" className="text-muted hover:text-brand-dark">
-                {t.common.import}
-              </Link>
-            </li>
-            <li>
-              <Link href="/#import-export" className="text-muted hover:text-brand-dark">
-                {t.common.export}
-              </Link>
-            </li>
-            <li>
-              <Link href="/#services" className="text-muted hover:text-brand-dark">
-                {t.common.freight}
-              </Link>
-            </li>
-            <li>
-              <Link href="/#services" className="text-muted hover:text-brand-dark">
-                {t.common.storage}
-              </Link>
-            </li>
-            <li>
-              <Link href="/destinations" className="text-muted hover:text-brand-dark">
-                {t.common.ourDestinations}
-              </Link>
-            </li>
-          </ul>
-        </div>
+        {columns.map((column) => (
+          <nav key={column.title} aria-label={column.title}>
+            <p className="font-semibold">{column.title}</p>
+            <ul className="mt-3 space-y-1 text-sm">
+              {column.links.map(([href, label]) => (
+                <li key={href}>
+                  <Link href={href} className={link}>
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
 
         <div>
-          <p className="text-sm font-semibold">
-            {t.common.information}
-          </p>
-          <ul className="mt-3 space-y-2 text-sm">
-            <li>
-              <Link href="/#apropos" className="text-muted hover:text-brand-dark">
-                {t.common.about}
-              </Link>
-            </li>
-            <li>
-              <Link href="/#contact" className="text-muted hover:text-brand-dark">
-                {t.common.agencies}
-              </Link>
-            </li>
-            <li>
-              <Link href="/#contact" className="text-muted hover:text-brand-dark">
-                {t.nav.contact}
-              </Link>
-            </li>
-            <li>
-              <Link href="/aide" className="text-muted hover:text-brand-dark">
-                FAQ
-              </Link>
-            </li>
-            <li>
-              <Link href="/#entreprises" className="text-muted hover:text-brand-dark">
-                {t.common.partner}
-              </Link>
-            </li>
-            <li>
-              <Link href="/suivi" className="text-muted hover:text-brand-dark">
-                {t.common.trackLink}
-              </Link>
-            </li>
-            <li>
-              <Link href="/boutique" className="text-muted hover:text-brand-dark">
-                {t.nav.shop}
-              </Link>
-            </li>
-            <li>
-              <Link href="/tarifs" className="text-muted hover:text-brand-dark">
-                {t.nav.rates}
-              </Link>
-            </li>
-          </ul>
-        </div>
-
-        <div>
-          <p className="text-sm font-semibold">
-            {t.common.legal}
-          </p>
-          <ul className="mt-3 space-y-2 text-sm">
-            <li>
-              <Link href="/conditions" className="text-muted hover:text-brand-dark">
-                {t.common.terms}
-              </Link>
-            </li>
-            <li>
-              <Link href="/confidentialite" className="text-muted hover:text-brand-dark">
-                {t.common.privacy}
-              </Link>
-            </li>
-            <li>
-              <Link href="/conditions#livraison" className="text-muted hover:text-brand-dark">
-                {t.common.deliveryPolicy}
-              </Link>
-            </li>
-            <li>
-              <Link href="/conditions#remboursement" className="text-muted hover:text-brand-dark">
-                {t.common.refundPolicy}
-              </Link>
-            </li>
-          </ul>
-
-          <p className="mt-5 text-sm font-semibold">
-            {t.common.contactColumn}
-          </p>
-          <ul className="mt-3 space-y-1.5 text-sm text-muted">
+          <p className="font-semibold">{t.common.contactColumn}</p>
+          <ul className="mt-3 space-y-1 text-sm text-white/80">
             {contact.contacts.map((entry, index) => (
-              <li key={`${entry.label}-${index}`} className="flex flex-wrap items-baseline gap-x-1.5">
-                <a
-                  href={telHref(entry.phone)}
-                  className="hover:text-brand-dark"
-                >
+              <li key={`${entry.label}-${index}`} className="flex flex-wrap items-baseline gap-x-2">
+                <a href={telHref(entry.phone)} className={`${link} tabular-nums`}>
                   {PHONE_DISPLAY(entry.phone)}
                 </a>
-                <span className="text-[13px] text-muted">
+                <span className="text-[13px] text-white/70">
                   {entry.label}
-                  {entry.location && entry.location !== entry.label
-                    ? `, ${entry.location}`
-                    : ""}
+                  {entry.location && entry.location !== entry.label ? `, ${entry.location}` : ""}
                 </span>
               </li>
             ))}
             <li>
-              <a href={`mailto:${contact.email}`} className="break-all hover:text-brand-dark">
+              <a href={`mailto:${contact.email}`} className={`${link} break-all`}>
                 {contact.email}
               </a>
             </li>
-            <li>
+            <li className="py-1">
               {contact.address.includes(contact.city)
                 ? contact.address
                 : `${contact.address}, ${contact.city}`}
             </li>
-            <li>{contact.hours}</li>
+            <li className="py-1">{contact.hours}</li>
             {shown.map((office) => (
-              <li key={office.id}>
+              <li key={office.id} className="py-1">
                 {office.city}, {office.countryName}
               </li>
             ))}
@@ -687,20 +476,19 @@ export async function SiteFooter({
         </div>
       </div>
 
-      <div className="border-t border-line">
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-1 px-4 py-4 text-[13px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <span>© NATAPHIL GLOBAL LOGISTICS — {t.common.rights}</span>
-          <span className="flex flex-wrap gap-x-3 gap-y-1">
-            <Link href="/aide" className="hover:text-brand-dark">
-              {t.common.help}
-            </Link>
-            <Link href="/conditions" className="hover:text-brand-dark">
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 py-5 text-[13px] text-white/75 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <span>
+            © {brand().name}. {t.common.rights}
+          </span>
+          <span className="flex flex-wrap gap-x-5">
+            <Link href="/conditions" className={link}>
               {t.common.terms}
             </Link>
-            <Link href="/confidentialite" className="hover:text-brand-dark">
+            <Link href="/confidentialite" className={link}>
               {t.common.privacy}
             </Link>
-            <Link href="/login" className="hover:text-brand-dark">
+            <Link href="/login" className={link}>
               {t.common.admin}
             </Link>
           </span>

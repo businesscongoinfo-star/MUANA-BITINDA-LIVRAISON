@@ -149,3 +149,60 @@ describe('NewsletterService — envoi en tâche de fond et annonce du site', () 
     expect(doc?.sent).toBe(result.audience);
   });
 });
+
+describe('NewsletterService — listes, inscription et campagnes', () => {
+  const message = { subject: 'Nouveau départ', body: 'Un départ de plus chaque semaine.' };
+  const setup = () => {
+    const fake = createFakeFirestore({
+      shop_vendors: [
+        { id: 'v1', name: 'Maison Kongo', status: 'ACTIVE', ownerEmail: 'grace@exemple.cg' },
+        { id: 'v2', name: 'Fermée', status: 'SUSPENDED', ownerEmail: 'ferme@exemple.cg' },
+      ],
+    });
+    const send = vi.fn(async (_message: { to: string; text: string }) => ({
+      channel: 'email' as const,
+      status: 'sent' as const,
+      provider: 'test',
+    }));
+    const service = new NewsletterService(asFirestoreService(fake) as never, { send } as never);
+    return { fake, send, service };
+  };
+
+  it('écrit aux boutiques ouvertes, et la désinscription les retire', async () => {
+    const { service, send } = setup();
+    await service.send({ ...message, audiences: ['shops'], send: true });
+    await service.drain();
+    expect(send.mock.calls.map(([mail]) => mail.to)).toEqual(['grace@exemple.cg']);
+    expect(send.mock.calls[0][0].text).toContain(encodeURIComponent('shop:v1'));
+    await service.unsubscribe('shop:v1', 'c1');
+    expect((await service.audience(undefined, ['shops'])).total).toBe(0);
+  });
+
+  it('un visiteur ne reçoit rien avant d’avoir confirmé son adresse', async () => {
+    const { service, send } = setup();
+    await service.subscribe(' Paul@Exemple.cg ');
+    expect((await service.audience()).groups.subscribers).toBe(0);
+    // Deuxième demande dans l'heure : pas de deuxième e-mail.
+    await service.subscribe('paul@exemple.cg');
+    expect(send).toHaveBeenCalledTimes(1);
+    const [, id, code] = send.mock.calls[0][0].text.match(/id=(\w+)&code=(\w+)/)!;
+    await expect(service.confirm(id, 'faux')).rejects.toThrow('plus valable');
+    await service.confirm(id, code);
+    const audience = await service.audience(undefined, ['subscribers']);
+    expect(audience.recipients.map((row) => row.email)).toEqual(['paul@exemple.cg']);
+  });
+
+  it('garde l’historique, retire l’annonce et supprime une campagne', async () => {
+    const { service } = setup();
+    await service.send({ ...message, audiences: ['shops'], send: true });
+    await service.drain();
+    const [campaign] = await service.campaigns();
+    expect(campaign).toMatchObject({ subject: 'Nouveau départ', sent: 1, status: 'done', announce: true });
+    expect((await service.announcement())?.subject).toBe('Nouveau départ');
+    await service.setAnnounce(campaign.id, false);
+    expect(await service.announcement()).toBeNull();
+    await service.removeCampaign(campaign.id);
+    expect(await service.campaigns()).toEqual([]);
+    await expect(service.removeCampaign(campaign.id)).rejects.toThrow('introuvable');
+  });
+});

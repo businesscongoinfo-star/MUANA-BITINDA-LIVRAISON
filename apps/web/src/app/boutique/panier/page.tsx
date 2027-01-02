@@ -1,3 +1,5 @@
+import { ClosedPage } from "@/components/closed-page";
+import { getSiteSettings } from "@/lib/api";
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { ShopCheckout } from "@/components/shop/checkout";
@@ -15,6 +17,10 @@ export const metadata: Metadata = {
 
 /** Panier et commande : le contenu vit dans l'appareil du visiteur. */
 export default async function CartPage() {
+  if (!(await getSiteSettings()).features.shop) {
+    return <ClosedPage service="shop" active="boutique" />;
+  }
+
   const locale = await currentLocale();
   const t = dictionary(locale).shop;
   const [catalogue, settings, offer, offices] = await Promise.all([

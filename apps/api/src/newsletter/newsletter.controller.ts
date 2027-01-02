@@ -1,7 +1,24 @@
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
 import { NewsletterService } from './newsletter.service.js';
-import { NewsletterDto } from './newsletter.dto.js';
+import {
+  AnnounceDto,
+  ConfirmDto,
+  NewsletterDto,
+  NewsletterTestDto,
+  SubscribeDto,
+} from './newsletter.dto.js';
 
 @Controller('newsletter')
 export class NewsletterController {
@@ -28,6 +45,45 @@ export class NewsletterController {
   @UseGuards(FirebaseAuthGuard, ManagerGuard('customers.manage'))
   send(@Body() dto: NewsletterDto) {
     return this.newsletter.send(dto);
+  }
+
+  /** Le message réel, envoyé à une seule adresse. */
+  @Post('test')
+  @HttpCode(200)
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('customers.manage'))
+  test(@Body() { to, ...dto }: NewsletterTestDto) {
+    return this.newsletter.sendTest(dto, to);
+  }
+
+  @Get('campaigns')
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('customers.manage'))
+  campaigns() {
+    return this.newsletter.campaigns();
+  }
+
+  @Patch('campaigns/:id')
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('customers.manage'))
+  announce(@Param('id') id: string, @Body() dto: AnnounceDto) {
+    return this.newsletter.setAnnounce(id, dto.announce);
+  }
+
+  @Delete('campaigns/:id')
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('customers.manage'))
+  removeCampaign(@Param('id') id: string) {
+    return this.newsletter.removeCampaign(id);
+  }
+
+  /** Inscription d'un visiteur : rien ne part avant qu'il ait confirmé. */
+  @Post('subscribe')
+  @HttpCode(200)
+  subscribe(@Body() dto: SubscribeDto) {
+    return this.newsletter.subscribe(dto.email);
+  }
+
+  @Post('confirm')
+  @HttpCode(200)
+  confirm(@Body() dto: ConfirmDto) {
+    return this.newsletter.confirm(dto.id, dto.code);
   }
 
   /**

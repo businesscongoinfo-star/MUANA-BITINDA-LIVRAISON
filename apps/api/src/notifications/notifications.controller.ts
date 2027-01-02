@@ -18,6 +18,7 @@ import { MailerService } from './mailer.service.js';
 import { SmsService } from './sms.service.js';
 import { IntegrationsService } from '../site/integrations.service.js';
 import { FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard } from '../firebase/auth.guard.js';
+import { brandName } from '../common/brand.js';
 
 class TestEmailDto {
   /** Adresse qui doit recevoir le message de vérification. */
@@ -119,7 +120,7 @@ export class NotificationsController {
   async testSms(@Body() dto: TestSmsDto) {
     const result = await this.sms.send(
       dto.to,
-      'NATAPHIL GLOBAL LOGISTICS : ce SMS confirme que les notifications fonctionnent.',
+      `${brandName()} : ce SMS confirme que les notifications fonctionnent.`,
     );
     return { to: this.sms.normalize(dto.to) ?? dto.to, ...result };
   }

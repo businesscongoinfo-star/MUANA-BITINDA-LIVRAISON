@@ -1,6 +1,7 @@
 import type { ClientContact, ShipmentForMessage } from './notification-templates.js';
 import { PAYMENT_STATUS_LABELS, SHIPMENT_STATUS_LABELS } from './labels.js';
 import { publicSiteUrl } from '../common/public-site.js';
+import { brandName } from '../common/brand.js';
 
 /**
  * Messages client par **événement de transit**.
@@ -16,7 +17,6 @@ import { publicSiteUrl } from '../common/public-site.js';
  * repris trois heures plus tard par le worker.
  */
 
-const BRAND = 'NATAPHIL GLOBAL LOGISTICS';
 const SITE = publicSiteUrl();
 
 export type EventShipment = ShipmentForMessage & {
@@ -100,10 +100,10 @@ export const EVENT_TEMPLATES: Record<string, Template> = {
       `Suivi : ${trackingLink(s)}`,
       ...extraLine(ctx),
       '',
-      BRAND,
+      brandName(),
     ],
     sms: (s) =>
-      `${BRAND}: votre colis ${s.trackingNumber} est bien arrivé à notre entrepôt de ${s.originCity ?? 'départ'}. Suivi: ${trackingLink(s)}`,
+      `${brandName()}: votre colis ${s.trackingNumber} est bien arrivé à notre entrepôt de ${s.originCity ?? 'départ'}. Suivi: ${trackingLink(s)}`,
     withQr: true,
   },
 
@@ -120,10 +120,10 @@ export const EVENT_TEMPLATES: Record<string, Template> = {
       `Suivi : ${trackingLink(s)}`,
       ...extraLine(ctx),
       '',
-      BRAND,
+      brandName(),
     ],
     sms: (s) =>
-      `${BRAND}: votre colis ${s.trackingNumber} est en préparation (${place(s)}). Suivi: ${trackingLink(s)}`,
+      `${brandName()}: votre colis ${s.trackingNumber} est en préparation (${place(s)}). Suivi: ${trackingLink(s)}`,
   },
 
   DEPARTED: {
@@ -142,10 +142,10 @@ export const EVENT_TEMPLATES: Record<string, Template> = {
       `Suivi : ${trackingLink(s)}`,
       ...extraLine(ctx),
       '',
-      BRAND,
+      brandName(),
     ].filter((line) => line !== ''),
     sms: (s) =>
-      `${BRAND}: votre colis ${s.trackingNumber} est parti de ${s.officeCity ?? s.originCity ?? 'notre entrepôt'}. Arrivée prévue: ${dateLabel(s.expectedAt)}. Suivi: ${trackingLink(s)}`,
+      `${brandName()}: votre colis ${s.trackingNumber} est parti de ${s.officeCity ?? s.originCity ?? 'notre entrepôt'}. Arrivée prévue: ${dateLabel(s.expectedAt)}. Suivi: ${trackingLink(s)}`,
   },
 
   ARRIVED_IN_COUNTRY: {
@@ -161,10 +161,10 @@ export const EVENT_TEMPLATES: Record<string, Template> = {
       `Suivi : ${trackingLink(s)}`,
       ...extraLine(ctx),
       '',
-      BRAND,
+      brandName(),
     ],
     sms: (s) =>
-      `${BRAND}: votre colis ${s.trackingNumber} est arrivé à ${s.destinationCity ?? 'destination'}. Suivi: ${trackingLink(s)}`,
+      `${brandName()}: votre colis ${s.trackingNumber} est arrivé à ${s.destinationCity ?? 'destination'}. Suivi: ${trackingLink(s)}`,
   },
 
   RECEIVED_AT_OFFICE: {
@@ -180,10 +180,10 @@ export const EVENT_TEMPLATES: Record<string, Template> = {
       `Suivi : ${trackingLink(s)}`,
       ...extraLine(ctx),
       '',
-      BRAND,
+      brandName(),
     ],
     sms: (s) =>
-      `${BRAND}: votre colis ${s.trackingNumber} est arrivé au bureau de ${place(s)}. Suivi: ${trackingLink(s)}`,
+      `${brandName()}: votre colis ${s.trackingNumber} est arrivé au bureau de ${place(s)}. Suivi: ${trackingLink(s)}`,
     withQr: true,
   },
 
@@ -203,10 +203,10 @@ export const EVENT_TEMPLATES: Record<string, Template> = {
       `Suivi : ${trackingLink(s)}`,
       ...extraLine(ctx),
       '',
-      BRAND,
+      brandName(),
     ].filter((line) => line !== ''),
     sms: (s) =>
-      `${BRAND}: votre colis ${s.trackingNumber} est prêt au retrait à ${place(s)}. Présentez le numéro et une pièce d'identité.`,
+      `${brandName()}: votre colis ${s.trackingNumber} est prêt au retrait à ${place(s)}. Présentez le numéro et une pièce d'identité.`,
     withQr: true,
   },
 
@@ -223,10 +223,10 @@ export const EVENT_TEMPLATES: Record<string, Template> = {
       `Suivi : ${trackingLink(s)}`,
       ...extraLine(ctx),
       '',
-      BRAND,
+      brandName(),
     ],
     sms: (s) =>
-      `${BRAND}: votre colis ${s.trackingNumber} est en cours de livraison. Restez joignable.`,
+      `${brandName()}: votre colis ${s.trackingNumber} est en cours de livraison. Restez joignable.`,
   },
 
   DELIVERED: {
@@ -242,10 +242,10 @@ export const EVENT_TEMPLATES: Record<string, Template> = {
       `Suivi : ${trackingLink(s)}`,
       ...extraLine(ctx),
       '',
-      BRAND,
+      brandName(),
     ],
     sms: (s) =>
-      `${BRAND}: votre colis ${s.trackingNumber} a été livré. Merci de votre confiance. Suivi: ${trackingLink(s)}`,
+      `${brandName()}: votre colis ${s.trackingNumber} a été livré. Merci de votre confiance. Suivi: ${trackingLink(s)}`,
     withQr: true,
   },
 
@@ -262,10 +262,10 @@ export const EVENT_TEMPLATES: Record<string, Template> = {
       `Suivi : ${trackingLink(s)}`,
       ...extraLine(ctx),
       '',
-      BRAND,
+      brandName(),
     ],
     sms: (s) =>
-      `${BRAND}: paiement reçu pour votre colis ${s.trackingNumber}. Merci.`,
+      `${brandName()}: paiement reçu pour votre colis ${s.trackingNumber}. Merci.`,
   },
 
   PAYMENT_DUE: {
@@ -282,10 +282,10 @@ export const EVENT_TEMPLATES: Record<string, Template> = {
       `Suivi : ${trackingLink(s)}`,
       ...extraLine(ctx),
       '',
-      BRAND,
+      brandName(),
     ],
     sms: (s) =>
-      `${BRAND}: solde à régler (${money(s.amountDue ?? s.price, s.currency)}) pour le colis ${s.trackingNumber}.`,
+      `${brandName()}: solde à régler (${money(s.amountDue ?? s.price, s.currency)}) pour le colis ${s.trackingNumber}.`,
   },
 
   EXTRA_FEES: {
@@ -301,10 +301,10 @@ export const EVENT_TEMPLATES: Record<string, Template> = {
       `Suivi : ${trackingLink(s)}`,
       ...extraLine(ctx),
       '',
-      BRAND,
+      brandName(),
     ],
     sms: (s) =>
-      `${BRAND}: frais supplémentaires de ${money(s.amountDue ?? s.price, s.currency)} sur le colis ${s.trackingNumber}.`,
+      `${brandName()}: frais supplémentaires de ${money(s.amountDue ?? s.price, s.currency)} sur le colis ${s.trackingNumber}.`,
   },
 
   DELAYED: {
@@ -320,10 +320,10 @@ export const EVENT_TEMPLATES: Record<string, Template> = {
       `Suivi : ${trackingLink(s)}`,
       ...extraLine(ctx),
       '',
-      BRAND,
+      brandName(),
     ],
     sms: (s) =>
-      `${BRAND}: retard sur votre colis ${s.trackingNumber}. Nous vous informons dès que possible.`,
+      `${brandName()}: retard sur votre colis ${s.trackingNumber}. Nous vous informons dès que possible.`,
   },
 
   INCIDENT: {
@@ -339,10 +339,10 @@ export const EVENT_TEMPLATES: Record<string, Template> = {
       `Suivi : ${trackingLink(s)}`,
       ...extraLine(ctx),
       '',
-      BRAND,
+      brandName(),
     ],
     sms: (s) =>
-      `${BRAND}: incident signalé sur votre colis ${s.trackingNumber}. Notre service client vous contacte.`,
+      `${brandName()}: incident signalé sur votre colis ${s.trackingNumber}. Notre service client vous contacte.`,
   },
 
   MISSING_DOCUMENT: {
@@ -358,10 +358,10 @@ export const EVENT_TEMPLATES: Record<string, Template> = {
       `Suivi : ${trackingLink(s)}`,
       ...extraLine(ctx),
       '',
-      BRAND,
+      brandName(),
     ],
     sms: (s) =>
-      `${BRAND}: document manquant pour le colis ${s.trackingNumber}. Merci de contacter votre bureau.`,
+      `${brandName()}: document manquant pour le colis ${s.trackingNumber}. Merci de contacter votre bureau.`,
   },
 
   DESTINATION_CHANGED: {
@@ -377,10 +377,10 @@ export const EVENT_TEMPLATES: Record<string, Template> = {
       `Suivi : ${trackingLink(s)}`,
       ...extraLine(ctx),
       '',
-      BRAND,
+      brandName(),
     ],
     sms: (s) =>
-      `${BRAND}: destination modifiée pour le colis ${s.trackingNumber} → ${s.destinationCity ?? 'nouveau bureau'}.`,
+      `${brandName()}: destination modifiée pour le colis ${s.trackingNumber} → ${s.destinationCity ?? 'nouveau bureau'}.`,
   },
 
   DELIVERY_FAILED: {
@@ -399,10 +399,10 @@ export const EVENT_TEMPLATES: Record<string, Template> = {
       `Suivi : ${trackingLink(s)}`,
       ...extraLine(ctx),
       '',
-      BRAND,
+      brandName(),
     ].filter((line) => line !== ''),
     sms: (s) =>
-      `${BRAND}: livraison non effectuée pour le colis ${s.trackingNumber}. Contactez votre bureau.`,
+      `${brandName()}: livraison non effectuée pour le colis ${s.trackingNumber}. Contactez votre bureau.`,
   },
 };
 

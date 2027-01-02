@@ -294,6 +294,20 @@ const LINKS = [
     roles: ["SUPER_ADMIN", "ADMIN"],
   },
   {
+    href: "/admin/plateforme",
+    section: "administration",
+    label: "platform" as const,
+    icon: IconGrid,
+    roles: ["SUPER_ADMIN", "ADMIN"],
+  },
+  {
+    href: "/admin/integrations",
+    section: "administration",
+    label: "gateways" as const,
+    icon: IconReceipt,
+    roles: ["SUPER_ADMIN", "ADMIN"],
+  },
+  {
     href: "/admin/settings",
     section: "administration",
     label: "settings" as const,
@@ -409,7 +423,7 @@ export function AdminNav({
   const { t } = useDictionary();
 
   const isActive = (href: string, exact?: boolean) =>
-    exact ? pathname === href : pathname.startsWith(href);
+    pathname === href || (!exact && pathname.startsWith(`${href}/`));
 
   // Sans rôle connu (profil momentanément indisponible), on n'affiche que le
   // strict minimum plutôt que d'exposer des écrans inaccessibles.

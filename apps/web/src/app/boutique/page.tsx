@@ -1,3 +1,5 @@
+import { PageBanner } from "@/components/page-banner";
+import { ClosedPage } from "@/components/closed-page";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -6,18 +8,22 @@ import { ShippingEstimate } from "@/components/shipping-estimate";
 import { ShopCatalogue } from "@/components/shop/catalogue";
 import { ClosedNotice, ShopFacts } from "@/components/shop/shop-facts";
 import { VendorMark } from "@/components/shop/vendor-mark";
-import { getPublicCategoryFees, getPublicDestinations, getShopMarketplace } from "@/lib/api";
+import { getPublicCategoryFees, getPublicDestinations, getShopMarketplace, getSiteSettings } from "@/lib/api";
 import { currentLocale } from "@/lib/i18n/server";
 import { dictionary } from "@/lib/i18n";
 import { articleCount } from "@/lib/shop-format";
 import { loadCatalogue, loadShopSettings, mobileMoneyOpen } from "@/lib/shop-data";
+import { branded } from "@/lib/brand";
 
-export const metadata: Metadata = {
-  title: "Boutique",
-  description:
-    "Articles proposés par NATAPHIL GLOBAL LOGISTICS : commandez en ligne, retirez au bureau ou faites-vous livrer.",
-  alternates: { canonical: "/boutique" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  await currentLocale();
+  return {
+    title: "Boutique",
+    description:
+      branded("Articles proposés par NATAPHIL GLOBAL LOGISTICS : commandez en ligne, retirez au bureau ou faites-vous livrer."),
+    alternates: { canonical: "/boutique" },
+  };
+}
 
 export const instant = false;
 
@@ -38,6 +44,9 @@ export default async function ShopPage({
   if (typeof article === "string" && article) {
     redirect(`/boutique/article/${encodeURIComponent(article)}`);
   }
+
+  const site = await getSiteSettings();
+  if (!site.features.shop) return <ClosedPage service="shop" active="boutique" />;
 
   const locale = await currentLocale();
   const dict = dictionary(locale);
@@ -63,24 +72,24 @@ export default async function ShopPage({
   return (
     <>
       <SiteHeader active="boutique" />
-      <main className="mx-auto w-full max-w-7xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
-        <header className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-          <div>
-            <h1 className="text-3xl sm:text-4xl">{t.title}</h1>
-            <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted">
-              {settings?.tagline || t.intro}
-            </p>
-          </div>
-          <nav aria-label={t.myOrders} className="flex gap-5 text-sm font-medium">
-            <Link href="/boutique/suivi" className="py-2 underline underline-offset-4 hover:text-brand">
+      <main className="flex-1">
+        <PageBanner title={t.title} intro={settings?.tagline || t.intro} photo="boutique-wax">
+          <nav aria-label={t.myOrders} className="flex flex-wrap gap-3 text-sm font-medium">
+            <Link
+              href="/boutique/suivi"
+              className="inline-flex min-h-11 items-center rounded-lg border border-white/50 bg-[#0a2a1f]/60 px-4 hover:border-white"
+            >
               {t.searchOrder}
             </Link>
-            <Link href="/compte/espace" className="py-2 underline underline-offset-4 hover:text-brand">
+            <Link
+              href="/compte/espace"
+              className="inline-flex min-h-11 items-center rounded-lg border border-white/50 bg-[#0a2a1f]/60 px-4 hover:border-white"
+            >
               {t.myOrders}
             </Link>
           </nav>
-        </header>
-
+        </PageBanner>
+        <div className="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6">
         {settings?.enabled === false && <ClosedNotice t={t} />}
 
         <ShopCatalogue
@@ -169,6 +178,7 @@ export default async function ShopPage({
             </div>
           </details>
         )}
+        </div>
       </main>
       <SiteFooter />
     </>

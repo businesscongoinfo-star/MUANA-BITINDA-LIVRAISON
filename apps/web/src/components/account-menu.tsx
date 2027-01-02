@@ -11,6 +11,7 @@ import { getProfile, type Profile } from "@/lib/api";
 import { IconPerson } from "./icons";
 import { dictionary } from "@/lib/i18n";
 import type { Locale } from "@mb/shared";
+import { logoUrl } from "@/lib/brand";
 
 const MARQUE = "/brand/marque.svg";
 
@@ -107,7 +108,7 @@ export function AccountMenu({ locale = "fr" }: { locale?: Locale }) {
         className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-2.5 text-xs font-medium transition-colors hover:border-brand"
       >
         <span className="grid size-7 place-items-center overflow-hidden rounded-full bg-brand/10 text-[13px] font-bold text-brand-dark">
-          {initials || <Image src={MARQUE} alt="" width={18} height={18} />}
+          {initials || <Image src={logoUrl() ?? MARQUE} alt="" width={18} height={18} />}
         </span>
         {/*
          * Le nom n'est plus écrit dans la barre : même tronqué, un nom long

@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { brand, brandRest, logoUrl } from "@/lib/brand";
 
 /**
  * Identité visuelle NATAPHIL GLOBAL LOGISTICS (NTP).
@@ -7,16 +8,11 @@ import Image from "next/image";
  *   sigle NTP, vague jaune et bleue) détouré sur fond transparent ;
  * - `marque.svg` : monogramme seul — disque vert, NTP, vague — lisible dès
  *   32 px, là où l'anneau de texte du logo complet deviendrait une bouillie.
+ *
+ * Un logo enregistré dans l'espace administrateur remplace les deux.
  */
 const MARQUE = "/brand/marque.svg";
 const LOGO = "/brand/logo.png";
-
-/** Nom complet de la marque, tel qu'il s'écrit dans les titres et les textes. */
-export const BRAND_NAME = "NATAPHIL GLOBAL LOGISTICS";
-/** Sigle utilisé quand la place manque (en-tête, pied de page). */
-export const BRAND_SHORT = "NATAPHIL";
-/** Deuxième ligne du bloc-marque. */
-export const BRAND_SUBLINE = "Global Logistics";
 
 const SIZES = {
   xs: 32,
@@ -42,11 +38,12 @@ export function Logo({
   const px = SIZES[size];
   // Le texte de l'anneau n'est net qu'à partir de 64 px.
   const complet = px >= SIZES.lg;
+  const custom = logoUrl();
 
   return (
     <Image
-      src={complet ? LOGO : MARQUE}
-      alt="NATAPHIL GLOBAL LOGISTICS (NTP) — transport et logistique internationale"
+      src={custom ?? (complet ? LOGO : MARQUE)}
+      alt={brand().name}
       width={px}
       height={px}
       priority={priority}
@@ -54,7 +51,7 @@ export function Logo({
       className={`shrink-0 object-contain ${className}`}
       style={{ width: px, height: px }}
       // Le monogramme est un SVG tracé à la main : pas de flou de redimension.
-      unoptimized={!complet}
+      unoptimized={!complet || custom !== null}
     />
   );
 }
@@ -62,28 +59,29 @@ export function Logo({
 /**
  * Logo + nom en deux lignes, pour l'en-tête et le pied de page.
  *
- * « NATAPHIL » reste lisible en petits corps ; « GLOBAL LOGISTICS » passe en
- * capitales espacées sous le nom, comme sur l'anneau du logo.
+ * Le nom court reste lisible en petits corps ; la fin du nom complet passe
+ * dessous, plus discrète.
  */
 export function LogoLockup({
   size = "sm",
   priority = false,
-  subtitle = BRAND_SUBLINE,
+  subtitle = brandRest(),
+  tone = "auto",
 }: {
   size?: LogoSize;
   priority?: boolean;
   subtitle?: string;
+  /** `dark` : posé sur une plaque sombre, quel que soit le thème. */
+  tone?: "auto" | "dark";
 }) {
   return (
     <span className="flex items-center gap-2.5">
       <Logo size={size} priority={priority} />
       <span className="flex flex-col leading-tight">
-        <span className="text-sm font-semibold tracking-tight">
-          {BRAND_SHORT}
+        <span className="text-base font-bold tracking-tight">
+          {brand().short}
         </span>{" "}
-        <span className="text-[11px] text-muted">
-          {subtitle}
-        </span>
+        {subtitle && <span className={`text-xs ${tone === "dark" ? "text-white/75" : "text-muted"}`}>{subtitle}</span>}
       </span>
     </span>
   );

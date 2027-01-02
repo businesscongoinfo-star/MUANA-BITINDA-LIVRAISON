@@ -15,6 +15,7 @@ import { newId, patchOne, readOne } from '../firebase/firestore.utils.js';
 import type { MemberRecord } from '../firebase/auth.service.js';
 import { encodeQr } from '../notifications/qr.js';
 import { base32, matchCode, newSecret, otpauthUrl } from './totp.js';
+import { brandShort } from '../common/brand.js';
 
 /**
  * Double authentification du personnel.
@@ -54,7 +55,6 @@ const MAX_FAILURES = 5;
 const LOCK_MS = 15 * 60_000;
 const RECOVERY_CODES = 8;
 const KEPT_SESSIONS = 10;
-const ISSUER = 'NATAPHIL';
 
 const clean = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 const hash = (code: string) => createHash('sha256').update(clean(code)).digest('hex');
@@ -87,7 +87,7 @@ export class TwoFactorService {
       }
       return { writes: new Map([[actor.id, { pending: secret }]]), result: null };
     });
-    const { size, modules } = encodeQr(otpauthUrl(secret, actor.email ?? actor.id, ISSUER));
+    const { size, modules } = encodeQr(otpauthUrl(secret, actor.email ?? actor.id, brandShort()));
     let path = '';
     modules.forEach((row, y) =>
       row.forEach((dark, x) => {

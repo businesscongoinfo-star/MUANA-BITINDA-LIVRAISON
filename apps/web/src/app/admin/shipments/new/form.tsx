@@ -192,7 +192,7 @@ function SenderFields({
               id="senderEmail"
               name="senderEmail"
               type="email"
-              placeholder="agent@nataphil.com"
+              placeholder="agent@exemple.com"
               className={inputClass}
             />
           </div>

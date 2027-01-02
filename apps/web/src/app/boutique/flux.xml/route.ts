@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
     // flux en erreur, alors qu'un XML valide sans article garde le catalogue
     // en place jusqu'au prochain passage.
     return new Response(
-      '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>NATAPHIL — Boutique</title><link>/boutique</link></channel></rss>',
+      '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>Boutique</title><link>/boutique</link></channel></rss>',
       {
         status: 200,
         headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "no-store" },

@@ -1,10 +1,10 @@
+import { QuoteLink } from "@/components/quote-link";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AssistantDock } from "@/components/assistant-panel";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { Photo } from "@/components/photo";
 import {
-  IconArrowRight,
   IconCheck,
   IconPhone,
   IconSearch,
@@ -24,13 +24,17 @@ import { WorldNetworkMap } from "@/components/world-network-map";
 import { buildNetworkMap } from "@/lib/network-map-data";
 import { currentLocale } from "@/lib/i18n/server";
 import { dictionary, fill, type Dictionary } from "@/lib/i18n";
+import { branded } from "@/lib/brand";
 
 
-export const metadata: Metadata = {
-  title: "Destinations internationales",
-  description:
-    "Les pays réellement desservis par le réseau NATAPHIL GLOBAL LOGISTICS, avec les villes couvertes, le mode de transport et le délai indicatif de chaque couloir.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  await currentLocale();
+  return {
+    title: "Destinations internationales",
+    description:
+      branded("Les pays réellement desservis par le réseau NATAPHIL GLOBAL LOGISTICS, avec les villes couvertes, le mode de transport et le délai indicatif de chaque couloir."),
+  };
+}
 
 export const instant = false;
 
@@ -244,12 +248,11 @@ export default async function DestinationsPage() {
                   <IconSearch className="size-4" />
                   {t.destinationPage.track}
                 </Link>
-                <Link
-                  href="/#devis"
+                <QuoteLink
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-5 py-3 text-sm font-semibold transition hover:border-brand"
                 >
                   {t.destinationPage.quote}
-                </Link>
+                </QuoteLink>
               </div>
 
               <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted">
@@ -391,7 +394,6 @@ export default async function DestinationsPage() {
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-dark"
             >
               {t.destinationPage.requestDestination}
-              <IconArrowRight className="size-4" />
             </a>
           </div>
 
@@ -495,7 +497,6 @@ export default async function DestinationsPage() {
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/30 px-5 py-3 text-sm font-semibold transition hover:bg-surface/10"
                 >
                   {t.destinationPage.clientArea}
-                  <IconArrowRight className="size-4" />
                 </Link>
               </div>
             </div>

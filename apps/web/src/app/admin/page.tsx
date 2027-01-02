@@ -1,22 +1,27 @@
 import Link from "next/link";
 import { StatusBadge } from "@/components/status-badge";
-import { countryName } from "@mb/shared";
+import { ActivityChart } from "@/components/dashboard/activity-chart";
+import { BarList } from "@/components/dashboard/bar-list";
+import { panelButton, panelGhost, ScenePanel } from "@/components/dashboard/scene-panel";
+import { TodoList } from "@/components/dashboard/todo-list";
+import { card, cardTitle } from "@/app/fournisseur/styles";
 import { flag } from "@/lib/flag";
 import {
   ApiError,
-  formatDate,
   formatMoney,
+  getProfile,
   getStats,
   getTeamOverview,
   listShipments,
-  STATUS_LABELS,
+  type Profile,
   type ShipmentStatus,
   type Stats,
 } from "@/lib/api";
-import { readSession } from "@/lib/server-api";
-import { getProfile, type Profile } from "@/lib/api";
+import { dictionary, fill } from "@/lib/i18n";
 import { adminText } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
+import { readSession } from "@/lib/server-api";
+import { localeTag } from "@/lib/shop-format";
 
 export const instant = false;
 
@@ -27,10 +32,16 @@ const PIPELINE: ShipmentStatus[] = [
   "IN_TRANSIT",
   "OUT_FOR_DELIVERY",
   "DELIVERED",
+  "RETURNED",
+  "CANCELLED",
 ];
 
+/** Au-delà, la liste des pays n'apprend plus rien : le reste est regroupé. */
+const COUNTRIES_SHOWN = 6;
+
 export default async function AdminDashboard() {
-  const text = adminText(await currentLocale());
+  const locale = await currentLocale();
+  const text = adminText(locale);
   let stats: Stats | null = null;
   let recent: Awaited<ReturnType<typeof listShipments>> | null = null;
   let team: Awaited<ReturnType<typeof getTeamOverview>> | null = null;
@@ -50,8 +61,8 @@ export default async function AdminDashboard() {
   } catch (cause) {
     error =
       cause instanceof ApiError
-        ? `L'API a répondu ${cause.status} : ${cause.message}`
-        : "Impossible de joindre l'API.";
+        ? cause.message
+        : text("tableau/panne");
   }
 
   const role = profile?.role ?? null;
@@ -59,278 +70,279 @@ export default async function AdminDashboard() {
   /** Angle de lecture propre à chaque métier (les chiffres sont déjà filtrés). */
   const VIEWS: Record<
     string,
-    { title: string; subtitle: string; hints: [string, string, string, string] }
+    { title: string; subtitle: string }
   > = {
     ADMIN: {
       title: text("./tableau-de-bord"),
       subtitle: text("./vue-d-ensemble-des-operations-et-acces-rapides"),
-      hints: [text("./au-total"), text("./a-traiter"), text("./terminees"), text("./hors-annulees")],
     },
     MANAGER: {
       title: text("./tableau-de-bord"),
       subtitle:
         text("./pilotage-des-expeditions-et-de-l-equipe-sur-vo"),
-      hints: [text("./sur-vos-pays"), text("./a-traiter"), text("./terminees"), text("./sur-vos-pays")],
     },
     AGENT: {
       title: text("./mon-agence"),
       subtitle:
         text("./les-colis-de-votre-agence-et-ceux-que-vous-ave"),
-      hints: [text("./dans-votre-perimetre"), text("./a-faire-avancer"), text("./livres"), text("./recettes-suivies")],
     },
     COURIER: {
       title: text("./mes-livraisons"),
       subtitle: text("./les-colis-qui-vous-sont-affectes-a-livrer-et-a"),
-      hints: [text("./affectes"), text("./en-cours"), text("./livres"), text("./valeur-suivie")],
     },
   };
 
   const view = VIEWS[role ?? "ADMIN"] ?? VIEWS.ADMIN;
-
   // Un livreur n'enregistre pas d'expédition : son bouton principal serait un
   // cul-de-sac (l'API refuserait la création).
-  const canCreate = (profile?.effectivePermissions ?? []).includes(
-    "shipments.create",
-  );
+  const canCreate = (profile?.effectivePermissions ?? []).includes("shipments.create");
 
-  const cards = stats
+  const tag = localeTag(locale);
+  const number = new Intl.NumberFormat(tag);
+  const percent = new Intl.NumberFormat(tag, {
+    style: "percent",
+    maximumFractionDigits: 0,
+    signDisplay: "exceptZero",
+  });
+  const regions = new Intl.DisplayNames(tag, { type: "region", fallback: "code" });
+  const statusLabel = dictionary(locale).status;
+  const date = new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", year: "numeric" });
+
+  const recentPeriod = stats?.recent;
+  const previous = stats?.previous;
+  const evolution = (key: "created" | "delivered") =>
+    recentPeriod && previous && previous[key] > 0
+      ? fill(text("tableau/evolution"), {
+          pct: percent.format((recentPeriod[key] - previous[key]) / previous[key]),
+        })
+      : text("tableau/30-jours");
+  // Une devise par ligne : la plus forte en grand, les autres en dessous.
+  const revenues = Object.entries(recentPeriod?.revenues ?? {}).sort((a, b) => b[1] - a[1]);
+  const amount = ([currency, sum]: [string, number]) => formatMoney(sum, currency as never);
+
+  const figures = stats
     ? [
-        { label: text("./expeditions"), value: String(stats.total), hint: view.hints[0] },
-        { label: text("./en-cours"), value: String(stats.active), hint: view.hints[1] },
         {
-          label: text("./livrees"),
-          value: String(stats.delivered),
-          hint: view.hints[2],
+          label: text("tableau/enregistres"),
+          value: number.format(recentPeriod?.created ?? stats.total),
+          hint: evolution("created"),
         },
         {
-          label: text("./recettes"),
-          value: formatMoney(stats.revenue),
-          hint: view.hints[3],
+          label: text("tableau/en-route"),
+          value: number.format(stats.active),
+          hint: text("tableau/aujourdhui"),
+        },
+        {
+          label: text("tableau/livres"),
+          value: number.format(recentPeriod?.delivered ?? stats.delivered),
+          hint: evolution("delivered"),
+        },
+        {
+          label: text("tableau/recettes"),
+          value: revenues[0] ? amount(revenues[0]) : "—",
+          hint: revenues.length > 1 ? revenues.slice(1).map(amount).join(", ") : text("tableau/30-jours"),
         },
       ]
     : [];
 
+  const shipmentsBy = (status: ShipmentStatus) => `/admin/shipments?status=${status}`;
+  const countries = stats?.byCountry ?? [];
+  const others = countries.slice(COUNTRIES_SHOWN).reduce((sum, row) => sum + row.count, 0);
+
   return (
-    <>
-      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-            {view.title}
-          </h1>
-          <p className="mt-1 text-sm text-muted">{view.subtitle}</p>
-        </div>
-        <div className="flex gap-2">
-          {canCreate && (
-            <Link
-              href="/admin/shipments/new"
-              className="flex-1 rounded-xl bg-brand px-4 py-2.5 text-center text-sm font-semibold transition-colors hover:bg-brand-dark sm:flex-none"
-            >
-              {text("./nouvelle-expedition")}
+    <div className="space-y-6">
+      <ScenePanel
+        scene="port"
+        title={view.title}
+        intro={view.subtitle}
+        figures={figures}
+        actions={
+          <>
+            {canCreate && (
+              <Link href="/admin/shipments/new" className={panelButton}>
+                {text("./nouvelle-expedition")}
+              </Link>
+            )}
+            <Link href="/admin/shipments" className={panelGhost}>
+              {text("./expeditions")}
             </Link>
-          )}
-          <Link
-            href="/admin/shipments"
-            className="flex-1 rounded-xl border border-line bg-surface px-4 py-2.5 text-center text-sm font-semibold transition-colors hover:border-brand sm:flex-none"
-          >
-            {text("./expeditions")}
-          </Link>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {error && (
-        <div role="alert" className="mt-6 rounded-xl border border-rose-500/30 bg-rose-500/15 p-4 text-sm text-rose-300">
+        <p role="alert" className="rounded-xl bg-rose-500/15 p-4 text-[15px] text-danger">
           {error}
-        </div>
+        </p>
       )}
-
-      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {cards.map((card) => (
-          <div
-            key={card.label}
-            className="rounded-xl border border-line bg-surface p-4 sm:p-5"
-          >
-            <p className="text-xs text-muted">
-              {card.label}
-            </p>
-            <p className="mt-1.5 text-xl font-semibold tabular-nums sm:text-2xl">
-              {card.value}
-            </p>
-            <p className="text-xs text-muted">{card.hint}</p>
-          </div>
-        ))}
-      </div>
 
       {stats && (
-        <section className="mt-6 grid gap-4 lg:grid-cols-[1.35fr_0.65fr]">
-          <div className="rounded-xl border border-line bg-surface p-5">
-            <h2 className="text-sm font-semibold">{text("./repartition-par-statut")}</h2>
-            <div className="mt-4 space-y-2.5">
-              {PIPELINE.concat(["RETURNED", "CANCELLED"]).map((status) => {
-                const count = stats.byStatus[status] ?? 0;
-                const percent = stats.total
-                  ? Math.round((count / stats.total) * 100)
-                  : 0;
-                return (
-                  <div key={status} className="flex items-center gap-3">
-                    <span className="w-24 shrink-0 text-xs text-muted sm:w-32">
-                      {STATUS_LABELS[status]}
-                    </span>
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-black/[0.06]">
-                      <div
-                        className="h-full rounded-full bg-brand"
-                        style={{ width: `${percent}%` }}
-                      />
-                    </div>
-                    <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted sm:w-16">
-                      {count} · {percent}%
-                    </span>
-                  </div>
-                );
-              })}
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <div className="space-y-6">
+            {stats.daily && (
+              <section className={`${card} p-5`}>
+                <h2 className={`${cardTitle} mb-4`}>{text("tableau/activite")}</h2>
+                <ActivityChart days={stats.daily} />
+              </section>
+            )}
+            <section className={`${card} p-5`}>
+              <h2 className={`${cardTitle} mb-3`}>{text("tableau/etapes")}</h2>
+              <BarList
+                className="gap-x-8 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-4"
+                format={(count) => number.format(count)}
+                bars={PIPELINE.map((status) => ({
+                  key: status,
+                  label: statusLabel[status],
+                  count: stats.byStatus[status] ?? 0,
+                  href: shipmentsBy(status),
+                }))}
+              />
+            </section>
+            </div>
+            <div className="space-y-6">
+            <section className={`${card} p-5`}>
+              <h2 className={cardTitle}>{text("tableau/a-traiter")}</h2>
+              <TodoList
+                empty={text("tableau/rien")}
+                items={[
+                  {
+                    label: text("tableau/retard"),
+                    count: stats.late ?? 0,
+                    href: "/admin/shipments",
+                    urgent: true,
+                  },
+                  {
+                    label: text("tableau/a-confirmer"),
+                    count: stats.byStatus.PENDING ?? 0,
+                    href: shipmentsBy("PENDING"),
+                  },
+                  {
+                    label: text("tableau/a-livrer"),
+                    count: stats.byStatus.OUT_FOR_DELIVERY ?? 0,
+                    href: shipmentsBy("OUT_FOR_DELIVERY"),
+                  },
+                  {
+                    label: text("tableau/retournes"),
+                    count: stats.byStatus.RETURNED ?? 0,
+                    href: shipmentsBy("RETURNED"),
+                  },
+                ]}
+              />
+            </section>
+            {countries.length > 0 && (
+              <section className={`${card} p-5`}>
+                <h2 className={`${cardTitle} mb-3`}>{text("./destinations-par-pays")}</h2>
+                <BarList
+                  format={(count) => number.format(count)}
+                  bars={[
+                    ...countries.slice(0, COUNTRIES_SHOWN).map(({ code, count }) => ({
+                      key: code,
+                      label: (
+                        <>
+                          <span aria-hidden>{flag(code)}</span> {regions.of(code)}
+                        </>
+                      ),
+                      count,
+                      href: `/admin/shipments?country=${code}`,
+                    })),
+                    ...(others > 0
+                      ? [{ key: "others", label: text("tableau/autres"), count: others }]
+                      : []),
+                  ]}
+                />
+              </section>
+            )}
             </div>
           </div>
-
-          <div className="space-y-3">
-            <Link
-              href="/admin/customers"
-              className="block rounded-xl border border-line bg-surface p-5 transition-shadow hover:shadow-sm"
-            >
-              <p className="text-xs text-muted">
-                Clients
-              </p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">
-                {stats.customers}
-              </p>
-              <p className="text-xs text-brand">{text("./gerer-les-clients")}</p>
-            </Link>
-            <Link
-              href="/admin/team"
-              className="block rounded-xl border border-line bg-surface p-5 transition-shadow hover:shadow-sm"
-            >
-              <p className="text-xs text-muted">
-                {text("./equipe")}
-              </p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">
-                {team?.total ?? 0}
-              </p>
-              <p className="text-xs text-brand">{text("./roles-et-pays")}</p>
-            </Link>
-            <Link
-              href="/admin/agencies"
-              className="block rounded-xl border border-line bg-surface p-5 transition-shadow hover:shadow-sm"
-            >
-              <p className="text-xs text-muted">
-                Agences
-              </p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">
-                {stats.agencies}
-              </p>
-              <p className="text-xs text-brand">{text("./voir-le-reseau")}</p>
-            </Link>
-          </div>
-        </section>
-      )}
-
-      {stats?.byCountry && stats.byCountry.length > 0 && (
-        <section className="mt-6 rounded-xl border border-line bg-surface p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">{text("./destinations-par-pays")}</h2>
-            <Link
-              href="/admin/shipments"
-              className="text-xs font-semibold text-brand hover:text-brand-dark"
-            >
-              {text("./filtrer-les-expeditions")}
-            </Link>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {stats.byCountry.map(({ code, count }) => {
-              const percent = stats.total
-                ? Math.round((count / stats.total) * 100)
-                : 0;
-              return (
-                <Link
-                  key={code}
-                  href={`/admin/shipments?country=${code}`}
-                  className="flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-xs transition-colors hover:border-brand"
-                >
-                  <span aria-hidden className="text-base leading-none">
-                    {flag(code)}
-                  </span>
-                  <span className="font-medium">{countryName(code)}</span>
-                  <span className="text-muted">
-                    {count} · {percent}%
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
       )}
 
       {recent && (
-        <section className="mt-6 rounded-xl border border-line bg-surface">
-          <div className="flex items-center justify-between border-b border-line px-5 py-3">
-            <h2 className="text-sm font-semibold">{text("./dernieres-expeditions")}</h2>
+        <section className={card}>
+          <div className="flex items-center justify-between gap-3 px-5 pt-5">
+            <h2 className={cardTitle}>{text("./dernieres-expeditions")}</h2>
             <Link
               href="/admin/shipments"
-              className="text-xs font-semibold text-brand hover:text-brand-dark"
+              className="text-sm text-muted underline underline-offset-4 hover:text-foreground"
             >
-              Tout voir →
+              {text("tableau/tout-voir")}
             </Link>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs text-muted">
+          {recent.data.length === 0 ? (
+            <p className="px-5 pb-6 pt-3 text-[15px] text-muted">{text("tableau/aucun-colis")}</p>
+          ) : (
+            <table className="mt-3 w-full table-fixed text-left text-sm">
+              <thead className="border-b border-line text-muted">
                 <tr>
-                  <th className="px-4 py-2 font-medium sm:px-5">{text("./numero")}</th>
-                  <th className="px-3 py-2 font-medium">Destinataire</th>
-                  <th className="px-3 py-2 font-medium">{text("boutique/statut")}</th>
+                  <th className="px-5 py-2 font-medium">{text("./numero")}</th>
                   <th className="hidden px-3 py-2 font-medium sm:table-cell">
-                    Prix
+                    {text("tableau/destinataire")}
                   </th>
-                  <th className="hidden px-3 py-2 font-medium md:table-cell">
+                  <th className="w-36 px-3 py-2 font-medium">{text("boutique/statut")}</th>
+                  <th className="hidden w-32 px-3 py-2 text-right font-medium lg:table-cell">
+                    {text("tableau/prix")}
+                  </th>
+                  <th className="hidden w-32 px-5 py-2 text-right font-medium md:table-cell">
                     {text("./creee")}
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {recent.data.map((shipment) => (
-                  <tr key={shipment.id} className="hover:bg-black/[0.015]">
-                    <td className="px-4 py-3 sm:px-5">
+                  <tr key={shipment.id} className="hover:bg-surface-2">
+                    <td className="px-5 py-3">
                       <Link
                         href={`/admin/shipments/${shipment.id}`}
-                        className="font-mono text-xs font-semibold text-brand hover:underline"
+                        className="block truncate font-semibold tabular-nums underline-offset-4 hover:underline"
                       >
                         {shipment.trackingNumber}
                       </Link>
-                      <p className="text-xs text-muted">
+                      <span className="block truncate text-[13px] text-muted">
                         {shipment.description ?? "—"}
-                      </p>
+                      </span>
                     </td>
-                    <td className="px-3 py-3">
-                      <p className="text-sm">
-                        {shipment.recipient?.fullName ?? "—"}
-                      </p>
-                      <p className="text-xs text-muted">
+                    <td className="hidden px-3 py-3 sm:table-cell">
+                      <span className="block truncate">{shipment.recipient?.fullName ?? "—"}</span>
+                      <span className="block truncate text-[13px] text-muted">
                         {shipment.recipient?.phone ?? "—"}
-                      </p>
+                      </span>
                     </td>
                     <td className="px-3 py-3">
                       <StatusBadge status={shipment.status} />
                     </td>
-                    <td className="hidden px-3 py-3 text-xs sm:table-cell">
+                    <td className="hidden px-3 py-3 text-right tabular-nums lg:table-cell">
                       {formatMoney(shipment.price, shipment.currency)}
                     </td>
-                    <td className="hidden px-3 py-3 text-xs text-muted md:table-cell">
-                      {formatDate(shipment.createdAt)}
+                    <td className="hidden px-5 py-3 text-right text-muted md:table-cell">
+                      {date.format(new Date(shipment.createdAt))}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          )}
         </section>
       )}
-    </>
+
+      {stats && (
+        <nav aria-label={text("tableau/reseau")} className={`${card} grid divide-line sm:grid-cols-3 sm:divide-x`}>
+          {(
+            [
+              ["/admin/customers", text("tableau/clients"), stats.customers],
+              ["/admin/team", text("./equipe"), team?.total ?? 0],
+              ["/admin/agencies", text("tableau/agences"), stats.agencies],
+            ] as const
+          ).map(([href, label, count]) => (
+            <Link
+              key={href}
+              href={href}
+              className="flex min-h-14 items-center justify-between gap-3 px-5 text-[15px] underline-offset-4 hover:underline"
+            >
+              {label}
+              <span className="text-lg font-bold tabular-nums">{number.format(count)}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
+    </div>
   );
 }

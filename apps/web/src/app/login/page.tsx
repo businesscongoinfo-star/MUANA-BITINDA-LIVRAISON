@@ -10,16 +10,20 @@ import { currentLocale } from "@/lib/i18n/server";
 import { dictionary } from "@/lib/i18n";
 import { redirect } from "next/navigation";
 import { isShopPath, SHOP_SIGN_IN } from "@/lib/shop-account";
+import { branded } from "@/lib/brand";
 
 // Page dépendant de `searchParams` (onglet et retour) : rendue à la requête,
 // comme les autres pages qui lisent la session ou les paramètres.
 export const instant = false;
 
-export const metadata: Metadata = {
-  title: "Connexion",
-  description:
-    "Connexion à l’espace client NATAPHIL GLOBAL LOGISTICS : vos colis, vos demandes et la messagerie avec l’équipe. Aide immédiate par l’assistant, ticket si besoin.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  await currentLocale();
+  return {
+    title: "Connexion",
+    description:
+      branded("Connexion à l’espace client NATAPHIL GLOBAL LOGISTICS : vos colis, vos demandes et la messagerie avec l’équipe. Aide immédiate par l’assistant, ticket si besoin."),
+  };
+}
 
 /**
  * Entrée commune du site : **client** et **personnel**.

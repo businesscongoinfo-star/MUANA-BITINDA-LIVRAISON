@@ -1,3 +1,4 @@
+import { PageBanner } from "@/components/page-banner";
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { getSiteSettings, postalAddress } from "@/lib/api";
@@ -38,18 +39,10 @@ export default async function TermsPage() {
     <>
       <SiteHeader />
 
-      <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
-        <p className="text-[13px] font-semibold text-brand">
-          {terms.kicker}
-        </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-          {terms.title}
-        </h1>
-        <p className="mt-2 text-sm text-muted">
-          {terms.version} · {site.brandName}
-        </p>
-
-        <div className="mt-6 space-y-5 text-sm leading-relaxed text-muted [&_h2]:mt-6 [&_h2]:text-sm [&_h2]:font-semibold [&_h2]:text-foreground [&_li]:mt-1 [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5">
+      <main className="flex-1">
+        <PageBanner title={terms.title} intro={terms.version} photo="magasinier-cartons" />
+        <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+        <div className="space-y-5 text-[15px] leading-relaxed text-muted [&_h2]:mt-6 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-foreground [&_li]:mt-1 [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5">
           {terms.sections.map((section) => (
             <section key={section.heading} id={section.id}>
               <h2>{section.heading}</h2>
@@ -73,6 +66,7 @@ export default async function TermsPage() {
             </section>
           ))}
         </div>
+      </div>
       </main>
 
       <SiteFooter />

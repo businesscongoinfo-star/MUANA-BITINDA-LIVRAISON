@@ -24,6 +24,7 @@ function build() {
   };
   const monerails = {
     configured: true,
+    accepting: true,
     createCollection: vi.fn(async (input: { clientReference?: string }) => ({
       id: `col-${input.clientReference ?? 'x'}`,
       status: 'pending',

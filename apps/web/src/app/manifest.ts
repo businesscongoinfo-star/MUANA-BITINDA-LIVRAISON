@@ -1,17 +1,26 @@
 import type { MetadataRoute } from "next";
+import { getSiteSettings } from "@/lib/api";
+import { logoUrl, makeBrand } from "@/lib/brand";
 
-export default function manifest(): MetadataRoute.Manifest {
+/** Application installable : elle porte le nom et le logo des Réglages. */
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const identity = makeBrand(await getSiteSettings());
+  const logo = logoUrl(identity);
   return {
-    name: "NATAPHIL GLOBAL LOGISTICS (NTP)",
-    short_name: "NATAPHIL",
+    name: identity.name,
+    short_name: identity.short,
     description:
       "Expédition internationale et suivi de colis : Chine, Turquie, Nigeria, Cameroun, RDC — livraison à Brazzaville et Pointe-Noire.",
     lang: "fr",
+    id: "/",
     start_url: "/",
+    scope: "/",
     display: "standalone",
     background_color: "#f2f0e8",
     theme_color: "#016239",
-    icons: [
+    icons: logo
+      ? [{ src: logo, sizes: "512x512", type: "image/png", purpose: "any" }]
+      : [
       {
         src: "/brand/icon-192.png",
         sizes: "192x192",

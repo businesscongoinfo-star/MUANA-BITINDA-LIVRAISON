@@ -43,6 +43,7 @@ import {
   VendorApplicationDto,
   VendorReplyDto,
 } from './shop.dto.js';
+import { FeatureGate } from '../common/features.js';
 
 /**
  * Espace fournisseur.
@@ -85,6 +86,7 @@ export class ShopVendorController {
 
   /** Crée la boutique du compte connecté. */
   @Post()
+  @UseGuards(FeatureGate('vendorSignup'))
   async apply(@Req() request: AuthenticatedRequest, @Body() dto: VendorApplicationDto) {
     const user = request.user!;
     return this.vendors.apply(user.uid, user.email ?? null, dto);
@@ -690,7 +692,10 @@ export class ShopVendorInviteController {
 @Controller('shop/vendors')
 @UseGuards(FirebaseAuthGuard, ManagerGuard('settings.manage'))
 export class ShopVendorsAdminController {
-  constructor(private readonly vendors: ShopVendorService) {}
+  constructor(
+    private readonly vendors: ShopVendorService,
+    private readonly shop: ShopService,
+  ) {}
 
   @Get()
   list(@Query() query: ListVendorsQueryDto) {
@@ -742,5 +747,10 @@ export class ShopVendorsAdminController {
   ) {
     const reviewer = request.user?.email ?? request.user?.uid ?? 'inconnu';
     return this.vendors.review(id, reviewer, dto);
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return this.shop.deleteVendor(id);
   }
 }

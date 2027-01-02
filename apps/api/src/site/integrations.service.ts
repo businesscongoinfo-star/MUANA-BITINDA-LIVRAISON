@@ -4,6 +4,7 @@ import {
   IsArray,
   IsBoolean,
   IsEmail,
+  IsFQDN,
   IsIn,
   IsOptional,
   IsString,
@@ -13,6 +14,7 @@ import {
 } from 'class-validator';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
+import { brandName } from '../common/brand.js';
 import type { MailContact } from '../notifications/mail-layout.js';
 import { emailAddress, type MailTransport } from '../notifications/mail-transports.js';
 
@@ -37,7 +39,6 @@ import { emailAddress, type MailTransport } from '../notifications/mail-transpor
  */
 
 const DOC = 'integrations';
-const BRAND = 'NATAPHIL GLOBAL LOGISTICS';
 
 export const SMS_PROVIDERS = ['twilio', 'africastalking', 'brevo'] as const;
 export type SmsProvider = (typeof SMS_PROVIDERS)[number];
@@ -57,16 +58,29 @@ export class SmsIntegrationDto {
   @IsOptional() @IsString() @MaxLength(40) from?: string;
 }
 
-export const MAIL_PROVIDERS = ['brevo', 'resend'] as const;
+export const MAIL_PROVIDERS = ['brevo', 'resend', 'smtp'] as const;
 export type MailProvider = (typeof MAIL_PROVIDERS)[number];
+
+/** Ports de messagerie seulement : ce formulaire ne doit pas sonder un réseau. */
+export const SMTP_PORTS = [465, 587, 2525, 25];
 
 const filled = (_: unknown, value: unknown) => value !== undefined && value !== '';
 
 export class MailIntegrationDto {
   @IsOptional() @IsIn(MAIL_PROVIDERS) provider?: MailProvider;
 
-  /** Clé d'API — jamais renvoyée. Vide : la clé enregistrée est conservée. */
+  /** Clé d'API ou mot de passe SMTP — jamais renvoyé. Vide : conservé. */
   @IsOptional() @IsString() @MaxLength(300) apiKey?: string;
+
+  /** SMTP seulement : serveur, port et identifiant donnés par l'hébergeur de la boîte. */
+  @ValidateIf(filled) @IsFQDN({}, { message: 'Serveur SMTP invalide (exemple : smtp.exemple.com).' })
+  @MaxLength(200)
+  host?: string;
+
+  @IsOptional() @IsIn(SMTP_PORTS, { message: 'Port SMTP accepté : 465, 587, 2525 ou 25.' })
+  port?: number;
+
+  @IsOptional() @IsString() @MaxLength(200) user?: string;
 
   @IsOptional() @IsString() @MaxLength(80) fromName?: string;
 
@@ -121,6 +135,9 @@ type StoredSms = {
 type StoredMail = {
   provider?: MailProvider;
   apiKey?: string;
+  host?: string;
+  port?: number;
+  user?: string;
   fromName?: string;
   fromEmail?: string;
   replyTo?: string;
@@ -129,7 +146,15 @@ type StoredMail = {
 
 type StoredCustom = { id: string; name: string; url: string; key: string };
 
-type Stored = { email?: StoredMail; sms?: StoredSms; custom?: StoredCustom[] };
+type Stored = {
+  email?: StoredMail;
+  sms?: StoredSms;
+  custom?: StoredCustom[];
+  payment?: StoredPayment;
+};
+
+/** Passerelle de paiement. `enabled: false` coupe aussi les clés du serveur. */
+export type StoredPayment = { enabled?: boolean; apiKey?: string; webhookSecret?: string };
 
 /** État sans secret, tel que l'écran Réglages le reçoit. */
 export type IntegrationsStatus = {
@@ -145,6 +170,9 @@ export type IntegrationsStatus = {
     saved: {
       provider: MailProvider | null;
       apiKeySet: boolean;
+      host: string;
+      port: number | null;
+      user: string;
       fromName: string;
       fromEmail: string;
       replyTo: string;
@@ -234,13 +262,23 @@ export class IntegrationsService {
     const envFrom = env.MAIL_FROM ?? env.RESEND_FROM;
     const list: MailTransport[] = [];
     if (saved.apiKey && saved.provider && saved.fromEmail) {
-      const from = `${saved.fromName?.trim() || BRAND} <${saved.fromEmail}>`;
+      const from = `${saved.fromName?.trim() || brandName()} <${saved.fromEmail}>`;
       const base = { apiKey: saved.apiKey, from, source: 'settings' as const };
-      list.push(
-        saved.provider === 'brevo'
-          ? { kind: 'brevo', ...base }
-          : { kind: 'resend', account, ...base },
-      );
+      if (saved.provider === 'brevo') list.push({ kind: 'brevo', ...base });
+      if (saved.provider === 'resend') list.push({ kind: 'resend', account, ...base });
+      if (saved.provider === 'smtp' && saved.host) {
+        const port = saved.port ?? 587;
+        list.push({
+          kind: 'smtp',
+          host: saved.host,
+          port,
+          secure: port === 465,
+          user: saved.user || saved.fromEmail,
+          pass: saved.apiKey,
+          from,
+          source: 'settings',
+        });
+      }
     }
     // Brevo exige un expéditeur vérifié : sans `MAIL_FROM`, la clé seule ne sert à rien.
     if (env.BREVO_API_KEY && envFrom) {
@@ -250,7 +288,7 @@ export class IntegrationsService {
       ? {
           kind: 'resend',
           apiKey: env.RESEND_API_KEY,
-          from: env.RESEND_FROM ?? env.MAIL_FROM ?? `${BRAND} <onboarding@resend.dev>`,
+          from: env.RESEND_FROM ?? env.MAIL_FROM ?? `${brandName()} <onboarding@resend.dev>`,
           account,
           source: 'env',
         }
@@ -312,6 +350,30 @@ export class IntegrationsService {
     return credentialsOf(stored.sms) ?? credentialsOf(this.envSms());
   }
 
+  /**
+   * Passerelle de paiement enregistrée, ou `null` si la base n'a pas répondu :
+   * l'appelant garde alors ses clés au lieu de croire qu'elles ont disparu.
+   */
+  async paymentConfig(): Promise<StoredPayment | null> {
+    if (!this.firestore.ready) return {};
+    try {
+      const snapshot = await this.db.collection(COLLECTIONS.meta).doc(DOC).get();
+      return ((snapshot.exists ? snapshot.data() : {}) as Stored).payment ?? {};
+    } catch {
+      return null;
+    }
+  }
+
+  /** Enregistre la passerelle ; fusion profonde, les autres clés ne bougent pas. */
+  async savePayment(payment: StoredPayment): Promise<void> {
+    if (!this.firestore.ready) {
+      throw new BadRequestException(
+        'Base de données indisponible : la passerelle ne peut pas être enregistrée pour le moment.',
+      );
+    }
+    await this.db.collection(COLLECTIONS.meta).doc(DOC).set({ payment }, { merge: true });
+  }
+
   /** État affiché dans Réglages — **aucun secret** ne sort d'ici. */
   async readStatus(): Promise<IntegrationsStatus> {
     const stored = await this.readDoc();
@@ -330,6 +392,9 @@ export class IntegrationsService {
         saved: {
           provider: mail.provider ?? null,
           apiKeySet: Boolean(mail.apiKey),
+          host: mail.host ?? '',
+          port: mail.port ?? null,
+          user: mail.user ?? '',
           fromName: mail.fromName ?? '',
           fromEmail: mail.fromEmail ?? '',
           replyTo: mail.replyTo ?? '',
@@ -373,7 +438,8 @@ export class IntegrationsService {
       const changed = fields.provider !== undefined && fields.provider !== previous.provider;
       const merged: StoredMail = { ...previous };
       for (const [key, value] of Object.entries(fields)) {
-        if (value !== undefined) Object.assign(merged, { [key]: value.trim() });
+        if (value === undefined) continue;
+        Object.assign(merged, { [key]: typeof value === 'string' ? value.trim() : value });
       }
       // Fusion à l'écriture : une clé retirée s'écrit vide, elle ne s'omet pas.
       merged.apiKey = disconnect ? '' : apiKey?.trim() || (changed ? '' : (previous.apiKey ?? ''));
@@ -381,6 +447,9 @@ export class IntegrationsService {
         throw new BadRequestException(
           'Pour envoyer des e-mails, indiquez la clé d’API et l’adresse d’expéditeur validée chez le fournisseur.',
         );
+      }
+      if (!disconnect && merged.provider === 'smtp' && !merged.host) {
+        throw new BadRequestException('Indiquez le serveur SMTP de votre hébergeur.');
       }
       stored.email = merged;
     }

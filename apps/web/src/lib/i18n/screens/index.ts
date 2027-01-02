@@ -2,6 +2,7 @@ import type { Locale } from "@mb/shared";
 import { screensFr } from "./fr";
 import { screensEn } from "./en";
 import { screensPt } from "./pt";
+import { branded } from "../../brand";
 
 /**
  * Textes d'administration par langue.
@@ -32,7 +33,7 @@ export type AdminTranslator = (key: keyof typeof screensFr) => string;
 
 export function adminText(locale: Locale): AdminTranslator {
   const table = TABLES[locale] ?? screensFr;
-  return (key) => table[key] ?? screensFr[key];
+  return (key) => branded(table[key] ?? screensFr[key]);
 }
 
 export { screensFr, screensEn, screensPt };

@@ -4,13 +4,10 @@ import { revalidatePath } from "next/cache";
 import {
   ApiError,
   changePassword,
-  sendTestSms,
   updateProfile,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
-import { adminText } from "@/lib/i18n/screens";
-import { currentLocale } from "@/lib/i18n/server";
-import { saveIntegrationsApi, saveSiteSettings } from "@/lib/api";
+import { saveSiteSettings } from "@/lib/api";
 import type { ActionState } from "@/lib/action-state";
 import type { SiteContact } from "@/lib/api";
 
@@ -150,12 +147,6 @@ export async function saveSite(
     return { error: "L’adresse de support est invalide.", ok: null };
   }
 
-  // Un champ obligatoire vidé doit être signalé ici : l'API refuserait de son
-  // côté de publier un site sans adresse de contact.
-  if (!text_("brandName")) {
-    return { error: "Le nom de la marque ne peut pas être vide.", ok: null };
-  }
-
   // Bureaux : le navigateur envoie `contact-<clé>-<champ>` plus un champ
   // `contact-order` par ligne. On reconstruit la liste dans l'ordre affiché.
   const keys = formData
@@ -206,7 +197,6 @@ export async function saveSite(
   }
 
   const payload = {
-    brandName: text_("brandName"),
     tagline: text_("tagline"),
     email,
     supportEmail: supportEmail || email,
@@ -239,81 +229,10 @@ export async function saveSite(
     };
   }
 
-  revalidatePath("/admin/settings");
-  revalidatePath("/");
-  revalidatePath("/contact");
-  revalidatePath("/aide");
+  // Téléphones, adresse et langue figurent dans le cadre de toutes les pages.
+  revalidatePath("/", "layout");
   return {
     error: null,
     ok: "Coordonnées publiques et langue par défaut mises à jour.",
   };
-}
-
-/**
- * Enregistre les clés d'API (SMS + services personnalisés).
- *
- * Réservé au super administrateur : l'API applique elle-même le garde
- * `settings.manage`. Un champ secret **vide** conserve la valeur déjà
- * enregistrée — l'interface affiche « déjà enregistré » à la place du jeton,
- * jamais le jeton lui-même.
- */
-export async function saveIntegrations(
-  _previous: SettingsState,
-  formData: FormData,
-): Promise<SettingsState> {
-  const ids = formData
-    .getAll("custom-order")
-    .filter((value): value is string => typeof value === "string" && value !== "");
-
-  const custom = ids.map((id) => ({
-    id,
-    name: text(formData.get(`custom-${id}-name`)),
-    url: text(formData.get(`custom-${id}-url`)),
-    key: text(formData.get(`custom-${id}-key`)),
-  }));
-
-  const input = {
-    sms: {
-      enabled: formData.get("smsEnabled") === "on",
-      provider: text(formData.get("smsProvider")) || undefined,
-      accountSid: text(formData.get("smsSid")) || undefined,
-      authToken: text(formData.get("smsToken")) || undefined,
-      from: text(formData.get("smsFrom")) || undefined,
-    },
-    custom,
-  };
-
-  const session = await readSession();
-  const tr = adminText(await currentLocale());
-  try {
-    await saveIntegrationsApi(input, session);
-  } catch (cause) {
-    return {
-      error:
-        cause instanceof ApiError
-          ? cause.message
-          : tr("integrations/msg-erreur"),
-      ok: null,
-    };
-  }
-
-  revalidatePath("/admin/settings");
-  return {
-    error: null,
-    ok: tr("integrations/msg-ok"),
-  };
-}
-
-/** SMS de test : la réponse du fournisseur s'affiche telle quelle. */
-export async function testSms(_previous: SettingsState, formData: FormData): Promise<SettingsState> {
-  const tr = adminText(await currentLocale());
-  try {
-    const result = await sendTestSms(text(formData.get("to")), await readSession());
-    if (result.status === "sent") {
-      return { error: null, ok: `${tr("integrations/test-ok")} ${result.to}.` };
-    }
-    return { error: result.error ?? tr("integrations/test-rien"), ok: null };
-  } catch (cause) {
-    return { error: cause instanceof ApiError ? cause.message : tr("change/panne"), ok: null };
-  }
 }

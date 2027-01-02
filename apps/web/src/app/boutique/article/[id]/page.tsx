@@ -1,3 +1,5 @@
+import { ClosedPage } from "@/components/closed-page";
+import { getSiteSettings } from "@/lib/api";
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -16,6 +18,7 @@ import { dictionary } from "@/lib/i18n";
 import { loadCatalogue, loadShopSettings, mobileMoneyOpen } from "@/lib/shop-data";
 import { cargoText, discountOf, inkOn, productPhotos, shopMoney } from "@/lib/shop-format";
 import { absoluteUrl } from "@/lib/site-url";
+import { brand } from "@/lib/brand";
 
 export const instant = false;
 
@@ -67,6 +70,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * produits (Google, Meta) : elle doit suffire à décider et à commander.
  */
 export default async function ProductPage({ params }: Props) {
+  if (!(await getSiteSettings()).features.shop) {
+    return <ClosedPage service="shop" active="boutique" />;
+  }
+
   const { catalogue, product } = await findProduct(params);
   const locale = await currentLocale();
   const t = dictionary(locale).shop;
@@ -114,7 +121,7 @@ export default async function ProductPage({ params }: Props) {
     ...(product.description ? { description: product.description } : {}),
     ...(photos.length > 0 ? { image: photos } : {}),
     ...(product.category ? { category: product.category } : {}),
-    brand: { "@type": "Brand", name: product.vendorName ?? "NATAPHIL GLOBAL LOGISTICS" },
+    brand: { "@type": "Brand", name: product.vendorName ?? brand().name },
     offers: {
       "@type": "Offer",
       price: (product.priceCents / 100).toFixed(2),

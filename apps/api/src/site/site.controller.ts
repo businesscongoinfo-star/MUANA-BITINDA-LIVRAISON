@@ -1,6 +1,21 @@
-import { Body, Controller, Get, Patch, Put, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Patch,
+  Put,
+  Res,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { FirebaseAuthGuard, ManagerGuard } from '../firebase/auth.guard.js';
-import { SiteService, SiteSettingsDto } from './site.service.js';
+import { detectImageType } from '../common/image-type.js';
+import { FeaturesDto, MAX_LOGO_BYTES, SiteService, SiteSettingsDto } from './site.service.js';
 import { ContentService } from './content.service.js';
 import { PartnersService, type Partner } from './partners.service.js';
 import type { ContentDto, PublicContent } from './content.service.js';
@@ -40,6 +55,42 @@ export class SiteController {
   @UseGuards(FirebaseAuthGuard, ManagerGuard('settings.manage'))
   update(@Body() dto: SiteSettingsDto) {
     return this.site.update(dto);
+  }
+
+  /** Logo choisi par l'administrateur. L'adresse porte sa version : cache long. */
+  @Get('logo')
+  async logo(@Res() response: Response) {
+    const { buffer, contentType } = await this.site.readLogo();
+    response
+      .setHeader('Content-Type', contentType)
+      .setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+      .setHeader('X-Content-Type-Options', 'nosniff')
+      .send(buffer);
+  }
+
+  @Put('logo')
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('settings.manage'))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_LOGO_BYTES, files: 1 } }))
+  saveLogo(@UploadedFile() file: { buffer: Buffer } | undefined) {
+    // Seuls les octets comptent, jamais le type annoncé. Pas de SVG : il peut
+    // contenir du script, et cette image est servie depuis notre domaine.
+    const type = file?.buffer?.length ? detectImageType(file.buffer) : null;
+    if (!file || (type !== 'image/png' && type !== 'image/jpeg' && type !== 'image/webp')) {
+      throw new BadRequestException('Choisissez une image PNG, JPEG ou WebP.');
+    }
+    return this.site.saveLogo(file.buffer, type);
+  }
+
+  @Delete('logo')
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('settings.manage'))
+  removeLogo() {
+    return this.site.removeLogo();
+  }
+
+  @Patch('features')
+  @UseGuards(FirebaseAuthGuard, ManagerGuard('settings.manage'))
+  updateFeatures(@Body() dto: FeaturesDto) {
+    return this.site.updateFeatures(dto);
   }
 
   @Get('integrations')

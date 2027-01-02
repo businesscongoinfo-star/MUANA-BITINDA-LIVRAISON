@@ -1,3 +1,5 @@
+import { PageBanner } from "@/components/page-banner";
+import { QuoteLink } from "@/components/quote-link";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
@@ -80,9 +82,9 @@ export default async function PublicRatesPage() {
   return (
     <>
       <SiteHeader active="tarifs" />
-      <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t.ratesEyebrow}</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted">{t.ratesLead}</p>
+      <main className="flex-1">
+        <PageBanner title={t.ratesEyebrow} intro={t.ratesLead} photo="avion-chargement" />
+        <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6">
 
         {/* Le calculateur d'abord : c'est la question du client (« 10 kg vers
             Pointe-Noire, ça coûte combien ? »). La grille complète, filtrable
@@ -111,11 +113,12 @@ export default async function PublicRatesPage() {
 
         <p className="mt-8 text-xs text-muted">
           {t.questionPrecise}{" "}
-          <Link href="/#devis" className="font-medium text-brand hover:underline">{t.askQuote}</Link>{" "}
+          <QuoteLink className="font-medium text-brand hover:underline">{t.askQuote}</QuoteLink>{" "}
           {t.ou}{" "}
           <Link href="/boutique" className="font-medium text-brand hover:underline">{t.shopCta}</Link>
           .
         </p>
+        </div>
       </main>
       <SiteFooter />
     </>

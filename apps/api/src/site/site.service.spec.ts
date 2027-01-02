@@ -38,7 +38,10 @@ function fakeFirestore(
 describe('SiteService', () => {
   it('retombe sur les valeurs par défaut sans document enregistré', async () => {
     const { service } = fakeFirestore(null);
-    await expect(new SiteService(service).read()).resolves.toEqual(DEFAULT_SITE);
+    await expect(new SiteService(service).read()).resolves.toEqual({
+      ...DEFAULT_SITE,
+      shortName: 'NATAPHIL',
+    });
   });
 
   it('garde un champ vidé depuis Réglages réellement vide', async () => {

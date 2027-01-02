@@ -10,7 +10,7 @@ import {
   type QuoteMode,
   type QuoteResult,
 } from "@/lib/api";
-import { IconArrowRight, IconCheck } from "@/components/icons";
+import { IconCheck } from "@/components/icons";
 import { whatsappHref } from "@/lib/contact";
 import { fill, type Dictionary } from "@/lib/i18n";
 import { QUOTE_PRESET_EVENT } from "@/components/service-quote-link";
@@ -549,7 +549,6 @@ export function QuoteForm({
         className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-5 py-3 text-sm font-semibold transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
       >
         {state.kind === "sending" ? f.sending : f.submit}
-        <IconArrowRight className="size-4" />
       </button>
 
       {summary && (

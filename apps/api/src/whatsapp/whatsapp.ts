@@ -1,4 +1,5 @@
 import { publicSiteUrl } from '../common/public-site.js';
+import { brandName } from '../common/brand.js';
 
 /**
  * Socle du canal WhatsApp : numéros, événements, gabarits de messages.
@@ -150,7 +151,7 @@ export type WhatsappContact = {
 };
 
 const BRAND = (shipment: WhatsappShipment) =>
-  shipment.brandName ?? 'NATAPHIL GLOBAL LOGISTICS';
+  shipment.brandName ?? brandName();
 
 const SITE = publicSiteUrl();
 
@@ -477,7 +478,7 @@ export const WHATSAPP_TEMPLATES: Record<string, WhatsappTemplate> = {
       [
         `Bonjour *${firstName(c.fullName)}* !`,
         '',
-        'Votre colis est maintenant disponible chez *NATAPHIL GLOBAL LOGISTICS*.',
+        `Votre colis est maintenant disponible chez *${brandName()}*.`,
         '',
         `📦 Référence : *${s.trackingNumber}*`,
         `📍 Agence : ${s.officeName ?? town(s.officeCity, null)}${s.officeAddress ? ` (${s.officeAddress})` : ''}`,

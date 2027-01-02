@@ -1,3 +1,4 @@
+import { PageBanner } from "@/components/page-banner";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
@@ -53,16 +54,13 @@ export default async function HelpPage() {
     <>
       <SiteHeader />
 
-      <main className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6">
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-        {t.helpPage.title}
-      </h1>
-      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-        {/* Le créneau d'ouverture vient des Réglages : le gabarit traduit le
-            place en phrase, sinon « {hours} » s'affichait tel quel. */}
-        {t.helpPage.intro.replace("{hours}", site.hours.toLowerCase())}
-      </p>
-
+      <main className="flex-1">
+        <PageBanner
+          title={t.helpPage.title}
+          intro={t.helpPage.intro.replace("{hours}", site.hours.toLowerCase())}
+          photo="reunion-travail"
+        />
+        <div className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6">
       {/* L'assistant d'abord : beaucoup de questions trouvent leur réponse
           sans attendre un agent, et le ticket reste à un clic. */}
       <div className="mt-6">
@@ -184,7 +182,8 @@ export default async function HelpPage() {
           .
         </p>
       </section>
-    </main>
+    </div>
+      </main>
 
       <AssistantDock locale={locale} />
 

@@ -1,9 +1,10 @@
+import { ClosedPage } from "@/components/closed-page";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { VendorApplyForm } from "@/app/fournisseur/vendor-dashboard";
 import { ShopSignUpForm, SignOutTo } from "@/components/shop-account-forms";
 import { ShopAccountShell } from "@/components/shop-account-shell";
-import { getVendorSession } from "@/lib/api";
+import { getSiteSettings, getVendorSession } from "@/lib/api";
 import { decodeSessionUser } from "@/lib/firebase-session";
 import { dictionary } from "@/lib/i18n";
 import { currentLocale } from "@/lib/i18n/server";
@@ -33,6 +34,9 @@ export default async function OpenShopPage() {
     const current = await getVendorSession(session).catch(() => null);
     if (current?.vendor) redirect(SHOP_HOME);
   }
+
+  const { features } = await getSiteSettings();
+  if (!features.shop || !features.vendorSignup) return <ClosedPage service="vendorSignup" />;
 
   const step = user ? 2 : 1;
   const steps = [t.stepAccount, t.stepShop];

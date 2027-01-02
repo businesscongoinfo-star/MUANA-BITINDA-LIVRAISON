@@ -26,6 +26,7 @@ import { CancelButton, ProfileForm, RequestForm } from "./forms";
 import { ClientShopConversations } from "@/components/shop-contact";
 import { DeleteAccount } from "./delete-account";
 import { ClaimOrderForm } from "./claim-order";
+import { panelButton, panelGhost, ScenePanel } from "@/components/dashboard/scene-panel";
 import { LogoutButton } from "./logout-button";
 import { currentLocale } from "@/lib/i18n/server";
 import { dictionary } from "@/lib/i18n";
@@ -147,77 +148,41 @@ export default async function ClientDashboard() {
     <>
       <SiteHeader active="client" />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
-        <header className="overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-[#0f2e21] via-[#123a29] to-[#0e1113] p-5 text-white sm:p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <p className="text-[13px] text-white/70">
-                {t.kicker}
-              </p>
-              <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
-                {t.greeting(account.fullName)}
-              </h1>
-              <p className="mt-1 text-sm text-white/80">
-                {account.email ?? t.noEmail}
-                {account.phone
-                  ? ` · ${account.phone}`
-                  : ` · ${t.noPhone}`}
-                {account.city ? ` · ${account.city}` : ""}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href="/compte/espace/support"
-                className="rounded-xl bg-surface px-3 py-2 text-xs font-semibold text-brand-dark transition hover:bg-surface/90"
-              >
-                {t.support}
-              </Link>
-              <Link
-                href="/client"
-                className="rounded-xl border border-white/30 px-3 py-2 text-xs font-medium text-white transition hover:bg-surface/10"
-              >
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+        <ScenePanel
+          scene="colis"
+          title={t.greeting(account.fullName)}
+          intro={[account.email ?? t.noEmail, account.phone ?? t.noPhone, account.city]
+            .filter(Boolean)
+            .join(", ")}
+          figures={[
+            { label: t.stats.total, value: String(shipments?.meta.total ?? 0) },
+            {
+              label: t.stats.open,
+              value: String(
+                (shipments?.data ?? []).filter(
+                  (row) => !["DELIVERED", "CANCELLED", "RETURNED"].includes(row.status),
+                ).length,
+              ),
+            },
+            { label: t.stats.requests, value: String(openRequests.length) },
+            {
+              label: t.stats.threads,
+              value: String(threads.filter((row) => row.status !== "RESOLVED").length),
+            },
+          ]}
+          actions={
+            <>
+              <a href="#demande" className={panelButton}>
+                {t.shortcuts.request}
+              </a>
+              <Link href="/client" className={panelGhost}>
                 {t.trackWithReceiptLink}
               </Link>
-              <span className="text-white/80">
-                <LogoutButton locale={locale} />
-              </span>
-            </div>
-          </div>
-
-          {/* Indicateurs réels : comptés sur les données lues à l'instant. */}
-          <dl className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {[
-              { label: t.stats.total, value: shipments?.meta.total ?? 0 },
-              {
-                label: t.stats.open,
-                value: (shipments?.data ?? []).filter(
-                  (row) =>
-                    !["DELIVERED", "CANCELLED", "RETURNED"].includes(row.status),
-                ).length,
-              },
-              {
-                label: t.stats.requests,
-                value: openRequests.length,
-              },
-              {
-                label: t.stats.threads,
-                value: threads.filter((row) => row.status !== "RESOLVED").length,
-              },
-            ].map((item) => (
-              <div
-                key={item.label}
-                className="rounded-xl border border-white/15 bg-surface/10 px-3 py-2 backdrop-blur"
-              >
-                <dt className="text-xs text-white/70">
-                  {item.label}
-                </dt>
-                <dd className="text-lg font-semibold leading-tight">
-                  {item.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </header>
+              <LogoutButton locale={locale} className={panelGhost} />
+            </>
+          }
+        />
 
         {/* Raccourcis : les quatre gestes réels d'un client. */}
         <nav className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
@@ -256,9 +221,9 @@ export default async function ClientDashboard() {
             <Link
               key={action.href}
               href={action.href}
-              className="rounded-xl border border-line bg-surface px-3 py-2.5 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-sm"
+              className="rounded-xl border border-line bg-surface px-4 py-3 hover:border-brand"
             >
-              <p className="text-sm font-semibold">{action.title}</p>
+              <p className="text-[15px] font-semibold">{action.title}</p>
               <p className="text-[13px] text-muted">{action.hint}</p>
             </Link>
           ))}
@@ -281,9 +246,9 @@ export default async function ClientDashboard() {
         </div>
 
         {/* --- Colis ------------------------------------------------------- */}
-        <section className="mt-8">
+        <section className="mt-10">
           <div className="flex items-end justify-between">
-            <h2 className="text-sm font-semibold">{t.parcels.title}</h2>
+            <h2 className="text-lg normal-case">{t.parcels.title}</h2>
             <span className="text-xs text-muted">
               {shipments ? t.parcels.count(shipments.meta.total) : "—"}
             </span>
@@ -330,7 +295,7 @@ export default async function ClientDashboard() {
                         </Link>
                       </td>
                       <td className="hidden px-4 py-3 text-xs sm:table-cell">
-                        {shipment.originCity ?? shipment.originCountry} →{" "}
+                        {shipment.originCity ?? shipment.originCountry},{" "}
                         {shipment.destinationCity ?? shipment.destinationCountry}
                         <span className="block text-[13px] text-muted">
                           {formatDate(shipment.createdAt)}
@@ -365,9 +330,9 @@ export default async function ClientDashboard() {
         </section>
 
         {/* --- Demandes ---------------------------------------------------- */}
-        <section className="mt-8">
+        <section className="mt-10">
           <div className="flex items-end justify-between">
-            <h2 className="text-sm font-semibold">{t.requests.title}</h2>
+            <h2 className="text-lg normal-case">{t.requests.title}</h2>
             <span className="text-xs text-muted">
               {t.requests.summary(openRequests.length, requests.length)}
             </span>
@@ -405,7 +370,7 @@ export default async function ClientDashboard() {
                   <p className="mt-2 text-sm font-medium">
                     {request.description}
                     {request.quantity > 1
-                      ? ` · ${t.parcels.count(request.quantity)}`
+                      ? `, ${t.parcels.count(request.quantity)}`
                       : ""}
                   </p>
                   <p className="text-xs text-muted">
@@ -413,8 +378,8 @@ export default async function ClientDashboard() {
                       request.recipientName,
                       request.recipientPhone,
                     )}
-                    {request.recipientCity ? ` — ${request.recipientCity}` : ""}
-                    {request.pickupRequested ? ` · ${t.requests.pickup}` : ""}
+                    {request.recipientCity ? `, ${request.recipientCity}` : ""}
+                    {request.pickupRequested ? `, ${t.requests.pickup}` : ""}
                   </p>
 
                   {request.status === "QUOTED" || request.status === "ACCEPTED" ? (
@@ -449,7 +414,7 @@ export default async function ClientDashboard() {
         <section id="commandes-boutique" className="mt-8 scroll-mt-20">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold">{t.shopOrders.title}</h2>
+              <h2 className="text-lg normal-case">{t.shopOrders.title}</h2>
               <p className="text-[13px] text-muted">
                 {t.shopOrders.intro}
               </p>
@@ -569,10 +534,10 @@ export default async function ClientDashboard() {
         </section>
 
         {/* --- Conversations avec les boutiques ---------------------------- */}
-        <section className="mt-8">
+        <section className="mt-10">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold">{t.shopMessages.title}</h2>
+              <h2 className="text-lg normal-case">{t.shopMessages.title}</h2>
               <p className="text-[13px] text-muted">{t.shopMessages.intro}</p>
             </div>
             <span className="text-xs text-muted">

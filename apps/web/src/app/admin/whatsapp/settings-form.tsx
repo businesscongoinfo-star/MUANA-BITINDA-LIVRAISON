@@ -13,6 +13,7 @@ import {
   type WhatsappStats,
 } from "@/lib/api";
 import { currentIdToken } from "@/lib/auth-token";
+import { brand } from "@/lib/brand";
 
 /**
  * Paramètres WhatsApp (Super Administrateur).
@@ -290,7 +291,7 @@ export function WhatsappSettingsForm({
               label: text("whatsapp/nom-affiche-dans-les-messages"),
               value: displayName,
               set: setDisplayName,
-              placeholder: "NATAPHIL GLOBAL LOGISTICS",
+              placeholder: brand().name,
             },
           ].map((field) => (
             <div key={field.id}>

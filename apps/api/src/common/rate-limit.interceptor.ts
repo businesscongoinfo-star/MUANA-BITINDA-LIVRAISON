@@ -34,6 +34,8 @@ const QUOTAS: { pattern: RegExp; limit: number; windowMs: number; key: string }[
   { pattern: /^\/api\/public\/(track|receipt)/, limit: 60, windowMs: 60_000, key: 'public-track' },
   // Amorçage : le jeton de service doit rester difficile à deviner par force brute.
   { pattern: /^\/api\/auth\/bootstrap/, limit: 5, windowMs: 60_000, key: 'bootstrap' },
+  // Chaque inscription envoie un e-mail à une adresse saisie par un inconnu.
+  { pattern: /^\/api\/newsletter\/subscribe/, limit: 5, windowMs: 15 * 60_000, key: 'subscribe' },
   // Écritures publiques (newsletter) : anti-spam basique.
   { pattern: /^\/api\/newsletter/, limit: 20, windowMs: 60_000, key: 'newsletter' },
   // Demandes de devis : écriture publique, 5 par quart d'heure et par IP.

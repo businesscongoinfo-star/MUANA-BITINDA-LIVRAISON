@@ -1,5 +1,6 @@
 "use client";
 
+import { useFeatures } from "@/lib/i18n/client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { dictionary } from "@/lib/i18n";
@@ -49,11 +50,14 @@ export function AssistantPanel({
   locale?: Locale;
 }) {
   const t = dictionary(locale).assistant;
+  const features = useFeatures();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<"chat" | "ticket">("chat");
+  const [mode, setMode] = useState<"chat" | "ticket">(
+    features.assistant ? "chat" : "ticket",
+  );
   const [ticket, setTicket] = useState<PublicTicketReceipt | null>(null);
   const [asked, setAsked] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -91,6 +95,8 @@ export function AssistantPanel({
   const lastAnswer =
     [...turns].reverse().find((turn): turn is Extract<Turn, { role: "assistant" }> => turn.role === "assistant")
       ?.answer ?? null;
+
+  if (!features.assistant && !features.support) return null;
 
   if (ticket) {
     return (
@@ -140,14 +146,14 @@ export function AssistantPanel({
           onClose={onClose}
           labels={t}
           subtitle={t.writeToTeam}
-          onBack={() => setMode("chat")}
+          onBack={features.assistant ? () => setMode("chat") : undefined}
         />
         <div className="max-h-[min(70vh,560px)] overflow-y-auto p-4">
           <TicketForm
             locale={locale}
             question={asked}
             onCreated={(receipt) => setTicket(receipt)}
-            onCancel={() => setMode("chat")}
+            onCancel={() => (features.assistant ? setMode("chat") : onClose?.())}
           />
         </div>
       </div>
@@ -230,7 +236,7 @@ export function AssistantPanel({
                 key={suggestion}
                 type="button"
                 onClick={() =>
-                  suggestion.toLowerCase().includes("ticket")
+                  features.support && suggestion.toLowerCase().includes("ticket")
                     ? setMode("ticket")
                     : ask(suggestion)
                 }
@@ -239,13 +245,15 @@ export function AssistantPanel({
                 {suggestion}
               </button>
             ))}
-            <button
-              type="button"
-              onClick={() => setMode("ticket")}
-              className="rounded-full bg-accent px-2.5 py-1 text-[13px] font-semibold text-[#08130c]"
-            >
-              {t.createTicket}
-            </button>
+            {features.support && (
+              <button
+                type="button"
+                onClick={() => setMode("ticket")}
+                className="rounded-full bg-accent px-2.5 py-1 text-[13px] font-semibold text-[#08130c]"
+              >
+                {t.createTicket}
+              </button>
+            )}
           </div>
         )}
 
@@ -296,13 +304,15 @@ export function AssistantPanel({
           <span>{t.autoAnswers}</span>
           {/* Sortie de secours toujours visible : sans elle, il fallait poser
               une question avant de voir le bouton « Créer un ticket ». */}
-          <button
-            type="button"
-            onClick={() => setMode("ticket")}
-            className="font-semibold text-brand hover:underline"
-          >
-            {t.openTicket}
-          </button>
+          {features.support && (
+            <button
+              type="button"
+              onClick={() => setMode("ticket")}
+              className="font-semibold text-brand hover:underline"
+            >
+              {t.openTicket}
+            </button>
+          )}
         </p>
       </div>
     </div>
@@ -565,7 +575,10 @@ function TicketForm({
  */
 export function AssistantDock({ locale = "fr" }: { locale?: Locale }) {
   const [open, setOpen] = useState(false);
+  const features = useFeatures();
   const t = dictionary(locale).assistant;
+
+  if (!features.assistant && !features.support) return null;
 
   return (
     <>

@@ -4,7 +4,10 @@ import { useActionState, useState } from "react";
 import { fieldLabel, ghost, input } from "@/app/fournisseur/styles";
 import type { IntegrationsStatus } from "@/lib/api";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
-import { testSms, type SettingsState } from "./actions";
+import type { ActionState } from "@/lib/action-state";
+import { testSms } from "./actions";
+import { Feedback } from "./feedback";
+import { brand } from "@/lib/brand";
 
 const PROVIDERS = [
   { id: "africastalking", name: "Africa’s Talking" },
@@ -75,7 +78,7 @@ export function SmsFields({ sms }: { sms: IntegrationsStatus["sms"] }) {
               ? "+15551234567"
               : provider === "africastalking"
                 ? text("integrations/facultatif")
-                : "NATAPHIL"
+                : brand().short
           }
           className={input}
         />
@@ -84,7 +87,7 @@ export function SmsFields({ sms }: { sms: IntegrationsStatus["sms"] }) {
   );
 }
 
-const initial: SettingsState = { error: null, ok: null };
+const initial: ActionState = { error: null, ok: null };
 
 /** Envoi réel vers un numéro : seule preuve que le fournisseur accepte. */
 export function SmsTest() {
@@ -111,8 +114,7 @@ export function SmsTest() {
           {busy ? "…" : text("integrations/test-envoyer")}
         </button>
       </div>
-      {state.error && <p role="alert" className="mt-3 text-sm text-danger">{state.error}</p>}
-      {state.ok && <p role="status" className="mt-3 text-sm text-ok">{state.ok}</p>}
+      <Feedback state={state} />
     </form>
   );
 }

@@ -33,6 +33,7 @@ import {
   ReplySupportThreadDto,
   StaffReplyDto,
 } from './support.dto.js';
+import { FeatureGate } from '../common/features.js';
 
 /** Question posée à l'assistant depuis l'espace client. */
 class AskAssistantDto {
@@ -87,6 +88,7 @@ export class ClientSupportController {
   }
 
   @Post('threads')
+  @UseGuards(FeatureGate('support'))
   open(
     @Body() dto: CreateSupportThreadDto,
     @Req() request: AuthenticatedRequest,
@@ -118,6 +120,7 @@ export class ClientSupportController {
    * contexte.
    */
   @Post('assistant')
+  @UseGuards(FeatureGate('assistant'))
   async ask(
     @Body() dto: AskAssistantDto,
     @Query('threadId') threadId: string | undefined,
@@ -208,6 +211,7 @@ export class PublicSupportController {
 
   /** Question à l'assistant public (réponse immédiate, sans compte). */
   @Post('assistant')
+  @UseGuards(FeatureGate('assistant'))
   @HttpCode(HttpStatus.OK)
   async assistant(@Body() dto: PublicAssistantQueryDto) {
     return this.support.answer(dto.question);
@@ -221,6 +225,7 @@ export class PublicSupportController {
    * collection (voir `PublicSupportService`).
    */
   @Post('tickets')
+  @UseGuards(FeatureGate('support'))
   @HttpCode(HttpStatus.CREATED)
   async open(@Body() dto: CreatePublicTicketDto) {
     return this.support.open(dto);

@@ -35,6 +35,7 @@ import {
 } from '../payments/monerails.service.js';
 import { PushService } from '../notifications/push.service.js';
 import { OrderNotifier } from './order-notifier.js';
+import { brandShort } from '../common/brand.js';
 
 export type ProductRecord = {
   id: string;
@@ -427,7 +428,7 @@ export class ShopService {
         price: feedPrice(isOnSale(item) ? item.compareAtCents! : item.priceCents, item.currency),
         salePrice: isOnSale(item) ? feedPrice(item.priceCents, item.currency) : undefined,
         availability: item.stock === 0 ? 'out_of_stock' : 'in_stock',
-        brand: item.vendorName ?? 'NATAPHIL',
+        brand: item.vendorName ?? brandShort(),
         condition: 'new',
         productType: item.category ?? undefined,
       }));
@@ -475,9 +476,9 @@ export class ShopService {
     return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
   <channel>
-    <title>NATAPHIL — Boutique</title>
+    <title>${escape(brandShort())} — Boutique</title>
     <link>${escape(publicUrl.replace(/\/$/, ''))}/boutique</link>
-    <description>Catalogue publié de la boutique NATAPHIL.</description>
+    <description>Catalogue publié de la boutique ${escape(brandShort())}.</description>
 ${entries}
   </channel>
 </rss>`;
@@ -612,6 +613,31 @@ ${entries}
     return { deleted: true };
   }
 
+  /**
+   * Supprime une boutique et ses articles.
+   *
+   * Refusé dès qu'une commande la concerne : factures, commissions et sommes
+   * dues au vendeur doivent rester lisibles. La suspension suffit alors, elle
+   * retire la boutique et ses articles du site.
+   */
+  async deleteVendor(id: string): Promise<{ deleted: true; products: number }> {
+    if (!this.vendors) throw new NotFoundException('Boutique introuvable.');
+    const vendor = await this.vendors.get(id);
+    const orders = (await this.orders.list()).filter((order) =>
+      order.lines.some((line) => line.vendorId === id),
+    ).length;
+    if (orders > 0) {
+      throw new ConflictException(
+        `${vendor.name} apparaît sur ${orders} commande(s) : ses factures doivent être ` +
+          'conservées. Suspendez la boutique, elle disparaît du site.',
+      );
+    }
+    const products = (await this.products.list()).filter((item) => item.vendorId === id);
+    for (const product of products) await this.products.remove(product.id);
+    await this.vendors.remove(id);
+    return { deleted: true, products: products.length };
+  }
+
   // --------------------------------------------------------------- commandes
 
   /**
@@ -740,7 +766,7 @@ ${entries}
     const payPhone = dto.paymentPhone?.trim() ?? '';
     let payment: OrderPayment | null = null;
     if (paymentMethod === 'ONLINE') {
-      if (!this.monerails?.configured) {
+      if (!this.monerails?.accepting) {
         throw new BadRequestException(
           'Paiement Mobile Money indisponible pour le moment : choisissez le paiement au retrait.',
         );

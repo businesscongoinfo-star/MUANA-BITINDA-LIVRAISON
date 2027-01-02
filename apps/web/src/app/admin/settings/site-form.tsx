@@ -31,18 +31,6 @@ export function SiteForm({ site }: { site: SiteSettings }) {
       <form action={action} className="mt-4 space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <label htmlFor="brandName" className="text-xs font-medium text-muted">
-              {text("settings/nom-de-la-marque")}
-            </label>
-            <input
-              id="brandName"
-              name="brandName"
-              defaultValue={site.brandName}
-              className={inputClass}
-            />
-          </div>
-
-          <div className="sm:col-span-2">
             <label htmlFor="tagline" className="text-xs font-medium text-muted">{text("settings/accroche-une-phrase")}</label>
             <input
               id="tagline"

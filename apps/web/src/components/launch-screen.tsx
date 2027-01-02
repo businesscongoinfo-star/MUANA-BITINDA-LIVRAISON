@@ -3,6 +3,8 @@
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
+import { logoUrl } from "@/lib/brand";
+import { useBrand } from "@/lib/i18n/client";
 
 /**
  * Écran de lancement — l'ouverture « comme une application ».
@@ -61,6 +63,7 @@ function useAlreadyLaunched(): boolean {
 
 export function LaunchScreen() {
   const text = useAdminText();
+  const brand = useBrand();
   const alreadyLaunched = useAlreadyLaunched();
   const pathname = usePathname();
 
@@ -90,13 +93,13 @@ export function LaunchScreen() {
           <span className="launch-screen__dot launch-screen__dot--green" />
           <span className="launch-screen__dot launch-screen__dot--amber" />
           <span className="launch-screen__dot" />
-          <span className="launch-screen__title">NATAPHIL GLOBAL LOGISTICS</span>
+          <span className="launch-screen__title">{brand.name}</span>
         </div>
         <div className="launch-screen__body">
           {/* Logo local : aucun appel réseau de plus pour l'ouverture. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/brand/marque.svg"
+            src={logoUrl(brand) ?? "/brand/marque.svg"}
             alt=""
             width={64}
             height={64}

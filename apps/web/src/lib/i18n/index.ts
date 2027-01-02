@@ -3,6 +3,7 @@ import { en } from "./dictionaries/en";
 import { fr } from "./dictionaries/fr";
 import { pt } from "./dictionaries/pt";
 import type { Dictionary } from "./types";
+import { brandedTree } from "../brand";
 
 export type { Dictionary };
 export type { Locale } from "@mb/shared";
@@ -11,7 +12,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = { fr, en, pt };
 
 /** Dictionnaire d'une langue ; retombe sur le français si la valeur est inconnue. */
 export function dictionary(locale: Locale | string | undefined): Dictionary {
-  return DICTIONARIES[isLocale(locale) ? locale : DEFAULT_LOCALE];
+  return brandedTree(DICTIONARIES[isLocale(locale) ? locale : DEFAULT_LOCALE]);
 }
 
 /**

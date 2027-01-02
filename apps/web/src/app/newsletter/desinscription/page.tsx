@@ -1,16 +1,25 @@
+import type { Metadata } from "next";
+import { PageBanner } from "@/components/page-banner";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { dictionary } from "@/lib/i18n";
+import { currentLocale } from "@/lib/i18n/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { API_URL, apiFetch } from "@/lib/api";
+import { branded } from "@/lib/brand";
 
 // Page de données : elle lit `searchParams` et interroge l'API, donc rendue à
 // la requête (pas de pré-rendu statique).
 export const instant = false;
 
-export const metadata = {
-  title: "Désinscription — NATAPHIL GLOBAL LOGISTICS",
-  description:
-    "Ne plus recevoir les informations et nouveautés de NATAPHIL GLOBAL LOGISTICS.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  await currentLocale();
+  return {
+    title: "Désinscription",
+    description:
+      branded("Ne plus recevoir les informations et nouveautés de NATAPHIL GLOBAL LOGISTICS."),
+  };
+}
 
 /**
  * Page publique de désinscription.
@@ -49,46 +58,27 @@ export default async function UnsubscribePage({
     }
   }
 
+  const t = dictionary(await currentLocale()).newsletter;
+  const ok = status === "ok";
   return (
-    <main className="mx-auto w-full max-w-xl px-4 py-16">
-      <div className="rounded-2xl border border-line bg-surface p-8 text-center">
-        <h1 className="text-xl font-semibold tracking-tight">
-          {status === "ok"
-            ? "Vous êtes désinscrit"
-            : status === "error"
-              ? "Désinscription impossible pour le moment"
-              : "Lien incomplet"}
-        </h1>
-
-        <p className="mt-3 text-sm leading-relaxed text-muted">
-          {status === "ok" && (
-            <>
-              Votre adresse ne recevra plus nos informations et nouveautés. Les
-              messages concernant <strong>vos colis</strong> (enregistrement,
-              changement de statut, reçu) continuent normalement : ils font
-              partie du suivi de votre expédition.
-            </>
-          )}
-          {status === "error" &&
-            "Le service n’a pas répondu. Réessayez dans quelques instants, ou écrivez-nous : nous vous retirons de la liste manuellement."}
-        </p>
-
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
+    <>
+      <SiteHeader />
+      <main className="flex-1">
+        <PageBanner
+          title={ok ? t.unsubscribed : t.unsubscribeFailed}
+          intro={ok ? t.unsubscribedText : t.unsubscribeFailedText}
+          photo="avion-chargement"
+        >
           <Link
             href="/"
-            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold"
+            className="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 text-sm font-semibold hover:bg-brand-light"
           >
-            Retour au site
+            {t.home}
           </Link>
-          <Link
-            href="/aide"
-            className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold"
-          >
-            Aide
-          </Link>
-        </div>
-      </div>
-    </main>
+        </PageBanner>
+      </main>
+      <SiteFooter />
+    </>
   );
 }
 
