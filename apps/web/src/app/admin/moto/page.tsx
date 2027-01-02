@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { card } from "@/app/fournisseur/styles";
 import { ApiErrorPanel } from "@/components/admin-api-error";
 import { ActivityChart } from "@/components/dashboard/activity-chart";
@@ -23,6 +24,8 @@ export const instant = false;
 
 /** Tableau de bord de la livraison locale : ce qui attend, ce qui roule, ce qui rentre. */
 export default async function MotoDashboard({ searchParams }: PageProps<"/admin/moto">) {
+  // La période part d'aujourd'hui : elle se calcule à la demande.
+  await connection();
   const params = (await searchParams) as RangeParams & { pays?: string };
   const range = rangeOf(params, "7");
   const pays = /^[A-Z]{2}$/.test(params.pays ?? "") ? params.pays : undefined;

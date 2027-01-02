@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { card } from "@/app/fournisseur/styles";
 import { ApiErrorPanel } from "@/components/admin-api-error";
 import { PrintLink } from "@/components/print-link";
@@ -14,6 +15,8 @@ import { AddRider, RiderCard } from "./rider-tools";
 export const instant = false;
 
 export default async function RidersPage({ searchParams }: PageProps<"/admin/moto/motards">) {
+  // La période part d'aujourd'hui : elle se calcule à la demande.
+  await connection();
   const range = rangeOf((await searchParams) as RangeParams, "30");
   const { t, money } = motoTools(await currentLocale());
   const { data, problem } = await load(() =>

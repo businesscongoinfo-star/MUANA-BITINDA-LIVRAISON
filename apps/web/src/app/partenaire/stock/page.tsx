@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { card } from "@/app/fournisseur/styles";
 import { ApiErrorPanel, describeApiProblem } from "@/components/admin-api-error";
 import { Movements, StockLevel } from "@/components/moto/stock";
@@ -13,6 +14,8 @@ export const instant = false;
 
 /** Stock gardé au dépôt : ce qui reste, et chaque entrée ou sortie. */
 export default async function PartnerStockPage({ searchParams }: PageProps<"/partenaire/stock">) {
+  // La période part d'aujourd'hui : elle se calcule à la demande.
+  await connection();
   const range = rangeOf((await searchParams) as RangeParams, "30");
   const tools = motoTools(await currentLocale());
   const { t } = tools;

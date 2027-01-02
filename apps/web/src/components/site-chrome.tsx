@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { AccountMenu } from "./account-menu";
 import { MobileNav } from "./mobile-nav";
@@ -330,6 +331,8 @@ export async function SiteFooter({
   const t = dictionary(locale);
 
   if (compact) {
+    // L'année se lit à la demande : la pré-génération refuse l'horloge.
+    await connection();
     return (
       <footer className="print:hidden mt-auto border-t border-line bg-surface">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-1.5 px-4 py-4 text-[13px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">

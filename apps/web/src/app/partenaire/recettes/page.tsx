@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { card } from "@/app/fournisseur/styles";
 import { ApiErrorPanel, describeApiProblem } from "@/components/admin-api-error";
 import { Facts } from "@/components/moto/bits";
@@ -14,6 +15,8 @@ export const instant = false;
 
 /** Recettes : ce que l'on doit encore à l'e-commerçant, et ce qui lui a été versé. */
 export default async function PartnerIncomePage({ searchParams }: PageProps<"/partenaire/recettes">) {
+  // La période part d'aujourd'hui : elle se calcule à la demande.
+  await connection();
   const range = rangeOf((await searchParams) as RangeParams, "30");
   const { t, money, moment, date } = motoTools(await currentLocale());
   const answer = await Promise.all([

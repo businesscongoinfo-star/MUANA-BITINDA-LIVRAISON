@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { card } from "@/app/fournisseur/styles";
 import { ApiErrorPanel } from "@/components/admin-api-error";
 import { PeriodPicker } from "@/components/moto/period-picker";
@@ -16,6 +17,8 @@ export const instant = false;
 
 /** Caisse : ce que chaque motard rend, ce que l'on verse à chaque e-commerçant. */
 export default async function CashPage({ searchParams }: PageProps<"/admin/moto/caisse">) {
+  // La période part d'aujourd'hui : elle se calcule à la demande.
+  await connection();
   const params = (await searchParams) as RangeParams & { qui?: string };
   const range = rangeOf(params, "30");
   const merchants = params.qui === "marchands";

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { button, card, ghost } from "@/app/fournisseur/styles";
 import { ApiErrorPanel, describeApiProblem } from "@/components/admin-api-error";
 import { ScenePanel } from "@/components/dashboard/scene-panel";
@@ -22,6 +23,8 @@ export const instant = false;
 
 /** Dossier d'un e-commerçant : son activité, son stock, son argent, ses conditions. */
 export default async function MerchantPage({ params, searchParams }: PageProps<"/admin/moto/marchands/[id]">) {
+  // La période part d'aujourd'hui : elle se calcule à la demande.
+  await connection();
   const id = encodeURIComponent((await params).id);
   const range = rangeOf((await searchParams) as RangeParams, "30");
   const tools = motoTools(await currentLocale());

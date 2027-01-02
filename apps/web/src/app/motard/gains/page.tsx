@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { card } from "@/app/fournisseur/styles";
 import { ApiErrorPanel, describeApiProblem } from "@/components/admin-api-error";
 import { RidePill } from "@/components/moto/bits";
@@ -15,6 +16,8 @@ export const instant = false;
 
 /** Gains du motard : chaque course, sa part, et les clôtures signées avec l'équipe. */
 export default async function RiderEarningsPage({ searchParams }: PageProps<"/motard/gains">) {
+  // La période part d'aujourd'hui : elle se calcule à la demande.
+  await connection();
   const range = rangeOf((await searchParams) as RangeParams, "7");
   const { t, money, moment } = motoTools(await currentLocale());
   const answer = await Promise.all([
