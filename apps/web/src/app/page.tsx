@@ -1,9 +1,9 @@
-import Image from "next/image";
 import Link from "next/link";
 import { SiteFooter, SiteHeader, FloatingWhatsapp } from "@/components/site-chrome";
 import { PartnersBand } from "@/components/partners-band";
 import { AssistantDock } from "@/components/assistant-panel";
-import { PHOTOS, Photo } from "@/components/photo";
+import { Photo, PhotoImage, type PhotoName } from "@/components/photo";
+import { CoverageList } from "@/components/moto/coverage";
 import { Logo } from "@/components/logo";
 import { QuoteLink } from "@/components/quote-link";
 import { SceneVideo } from "@/components/dashboard/scene-video";
@@ -44,7 +44,9 @@ import {
 } from "@/lib/api";
 import { PHONE_DISPLAY, telHref, whatsappHref } from "@/lib/contact";
 import { currentLocale } from "@/lib/i18n/server";
-import { dictionary, dateLocale, type Dictionary } from "@/lib/i18n";
+import { dictionary, dateLocale, fill, type Dictionary } from "@/lib/i18n";
+import { coverage } from "@/lib/moto/server";
+import { motoTools } from "@/lib/moto/text";
 import type { Locale } from "@mb/shared";
 import { siteUrl } from "@/lib/site-url";
 
@@ -215,6 +217,32 @@ function DestinationCard({
         )}
       </div>
     </article>
+  );
+}
+
+const doorButton =
+  "inline-flex min-h-12 items-center rounded-lg bg-accent px-5 text-[15px] font-semibold text-[#08130c] hover:brightness-105";
+
+/** Une des deux portes de l'accueil : une photo, un métier, une action. */
+function Door({ photo, title, text, position, children }: {
+  photo: PhotoName;
+  title: string;
+  text: string;
+  /** Cadrage de la photo. */
+  position: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col overflow-hidden rounded-2xl bg-[#133a2c]">
+      <PhotoImage name={photo} priority sizes="(min-width: 1280px) 620px, (min-width: 640px) 50vw, 100vw" className={`aspect-16/9 w-full object-cover ${position}`} />
+      <div className="flex flex-1 flex-col items-start justify-between gap-5 p-5 sm:p-7">
+        <div>
+          <h2 className="text-2xl normal-case text-white sm:text-[1.8rem] sm:leading-tight">{title}</h2>
+          <p className="mt-1.5 max-w-md text-[15px] leading-relaxed text-white/85 sm:text-base">{text}</p>
+        </div>
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -390,6 +418,7 @@ export default async function Home() {
     latestResult,
     contentResult,
     partnerResult,
+    motoCoverage,
   ] = await Promise.all([
       // Coordonnées publiées depuis Réglages : un nouveau numéro apparaît ici
       // sans redéploiement.
@@ -401,11 +430,15 @@ export default async function Home() {
       settle(getContentOverrides()),
       // Bandeau partenaires (admin) — sans partenaire, le bandeau des pays reste.
       settle(listPublicPartners()),
+      // Pays de la livraison à moto, et leurs villes ouvertes en ligne.
+      coverage(),
     ]);
 
   // Langue de la vitrine : le choix du visiteur prime sur le réglage admin.
   const locale = await currentLocale(site.defaultLocale);
   const t = dictionary(locale);
+  const moto = motoTools(locale);
+  const motoCountries = site.features.moto ? motoCoverage : [];
 
   /*
    * Textes de l'accueil : la surcharge enregistrée depuis `/admin/contenus`
@@ -446,9 +479,6 @@ export default async function Home() {
    * une agence ajoutée depuis l'administration apparaît ici sans redéploiement.
    */
   const networkMap = buildNetworkMap(offices);
-  const originCountries = servedCountries.filter(
-    (country) => country.code !== "CG" && country.code !== "CD",
-  );
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -486,57 +516,92 @@ export default async function Home() {
 
       <main className="flex-1">
         {/* ------------------------------------------------------------------ */}
-        {/* Héros                                                              */}
+        {/* Héros : deux portes, la ville et le monde                            */}
         {/* ------------------------------------------------------------------ */}
-        <section className="relative isolate overflow-hidden bg-[#0a2a1f] text-white">
-          <Image
-            src={PHOTOS["terminal-conteneurs"].src}
-            alt={PHOTOS["terminal-conteneurs"].alt}
-            fill
-            priority
-            sizes="100vw"
-            className="-z-20 object-cover object-[25%_50%] lg:object-center"
-          />
-          {/* Voile : le texte reste lisible quelle que soit la photo dessous. */}
-          <div className="absolute inset-0 -z-10 bg-[#0a2a1f]/75 lg:bg-transparent lg:bg-gradient-to-r lg:from-[#0a2a1f] lg:via-[#0a2a1f]/75 lg:to-[#0a2a1f]/5" />
-          <div className="mx-auto w-full max-w-7xl px-4 pb-9 pt-12 sm:px-6 sm:pt-20 lg:pb-14 lg:pt-28">
-            <div className="rise max-w-3xl">
-              {/* Le sur-titre d'origine répète la seconde ligne du titre : il ne
-                  s'affiche que s'il a été réécrit depuis l'administration. */}
-              {hero.eyebrow.trim().toLowerCase() !== hero.titleHighlight.trim().toLowerCase() && (
-                <p className="text-sm font-semibold text-accent">{hero.eyebrow}</p>
-              )}
-              {/*
-               * Titre sur deux lignes pleines : la première nomme le métier,
-               * la seconde — en jaune — dit la portée. Le retour à la ligne
-               * est forcé (`block`) plutôt que laissé au hasard : sinon le
-               * navigateur posait un « de » orphelin en fin de première ligne.
-               */}
-              <h1 className="text-[2rem] font-extrabold leading-[1.1] tracking-tight sm:text-[2.6rem] lg:text-[3.2rem]">
-                <span className="block">{hero.titleTop}</span>
-                <span className="block">{hero.titleHighlight}</span>
-              </h1>
-              <p className="mt-5 max-w-xl text-base leading-relaxed text-white/90 sm:text-lg">
-                {hero.text}
-              </p>
-
-              <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
-                <QuoteLink
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-[#08130c] transition hover:brightness-105"
-                >
-                  {hero.quote}
-                </QuoteLink>
-                <Link
-                  href="/suivi"
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/50 px-5 py-3 text-sm font-semibold text-white transition hover:border-white"
-                >
-                  {hero.track}
-                </Link>
+        <section className="bg-[#0a2a1f] text-white">
+          <div className="mx-auto w-full max-w-7xl px-4 pb-10 pt-10 sm:px-6 sm:pt-14 lg:pb-14">
+            <div className="rise grid items-end gap-x-12 gap-y-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+              <div>
+                {/* Le sur-titre d'origine répète la seconde ligne du titre : il ne
+                    s'affiche que s'il a été réécrit depuis l'administration. */}
+                {hero.eyebrow.trim().toLowerCase() !== hero.titleHighlight.trim().toLowerCase() && (
+                  <p className="text-sm font-semibold text-accent">{hero.eyebrow}</p>
+                )}
+                <h1 className="text-[2rem] font-extrabold leading-[1.08] tracking-tight sm:text-[2.6rem] lg:text-[3rem]">
+                  <span className="block">{hero.titleTop}</span>
+                  <span className="block">{hero.titleHighlight}</span>
+                </h1>
               </div>
+              <p className="max-w-xl text-base leading-relaxed text-white/90 sm:text-lg">{hero.text}</p>
+            </div>
+
+            <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:mt-10">
+              <Door
+                photo="livraison-moto"
+                title={t.home.cityTitle}
+                text={t.home.cityText}
+                position="object-[50%_85%]"
+              >
+                <Link href={site.features.moto ? "/course-moto" : "/#livraison"} className={doorButton}>
+                  {t.moto.order}
+                </Link>
+              </Door>
+              <Door
+                photo="terminal-conteneurs"
+                title={t.home.worldTitle}
+                text={t.home.worldText}
+                position="object-[30%_70%]"
+              >
+                <QuoteLink className={doorButton}>{t.home.worldCta}</QuoteLink>
+              </Door>
+            </div>
+            <div className="mt-3">
+              <TrackingPanel latest={latest} t={t} locale={locale} />
             </div>
           </div>
-          <div className="relative mx-auto w-full max-w-7xl px-4 pb-10 sm:px-6 lg:pb-14">
-            <TrackingPanel latest={latest} t={t} locale={locale} />
+        </section>
+
+        {/* ------------------------------------------------------------------ */}
+        {/* Livraison à moto, pays par pays                                      */}
+        {/* ------------------------------------------------------------------ */}
+        <section id="livraison" className="scroll-mt-20 border-b border-line bg-surface">
+          <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
+            <div className="grid gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+              <div>
+                <SectionHead
+                  title={motoCountries.length > 1 ? fill(t.home.motoTitle, { n: motoCountries.length }) : t.home.motoTitleAny}
+                  intro={t.home.motoIntro}
+                />
+                <Photo
+                  name="livraison-colis"
+                  rounded="rounded-2xl"
+                  sizes="(min-width: 1024px) 38vw, 100vw"
+                  className="mt-6 hidden aspect-4/3 w-full lg:block"
+                />
+              </div>
+              <div>
+                {motoCountries.length > 0 && <CoverageList countries={motoCountries} site={site} tools={moto} />}
+                <dl className="mt-8 grid gap-x-10 gap-y-7 sm:grid-cols-2">
+                  {[
+                    { title: t.home.sendTitle, text: t.home.sendText, href: "/course-moto", cta: t.moto.order, open: site.features.moto },
+                    { title: t.home.waitTitle, text: t.home.waitText, href: "/course-moto/suivi", cta: t.home.waitCta, open: true },
+                    { title: t.home.sellTitle, text: t.home.sellText, href: "/espace-livraison", cta: t.home.sellCta, open: true },
+                  ].map((item, index) => (
+                    <div key={item.href} className={index === 2 ? "sm:col-span-2" : ""}>
+                      <dt className="text-lg font-bold">{item.title}</dt>
+                      <dd className="mt-1 max-w-prose text-[15px] leading-relaxed text-muted">
+                        {item.text}
+                        {item.open && (
+                          <Link href={item.href} className="mt-1 flex min-h-11 w-fit items-center font-semibold text-brand-dark underline decoration-brand/40 underline-offset-4 hover:decoration-brand">
+                            {item.cta}
+                          </Link>
+                        )}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -562,7 +627,8 @@ export default async function Home() {
               />
             </div>
 
-            <div className="border-t border-line">
+            {/* Ancienne section « Import - Export » : des liens y mènent encore. */}
+            <div id="import-export" className="scroll-mt-24 border-t border-line">
               {SERVICE_GUIDE.map((entry, index) => {
                 const item = t.serviceGuide.items[entry.id];
                 const summary = t.services.items[entry.id];
@@ -633,97 +699,6 @@ export default async function Home() {
                   </details>
                 );
               })}
-            </div>
-          </div>
-        </section>
-
-        {/* ------------------------------------------------------------------ */}
-        {/* Import - Export                                                    */}
-        {/* ------------------------------------------------------------------ */}
-        <section id="import-export" className="scroll-mt-20 border-y border-line bg-surface">
-          <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:items-center lg:py-20">
-            <div>
-              <SectionHead
-                title={t.importExport.title}
-                intro={t.importExport.intro}
-              />
-              <dl className="mt-7 divide-y divide-line border-y border-line">
-                {[
-                  [t.importExport.toCongo, t.importExport.toCongoText],
-                  [t.importExport.fromCongo, t.importExport.fromCongoText],
-                ].map(([title, detail]) => (
-                  <div key={title} className="py-4">
-                    <dt className="text-lg font-semibold">{title}</dt>
-                    <dd className="mt-1 text-[15px] leading-relaxed text-muted">{detail}</dd>
-                  </div>
-                ))}
-              </dl>
-              <QuoteLink
-                className="mt-5 inline-flex items-center gap-2 rounded-lg bg-brand px-5 py-3 text-sm font-semibold transition hover:bg-brand-dark"
-              >
-                {t.importExport.cta}
-              </QuoteLink>
-            </div>
-
-            <div className="overflow-hidden rounded-2xl">
-              <Photo
-                name="route-conteneurs"
-                rounded="rounded-none"
-                sizes="(min-width: 1024px) 48vw, 100vw"
-                className="aspect-16/10 w-full"
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* ------------------------------------------------------------------ */}
-        {/* Livraison locale                                                   */}
-        {/* ------------------------------------------------------------------ */}
-        <section id="livraison" className="mx-auto w-full max-w-7xl scroll-mt-20 px-4 py-14 sm:px-6 lg:py-20">
-          <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
-            <div className="overflow-hidden rounded-2xl">
-              <Photo
-                name="livraison-colis"
-                rounded="rounded-none"
-                sizes="(min-width: 1024px) 48vw, 100vw"
-                className="aspect-16/10 w-full"
-              />
-            </div>
-            <div>
-              <SectionHead
-                title={t.delivery.title}
-                intro={t.delivery.text}
-              />
-              <ul className="mt-5 grid gap-2 text-sm text-muted sm:grid-cols-2">
-                {t.delivery.points.map((item) => (
-                  <li key={item} className="flex items-center gap-2">
-                    <IconCheck className="size-4 shrink-0 text-brand-light" />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-6 flex flex-wrap gap-2.5">
-                {site.features.moto && (
-                  <Link
-                    href="/course-moto"
-                    className="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 text-sm font-semibold hover:bg-brand-light"
-                  >
-                    {t.moto.order}
-                  </Link>
-                )}
-                <Link
-                  href="/suivi"
-                  className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold hover:border-brand"
-                >
-                  {t.delivery.track}
-                </Link>
-                <a
-                  href={telHref(site.phone)}
-                  className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-[#08130c] hover:brightness-105"
-                >
-                  <IconPhone className="size-4" /> {t.delivery.call}
-                </a>
-              </div>
             </div>
           </div>
         </section>
@@ -806,25 +781,6 @@ export default async function Home() {
         )}
 
         {/* ------------------------------------------------------------------ */}
-        {/* Engagements                                                        */}
-        {/* ------------------------------------------------------------------ */}
-        <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
-          <SectionHead
-            title={t.commitments.title}
-            intro={t.commitments.intro}
-          />
-          <div className="mt-9 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-            {engagements(t).map((item) => (
-              <div key={item.title} className="border-t-2 border-brand pt-5">
-                <item.icon className="size-7 text-brand-dark" />
-                <h3 className="mt-3 text-lg font-semibold">{item.title}</h3>
-                <p className="mt-1.5 text-[15px] leading-relaxed text-muted">{item.text}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* ------------------------------------------------------------------ */}
         {/* Destinations                                                       */}
         {/* ------------------------------------------------------------------ */}
         <section id="destinations" className="band-forest scroll-mt-20 text-white">
@@ -882,12 +838,6 @@ export default async function Home() {
                 </div>
               )}
 
-              {originCountries.length > 0 && (
-                <p className="mt-4 text-[13px] text-white/60">
-                  {t.destinations.linkedCountries}{" "}
-                  {originCountries.map((country) => country.name).join(", ")}
-                </p>
-              )}
               </div>
               <div className="mt-6 flex flex-wrap gap-2.5">
                 <Link
@@ -944,6 +894,18 @@ export default async function Home() {
               />
             </div>
           </div>
+          <div className="mx-auto w-full max-w-7xl px-4 pb-14 sm:px-6 lg:pb-20">
+            <h3 className="text-xl font-bold">{t.commitments.title}</h3>
+          <div className="mt-6 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+            {engagements(t).map((item) => (
+              <div key={item.title} className="border-t border-line pt-5">
+                <item.icon className="size-7 text-brand-dark" />
+                <h4 className="mt-3 text-base font-bold">{item.title}</h4>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-muted">{item.text}</p>
+              </div>
+            ))}
+          </div>
+          </div>
         </section>
 
         {/* ------------------------------------------------------------------ */}
@@ -956,6 +918,72 @@ export default async function Home() {
           locale={locale}
           labels={t.partners}
         />
+
+        {/* ------------------------------------------------------------------ */}
+        {/* À propos                                                           */}
+        {/* ------------------------------------------------------------------ */}
+        <section id="apropos" className="scroll-mt-20 border-y border-line bg-surface">
+          <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1fr] lg:items-center lg:py-20">
+            <div className="overflow-hidden rounded-2xl">
+              <Photo
+                name="reunion-travail"
+                rounded="rounded-none"
+                sizes="(min-width: 1024px) 48vw, 100vw"
+                className="aspect-4/3 w-full"
+              />
+            </div>
+            <div>
+              <div className="mb-6 flex items-center gap-3">
+                <Logo size="md" />
+                <div>
+                  <p className="text-sm font-semibold">{site.brandName}</p>
+                  <p className="text-[13px] text-muted">
+                    {t.about.intlLogistics}
+                  </p>
+                </div>
+              </div>
+              <SectionHead
+                title={t.about.title}
+                intro={t.about.intro}
+              />
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-line bg-background p-4">
+                  <p className="text-sm font-semibold text-brand">
+                    {t.about.ourJob}
+                  </p>
+                  <p className="mt-1 text-xs text-muted">
+                    {t.about.ourJobText}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-line bg-background p-4">
+                  <p className="text-sm font-semibold text-brand">
+                    {t.about.ourHubs}
+                  </p>
+                  <p className="mt-1 text-xs text-muted">
+                    {site.contacts
+                      .map((entry) => entry.label)
+                      .filter(Boolean)
+                      .join(", ")}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-5 flex flex-wrap gap-2.5">
+                <Link
+                  href="/destinations"
+                  className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold hover:border-brand"
+                >
+                  {t.about.seeNetwork}
+                </Link>
+                <Link
+                  href="/client"
+                  className="inline-flex items-center gap-2 rounded-xl bg-brand-soft px-4 py-2.5 text-sm font-semibold text-brand-dark hover:bg-brand/15"
+                >
+                  {t.about.clientArea}
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
 
         {/* ------------------------------------------------------------------ */}
         {/* Devis                                                              */}
@@ -1129,24 +1157,6 @@ export default async function Home() {
                 {t.contact.agenciesPending}
               </p>
             )}
-
-            <div className="mt-8 grid gap-4 rounded-2xl border border-line bg-background p-5 sm:grid-cols-3">
-              {[
-                { icon: IconPhone, ...t.contact.phoneCard },
-                { icon: IconMail, ...t.contact.emailCard },
-                { icon: IconWarehouse, ...t.contact.agenciesCard },
-              ].map((item) => (
-                <div key={item.title} className="flex gap-3">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-dark">
-                    <item.icon className="size-4" />
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold">{item.title}</p>
-                    <p className="text-xs text-muted">{item.text}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
         </section>
 
@@ -1176,114 +1186,6 @@ export default async function Home() {
           </p>
         </section>
 
-        {/* ------------------------------------------------------------------ */}
-        {/* À propos                                                           */}
-        {/* ------------------------------------------------------------------ */}
-        <section id="apropos" className="scroll-mt-20 border-y border-line bg-surface">
-          <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1fr] lg:items-center lg:py-20">
-            <div className="overflow-hidden rounded-2xl">
-              <Photo
-                name="reunion-travail"
-                rounded="rounded-none"
-                sizes="(min-width: 1024px) 48vw, 100vw"
-                className="aspect-4/3 w-full"
-              />
-            </div>
-            <div>
-              <div className="mb-6 flex items-center gap-3">
-                <Logo size="md" />
-                <div>
-                  <p className="text-sm font-semibold">{site.brandName}</p>
-                  <p className="text-[13px] text-muted">
-                    {t.about.intlLogistics}
-                  </p>
-                </div>
-              </div>
-              <SectionHead
-                title={t.about.title}
-                intro={t.about.intro}
-              />
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border border-line bg-background p-4">
-                  <p className="text-sm font-semibold text-brand">
-                    {t.about.ourJob}
-                  </p>
-                  <p className="mt-1 text-xs text-muted">
-                    {t.about.ourJobText}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-line bg-background p-4">
-                  <p className="text-sm font-semibold text-brand">
-                    {t.about.ourHubs}
-                  </p>
-                  <p className="mt-1 text-xs text-muted">
-                    {site.contacts
-                      .map((entry) => entry.label)
-                      .filter(Boolean)
-                      .join(", ")}
-                  </p>
-                </div>
-              </div>
-              <div className="mt-5 flex flex-wrap gap-2.5">
-                <Link
-                  href="/destinations"
-                  className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold hover:border-brand"
-                >
-                  {t.about.seeNetwork}
-                </Link>
-                <Link
-                  href="/client"
-                  className="inline-flex items-center gap-2 rounded-xl bg-brand-soft px-4 py-2.5 text-sm font-semibold text-brand-dark hover:bg-brand/15"
-                >
-                  {t.about.clientArea}
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ------------------------------------------------------------------ */}
-        {/* Appel à l'action                                                   */}
-        {/* ------------------------------------------------------------------ */}
-        <section className="px-4 py-14 sm:px-6">
-          <div className="relative isolate mx-auto w-full max-w-7xl overflow-hidden rounded-2xl bg-[#0a2a1f] px-6 py-10 text-white sm:px-10 sm:py-12">
-            <div className="absolute inset-0 -z-10">
-              <Image
-                src={PHOTOS["livraison-moto"].src}
-                alt=""
-                aria-hidden
-                fill
-                sizes="100vw"
-                className="object-cover object-center"
-              />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#0a2a1f] via-[#0a2a1f]/85 to-[#0a2a1f]/25" />
-            </div>
-            <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
-              <div className="max-w-xl">
-                <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-                  {t.cta.title}
-                </h2>
-                <p className="mt-2 text-sm text-white/80">
-                  {t.cta.text}
-                </p>
-              </div>
-              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-                <QuoteLink
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-[#08130c] transition hover:brightness-105"
-                >
-                  {t.cta.quote}
-                </QuoteLink>
-                <a
-                  href={telHref(site.phone)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/50 px-5 py-3 text-sm font-semibold text-white transition hover:bg-surface/10"
-                >
-                  <IconPhone className="size-4" />
-                  {site.phone}
-                </a>
-              </div>
-            </div>
-          </div>
-        </section>
       </main>
 
       <AssistantDock locale={locale} />

@@ -51,6 +51,9 @@ type Member = {
   role?: string;
   permissions?: string[] | null;
   isActive?: boolean;
+  countries?: string[] | null;
+  country?: string | null;
+  motoAreas?: { countries: string[]; zoneIds: string[] } | null;
 };
 
 /** Ce que la confirmation d'activation a donné. */
@@ -296,12 +299,13 @@ export class PushService {
   }
 
   /** Membres de l'équipe qui ont ce droit : les autres ne pourraient rien faire. */
-  async toTeam(permission: Permission, alert: PushAlert): Promise<void> {
+  async toTeam(permission: Permission, alert: PushAlert, concerned?: (member: Member) => boolean): Promise<void> {
     await this.guard(alert.tag, async () => {
       await this.deliver(
         await this.activeStaff(
           await this.where('staff', '==', true),
           permission,
+          concerned,
         ),
         alert,
       );
@@ -377,6 +381,7 @@ export class PushService {
   private async activeStaff(
     devices: PushDevice[],
     permission?: Permission,
+    concerned?: (member: Member) => boolean,
   ): Promise<PushDevice[]> {
     if (!this.firestore.ready) return devices;
     const ids = [...new Set(devices.map((device) => device.memberId))].filter(
@@ -393,6 +398,7 @@ export class PushService {
         return (
           member &&
           member.isActive !== false &&
+          (!concerned || concerned(member)) &&
           (!permission ||
             effectivePermissions(
               member.role as never,

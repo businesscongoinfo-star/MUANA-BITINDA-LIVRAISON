@@ -7,20 +7,34 @@ import { Message } from "@/components/moto/bits";
 import { RideMap } from "@/components/moto/map";
 import { useMoto, useSend } from "@/lib/moto/client";
 import type { Point, Zone } from "@/lib/moto/types";
+import { CountryField } from "../country-field";
 import { Field } from "../people-tools";
 
 /** Villes proposées d'office. Seuls la carte et les paliers de distance sont préremplis : les prix restent à la direction. */
-const CITIES: { name: string; center: Point }[] = [
-  { name: "Brazzaville", center: { lat: -4.2634, lng: 15.2429 } },
-  { name: "Pointe-Noire", center: { lat: -4.7974, lng: 11.8503 } },
+type City = { name: string; country: string; currency: string; center: Point };
+const CITIES: City[] = [
+  { name: "Brazzaville", country: "CG", currency: "XAF", center: { lat: -4.2634, lng: 15.2429 } },
+  { name: "Pointe-Noire", country: "CG", currency: "XAF", center: { lat: -4.7974, lng: 11.8503 } },
+  { name: "Kinshasa", country: "CD", currency: "CDF", center: { lat: -4.325, lng: 15.3222 } },
+  { name: "Lubumbashi", country: "CD", currency: "CDF", center: { lat: -11.6647, lng: 27.4794 } },
+  { name: "Luanda", country: "AO", currency: "AOA", center: { lat: -8.8383, lng: 13.2344 } },
+  { name: "Douala", country: "CM", currency: "XAF", center: { lat: 4.0511, lng: 9.7043 } },
+  { name: "Yaoundé", country: "CM", currency: "XAF", center: { lat: 3.8667, lng: 11.5167 } },
+  { name: "Libreville", country: "GA", currency: "XAF", center: { lat: 0.3901, lng: 9.4544 } },
+  { name: "Port-Gentil", country: "GA", currency: "XAF", center: { lat: -0.7193, lng: 8.7815 } },
 ];
 const STEPS = ["3", "6", "10", "15"];
 
-export function Zones({ zones, editable }: { zones: Zone[]; editable: boolean }) {
-  const { t, money, km } = useMoto();
-  const [open, setOpen] = useState<string | null>(null);
-  const [city, setCity] = useState<(typeof CITIES)[number] | undefined>();
+export function Zones({ zones, editable, country }: {
+  zones: Zone[];
+  editable: boolean;
+  /** Pays choisi dans « Pays et responsables » : le formulaire s'ouvre dessus. */
+  country?: string;
+}) {
+  const { t, money, km, country: countryOf } = useMoto();
+  const [open, setOpen] = useState<string | null>(country ? "new" : null);
   const left = CITIES.filter(({ name }) => !zones.some((zone) => zone.name.toLowerCase() === name.toLowerCase()));
+  const [city, setCity] = useState<City | undefined>(() => left.find((item) => item.country === country));
   return (
     <section>
       <h2 className="text-xl normal-case">{t("cities-rates")}</h2>
@@ -34,7 +48,7 @@ export function Zones({ zones, editable }: { zones: Zone[]; editable: boolean })
                   {zone.name}
                   <span className={`rounded-md px-2 py-1 text-[13px] font-semibold ${zone.active ? "bg-emerald-500/15 text-ok" : "bg-surface-2 text-muted"}`}>{t(zone.active ? "open-online" : "closed-online")}</span>
                 </h3>
-                <p className="text-sm text-muted">{zone.depot.address}, {t("around", { km: km(zone.radiusKm) })}</p>
+                <p className="text-sm text-muted">{zone.country ? `${countryOf(zone.country)}, ` : ""}{zone.depot.address}, {t("around", { km: km(zone.radiusKm) })}</p>
               </div>
               {editable && (
                 <button type="button" aria-expanded={open === zone.id} onClick={() => setOpen(open === zone.id ? null : zone.id)} className={ghost}>
@@ -75,7 +89,7 @@ export function Zones({ zones, editable }: { zones: Zone[]; editable: boolean })
                 ))}
               </div>
             )}
-            <ZoneForm key={city?.name ?? ""} city={city} onDone={() => setOpen(null)} />
+            <ZoneForm key={city?.name ?? ""} city={city} country={country} onDone={() => setOpen(null)} />
           </div>
         ) : (
           <div className="mt-4 flex flex-wrap gap-2">
@@ -87,7 +101,7 @@ export function Zones({ zones, editable }: { zones: Zone[]; editable: boolean })
   );
 }
 
-function ZoneForm({ zone, city, onDone }: { zone?: Zone; city?: { name: string; center: Point }; onDone: () => void }) {
+function ZoneForm({ zone, city, country, onDone }: { zone?: Zone; city?: City; country?: string; onDone: () => void }) {
   const { t, locale } = useMoto();
   const { busy, feedback, setFeedback, send } = useSend();
   const center = zone?.depot ?? city?.center ?? CITIES[0].center;
@@ -115,6 +129,7 @@ function ZoneForm({ zone, city, onDone }: { zone?: Zone; city?: { name: string; 
           method: zone ? "PUT" : "POST",
           body: {
             name: String(form.get("name")).trim(),
+            country: String(form.get("country")),
             currency: String(form.get("currency")).trim().toUpperCase(),
             active: form.get("active") === "on",
             depotAddress: depot.address.trim(),
@@ -135,9 +150,10 @@ function ZoneForm({ zone, city, onDone }: { zone?: Zone; city?: { name: string; 
         if (answer) onDone();
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field name="name" label={t("city")} required minLength={2} maxLength={80} defaultValue={zone?.name ?? city?.name} />
-        <Field name="currency" label={t("currency")} required minLength={3} maxLength={3} pattern="[A-Za-z]{3}" defaultValue={zone?.currency ?? "XAF"} />
+        <CountryField name="country" label={t("country")} required defaultValue={zone?.country ?? city?.country ?? country ?? ""} />
+        <Field name="currency" label={t("currency")} required minLength={3} maxLength={3} pattern="[A-Za-z]{3}" defaultValue={zone?.currency ?? city?.currency ?? "XAF"} />
         <Field name="radiusKm" type="number" label={t("radius")} required min={1} max={200} step="any" defaultValue={zone?.radiusKm ?? 20} />
       </div>
 

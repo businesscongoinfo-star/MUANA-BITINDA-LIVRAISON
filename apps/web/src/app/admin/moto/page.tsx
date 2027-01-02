@@ -10,6 +10,7 @@ import { RideMap } from "@/components/moto/map";
 import { PeriodPicker } from "@/components/moto/period-picker";
 import { AutoRefresh } from "@/components/moto/refresh";
 import { PrintLink } from "@/components/print-link";
+import { flag } from "@/lib/flag";
 import { currentLocale } from "@/lib/i18n/server";
 import { rangeOf, rangeQuery, type RangeParams } from "@/lib/moto/range";
 import { readMoto } from "@/lib/moto/server";
@@ -22,14 +23,17 @@ export const instant = false;
 
 /** Tableau de bord de la livraison locale : ce qui attend, ce qui roule, ce qui rentre. */
 export default async function MotoDashboard({ searchParams }: PageProps<"/admin/moto">) {
-  const range = rangeOf((await searchParams) as RangeParams, "7");
+  const params = (await searchParams) as RangeParams & { pays?: string };
+  const range = rangeOf(params, "7");
+  const pays = /^[A-Z]{2}$/.test(params.pays ?? "") ? params.pays : undefined;
+  const only = pays ? `&country=${pays}` : "";
   const tools = motoTools(await currentLocale());
   const { t, money, km } = tools;
   const { data, problem } = await load(() =>
     Promise.all([
-      readMoto<Overview>(`team/overview?${rangeQuery(range)}`),
-      readMoto<TeamRide[]>(`team/rides?${rangeQuery(range)}&open=1`),
-      readMoto<{ riders: DueSummary[]; merchants: DueSummary[] }>("team/due"),
+      readMoto<Overview>(`team/overview?${rangeQuery(range)}${only}`),
+      readMoto<TeamRide[]>(`team/rides?${rangeQuery(range)}&open=1${only}`),
+      readMoto<{ riders: DueSummary[]; merchants: DueSummary[] }>(`team/due?${only}`),
       readMoto<MotoSettings>("team/settings"),
     ]),
   );
@@ -41,7 +45,8 @@ export default async function MotoDashboard({ searchParams }: PageProps<"/admin/
   const open = rides.filter((ride) => !["DELIVERED", "FAILED", "CANCELLED"].includes(ride.status));
   const placed = fleet.filter((rider) => rider.position);
   const closed = counts.delivered + counts.failed;
-  const params = { du: range.from, au: range.to };
+  const dates = { du: range.from, au: range.to };
+  const countries = [...new Set(settings.zones.flatMap((zone) => zone.country ?? []))];
 
   return (
     <div className="space-y-6">
@@ -54,7 +59,7 @@ export default async function MotoDashboard({ searchParams }: PageProps<"/admin/
           <>
             <Link href="/admin/moto/courses/nouvelle" className={panelButton}>{t("new-ride")}</Link>
             <Link href="/admin/moto/courses" className={panelGhost}>{t("rides")}</Link>
-            <PrintLink href="/admin/rapport/moto-courses" params={params} className={panelGhost}>{t("print")}</PrintLink>
+            <PrintLink href="/admin/rapport/moto-courses" params={dates} className={panelGhost}>{t("print")}</PrintLink>
           </>
         }
         figures={[
@@ -70,10 +75,28 @@ export default async function MotoDashboard({ searchParams }: PageProps<"/admin/
       />
       {settings.zones.every((zone) => !zone.active) && (
         <Message tone="warn">
-          {t("no-zones")} <Link href="/admin/moto/tarifs" className="font-semibold underline underline-offset-4">{t("open-rates")}</Link>
+          {t("no-zones")} <Link href="/admin/moto/pays" className="font-semibold underline underline-offset-4">{t("areas-title")}</Link>{" "}
+          <Link href="/admin/moto/tarifs" className="font-semibold underline underline-offset-4">{t("open-rates")}</Link>
         </Message>
       )}
-      <PeriodPicker base="/admin/moto" range={range} t={t} />
+      {countries.length > 1 && (
+        <nav aria-label={t("country")} className="flex flex-wrap gap-1">
+          {["", ...countries].map((code) => (
+            <Link
+              key={code}
+              href={`/admin/moto?${new URLSearchParams({ ...dates, ...(code ? { pays: code } : {}) })}`}
+              aria-current={(pays ?? "") === code ? "true" : undefined}
+              className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium ${
+                (pays ?? "") === code ? "bg-brand-soft text-brand-dark" : "text-muted hover:bg-surface-2 hover:text-foreground"
+              }`}
+            >
+              {code && <span aria-hidden>{flag(code)}</span>}
+              {code ? tools.country(code) : t("all-countries")}
+            </Link>
+          ))}
+        </nav>
+      )}
+      <PeriodPicker base="/admin/moto" range={range} keep={{ pays }} t={t} />
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
         <div className="space-y-6">
@@ -92,7 +115,7 @@ export default async function MotoDashboard({ searchParams }: PageProps<"/admin/
             </p>
             <RideMap
               label={t("map-fleet")}
-              center={settings.zones[0]?.depot}
+              center={(settings.zones.find((zone) => zone.country === pays) ?? settings.zones[0])?.depot}
               fleet={placed.map((rider) => ({ ...rider.position!, id: rider.id, name: rider.name, busy: rider.inHand > 0 }))}
               className="h-80"
             />

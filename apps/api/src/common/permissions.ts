@@ -60,6 +60,8 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   ],
   WAREHOUSE_MANAGER: [...OPS, 'warehouse.manage', 'documents.manage'],
   DELIVERY_MANAGER: [...OPS, 'support.manage', 'moto.manage'],
+  // Rien que la livraison à moto, et dans ses seules villes (`moto-managers.service.ts`).
+  MOTO_MANAGER: ['moto.manage'],
   FINANCE_MANAGER: ['finance.manage', 'documents.manage', 'audit.read'],
   SALES_MANAGER: [
     'customers.manage',

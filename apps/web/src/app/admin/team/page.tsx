@@ -23,6 +23,8 @@ import {
   describeApiProblem,
   type AdminApiProblem,
 } from "@/components/admin-api-error";
+import { card, ghost } from "@/app/fournisseur/styles";
+import { motoTools } from "@/lib/moto/text";
 import { Notice } from "@/app/fournisseur/ui";
 import { MemberForm } from "./member-form";
 import { adminText, type AdminTranslator } from "@/lib/i18n/screens";
@@ -57,6 +59,7 @@ const ROLE_STYLES: Record<string, string> = {
   IMPORT_EXPORT_MANAGER: "bg-blue-500/15 text-blue-300 ring-blue-200",
   WAREHOUSE_MANAGER: "bg-cyan-50 text-cyan-700 ring-cyan-200",
   DELIVERY_MANAGER: "bg-blue-500/15 text-blue-300 ring-blue-200",
+  MOTO_MANAGER: "bg-blue-500/15 text-blue-300 ring-blue-200",
   FINANCE_MANAGER: "bg-emerald-500/15 text-emerald-300 ring-emerald-200",
   SALES_MANAGER: "bg-blue-500/15 text-blue-300 ring-blue-200",
   AGENT: "bg-teal-50 text-teal-700 ring-teal-200",
@@ -73,7 +76,9 @@ const ROLE_STYLES: Record<string, string> = {
 export default async function AdminTeam({
   searchParams,
 }: PageProps<"/admin/team">) {
-  const text = adminText(await currentLocale());
+  const locale = await currentLocale();
+  const text = adminText(locale);
+  const moto = motoTools(locale);
   const { t } = await currentDictionary();
 
   const params = await searchParams;
@@ -267,6 +272,11 @@ export default async function AdminTeam({
               {profile?.role !== "SUPER_ADMIN" && (
                 <Notice>{text("team/nommer-super")}</Notice>
               )}
+              <section className={`${card} p-5`}>
+                <h2 className="text-base normal-case">{moto.t("manage-managers")}</h2>
+                <p className="mt-1 text-sm leading-relaxed text-muted">{moto.t("manage-managers-text")}</p>
+                <Link href="/admin/moto/pays" className={`${ghost} mt-3`}>{moto.t("appoint")}</Link>
+              </section>
               <MemberForm agencies={agencies.data} />
             </>
           ) : (

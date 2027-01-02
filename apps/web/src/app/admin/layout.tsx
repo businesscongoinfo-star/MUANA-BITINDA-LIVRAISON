@@ -6,7 +6,7 @@ import {
 } from "@/components/site-chrome";
 import { decodeSessionUser } from "@/lib/firebase-session";
 import { readSession } from "@/lib/server-api";
-import { getProfile, internalUnreadCount, isTwoFactorRequired } from "@/lib/api";
+import { getProfile, internalUnreadCount, isAccountDisabled, isTwoFactorRequired } from "@/lib/api";
 import { TwoFactorGate } from "@/components/two-factor-gate";
 import { AdminNav } from "./admin-nav";
 import { AccessGate } from "./access-notice";
@@ -31,8 +31,8 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   // l'API (source de vérité). Une API indisponible ne doit pas bloquer la page :
   // chaque écran affiche déjà son propre diagnostic.
   const answer = await getProfile(session).then(
-    (profile) => ({ profile, codeRequired: false }),
-    (cause: unknown) => ({ profile: null, codeRequired: isTwoFactorRequired(cause) }),
+    (profile) => ({ profile, codeRequired: false, disabled: false }),
+    (cause: unknown) => ({ profile: null, codeRequired: isTwoFactorRequired(cause), disabled: isAccountDisabled(cause) }),
   );
   const { profile } = answer;
 
@@ -46,6 +46,8 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
       </>
     );
   }
+
+  if (answer.disabled) return <NotStaff email={user.email ?? ""} disabled />;
 
   // Compte authentique, mais pas du personnel : un client ou une boutique. Lui
   // montrer le tableau de bord ne ferait qu'aligner des refus.

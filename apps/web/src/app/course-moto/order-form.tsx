@@ -30,15 +30,18 @@ const straightKm = (a: Point, b: Point) => {
  */
 export function OrderForm({
   zones,
+  start,
   client,
 }: {
   zones: OpenZone[];
+  /** Ville choisie dans la liste des pays. */
+  start?: string;
   /** Coordonnées du client connecté, déjà connues. */
   client: { name: string; phone: string; email: string } | null;
 }) {
-  const { t, money, locale } = useMoto();
+  const { t, money, locale, country } = useMoto();
   const router = useRouter();
-  const [zoneId, setZoneId] = useState(zones[0].id);
+  const [zoneId, setZoneId] = useState((zones.find((item) => item.id === start) ?? zones[0]).id);
   const zone = zones.find((item) => item.id === zoneId) ?? zones[0];
   const [spots, setSpots] = useState({ pickup: EMPTY_SPOT, dropoff: EMPTY_SPOT });
   const [active, setActive] = useState<"pickup" | "dropoff">("pickup");
@@ -72,7 +75,7 @@ export function OrderForm({
   }, [from, to, zone]);
 
   // Prix : relu à chaque changement d'adresse, de taille ou d'urgence.
-  const request = from && to && !outside ? JSON.stringify({ pickup: from, dropoff: to, size, express }) : "";
+  const request = from && to && !outside ? JSON.stringify({ zoneId: zone.id, pickup: from, dropoff: to, size, express }) : "";
   const { quote: shown, problem: refused, pricing, again } = useQuote<Quote>("quote", request);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -101,6 +104,7 @@ export function OrderForm({
     setProblem(null);
     try {
       const answer = await callMoto<{ trackingPath: string }>("orders", {
+        zoneId: zone.id,
         name: mine.contactName,
         phone: mine.contactPhone,
         email: read("email") || null,
@@ -149,7 +153,7 @@ export function OrderForm({
               >
                 {zones.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.name}
+                    {item.country ? `${item.name}, ${country(item.country)}` : item.name}
                   </option>
                 ))}
               </select>

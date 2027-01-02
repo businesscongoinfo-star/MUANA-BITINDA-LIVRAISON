@@ -51,11 +51,12 @@ export class MotoCashService {
   ) {}
 
   /** Tout ce qui attend une clôture, par personne et par devise. */
-  async due(kind: Kind, partyId?: string) {
+  async due(kind: Kind, partyId?: string, parties?: Set<string> | null) {
     const field = kind === 'RIDER' ? 'riderDue' : 'merchantDue';
     const open = await this.store.rides.where(field, partyId ? ['==', partyId] : ['>', '']);
     const groups = new Map<string, Ride[]>();
     for (const ride of open) {
+      if (parties && !parties.has(ride[field]!)) continue;
       const key = `${ride[field]}|${ride.currency}`;
       groups.set(key, [...(groups.get(key) ?? []), ride]);
     }
@@ -235,7 +236,7 @@ export class MotoCashService {
   }
 
   /** Synthèse d'une période : tableau de bord et rapports. */
-  async overview(filter: { from: string; to: string; riderId?: string; merchantId?: string }) {
+  async overview(filter: { from: string; to: string; riderId?: string; merchantId?: string; scope?: Actor['scope'] }) {
     const everyone = !filter.riderId && !filter.merchantId;
     const [rides, riders] = await Promise.all([
       this.rides.list({ ...filter, open: everyone }),
@@ -286,7 +287,7 @@ export class MotoCashService {
         earned: money(sum(rows, (ride) => ride.goodsCollected), currency),
       })),
       fleet: riders
-        .filter((rider) => rider.active)
+        .filter((rider) => rider.active && (!filter.scope || filter.scope.has(rider.zoneId ?? '')))
         .map((rider) => ({
           id: rider.id,
           name: rider.name,

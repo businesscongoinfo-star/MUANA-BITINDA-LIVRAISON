@@ -116,7 +116,7 @@ export class MotoStockService {
     }
   }
 
-  private async product(id: string): Promise<Product> {
+  async product(id: string): Promise<Product> {
     const product = await this.store.products.get(id);
     if (!product) throw new NotFoundException('Cet article n’existe plus.');
     return product;

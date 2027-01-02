@@ -1,7 +1,6 @@
-import Image from "next/image";
 import type { ReactNode } from "react";
 import { SceneVideo, type SceneName } from "@/components/dashboard/scene-video";
-import { PHOTOS, type PhotoName } from "@/components/photo";
+import { PhotoImage, type PhotoName } from "@/components/photo";
 
 /**
  * Ouverture d'une page publique : la plaque verte de la marque, le titre, et
@@ -25,13 +24,12 @@ export function PageBanner({
     <section className="relative isolate overflow-hidden bg-[#0a2a1f] text-white">
       {photo && (
         <div className="absolute inset-y-0 right-0 -z-10 w-full sm:w-3/5">
-          <Image
-            src={PHOTOS[photo].src}
-            alt=""
-            fill
+          <PhotoImage
+            name={photo}
+            decorative
             priority
             sizes="(min-width: 640px) 60vw, 100vw"
-            className="object-cover object-[50%_28%]"
+            className="absolute inset-0 size-full object-cover object-[50%_28%]"
           />
           <div className="absolute inset-0 bg-[#0a2a1f]/80 sm:bg-transparent sm:bg-gradient-to-r sm:from-[#0a2a1f] sm:via-[#0a2a1f]/55 sm:to-[#0a2a1f]/5" />
         </div>

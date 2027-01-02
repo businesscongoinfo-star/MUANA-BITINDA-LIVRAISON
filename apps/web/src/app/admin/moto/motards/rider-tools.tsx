@@ -34,6 +34,7 @@ function Fields({ rider, zones, usual }: { rider?: Rider; zones: City[]; usual: 
           <option value="">{t("all-cities")}</option>
           {zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
         </select>
+        <span className="mt-1 block text-sm text-muted">{t("no-city-hint")}</span>
       </label>
       <Field name="percent" type="number" label={t("rider-percent")} hint={t("rider-percent-hint", { n: usual })} min={0} max={100} step="any" inputMode="decimal" defaultValue={rider?.percent ?? ""} />
     </>

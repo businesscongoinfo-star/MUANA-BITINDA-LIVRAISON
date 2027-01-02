@@ -75,6 +75,8 @@ export type MemberRecord = {
   /** Pays administré (fiche `country`), borne le périmètre d'un admin pays. */
   country?: string | null;
   agencyId?: string | null;
+  /** Pays et villes confiés pour la livraison à moto. */
+  motoAreas?: { countries: string[]; zoneIds: string[] } | null;
   email?: string | null;
   fullName?: string;
   lastConnectionAt?: Date;

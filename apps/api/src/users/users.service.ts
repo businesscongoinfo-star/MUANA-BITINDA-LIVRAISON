@@ -94,6 +94,7 @@ const ROLE_ORDER: Role[] = [
   Role.IMPORT_EXPORT_MANAGER,
   Role.WAREHOUSE_MANAGER,
   Role.DELIVERY_MANAGER,
+  Role.MOTO_MANAGER,
   Role.FINANCE_MANAGER,
   Role.SALES_MANAGER,
   Role.AGENT,
@@ -550,6 +551,10 @@ export class UsersService {
       ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
       updatedAt: new Date(),
     };
+
+    // Un responsable moto suit les pays de sa fiche dès qu'on les change ici.
+    const moved = dto.countries && [...dto.countries].sort().join() !== [...(existing.countries ?? [])].sort().join();
+    if (moved && (dto.role ?? existing.role) === Role.MOTO_MANAGER) patch.motoAreas = null;
 
     patch.searchKey = searchKey(
       `${dto.fullName ?? existing.fullName} ${email ?? existing.email} ${

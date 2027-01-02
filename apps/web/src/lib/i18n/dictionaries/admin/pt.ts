@@ -19,6 +19,7 @@ export const adminPt: AdminDictionary = {
       motoClosing: "Closing",
       motoRiders: "Estafetas",
       motoMerchants: "Comerciantes",
+      motoAreas: "Países e responsáveis",
       motoCash: "Caixa",
       motoRates: "Tarifas e comissões",
       platform: "Identidade e módulos",
@@ -62,6 +63,7 @@ export const adminPt: AdminDictionary = {
     accountSettings: "Configurações da conta",
     courierHome: "As minhas entregas",
     deniedScreens: {
+      other: "Este ecrã",
       moto: "Entrega de mota",
       whatsapp: "WhatsApp",
       settings: "Configurações",
@@ -152,6 +154,7 @@ export const adminPt: AdminDictionary = {
     IMPORT_EXPORT_MANAGER: "Resp. importação-exportação",
     WAREHOUSE_MANAGER: "Resp. armazém",
     DELIVERY_MANAGER: "Resp. entregas",
+    MOTO_MANAGER: "Resp. entrega de mota",
     FINANCE_MANAGER: "Resp. financeiro",
     SALES_MANAGER: "Resp. comercial",
     AGENT: "Agente",
@@ -183,6 +186,8 @@ export const adminPt: AdminDictionary = {
       "Gere os armazéns, as entradas e saídas e os inventários.",
     DELIVERY_MANAGER:
       "Atribui estafetas e acompanha as entregas do dia.",
+    MOTO_MANAGER:
+      "Dirige a entrega de mota nos seus países ou cidades: entregas, estafetas, comerciantes e caixa.",
     FINANCE_MANAGER:
       "Faturas, recebimentos, despesas, moedas e relatórios.",
     SALES_MANAGER:

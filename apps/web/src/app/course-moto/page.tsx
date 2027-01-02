@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ghost } from "@/app/fournisseur/styles";
 import { ClosedPage } from "@/components/closed-page";
 import { PageBanner } from "@/components/page-banner";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { getClientMe, getSiteSettings } from "@/lib/api";
-import { PHONE_DISPLAY, telHref, whatsappHref } from "@/lib/contact";
 import { currentLocale } from "@/lib/i18n/server";
-import { openZones } from "@/lib/moto/server";
+import { CoverageList } from "@/components/moto/coverage";
+import { coverage, openZones } from "@/lib/moto/server";
 import { motoTools } from "@/lib/moto/text";
 import { readSession } from "@/lib/server-api";
 import { OrderForm } from "./order-form";
@@ -20,10 +19,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** Commander une course à moto : adresses, prix calculé, commande. */
-export default async function MotoOrderPage() {
+export default async function MotoOrderPage({ searchParams }: PageProps<"/course-moto">) {
   const site = await getSiteSettings();
   const locale = await currentLocale(site.defaultLocale);
-  const { t, money, km } = motoTools(locale);
+  const tools = motoTools(locale);
+  const { t, money, km } = tools;
   const track = (
     <Link
       href="/course-moto/suivi"
@@ -35,8 +35,10 @@ export default async function MotoOrderPage() {
   if (!site.features.moto) return <ClosedPage service="moto" active="moto">{track}</ClosedPage>;
 
   const session = await readSession();
-  const [zones, me] = await Promise.all([
+  const [{ ville }, zones, countries, me] = await Promise.all([
+    searchParams,
     openZones(),
+    coverage(),
     session.token ? getClientMe(session).catch(() => null) : null,
   ]);
 
@@ -56,23 +58,17 @@ export default async function MotoOrderPage() {
         </PageBanner>
 
         {zones.length === 0 ? (
-          <section className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6">
+          <section className="mx-auto w-full max-w-4xl px-4 py-12 sm:px-6">
             <h2 className="text-2xl normal-case">{t("no-rates")}</h2>
-            <p className="mt-2 text-[15px] leading-relaxed text-muted">{t("no-rates-text")}</p>
-            <div className="mt-5 flex flex-wrap gap-3">
-              <a href={telHref(site.phone)} className={`${ghost} tabular-nums`}>{PHONE_DISPLAY(site.phone)}</a>
-              {site.whatsapp && (
-                <a href={whatsappHref(site.whatsapp, t("page-title"))} target="_blank" rel="noopener noreferrer" className={ghost}>
-                  WhatsApp
-                </a>
-              )}
-            </div>
+            <p className="mb-6 mt-2 text-[15px] leading-relaxed text-muted">{t("no-rates-text")}</p>
+            <CoverageList countries={countries} site={site} tools={tools} />
           </section>
         ) : (
           <>
             <section id="commande" className="mx-auto w-full max-w-7xl scroll-mt-24 px-4 py-10 sm:px-6 lg:py-14">
               <OrderForm
                 zones={zones}
+                start={typeof ville === "string" ? ville : undefined}
                 client={me ? { name: me.fullName ?? "", phone: me.phone ?? "", email: me.email ?? "" } : null}
               />
             </section>
@@ -95,7 +91,7 @@ export default async function MotoOrderPage() {
                     ];
                     return (
                       <table key={zone.id} className="w-full self-start text-left text-[15px]">
-                        <caption className="pb-3 text-left text-lg font-semibold">{zone.name}</caption>
+                        <caption className="pb-3 text-left text-lg font-semibold">{zone.country ? `${zone.name}, ${tools.country(zone.country)}` : zone.name}</caption>
                         <tbody className="divide-y divide-line border-y border-line">
                           {zone.tiers.map((tier, index) => (
                             <tr key={tier.upToKm}>
@@ -120,6 +116,13 @@ export default async function MotoOrderPage() {
                 </div>
               </div>
             </section>
+
+            {countries.length > 0 && (
+              <section className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6">
+                <h2 className="mb-6 text-2xl normal-case">{t("where-title")}</h2>
+                <CoverageList countries={countries} site={site} tools={tools} />
+              </section>
+            )}
           </>
         )}
       </main>

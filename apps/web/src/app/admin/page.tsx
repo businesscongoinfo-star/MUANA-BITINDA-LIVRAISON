@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { PrintLink } from "@/components/print-link";
 import Link from "next/link";
 import { StatusBadge } from "@/components/status-badge";
@@ -76,6 +77,8 @@ export default async function AdminDashboard() {
   }
 
   const role = profile?.role ?? null;
+  // Son tableau de bord est le centre moto : celui-ci ne montre que des colis.
+  if (role === "MOTO_MANAGER") redirect("/admin/moto");
 
   /** Angle de lecture propre à chaque métier (les chiffres sont déjà filtrés). */
   const VIEWS: Record<

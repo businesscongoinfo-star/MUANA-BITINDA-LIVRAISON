@@ -14,10 +14,10 @@ import { asFirestoreService, createFakeFirestore } from '../src/test/fake-firest
 let app: INestApplication;
 const http = () => request(app.getHttpServer());
 const as = (uid: string) => ({ authorization: `Bearer ${uid}` });
-const STAFF: Record<string, string> = { direction: 'SUPER_ADMIN', gerant: 'MANAGER', livreur: 'COURIER' };
+const STAFF: Record<string, string> = { direction: 'SUPER_ADMIN', gerant: 'MANAGER', livreur: 'COURIER', kinshasa: 'MOTO_MANAGER' };
 const person = { phone: '+242061234567', active: true, zoneId: null, createdAt: new Date(), updatedAt: new Date() };
 const ZONE = {
-  name: 'Brazzaville', currency: 'XAF', active: true, depotAddress: 'Agence centrale', depotLat: -4.2634, depotLng: 15.2429, radiusKm: 20,
+  name: 'Brazzaville', country: 'CG', currency: 'XAF', active: true, depotAddress: 'Agence centrale', depotLat: -4.2634, depotLng: 15.2429, radiusKm: 20,
   tiers: [{ upToKm: 5, price: 1000 }], extraPerKm: 200, mediumFee: 0, largeFee: 0, expressFee: 0, nightPercent: 0, nightFrom: 0, nightTo: 0, roundTo: 50,
 };
 const stop = (lat: number, lng: number) => ({ address: 'Rue 1', lat, lng, contactName: 'Awa', contactPhone: '+242061112233' });
@@ -39,7 +39,7 @@ beforeAll(async () => {
     .overrideProvider(FirebaseAuthService)
     .useValue({
       verifyIdToken: async (uid: string) => ({ uid, auth_time: 1 }),
-      findMember: async (uid: string) => (STAFF[uid] ? { id: uid, role: STAFF[uid], fullName: uid } : null),
+      findMember: async (uid: string) => (STAFF[uid] ? { id: uid, role: STAFF[uid], fullName: uid, ...(uid === 'kinshasa' ? { motoAreas: { countries: ['CD'], zoneIds: [] } } : {}) } : null),
       touchLastConnection: async () => undefined,
     })
     .compile();
@@ -135,6 +135,50 @@ describe('livraison à moto', () => {
     await http().post('/api/moto/merchant/wallet/payouts').set(as('marchand')).send(ask).expect(400);
     const { body: after } = await http().post('/api/moto/merchant/wallet/payouts').set(as('marchand')).send({ ...ask, amount: 4000 }).expect(200);
     expect(after.balances[0]).toMatchObject({ available: 1000, inProgress: 4000 });
+  });
+
+  it('tient un responsable dans ses villes, et réserve les nominations à la direction', async () => {
+    const team = (path: string) => `/api/moto/team/${path}`;
+    const KIN = { ...ZONE, name: 'Kinshasa', country: 'CD', currency: 'CDF', depotLat: -4.325, depotLng: 15.322 };
+    const { body: settings } = await http().post(team('zones')).set(as('direction')).send(KIN).expect(201);
+    const cityId = (name: string) => settings.zones.find((zone: { name: string }) => zone.name === name).id as string;
+    for (const uid of ['gerant', 'kinshasa', 'livreur']) {
+      await http().post(team('managers')).set(as(uid)).send({ fullName: 'Ami', email: 'ami@exemple.cd', countries: ['CD'], zoneIds: [] }).expect(403);
+      await http().get(team('managers/candidates')).set(as(uid)).expect(403);
+      await http().delete(team('managers/x')).set(as(uid)).expect(403);
+    }
+
+    const add = (zone: string, uid = 'direction') =>
+      http().post(team('rides')).set(as(uid)).send({ zoneId: cityId(zone), pickup: stop(-4.325, 15.322), dropoff: { address: 'Rue 2', contactName: 'Jean', contactPhone: '+243810000000' }, description: 'Colis', size: 'SMALL', express: false, payer: 'SENDER' });
+    const { body: brazza } = await add('Brazzaville').expect(201);
+    const { body: kin } = await add('Kinshasa').expect(201);
+    await add('Brazzaville', 'kinshasa').expect(403);
+    await add('Kinshasa', 'kinshasa').expect(201);
+
+    const { body: mine } = await http().get(team('rides')).set(as('kinshasa')).expect(200);
+    expect(new Set(mine.map((ride: { zoneName: string }) => ride.zoneName))).toEqual(new Set(['Kinshasa']));
+    await http().get(team(`rides/${kin.id}`)).set(as('kinshasa')).expect(200);
+    await http().get(team(`rides/${brazza.id}`)).set(as('kinshasa')).expect(404);
+    await http().post(team(`rides/${brazza.id}/status`)).set(as('kinshasa')).send({ status: 'ACCEPTED' }).expect(404);
+    await http().post(team(`rides/${brazza.id}/assign`)).set(as('kinshasa')).send({ riderId: 'r1' }).expect(404);
+    // Le motard et l'e-commerçant de la maison n'ont pas de ville : la direction seule les voit.
+    expect((await http().get(team('riders')).set(as('kinshasa')).expect(200)).body).toEqual([]);
+    expect((await http().get(team('merchants')).set(as('kinshasa')).expect(200)).body).toEqual([]);
+    for (const path of ['merchants/b1', 'merchants/b1/products', 'merchants/b1/movements', 'wallets/b1']) {
+      await http().get(team(path)).set(as('kinshasa')).expect(404);
+    }
+    await http().post(team(`rides/${kin.id}/assign`)).set(as('kinshasa')).send({ riderId: 'r1' }).expect(403);
+    await http().post(team('settlements')).set(as('kinshasa')).send({ kind: 'RIDER', partyId: 'r1', currency: 'XAF', rideIds: [brazza.id], paid: 0 }).expect(404);
+    expect((await http().get(team('due')).set(as('kinshasa')).expect(200)).body).toEqual({ riders: [], merchants: [] });
+    expect((await http().get(team('settings')).set(as('kinshasa')).expect(200)).body.zones).toHaveLength(1);
+    expect((await http().get(team('overview')).set(as('kinshasa')).expect(200)).body.counts.total).toBe(2);
+    const { body: network } = await http().get(team('network')).set(as('kinshasa')).expect(200);
+    expect(network.map((country: { code: string }) => country.code)).toEqual(['CD']);
+    // Ce compte ne donne accès à rien d'autre.
+    await http().get('/api/shipments').set(as('kinshasa')).expect((answer) => {
+      if (answer.status === 200 && answer.body.data.length > 0) throw new Error('colis visibles');
+    });
+    await http().get('/api/moto/coverage').expect(200);
   });
 
   it('refuse une période insensée', async () => {
