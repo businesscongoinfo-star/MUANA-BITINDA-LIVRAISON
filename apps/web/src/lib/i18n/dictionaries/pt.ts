@@ -77,9 +77,11 @@ export const pt: Dictionary = {
     home: 'Voltar ao site',
   },
   /** Services que l'administration a fermés. */
+  moto: { nav: 'Entrega de mota', text: 'Uma encomenda para levar na cidade? O preço aparece conforme a distância e segue o estafeta.', order: 'Pedir uma entrega' },
   closed: {
     shop: { title: 'A loja está fechada de momento', text: 'As encomendas recomeçam em breve. As já feitas continuam a ser tratadas.' },
     vendorSignup: { title: 'A abertura de lojas está suspensa', text: 'De momento não aceitamos novas lojas. Se já tem a sua, inicie sessão.' },
+    moto: { title: 'A entrega de mota está suspensa', text: 'Sem novas entregas online de momento. As já pedidas continuam a ser acompanhadas.' },
     quotes: { title: 'Os pedidos de orçamento estão suspensos', text: 'Ligue-nos: um assistente dá-lhe um preço diretamente.' },
     clientSignup: 'A criação de contas está suspensa. Se já tem conta, inicie sessão.',
     support: 'Os pedidos em linha estão suspensos. Ligue-nos e ajudamos.',

@@ -44,14 +44,35 @@ function deepMerge(previous: unknown, next: unknown): unknown {
 
 /** `==` se fait à part ; ici, les bornes sur les dates et les nombres. */
 function compare(value: unknown, wanted: unknown, operator: string): boolean {
-  if (operator === '<') return Number(value) < Number(wanted);
-  if (operator === '>=') return Number(value) >= Number(wanted);
+  // Le vrai Firestore ne compare qu'entre valeurs de même type.
+  if (typeof wanted === 'string' && typeof value !== 'string') return false;
+  const [a, b] = typeof wanted === 'string' ? [value as string, wanted] : [Number(value), Number(wanted)];
+  if (operator === '<') return a < b;
+  if (operator === '<=') return a <= b;
+  if (operator === '>') return a > b;
+  if (operator === '>=') return a >= b;
   return false;
 }
 
-/** Requête à une seule condition, avec `limit()` : ce que l'API utilise. */
-function query(docs: Map<string, Doc>, apply: (rows: Doc[]) => Doc[], max = Infinity) {
+const keep = (rows: Doc[], field: string, operator: string, wanted: unknown) =>
+  rows.filter((doc) =>
+    operator === '=='
+      ? doc[field] === wanted
+      : operator === 'array-contains'
+        ? Array.isArray(doc[field]) && doc[field].includes(wanted)
+        : compare(doc[field], wanted, operator),
+  );
+
+type FakeQuery = {
+  where: (field: string, operator: string, wanted: unknown) => FakeQuery;
+  limit: (count: number) => FakeQuery;
+  get: () => Promise<{ docs: { id: string; data: () => Doc; get: (name: string) => unknown; ref: { delete: () => Promise<void> } }[]; empty: boolean; size: number }>;
+};
+
+/** Requête sur un seul champ, avec bornes et `limit()` : ce que l'API utilise. */
+function query(docs: Map<string, Doc>, apply: (rows: Doc[]) => Doc[], max = Infinity): FakeQuery {
   return {
+    where: (field, operator, wanted) => query(docs, (rows) => keep(apply(rows), field, operator, wanted), max),
     limit: (count: number) => query(docs, apply, count),
     get: async () => {
       const found = apply([...docs.values()])
@@ -122,15 +143,7 @@ export function createFakeFirestore(initial: Record<string, Doc[]> = {}) {
         },
       }),
       where: (field: string, operator: string, wanted: unknown) =>
-        query(docs, (rows) =>
-          rows.filter((doc) =>
-            operator === '=='
-              ? doc[field] === wanted
-              : operator === 'array-contains'
-                ? Array.isArray(doc[field]) && doc[field].includes(wanted)
-                : compare(doc[field], wanted, operator),
-          ),
-        ),
+        query(docs, (rows) => keep(rows, field, operator, wanted)),
       limit: (count: number) => query(docs, (rows) => rows, count),
       orderBy: (field: string, direction: 'asc' | 'desc' = 'asc') =>
         query(docs, (rows) =>

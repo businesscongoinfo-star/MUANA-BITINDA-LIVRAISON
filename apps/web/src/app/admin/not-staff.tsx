@@ -4,11 +4,14 @@ import { SignOutTo } from "@/components/shop-account-forms";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { dictionary } from "@/lib/i18n";
 import { currentLocale } from "@/lib/i18n/server";
+import { SPACES_DOOR } from "@/lib/moto/server";
+import { motoTools } from "@/lib/moto/text";
 import { SHOP_HOME } from "@/lib/shop-account";
 
 /** Un compte client ou boutique s'est présenté à la porte du personnel. */
 export async function NotStaff({ email }: { email: string }) {
-  const t = dictionary(await currentLocale()).shopAccount;
+  const locale = await currentLocale();
+  const t = dictionary(locale).shopAccount;
   return (
     <>
       <SiteHeader />
@@ -23,6 +26,7 @@ export async function NotStaff({ email }: { email: string }) {
           </SignOutTo>
           <Link href="/compte/espace" className={ghost}>{t.goClientSpace}</Link>
           <Link href={SHOP_HOME} className={ghost}>{t.goShopSpace}</Link>
+          <Link href={SPACES_DOOR} className={ghost}>{motoTools(locale).t("door-title")}</Link>
         </div>
       </main>
       <SiteFooter compact />

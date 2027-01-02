@@ -23,6 +23,20 @@ const TRACKED: [method: string, path: RegExp, action: string][] = [
   ['DELETE', /^\/api\/shop\/vendors\/[^/]+$/, 'vendor.delete'],
   ['DELETE', /^\/api\/customers\/[^/]+$/, 'customer.remove'],
   ['DELETE', /^\/api\/users\/[^/]+$/, 'user.delete'],
+  ['PATCH', /^\/api\/moto\/team\/settings$/, 'moto.settings'],
+  ['POST', /^\/api\/moto\/team\/zones$/, 'moto.rates'],
+  ['PUT', /^\/api\/moto\/team\/zones\/[^/]+$/, 'moto.rates'],
+  ['DELETE', /^\/api\/moto\/team\/zones\/[^/]+$/, 'moto.rates'],
+  ['POST', /^\/api\/moto\/team\/riders$/, 'moto.rider'],
+  ['PATCH', /^\/api\/moto\/team\/riders\/[^/]+$/, 'moto.rider'],
+  ['DELETE', /^\/api\/moto\/team\/riders\/[^/]+$/, 'moto.rider'],
+  ['POST', /^\/api\/moto\/team\/merchants$/, 'moto.merchant'],
+  ['PATCH', /^\/api\/moto\/team\/merchants\/[^/]+$/, 'moto.merchant'],
+  ['DELETE', /^\/api\/moto\/team\/merchants\/[^/]+$/, 'moto.merchant'],
+  ['PATCH', /^\/api\/moto\/team\/rides\/[^/]+$/, 'moto.ride'],
+  ['POST', /^\/api\/moto\/team\/settlements$/, 'moto.cash'],
+  ['POST', /^\/api\/moto\/team\/transfers$/, 'moto.cash'],
+  ['POST', /^\/api\/moto\/team\/settlements\/[^/]+\/cancel$/, 'moto.cash'],
 ];
 
 const text = (value: unknown): string | null =>
@@ -70,7 +84,7 @@ export class AuditInterceptor implements NestInterceptor {
         target:
           action === 'newsletter.send'
             ? text(body.subject)
-            : (text(answer.name) ?? text(request.params?.id) ?? text(body.brandName)),
+            : (text(answer.name) ?? text(answer.reference) ?? text(answer.number) ?? text(request.params?.id) ?? text(body.brandName)),
         fields:
           action === 'newsletter.send'
             ? []

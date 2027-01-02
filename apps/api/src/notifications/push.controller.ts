@@ -33,7 +33,7 @@ class PushKeysDto {
   auth!: string;
 }
 
-class SubscriptionDto {
+export class SubscriptionDto {
   @IsString()
   @MaxLength(1000)
   endpoint!: string;

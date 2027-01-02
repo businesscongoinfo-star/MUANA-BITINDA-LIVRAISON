@@ -52,6 +52,6 @@ import {
     AccountDeletionController,
   ],
   providers: [ShopService, ShopSettingsService, ShopVendorService, ShopMessagesService, PayoutsService, ShopTasksService, AccountDeletionService],
-  exports: [ShopService, ShopVendorService, ShopMessagesService],
+  exports: [ShopService, ShopVendorService, ShopMessagesService, PayoutsService],
 })
 export class ShopModule {}

@@ -12,7 +12,7 @@ export async function ClosedPage({
   active,
   children,
 }: {
-  service: "shop" | "vendorSignup";
+  service: "shop" | "vendorSignup" | "moto";
   active?: Section;
   children?: ReactNode;
 }) {
@@ -22,7 +22,7 @@ export async function ClosedPage({
     <>
       <SiteHeader active={active} site={site} />
       <main className="flex-1">
-        <PageBanner title={t.closed[service].title} intro={t.closed[service].text} photo="boutique-wax">
+        <PageBanner title={t.closed[service].title} intro={t.closed[service].text} photo={service === "moto" ? "livraison-moto" : "boutique-wax"}>
           <div className="flex flex-wrap gap-3">
             <a
               href={telHref(site.phone)}

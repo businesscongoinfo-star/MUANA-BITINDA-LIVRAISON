@@ -929,3 +929,99 @@ body:has(.site-fab--whatsapp) .site-fab--chat {
     clip-path: inset(-10% -2% -10% 0);
   }
 }
+
+/* ------------------------------------------------------------------ *
+ * Carte des livraisons à moto (`components/moto/map.tsx`)              *
+ * ------------------------------------------------------------------ */
+.moto-map.leaflet-container {
+  font: inherit;
+  background: var(--surface-2);
+}
+/* Fond de carte assorti au thème sombre, sans toucher aux repères. */
+html:not(.light) .moto-map .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.86) saturate(0.7);
+}
+.moto-map .leaflet-control-attribution {
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+}
+.moto-map .leaflet-control-attribution a {
+  color: inherit;
+  text-decoration: underline;
+}
+.moto-map .leaflet-control-zoom a {
+  width: 44px;
+  height: 44px;
+  line-height: 42px;
+  background: var(--surface);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.moto-pin--from {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 6px solid #0f9d58;
+  background: #fff;
+  box-shadow: 0 0 0 2px #fff, 0 2px 8px rgb(0 0 0 / 0.35);
+}
+.moto-pin__drop {
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.35));
+}
+.moto-pin__rider {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: #f2b61f;
+  color: #10251c;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 0.4);
+}
+.moto-pin__rider::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  z-index: -1;
+  border-radius: 50%;
+  background: #f2b61f;
+  animation: moto-pulse 2.2s ease-out infinite;
+}
+.moto-pin__rider--free {
+  background: #2fe084;
+}
+.moto-pin__rider--free::before {
+  animation: none;
+}
+.moto-pin__name {
+  position: absolute;
+  left: 50%;
+  top: 46px;
+  transform: translateX(-50%);
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: #10251c;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@keyframes moto-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .moto-pin__rider::before {
+    animation: none;
+  }
+}

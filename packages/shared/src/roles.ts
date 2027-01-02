@@ -161,7 +161,9 @@ export type Permission =
   | "support.manage"
   // Plateforme
   | "audit.read"
-  | "settings.manage";
+  | "settings.manage"
+  // Livraison locale à moto
+  | "moto.manage";
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
   "shipments.create": "Créer une expédition",
@@ -181,6 +183,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "support.manage": "Gérer le service client et les incidents",
   "audit.read": "Consulter l'historique des modifications",
   "settings.manage": "Modifier les réglages publics du site",
+  "moto.manage": "Gérer la livraison locale à moto",
 };
 
 export const ALL_PERMISSIONS = Object.keys(PERMISSION_LABELS) as Permission[];
@@ -199,11 +202,11 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   COUNTRY_ADMIN: [
     ...ALL_PERMISSIONS.filter((permission) => permission !== "settings.manage"),
   ],
-  MANAGER: [...OPS, "customers.manage", "users.manage", "audit.read"],
-  LOGISTICS_MANAGER: [...OPS, "containers.manage", "support.manage", "audit.read"],
+  MANAGER: [...OPS, "customers.manage", "users.manage", "audit.read", "moto.manage"],
+  LOGISTICS_MANAGER: [...OPS, "containers.manage", "support.manage", "audit.read", "moto.manage"],
   IMPORT_EXPORT_MANAGER: [...OPS, "containers.manage", "pricing.manage", "documents.manage"],
   WAREHOUSE_MANAGER: [...OPS, "warehouse.manage", "documents.manage"],
-  DELIVERY_MANAGER: [...OPS, "support.manage"],
+  DELIVERY_MANAGER: [...OPS, "support.manage", "moto.manage"],
   FINANCE_MANAGER: ["finance.manage", "documents.manage", "audit.read"],
   SALES_MANAGER: ["customers.manage", "partners.manage", "pricing.manage", "documents.manage"],
   AGENT: ["shipments.create", "shipments.status", "customers.manage"],

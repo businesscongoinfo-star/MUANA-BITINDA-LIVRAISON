@@ -6,6 +6,7 @@ export const adminEn: AdminDictionary = {
     sections: {
       dashboard: "Overview",
       operations: "Operations",
+      moto: "Motorbike delivery",
       clients: "Customers and requests",
       communication: "Communication",
       network: "Network and staff",
@@ -13,6 +14,13 @@ export const adminEn: AdminDictionary = {
       administration: "Administration",
     },
     links: {
+      motoBoard: "Motorbike centre",
+      motoRides: "Rides",
+      motoClosing: "Closing",
+      motoRiders: "Riders",
+      motoMerchants: "Merchants",
+      motoCash: "Cash desk",
+      motoRates: "Rates and commissions",
       platform: "Identity and modules",
       gateways: "Gateways",
       dashboard: "Dashboard",
@@ -54,6 +62,7 @@ export const adminEn: AdminDictionary = {
     accountSettings: "Account settings",
     courierHome: "My deliveries",
     deniedScreens: {
+      moto: "Motorbike delivery",
       whatsapp: "WhatsApp",
       settings: "Settings",
       contents: "Site content",

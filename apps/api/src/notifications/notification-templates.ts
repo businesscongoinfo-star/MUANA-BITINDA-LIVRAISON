@@ -493,6 +493,8 @@ export function payoutVendorEmail(
     status: 'REQUESTED' | 'PAID' | 'FAILED' | 'REFUSED';
     reference?: string | null;
     note?: string | null;
+    /** Espace du titulaire ; par défaut celui de la boutique. */
+    path?: string;
   },
 ): Mail {
   const amount = money(options.amount, options.currency);
@@ -519,7 +521,7 @@ export function payoutVendorEmail(
       ...(options.reference ? [{ label: 'Référence', value: options.reference }] : []),
       ...(options.note ? [{ label: 'Motif', value: options.note }] : []),
     ],
-    button: { label: 'Voir mon portefeuille', href: `${SITE}/fournisseur/portefeuille` },
+    button: { label: 'Voir mon portefeuille', href: `${SITE}${options.path ?? '/fournisseur/portefeuille'}` },
     tone: options.status === 'FAILED' || options.status === 'REFUSED' ? 'warning' : 'normal',
   });
 }
@@ -551,7 +553,7 @@ export function shopToReviewEmail(options: {
 export function payoutToReviewEmail(options: PayoutMail & { vendorName: string }): Mail {
   return composeMail({
     subject: `Retrait à traiter : ${options.vendorName}, ${money(options.amount, options.currency)}`,
-    title: 'Une boutique demande un retrait',
+    title: 'Un retrait est demandé',
     paragraphs: [`${options.vendorName} attend votre décision.`],
     rows: payoutRows(options),
     button: { label: 'Traiter le retrait', href: `${SITE}/admin/decaissements` },

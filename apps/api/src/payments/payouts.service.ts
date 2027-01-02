@@ -76,6 +76,20 @@ export type PayoutRecord = {
   updatedAt: Date;
 };
 
+/** Un solde à retirer, et la personne à prévenir de chaque étape. */
+export type PayoutAccount = { id: string; name: string; reason: string };
+export type PayoutNews = Parameters<typeof payoutVendorEmail>[0];
+
+/**
+ * Autre origine de soldes que les ventes d'une boutique (les livraisons à
+ * moto). Ses comptes se reconnaissent au préfixe de leur identifiant.
+ */
+export type PayoutSource = {
+  prefix: string;
+  earnings: (accountId: string) => Promise<Record<string, { available: number; pending: number }>>;
+  notify: (accountId: string, news: PayoutNews) => Promise<void>;
+};
+
 /** Total réservé ou versé par boutique : le verrou qui empêche un double retrait. */
 type LedgerRecord = { id: string; kind: 'LEDGER'; reserved: number };
 
@@ -91,6 +105,7 @@ const isOpen = (record: PayoutRecord) =>
 export class PayoutsService {
   private readonly logger = new Logger('Payouts');
   private readonly checks = new Map<string, number>();
+  private readonly sources: PayoutSource[] = [];
 
   constructor(
     private readonly firestore: FirestoreService,
@@ -99,6 +114,19 @@ export class PayoutsService {
     @Optional() private readonly vendors?: ShopVendorService,
     @Optional() private readonly mailer?: MailerService,
   ) {}
+
+  /** Branche une autre origine de soldes sur les mêmes retraits. */
+  addSource(source: PayoutSource): void {
+    this.sources.push(source);
+  }
+
+  private sourceOf(accountId: string): PayoutSource | undefined {
+    return this.sources.find((source) => accountId.startsWith(source.prefix));
+  }
+
+  private earningsOf(accountId: string) {
+    return this.sourceOf(accountId)?.earnings(accountId) ?? this.shop.vendorEarnings(accountId);
+  }
 
   private get store() {
     return documentStore<PayoutRecord | LedgerRecord>(
@@ -120,7 +148,7 @@ export class PayoutsService {
   async wallet(vendorId: string) {
     const mine = (await this.records()).filter((row) => row.vendorId === vendorId);
     const items = await this.refreshOpen(mine);
-    const earnings = await this.shop.vendorEarnings(vendorId);
+    const earnings = await this.earningsOf(vendorId);
     const currencies = [
       ...new Set([...Object.keys(earnings), ...items.map(currencyOf)]),
     ].sort((a, b) => Number(b === 'XAF') - Number(a === 'XAF') || a.localeCompare(b));
@@ -166,12 +194,35 @@ export class PayoutsService {
     if (vendor.status !== 'ACTIVE') {
       throw new BadRequestException('Votre boutique doit être active pour demander un retrait.');
     }
+    return this.requestFor({ id: vendor.id, name: vendor.name, reason: `Ventes de ${vendor.name}` }, actor, dto);
+  }
+
+  /** Retrait demandé par le titulaire d'un solde, quelle que soit son origine. */
+  requestFor(account: PayoutAccount, actor: string, dto: RequestPayoutDto) {
     return this.create(dto, {
-      vendorId: vendor.id,
-      vendorName: vendor.name,
-      reason: `Ventes de ${vendor.name}`,
+      vendorId: account.id,
+      vendorName: account.name,
+      reason: account.reason,
       actor,
     });
+  }
+
+  /** Déjà retiré ou en cours de retrait, dans cette devise. */
+  async reserved(accountId: string, currency: string): Promise<number> {
+    return reservedOf(await this.store.get(ledgerId(accountId, currency)));
+  }
+
+  /** Mobile Money parti ou en route depuis cet instant, pour le plafond du jour. */
+  async mobileSince(accountId: string, since: Date): Promise<number> {
+    return (await this.records())
+      .filter(
+        (row) =>
+          row.vendorId === accountId &&
+          row.method !== 'BANK' &&
+          ['SENDING', 'PROCESSING', 'PAID'].includes(row.status) &&
+          new Date(row.createdAt) >= since,
+      )
+      .reduce((total, row) => total + row.amount, 0);
   }
 
   // ----------------------------------------------------------- direction
@@ -236,7 +287,7 @@ export class PayoutsService {
     const vendorId = context.vendorId;
     const ledger = vendorId ? ledgerId(vendorId, currency) : null;
     const earned = vendorId
-      ? ((await this.shop.vendorEarnings(vendorId))[currency]?.available ?? 0)
+      ? ((await this.earningsOf(vendorId))[currency]?.available ?? 0)
       : 0;
     const isNew = await this.store.transact(ledger ? [id, ledger] : [id], (docs) => {
       const writes = new Map<string, Record<string, unknown>>();
@@ -284,12 +335,12 @@ export class PayoutsService {
     if (!record.vendorId) return;
     const currency = currencyOf(record);
     const [earnings, ledger] = await Promise.all([
-      this.shop.vendorEarnings(record.vendorId),
+      this.earningsOf(record.vendorId),
       this.store.get(ledgerId(record.vendorId, currency)),
     ]);
     if (reservedOf(ledger) > (earnings[currency]?.available ?? 0)) {
       throw new ConflictException(
-        'Le solde de cette boutique ne couvre plus ses retraits : une commande a été annulée. Refusez cette demande.',
+        'Ce solde ne couvre plus les retraits demandés : une opération a été annulée. Refusez cette demande.',
       );
     }
   }
@@ -518,7 +569,8 @@ export class PayoutsService {
   private async notify(record: PayoutRecord): Promise<void> {
     const { status, vendorId } = record;
     // Un décaissement de l'entreprise ne regarde aucune boutique.
-    if (!vendorId || !this.vendors || status === 'SENDING' || status === 'PROCESSING') return;
+    if (!vendorId || status === 'SENDING' || status === 'PROCESSING') return;
+    const source = this.sourceOf(vendorId);
     try {
       const target =
         record.method === 'BANK'
@@ -530,16 +582,16 @@ export class PayoutsService {
           payoutToReviewEmail({ ...content, vendorName: record.vendorName ?? 'Boutique' }),
         );
       }
-      this.vendors.sendToOwner(
-        await this.vendors.get(vendorId),
-        payoutVendorEmail({
-          ...content,
-          status,
-          reference: record.bankReference,
-          note: status === 'REFUSED' || status === 'FAILED' ? record.note : null,
-        }),
-        'payout',
-      );
+      const news: PayoutNews = {
+        ...content,
+        status,
+        reference: record.bankReference,
+        note: status === 'REFUSED' || status === 'FAILED' ? record.note : null,
+      };
+      if (source) await source.notify(vendorId, news);
+      else if (this.vendors) {
+        this.vendors.sendToOwner(await this.vendors.get(vendorId), payoutVendorEmail(news), 'payout');
+      }
     } catch (error) {
       this.logger.warn(`E-mail du décaissement ${record.id} : ${messageOf(error)}`);
     }
