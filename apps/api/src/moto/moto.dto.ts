@@ -212,11 +212,22 @@ export class SettlementDto {
   /** Courses vues à l'écran : une livraison arrivée depuis attend la suivante. */
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(1000) @IsString({ each: true }) rideIds!: string[];
   @IsNumber() @Min(-MAX_AMOUNT) @Max(MAX_AMOUNT) paid!: number;
+  /** L'argent va sur le portefeuille de la personne, qui le retire elle-même. */
+  @IsOptional() @IsBoolean() toWallet?: boolean;
   @IsOptional() @IsNumber() @Min(-MAX_AMOUNT) @Max(MAX_AMOUNT) adjustment?: number;
   @IsOptional() @IsString() @MaxLength(160) adjustmentLabel?: string | null;
   @IsOptional() @IsString() @MaxLength(60) method?: string | null;
   @IsOptional() @IsString() @MaxLength(120) reference?: string | null;
   @IsOptional() @IsString() @MaxLength(400) note?: string | null;
+}
+
+/** Virement libre (prime, avance, correction) vers un portefeuille. */
+export class TransferDto {
+  @IsIn(['RIDER', 'MERCHANT']) kind!: 'RIDER' | 'MERCHANT';
+  @IsString() @MaxLength(80) partyId!: string;
+  @Matches(/^[A-Z]{3}$/) currency!: string;
+  @IsNumber() @Min(1) @Max(MAX_AMOUNT) amount!: number;
+  @IsString() @MinLength(2) @MaxLength(160) label!: string;
 }
 
 export class TierDto {
@@ -249,4 +260,6 @@ export class MotoSettingsDto {
   @IsOptional() @IsArray() @ArrayMaxSize(10) @Matches(PHONE, { each: true, message: PHONE_MESSAGE }) notifyPhones?: string[];
   @IsOptional() @IsBoolean() requireCode?: boolean;
   @IsOptional() @IsBoolean() smsCustomers?: boolean;
+  @IsOptional() @IsBoolean() instantPayouts?: boolean;
+  @IsOptional() @IsInt() @Min(0) @Max(10_000_000) instantLimit?: number;
 }

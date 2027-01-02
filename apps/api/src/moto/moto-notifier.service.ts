@@ -262,6 +262,46 @@ export class MotoNotifier {
     );
   }
 
+  /** Argent arrivé sur le portefeuille : la personne peut le retirer. */
+  credited(settlement: Settlement, person: Rider | Merchant): void {
+    const isMerchant = 'contactName' in person;
+    const path = isMerchant ? '/partenaire/portefeuille' : '/motard/portefeuille';
+    const amount = this.amount(settlement.walletCredit, settlement.currency);
+    this.run(() =>
+      this.mailer.send({
+        to: person.email,
+        ...composeMail({
+          subject: `${amount} sur votre portefeuille`,
+          title: 'Votre portefeuille est crédité',
+          to: isMerchant ? person.contactName : person.name,
+          paragraphs: ['Vous pouvez retirer cet argent quand vous voulez, depuis votre espace.'],
+          rows: [
+            { label: 'Montant', value: amount, strong: true },
+            settlement.rides.length > 0
+              ? { label: 'Livraisons', value: String(settlement.rides.length) }
+              : { label: 'Motif', value: settlement.adjustmentLabel ?? '' },
+            { label: 'Référence', value: settlement.number },
+          ],
+          button: { label: 'Ouvrir mon portefeuille', href: `${publicSiteUrl()}${path}` },
+        }),
+        category: 'payout',
+      }),
+    );
+    if (person.uid) {
+      this.run(() =>
+        this.push.toUsers([person.uid!], {
+          text: {
+            fr: { title: `${amount} reçus`, body: 'Votre portefeuille est crédité.' },
+            en: { title: `${amount} received`, body: 'Your wallet has been credited.' },
+            pt: { title: `${amount} recebidos`, body: 'A sua carteira foi creditada.' },
+          },
+          url: path,
+          tag: `moto-wallet-${settlement.id}`,
+        }),
+      );
+    }
+  }
+
   private price(ride: Pick<Ride, 'price' | 'currency'>): string {
     return ride.price === null ? 'à fixer' : this.amount(ride.price, ride.currency);
   }

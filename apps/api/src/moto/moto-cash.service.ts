@@ -1,10 +1,11 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { newId } from '../firebase/firestore.utils.js';
 import { MotoLiveService } from './moto-live.service.js';
 import { MotoNotifier } from './moto-notifier.service.js';
 import { MotoPeopleService } from './moto-people.service.js';
 import { MotoRidesService, type Actor } from './moto-rides.service.js';
-import type { SettlementDto } from './moto.dto.js';
+import type { SettlementDto, TransferDto } from './moto.dto.js';
+import { MotoWalletService } from './moto-wallet.service.js';
 import { MotoStore } from './moto.store.js';
 import type { Ride, Settlement } from './moto.types.js';
 import { localDay, money } from './pricing.js';
@@ -46,6 +47,7 @@ export class MotoCashService {
     private readonly rides: MotoRidesService,
     private readonly live: MotoLiveService,
     private readonly notifier: MotoNotifier,
+    private readonly wallet: MotoWalletService,
   ) {}
 
   /** Tout ce qui attend une clôture, par personne et par devise. */
@@ -82,6 +84,11 @@ export class MotoCashService {
     const id = newId();
     const now = new Date();
     const day = localDay(now);
+    const adjustment = money(dto.adjustment ?? 0, dto.currency);
+    // Le portefeuille se retire aussitôt : un agent n'y vire que le fruit des livraisons.
+    if (dto.toWallet && adjustment > 0 && !actor.superAdmin) {
+      throw new ForbiddenException('Seul un super administrateur peut ajouter un montant à un virement.');
+    }
 
     const rides = await this.store.rides.transact(dto.rideIds, (docs) => {
       const found = [...docs.values()];
@@ -95,8 +102,13 @@ export class MotoCashService {
     });
 
     const totals = totalsOf(dto.kind, rides, dto.currency);
-    const adjustment = money(dto.adjustment ?? 0, dto.currency);
-    const expected = money(totals.expected + adjustment, dto.currency);
+    /*
+     * Vers le portefeuille, le motard remet tout ce qu'il a encaissé et sa
+     * commission lui est virée ; l'e-commerçant reçoit exactement son dû.
+     */
+    const walletCredit = !dto.toWallet ? 0 : isRider ? money(totals.earnings + adjustment, dto.currency) : money(totals.expected + adjustment, dto.currency);
+    const expected = dto.toWallet ? (isRider ? totals.cash : walletCredit) : money(totals.expected + adjustment, dto.currency);
+    const paid = dto.toWallet && !isRider ? walletCredit : money(dto.paid, dto.currency);
     const settlement: Settlement = {
       id,
       number: `${isRider ? 'CM' : 'VE'}-${day.replaceAll('-', '')}-${id.slice(0, 4).toUpperCase()}`,
@@ -109,20 +121,65 @@ export class MotoCashService {
       adjustment,
       adjustmentLabel: dto.adjustmentLabel?.trim() || null,
       expected,
-      paid: money(dto.paid, dto.currency),
-      gap: money(dto.paid - expected, dto.currency),
-      method: dto.method?.trim() || null,
+      paid,
+      gap: money(paid - expected, dto.currency),
+      method: dto.toWallet ? 'WALLET' : dto.method?.trim() || null,
       reference: dto.reference?.trim() || null,
       note: dto.note?.trim() || null,
       by: actor.name,
       day,
       partyDay: `${dto.partyId}_${day}`,
+      walletCredit,
+      walletParty: dto.toWallet ? dto.partyId : null,
       cancelledAt: null,
       cancelledBy: null,
       createdAt: now,
     };
     await this.store.settlements.put(id, settlement);
-    if ('contactName' in person) this.notifier.paid(settlement, person);
+    if (dto.toWallet) this.notifier.credited(settlement, person);
+    else if ('contactName' in person) this.notifier.paid(settlement, person);
+    return settlement;
+  }
+
+  /** Virement sans livraison : une clôture vide, pour qu'il figure au même journal. */
+  async transfer(dto: TransferDto, actor: Actor): Promise<Settlement> {
+    const person = dto.kind === 'RIDER' ? await this.people.rider(dto.partyId) : await this.people.merchant(dto.partyId);
+    const id = newId();
+    const now = new Date();
+    const day = localDay(now);
+    const amount = money(dto.amount, dto.currency);
+    const settlement: Settlement = {
+      id,
+      number: `VP-${day.replaceAll('-', '')}-${id.slice(0, 4).toUpperCase()}`,
+      kind: dto.kind,
+      partyId: dto.partyId,
+      partyName: person.name,
+      currency: dto.currency,
+      rides: [],
+      cash: 0,
+      goods: 0,
+      earnings: 0,
+      fees: 0,
+      closingFees: 0,
+      adjustment: amount,
+      adjustmentLabel: dto.label.trim(),
+      expected: amount,
+      paid: amount,
+      gap: 0,
+      method: 'WALLET',
+      reference: null,
+      note: null,
+      by: actor.name,
+      day,
+      partyDay: `${dto.partyId}_${day}`,
+      walletCredit: amount,
+      walletParty: dto.partyId,
+      cancelledAt: null,
+      cancelledBy: null,
+      createdAt: now,
+    };
+    await this.store.settlements.put(id, settlement);
+    this.notifier.credited(settlement, person);
     return settlement;
   }
 
@@ -130,9 +187,11 @@ export class MotoCashService {
   async cancel(id: string, actor: Actor): Promise<Settlement> {
     const settlement = await this.settlement(id);
     if (settlement.cancelledAt) throw new BadRequestException('Cette clôture est déjà annulée.');
+    await this.wallet.assertRecoverable(settlement);
     const isRider = settlement.kind === 'RIDER';
     const now = new Date();
     await this.store.settlements.put(id, { cancelledAt: now, cancelledBy: actor.name });
+    if (settlement.rides.length === 0) return this.settlement(id);
     await this.store.rides.transact(settlement.rides.map((ride) => ride.id), (docs) => ({
       writes: new Map(
         [...docs.keys()].map((rideId) => [

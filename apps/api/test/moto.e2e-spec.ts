@@ -72,6 +72,7 @@ describe('livraison à moto', () => {
     await http().post('/api/moto/team/zones').set(as('gerant')).send(ZONE).expect(403);
     await http().patch('/api/moto/team/settings').set(as('gerant')).send({ riderPercent: 90 }).expect(403);
     await http().post('/api/moto/team/riders').set(as('gerant')).send(rider).expect(403);
+    await http().post('/api/moto/team/transfers').set(as('gerant')).send({ kind: 'RIDER', partyId: 'r1', currency: 'XAF', amount: 5000, label: 'Prime' }).expect(403);
     await http().patch('/api/moto/team/settings').set(as('direction')).send({ riderPercent: 120 }).expect(400);
     await http().patch('/api/moto/team/settings').set(as('direction')).send({ riderPercent: 75 }).expect(200);
     await http().post('/api/moto/team/zones').set(as('direction')).send({ ...ZONE, tiers: [] }).expect(400);
@@ -121,6 +122,19 @@ describe('livraison à moto', () => {
     expect(home).toMatchObject({ counts: { waiting: 1 }, merchant: { name: 'Mode' } });
     await http().get('/api/moto/merchant').set(as('motard')).expect(403);
     expect((await http().get('/api/moto/me').set(as('marchand')).expect(200)).body).toEqual({ rider: null, merchant: { name: 'Mode', active: true } });
+  });
+
+  it('n’ouvre chaque portefeuille qu’à son titulaire', async () => {
+    await http().get('/api/moto/merchant/wallet').expect(401);
+    await http().get('/api/moto/merchant/wallet').set(as('motard')).expect(403);
+    await http().get('/api/moto/rider/wallet').set(as('marchand')).expect(403);
+    await http().post('/api/moto/team/transfers').set(as('direction')).send({ kind: 'MERCHANT', partyId: 'b1', currency: 'XAF', amount: 5000, label: 'Avance' }).expect(201);
+    const { body } = await http().get('/api/moto/merchant/wallet').set(as('marchand')).expect(200);
+    expect(body).toMatchObject({ balances: [{ currency: 'XAF', available: 5000 }], credits: [{ amount: 5000, label: 'Avance' }] });
+    const ask = { amount: 9000, method: 'BANK', bankName: 'Ecobank', accountNumber: 'SN001122', recipientName: 'Fatou', clientKey: 'formulaire-1' };
+    await http().post('/api/moto/merchant/wallet/payouts').set(as('marchand')).send(ask).expect(400);
+    const { body: after } = await http().post('/api/moto/merchant/wallet/payouts').set(as('marchand')).send({ ...ask, amount: 4000 }).expect(200);
+    expect(after.balances[0]).toMatchObject({ available: 1000, inProgress: 4000 });
   });
 
   it('refuse une période insensée', async () => {

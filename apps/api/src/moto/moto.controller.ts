@@ -4,6 +4,7 @@ import { bearerToken, FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard, type Auth
 import { FirebaseAuthService } from '../firebase/auth.service.js';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { canManageStaff, SuperAdminGuard } from '../firebase/super-admin.js';
+import { RequestPayoutDto } from '../payments/payouts.dto.js';
 import { PushService } from '../notifications/push.service.js';
 import { MapService } from './map.service.js';
 import { MotoCashService } from './moto-cash.service.js';
@@ -13,10 +14,11 @@ import { MotoPeopleService } from './moto-people.service.js';
 import { MotoRidesService, type Actor } from './moto-rides.service.js';
 import { MotoSettingsService } from './moto-settings.service.js';
 import { MotoStockService } from './moto-stock.service.js';
+import { MotoWalletService } from './moto-wallet.service.js';
 import {
   AssignDto, AvailableDto, CallDto, CancelDto, FollowRideDto, MerchantDto, MerchantEditDto, MotoSettingsDto, MoveDto,
   MovementDto, OrderRideDto, PositionDto, ProductDto, QuoteDto, RideEditDto, RiderDto, RiderEditDto, SettlementDto,
-  TeamRideDto, TrackDto, ZoneDto,
+  TeamRideDto, TrackDto, TransferDto, ZoneDto,
 } from './moto.dto.js';
 import { customerRide, merchantProfile, merchantRide, productView, riderProfile, riderRide, teamRide } from './moto.views.js';
 import { localDay, percentFor } from './pricing.js';
@@ -155,6 +157,7 @@ export class MotoTeamController {
     private readonly stock: MotoStockService,
     private readonly cash: MotoCashService,
     private readonly live: MotoLiveService,
+    private readonly wallet: MotoWalletService,
     private readonly firestore: FirestoreService,
   ) {}
 
@@ -248,7 +251,8 @@ export class MotoTeamController {
 
   @Delete('riders/:id')
   @UseGuards(SuperAdminGuard)
-  removeRider(@Param('id') id: string) {
+  async removeRider(@Param('id') id: string) {
+    await this.wallet.assertEmpty(id);
     return this.people.remove('rider', id);
   }
 
@@ -284,7 +288,8 @@ export class MotoTeamController {
 
   @Delete('merchants/:id')
   @UseGuards(SuperAdminGuard)
-  removeMerchant(@Param('id') id: string) {
+  async removeMerchant(@Param('id') id: string) {
+    await this.wallet.assertEmpty(id);
     return this.people.remove('merchant', id);
   }
 
@@ -343,6 +348,18 @@ export class MotoTeamController {
     return this.cash.cancel(id, await this.actor(request));
   }
 
+  /** Prime, avance ou correction : créée de rien, elle revient à la direction. */
+  @Post('transfers')
+  @UseGuards(SuperAdminGuard)
+  async transfer(@Body() dto: TransferDto, @Req() request: AuthenticatedRequest) {
+    return this.cash.transfer(dto, await this.actor(request));
+  }
+
+  @Get('wallets/:id')
+  walletOf(@Param('id') id: string) {
+    return this.wallet.of(id);
+  }
+
   // Réglages
   @Get('settings')
   readSettings() {
@@ -384,6 +401,7 @@ export class MotoRiderController {
     private readonly cash: MotoCashService,
     private readonly live: MotoLiveService,
     private readonly settings: MotoSettingsService,
+    private readonly wallet: MotoWalletService,
   ) {}
 
   private rider(request: AuthenticatedRequest) {
@@ -439,6 +457,18 @@ export class MotoRiderController {
     return riderRide(await this.rides.move(id, dto, { name: rider.name, rider }));
   }
 
+  @Get('wallet')
+  async myWallet(@Req() request: AuthenticatedRequest) {
+    return this.wallet.of((await this.rider(request)).id);
+  }
+
+  @Post('wallet/payouts')
+  @HttpCode(200)
+  async withdraw(@Body() dto: RequestPayoutDto, @Req() request: AuthenticatedRequest) {
+    const { user } = request;
+    return this.wallet.withdraw(await this.rider(request), user!.email ?? user!.uid, dto);
+  }
+
   @Post('position')
   @HttpCode(200)
   async position(@Body() dto: PositionDto, @Req() request: AuthenticatedRequest) {
@@ -464,6 +494,7 @@ export class MotoMerchantController {
     private readonly rides: MotoRidesService,
     private readonly stock: MotoStockService,
     private readonly cash: MotoCashService,
+    private readonly wallet: MotoWalletService,
   ) {}
 
   private merchant(request: AuthenticatedRequest) {
@@ -535,5 +566,17 @@ export class MotoMerchantController {
         ...row,
         rides: rides.map(({ cash: _c, earning: _e, ...line }) => line),
       }));
+  }
+
+  @Get('wallet')
+  async myWallet(@Req() request: AuthenticatedRequest) {
+    return this.wallet.of((await this.merchant(request)).id);
+  }
+
+  @Post('wallet/payouts')
+  @HttpCode(200)
+  async withdraw(@Body() dto: RequestPayoutDto, @Req() request: AuthenticatedRequest) {
+    const { user } = request;
+    return this.wallet.withdraw(await this.merchant(request), user!.email ?? user!.uid, dto);
   }
 }

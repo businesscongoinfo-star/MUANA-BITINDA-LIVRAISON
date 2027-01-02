@@ -14,6 +14,8 @@ const DEFAULTS: MotoSettings = {
   notifyPhones: [],
   requireCode: false,
   smsCustomers: true,
+  instantPayouts: true,
+  instantLimit: 200_000,
 };
 
 /**
@@ -44,6 +46,8 @@ export class MotoSettingsService {
       notifyPhones: dto.notifyPhones?.map((item) => item.trim()).filter(Boolean) ?? current.notifyPhones,
       requireCode: dto.requireCode ?? current.requireCode,
       smsCustomers: dto.smsCustomers ?? current.smsCustomers,
+      instantPayouts: dto.instantPayouts ?? current.instantPayouts,
+      instantLimit: dto.instantLimit ?? current.instantLimit,
       zones: current.zones,
     };
     return this.save(next);

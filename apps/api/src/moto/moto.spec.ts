@@ -12,6 +12,9 @@ import { MotoPeopleService } from './moto-people.service.js';
 import { MotoRidesService } from './moto-rides.service.js';
 import { MotoSettingsService } from './moto-settings.service.js';
 import { MotoStockService } from './moto-stock.service.js';
+import { MotoWalletService } from './moto-wallet.service.js';
+import type { MonerailsService } from '../payments/monerails.service.js';
+import { PayoutsService } from '../payments/payouts.service.js';
 import type { OrderRideDto, TeamRideDto, ZoneDto } from './moto.dto.js';
 import { MotoStore } from './moto.store.js';
 import type { Zone } from './moto.types.js';
@@ -105,6 +108,16 @@ describe('Livraison à moto', () => {
   const toTeam = vi.fn().mockResolvedValue(undefined);
   const toFollowers = vi.fn().mockResolvedValue(undefined);
   const setPassword = vi.fn().mockResolvedValue(undefined);
+  const createPayout = vi.fn();
+  const monerails = {
+    configured: true,
+    congoPhone: (phone: string) => (phone.replace(/\D/g, '').length >= 9 ? '242061234567' : null),
+    hintOf: () => 'MTN',
+    operatorCode: async () => 'MTN_CG',
+    createPayout,
+    findPayout: async () => null,
+    getPayout: async () => ({ id: 'gw', status: 'pending' }),
+  };
   const boss = { name: 'Direction', superAdmin: true };
   const agent = { name: 'Agent', superAdmin: false };
 
@@ -127,8 +140,11 @@ describe('Livraison à moto', () => {
     const stock = new MotoStockService(store, people, notifier);
     const live = new MotoLiveService(store, map);
     const rides = new MotoRidesService(store, settings, map, people, stock, live, notifier);
-    const cash = new MotoCashService(store, people, rides, live, notifier);
-    return { fake, store, settings, people, stock, live, rides, cash };
+    const payouts = new PayoutsService(firestore, monerails as unknown as MonerailsService, { vendorEarnings: async () => ({}) } as never, undefined, mailer);
+    const wallet = new MotoWalletService(store, people, settings, payouts, mailer);
+    wallet.onModuleInit();
+    const cash = new MotoCashService(store, people, rides, live, notifier, wallet);
+    return { fake, store, settings, people, stock, live, rides, cash, wallet, payouts };
   }
   type World = ReturnType<typeof setup>;
   let world: World;
@@ -145,6 +161,7 @@ describe('Livraison à moto', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    createPayout.mockImplementation(async ({ reference }: { reference: string }) => ({ kind: 'accepted', payout: { id: 'gw', status: 'succeeded', fee: 50, failure: null, clientReference: reference } }));
     world = setup();
   });
 
@@ -393,5 +410,87 @@ describe('Livraison à moto', () => {
     const { zones } = await withZone();
     expect(zones[0].tiers.map((tier) => tier.upToKm)).toEqual([3, 6]);
     expect((await world.settings.removeZone(zones[0].id)).zones).toEqual([]);
+  });
+
+  const ask = (over = {}) => ({ amount: 5000, phone: '06 123 45 67', recipientName: 'Fatou', clientKey: `cle-${Math.random()}`, ...over });
+  const soldRide = async (over = {}) => {
+    await withZone();
+    const merchant = await newMerchant({ flatFee: 1500 });
+    const rider = await newRider();
+    const ride = await world.rides.add(teamOrder({ merchantId: merchant.id, goodsAmount: 20_000, ...over }), agent);
+    await deliver(ride.id, rider.id);
+    return { merchant, rider, ride };
+  };
+  const toWallet = (merchant: { id: string }, ride: { id: string }, over = {}) =>
+    world.cash.settle({ kind: 'MERCHANT', partyId: merchant.id, currency: 'XAF', rideIds: [ride.id], paid: 0, toWallet: true, ...over }, agent);
+
+  it('vire le dû sur le portefeuille, et le partenaire le retire aussitôt', async () => {
+    const { merchant, ride } = await soldRide();
+    const closing = await toWallet(merchant, ride, { paid: 999_999 });
+    expect(closing).toMatchObject({ walletCredit: 18_500, paid: 18_500, gap: 0, method: 'WALLET' });
+    const person = await world.people.merchant(merchant.id);
+    const wallet = await world.wallet.withdraw(person, 'fatou@exemple.sn', ask());
+    expect(createPayout).toHaveBeenCalledWith(expect.objectContaining({ amount: 5000, phone: '242061234567' }));
+    expect(wallet.payouts[0]).toMatchObject({ status: 'PAID', amount: 5000 });
+    expect(wallet.balances[0]).toMatchObject({ currency: 'XAF', available: 13_500, paid: 5000 });
+    await expect(world.wallet.withdraw(person, 'x', ask({ amount: 13_501 }))).rejects.toThrow('dépasse votre solde');
+    expect(createPayout).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(sent.mock.calls.some(([mail]) => mail.to === 'fatou@exemple.sn' && /Retrait versé/.test(mail.subject))).toBe(true));
+  });
+
+  it('ne part pas deux fois pour un double clic', async () => {
+    const { merchant, ride } = await soldRide();
+    await toWallet(merchant, ride);
+    const person = await world.people.merchant(merchant.id);
+    const twice = ask({ clientKey: 'meme-formulaire' });
+    await Promise.all([world.wallet.withdraw(person, 'x', twice), world.wallet.withdraw(person, 'x', twice)]);
+    expect(createPayout).toHaveBeenCalledTimes(1);
+    expect((await world.wallet.of(merchant.id)).balances[0].available).toBe(13_500);
+  });
+
+  it('laisse la direction décider au-delà du plafond du jour, ou d’un virement bancaire', async () => {
+    const { merchant, ride } = await soldRide();
+    await toWallet(merchant, ride);
+    await world.settings.update({ instantLimit: 6000 });
+    const person = await world.people.merchant(merchant.id);
+    await world.wallet.withdraw(person, 'x', ask());
+    await world.wallet.withdraw(person, 'x', ask({ amount: 2000 }));
+    const view = await world.wallet.withdraw(person, 'x', ask({ amount: 1000, method: 'BANK', bankName: 'Ecobank', accountNumber: 'SN00112233' }));
+    expect(createPayout).toHaveBeenCalledTimes(1);
+    expect(view.payouts.map((row) => row.status).sort()).toEqual(['PAID', 'REQUESTED', 'REQUESTED']);
+    expect(view.balances[0]).toMatchObject({ available: 10_500, inProgress: 3000 });
+  });
+
+  it('garde la demande quand MonéRails refuse l’envoi', async () => {
+    createPayout.mockResolvedValue({ kind: 'refused', message: 'Solde insuffisant' });
+    const { merchant, ride } = await soldRide();
+    await toWallet(merchant, ride);
+    const view = await world.wallet.withdraw(await world.people.merchant(merchant.id), 'x', ask());
+    expect(view.payouts[0].status).toBe('REQUESTED');
+  });
+
+  it('verse la commission du motard, qui remet tout ce qu’il a encaissé', async () => {
+    const { rider, ride } = await soldRide();
+    const closing = await world.cash.settle({ kind: 'RIDER', partyId: rider.id, currency: 'XAF', rideIds: [ride.id], paid: 20_000, toWallet: true }, agent);
+    expect(closing).toMatchObject({ expected: 20_000, gap: 0, walletCredit: 1050 });
+    expect((await world.wallet.of(rider.id)).balances[0].available).toBe(1050);
+  });
+
+  it('n’annule plus un virement déjà retiré, et protège l’argent qui reste', async () => {
+    const { merchant, ride } = await soldRide();
+    const closing = await toWallet(merchant, ride);
+    await expect(world.wallet.assertEmpty(merchant.id)).rejects.toThrow('Il reste de l’argent');
+    await world.wallet.withdraw(await world.people.merchant(merchant.id), 'x', ask());
+    await expect(world.cash.cancel(closing.id, boss)).rejects.toThrow('déjà été retiré');
+    const bonus = await world.cash.transfer({ kind: 'MERCHANT', partyId: merchant.id, currency: 'XAF', amount: 1000, label: 'Geste' }, boss);
+    expect((await world.wallet.of(merchant.id)).balances[0].available).toBe(14_500);
+    await world.cash.cancel(bonus.id, boss);
+    expect((await world.wallet.of(merchant.id)).balances[0].available).toBe(13_500);
+  });
+
+  it('interdit à un agent de gonfler un virement', async () => {
+    const { merchant, ride } = await soldRide();
+    await expect(toWallet(merchant, ride, { adjustment: 50_000 })).rejects.toThrow('super administrateur');
+    expect(await world.cash.due('MERCHANT', merchant.id)).toHaveLength(1);
   });
 });

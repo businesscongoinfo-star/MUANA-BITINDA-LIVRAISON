@@ -35,6 +35,7 @@ const TRACKED: [method: string, path: RegExp, action: string][] = [
   ['DELETE', /^\/api\/moto\/team\/merchants\/[^/]+$/, 'moto.merchant'],
   ['PATCH', /^\/api\/moto\/team\/rides\/[^/]+$/, 'moto.ride'],
   ['POST', /^\/api\/moto\/team\/settlements$/, 'moto.cash'],
+  ['POST', /^\/api\/moto\/team\/transfers$/, 'moto.cash'],
   ['POST', /^\/api\/moto\/team\/settlements\/[^/]+\/cancel$/, 'moto.cash'],
 ];
 

@@ -71,6 +71,9 @@ export type MotoSettings = {
   /** Le motard saisit le code du client pour clore la livraison. */
   requireCode: boolean;
   smsCustomers: boolean;
+  /** Retrait Mobile Money envoyé sans attendre la direction, jusqu'à ce montant par jour. */
+  instantPayouts: boolean;
+  instantLimit: number;
 };
 
 export type Stop = {
@@ -253,6 +256,10 @@ export type Settlement = {
   by: string | null;
   day: string;
   partyDay: string;
+  /** Viré sur le portefeuille de la personne ; 0 : réglé de la main à la main. */
+  walletCredit: number;
+  /** Personne créditée, pour relire son solde d'une seule requête. */
+  walletParty: string | null;
   cancelledAt: Date | null;
   cancelledBy: string | null;
   createdAt: Date;
