@@ -10,7 +10,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     name: identity.name,
     short_name: identity.short,
     description:
-      "Expédition internationale et suivi de colis : Chine, Turquie, Nigeria, Cameroun, RDC — livraison à Brazzaville et Pointe-Noire.",
+      "Livraison à moto en ville, expédition internationale et suivi de colis, dans plusieurs pays.",
     lang: "fr",
     id: "/",
     start_url: "/",

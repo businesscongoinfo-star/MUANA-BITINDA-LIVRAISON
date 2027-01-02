@@ -3118,6 +3118,11 @@ export function isTwoFactorRequired(cause: unknown): boolean {
   return cause instanceof ApiError && cause.code === "TWO_FACTOR_REQUIRED";
 }
 
+/** Vrai quand la direction a coupé l'accès de ce compte. */
+export function isAccountDisabled(cause: unknown): boolean {
+  return cause instanceof ApiError && cause.code === "ACCOUNT_DISABLED";
+}
+
 export async function getTwoFactor(
   session: ApiSession = NO_SESSION,
 ): Promise<TwoFactorStatus> {

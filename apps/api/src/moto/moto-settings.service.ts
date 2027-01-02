@@ -7,9 +7,13 @@ import type { MotoSettingsDto, ZoneDto } from './moto.dto.js';
 import type { MotoSettings, Point, Zone } from './moto.types.js';
 import { hasRates } from './pricing.js';
 
+/** Pays du service donnés par la direction ; elle en ajoute et en retire depuis « Pays et responsables ». */
+const COUNTRIES = ['CG', 'CD', 'AO', 'CM', 'GA'];
+
 const DEFAULTS: MotoSettings = {
   riderPercent: 70,
   zones: [],
+  countries: COUNTRIES.map((code) => ({ code, phone: null, whatsapp: null })),
   notifyEmails: [],
   notifyPhones: [],
   requireCode: false,
@@ -49,6 +53,9 @@ export class MotoSettingsService {
       instantPayouts: dto.instantPayouts ?? current.instantPayouts,
       instantLimit: dto.instantLimit ?? current.instantLimit,
       zones: current.zones,
+      countries: dto.countries
+        ? [...new Map(dto.countries.map(({ code, phone, whatsapp }) => [code, { code, phone: phone?.trim() || null, whatsapp: whatsapp?.trim() || null }])).values()]
+        : current.countries,
     };
     return this.save(next);
   }
@@ -68,6 +75,7 @@ export class MotoSettingsService {
     const zone: Zone = {
       id: id ?? newId(),
       name: dto.name.trim(),
+      country: dto.country,
       currency: dto.currency,
       active: dto.active,
       depot: { address: dto.depotAddress.trim(), lat: dto.depotLat, lng: dto.depotLng },
@@ -95,9 +103,27 @@ export class MotoSettingsService {
   /** Villes ouvertes au public, sans les réglages internes. */
   async openZones() {
     const { zones } = await this.read();
-    return zones.filter(hasRates).map(({ id, name, currency, depot, radiusKm, tiers, extraPerKm, sizeFees, expressFee, nightPercent, nightFrom, nightTo }) => ({
-      id, name, currency, center: { lat: depot.lat, lng: depot.lng }, radiusKm, tiers, extraPerKm, sizeFees, expressFee, nightPercent, nightFrom, nightTo,
+    return zones.filter(hasRates).map(({ id, name, country, currency, depot, radiusKm, tiers, extraPerKm, sizeFees, expressFee, nightPercent, nightFrom, nightTo }) => ({
+      id, name, country: country ?? null, currency, center: { lat: depot.lat, lng: depot.lng }, radiusKm, tiers, extraPerKm, sizeFees, expressFee, nightPercent, nightFrom, nightTo,
     }));
+  }
+
+  /** Pays du service, pour le site : où l'on commande en ligne, et où l'on appelle. */
+  async coverage() {
+    const { zones, countries } = await this.read();
+    const open = zones.filter(hasRates);
+    const codes = new Set([...countries.map((item) => item.code), ...open.flatMap((zone) => zone.country ?? [])]);
+    return [...codes].map((code) => {
+      const declared = countries.find((item) => item.code === code);
+      return {
+        code,
+        phone: declared?.phone ?? null,
+        whatsapp: declared?.whatsapp ?? null,
+        cities: open
+          .filter((zone) => zone.country === code)
+          .map(({ id, name, currency, tiers }) => ({ id, name, currency, from: Math.min(...tiers.map((tier) => tier.price)) })),
+      };
+    });
   }
 
   /** Ville qui dessert ce point : la plus proche dont le rayon le couvre. */

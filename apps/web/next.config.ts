@@ -59,6 +59,10 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/photos/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }],
+      },
+      {
         source: "/brand/carte-reseau.svg",
         headers: [{ key: "Cache-Control", value: "public, max-age=604800" }],
       },

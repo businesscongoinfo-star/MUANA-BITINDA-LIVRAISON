@@ -1,4 +1,4 @@
-import type { Locale } from "@mb/shared";
+import { countryName, getCountry, type Locale } from "@mb/shared";
 import { localeTag, shopMoney } from "@/lib/shop-format";
 
 /**
@@ -104,7 +104,7 @@ const TEXT = {
   "see-price": ["Voir mon prix", "See my price", "Ver o meu preço"],
   "track-mine": ["Suivre ma course", "Track my ride", "Seguir a minha entrega"],
   "no-rates": ["Commande en ligne bientôt ouverte", "Online ordering opens soon", "Encomenda online em breve"],
-  "no-rates-text": ["Les tarifs de cette ville ne sont pas encore publiés. Appelez-nous : nous organisons votre course par téléphone.", "Rates for this city are not published yet. Call us: we arrange your ride by phone.", "As tarifas desta cidade ainda não estão publicadas. Ligue-nos: organizamos a sua entrega por telefone."],
+  "no-rates-text": ["Les tarifs en ligne ne sont pas encore publiés. Appelez l’équipe de votre pays : elle organise votre course par téléphone.", "Online rates are not published yet. Call the team in your country: they arrange your ride by phone.", "As tarifas online ainda não estão publicadas. Ligue à equipa do seu país: organiza a sua entrega por telefone."],
   "rates-title": ["Nos tarifs", "Our rates", "As nossas tarifas"],
   "rates-text": ["Le prix dépend de la distance par la route.", "The price depends on the distance by road.", "O preço depende da distância por estrada."],
   "rate-first": ["Jusqu’à {km}", "Up to {km}", "Até {km}"],
@@ -247,7 +247,7 @@ const TEXT = {
   "available-text": ["L’équipe peut vous confier une course. Gardez cette page ouverte en roulant.", "The team can send you a ride. Keep this page open while riding.", "A equipa pode confiar-lhe uma entrega. Mantenha esta página aberta ao conduzir."],
   "paused-text": ["Vous ne recevez pas de nouvelle course. Repassez disponible pour reprendre.", "You are not getting new rides. Switch back to available to resume.", "Não recebe novas entregas. Volte a ficar disponível para retomar."],
   "earned-today": ["Gagné aujourd’hui", "Earned today", "Ganho hoje"],
-  "delivered-today": ["Livrées aujourd’hui", "Delivered today", "Entregues hoje"],
+  "delivered-today": ["Livrées ce jour", "Delivered today", "Entregues hoje"],
   "my-share": ["Ma commission", "My commission", "A minha comissão"],
   "to-hand-over": ["À remettre à la caisse", "To hand in", "A entregar na caixa"],
   "in-hand": ["Courses en cours", "Current rides", "Entregas em curso"],
@@ -624,6 +624,51 @@ const TEXT = {
   "instant-limit": ["Plafond par personne et par jour (FCFA)", "Limit per person per day (FCFA)", "Limite por pessoa e por dia (FCFA)"],
   "save-rules": ["Enregistrer les réglages", "Save settings", "Guardar definições"],
 
+  // Pays et responsables
+  "areas-title": ["Pays et responsables", "Countries and managers", "Países e responsáveis"],
+  "areas-text": ["Chaque pays, chaque ville, et la personne qui y dirige les livraisons. Un responsable ne voit que son secteur.", "Every country, every city, and the person in charge of deliveries there. A manager only sees their own area.", "Cada país, cada cidade e a pessoa que aí dirige as entregas. Um responsável só vê o seu setor."],
+  "areas-mine": ["Les villes qui vous sont confiées, avec leur activité du jour.", "The cities entrusted to you, with today’s activity.", "As cidades que lhe foram confiadas, com a atividade do dia."],
+  "areas-none": ["Aucune ville ne vous est confiée pour le moment. La direction doit vous nommer dans un pays ou une ville.", "No city is entrusted to you yet. Management must appoint you to a country or a city.", "Nenhuma cidade lhe foi confiada por enquanto. A direção deve nomeá-lo para um país ou uma cidade."],
+  appoint: ["Nommer un responsable", "Appoint a manager", "Nomear um responsável"],
+  "appoint-who": ["Qui nommer ?", "Who to appoint?", "Quem nomear?"],
+  "appoint-new": ["Une nouvelle personne", "A new person", "Uma nova pessoa"],
+  "appoint-member": ["Un membre de l’équipe", "A team member", "Um membro da equipa"],
+  "appoint-member-hint": ["Cette personne garde son métier actuel et reçoit la livraison à moto en plus.", "This person keeps their current job and takes on motorbike delivery as well.", "Esta pessoa mantém a sua função e recebe também a entrega de mota."],
+  "appoint-choose": ["Choisir une personne", "Choose a person", "Escolher uma pessoa"],
+  "appoint-where": ["Où ?", "Where?", "Onde?"],
+  "appoint-done": ["{name} est responsable. Un e-mail vient de lui être envoyé.", "{name} is now in charge. An email has just been sent.", "{name} é agora responsável. Foi enviado um e-mail."],
+  "whole-country": ["Tout le pays, villes à venir comprises", "The whole country, future cities included", "Todo o país, incluindo futuras cidades"],
+  "whole-country-short": ["Tout le pays", "Whole country", "Todo o país"],
+  "other-country": ["Ajouter un pays à cette personne", "Add a country for this person", "Adicionar um país a esta pessoa"],
+  "choose-country": ["Choisir un pays", "Choose a country", "Escolher um país"],
+  "areas-needed": ["Cochez au moins un pays ou une ville.", "Tick at least one country or city.", "Assinale pelo menos um país ou uma cidade."],
+  managers: ["Responsables", "Managers", "Responsáveis"],
+  "no-manager": ["Personne n’est nommé ici : les nouvelles demandes arrivent à la direction.", "Nobody is appointed here: new requests go to management.", "Ninguém foi nomeado aqui: os novos pedidos chegam à direção."],
+  "change-area": ["Changer le secteur", "Change area", "Mudar o setor"],
+  "save-area": ["Enregistrer le secteur", "Save area", "Guardar o setor"],
+  "end-mission": ["Mettre fin à la mission", "End the assignment", "Terminar a missão"],
+  "end-mission-sure": ["Retirer la livraison à moto à {name} ?", "Take motorbike delivery away from {name}?", "Retirar a entrega de mota a {name}?"],
+  "end-mission-yes": ["Oui, retirer", "Yes, take away", "Sim, retirar"],
+  "no-city-here": ["Aucune ville ouverte. Les clients de ce pays appellent pour commander.", "No city open. Customers in this country call to order.", "Nenhuma cidade aberta. Os clientes deste país ligam para encomendar."],
+  "open-city": ["Ouvrir une ville", "Open a city", "Abrir uma cidade"],
+  "no-country": ["Villes sans pays", "Cities without a country", "Cidades sem país"],
+  "no-country-text": ["Modifiez ces villes dans « Tarifs et commissions » pour indiquer leur pays.", "Edit these cities in “Rates and commissions” to set their country.", "Edite estas cidades em «Tarifas e comissões» para indicar o país."],
+  "country-contact": ["Numéros du pays", "Country numbers", "Números do país"],
+  "country-contact-hint": ["Affichés sur le site. Sans numéro, le site montre celui de l’entreprise.", "Shown on the site. Without one, the site shows the company’s number.", "Mostrados no site. Sem número, o site mostra o da empresa."],
+  "add-country": ["Ajouter un pays au service", "Add a country to the service", "Adicionar um país ao serviço"],
+  "add-country-hint": ["Ce pays s’affichera sur l’accueil et sur la page des courses à moto.", "This country will appear on the home page and on the motorbike delivery page.", "Este país aparecerá na página inicial e na página das entregas de mota."],
+  "remove-country": ["Retirer ce pays du site", "Remove this country from the site", "Retirar este país do site"],
+  "active-riders": ["Motards", "Riders", "Estafetas"],
+  "no-city-hint": ["Sans ville, cette personne n’est visible que de la direction.", "Without a city, only management can see this person.", "Sem cidade, só a direção vê esta pessoa."],
+  "all-countries": ["Tous les pays", "All countries", "Todos os países"],
+  "manage-managers": ["Nommer les responsables par pays et par ville", "Appoint managers by country and city", "Nomear os responsáveis por país e por cidade"],
+  "manage-managers-text": ["Kinshasa, Luanda, Douala, Libreville : chaque secteur de livraison à moto a sa personne en charge.", "Kinshasa, Luanda, Douala, Libreville: each motorbike delivery area has its person in charge.", "Kinshasa, Luanda, Douala, Libreville: cada setor de entregas de mota tem a sua pessoa responsável."],
+
+  // Pays du service, côté public
+  "where-title": ["Où nous livrons à moto", "Where we deliver by motorbike", "Onde entregamos de mota"],
+  "where-from": ["dès {amount}", "from {amount}", "desde {amount}"],
+  "where-phone": ["Commande par téléphone", "Order by phone", "Encomenda por telefone"],
+
   // Documents imprimés
   "doc-rides": ["Courses à moto", "Motorbike rides", "Entregas de mota"],
   "doc-riders": ["Rapport des motards", "Riders’ report", "Relatório dos estafetas"],
@@ -662,12 +707,15 @@ function build(locale: Locale) {
     };
   };
   const number = new Intl.NumberFormat(tag, { maximumFractionDigits: 1 });
+  const regions = new Intl.DisplayNames(tag, { type: "region", fallback: "code" });
   return {
     locale,
     t: (key: MotoKey, values: Record<string, string | number> = {}) =>
       Object.entries(values).reduce<string>((text, [name, value]) => text.replaceAll(`{${name}}`, String(value)), TEXT[key][column]),
     /** Montant en unités entières de sa devise. */
     money: (amount: number, currency: string) => shopMoney(Math.round(amount * 100), currency, locale),
+    country: (code: string) =>
+      locale === "fr" ? countryName(code) : locale === "en" ? (getCountry(code)?.nameEn ?? code) : (regions.of(code) ?? code),
     km: (value: number) => `${number.format(value)} km`,
     date: format({ day: "numeric", month: "long", year: "numeric" }),
     moment: format({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),

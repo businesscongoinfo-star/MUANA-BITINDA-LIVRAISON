@@ -7,12 +7,14 @@ import { asFirestoreService, createFakeFirestore } from '../test/fake-firestore.
 import { MapService, straightKm, thin } from './map.service.js';
 import { MotoCashService } from './moto-cash.service.js';
 import { MotoLiveService } from './moto-live.service.js';
+import { MotoManagersService, scopeOf } from './moto-managers.service.js';
 import { MotoNotifier } from './moto-notifier.service.js';
 import { MotoPeopleService } from './moto-people.service.js';
 import { MotoRidesService } from './moto-rides.service.js';
 import { MotoSettingsService } from './moto-settings.service.js';
 import { MotoStockService } from './moto-stock.service.js';
 import { MotoWalletService } from './moto-wallet.service.js';
+import { UsersService } from '../users/users.service.js';
 import type { MonerailsService } from '../payments/monerails.service.js';
 import { PayoutsService } from '../payments/payouts.service.js';
 import type { OrderRideDto, TeamRideDto, ZoneDto } from './moto.dto.js';
@@ -22,7 +24,7 @@ import { customerRide, merchantRide, riderRide, teamRide } from './moto.views.js
 import { localDay, priceRide, splitRide } from './pricing.js';
 
 const ZONE: ZoneDto = {
-  name: 'Brazzaville', currency: 'XAF', active: true, depotAddress: 'Agence centrale', depotLat: -4.2634, depotLng: 15.2429,
+  name: 'Brazzaville', country: 'CG', currency: 'XAF', active: true, depotAddress: 'Agence centrale', depotLat: -4.2634, depotLng: 15.2429,
   radiusKm: 20, tiers: [{ upToKm: 6, price: 2000 }, { upToKm: 3, price: 1000 }], extraPerKm: 300,
   mediumFee: 500, largeFee: 1000, expressFee: 700, nightPercent: 0, nightFrom: 21, nightTo: 6, roundTo: 50,
 };
@@ -129,7 +131,8 @@ describe('Livraison à moto', () => {
     const map = new MapService();
     vi.spyOn(map, 'route').mockImplementation(async (from, to) => map.estimate(from, to));
     const mailer = { send: sent, sendToTeam: sent } as unknown as MailerService;
-    const notifier = new MotoNotifier(mailer, { send: sms } as unknown as SmsService, { toUsers, toTeam, toFollowers } as unknown as PushService, settings);
+    const managers = new MotoManagersService(firestore, new UsersService(firestore, { ready: false } as FirebaseAccountsService, mailer), settings, store, mailer);
+    const notifier = new MotoNotifier(mailer, { send: sms } as unknown as SmsService, { toUsers, toTeam, toFollowers } as unknown as PushService, settings, managers);
     const accounts = {
       ready: true,
       createAccount: async ({ email }: { email: string }) => email.includes('connu') || email.includes('collegue') ? { uid: '', created: false } : { uid: `uid-${email}`, created: true },
@@ -144,7 +147,7 @@ describe('Livraison à moto', () => {
     const wallet = new MotoWalletService(store, people, settings, payouts, mailer);
     wallet.onModuleInit();
     const cash = new MotoCashService(store, people, rides, live, notifier, wallet);
-    return { fake, store, settings, people, stock, live, rides, cash, wallet, payouts };
+    return { fake, store, settings, managers, people, stock, live, rides, cash, wallet, payouts };
   }
   type World = ReturnType<typeof setup>;
   let world: World;
@@ -176,7 +179,7 @@ describe('Livraison à moto', () => {
     const ride = await world.rides.order(order(), 'client');
     expect(ride).toMatchObject({ status: 'NEW', price: 1000, currency: 'XAF', riderPercent: 70, uid: 'client', customer: { email: 'awa@exemple.cg' } });
     expect(ride.reference).toMatch(/^MT-[A-Z2-9]{6}$/);
-    await vi.waitFor(() => expect(toTeam).toHaveBeenCalledWith('moto.manage', expect.anything()));
+    await vi.waitFor(() => expect(toTeam).toHaveBeenCalledWith('moto.manage', expect.anything(), expect.any(Function)));
     expect(sent.mock.calls.map(([mail]) => mail.to)).toEqual(expect.arrayContaining(['equipe@exemple.cg', 'awa@exemple.cg']));
     expect(sms.mock.calls.map(([to]) => to)).toEqual(expect.arrayContaining(['+242060000000', '+242 06 111 22 33']));
   });
@@ -184,6 +187,17 @@ describe('Livraison à moto', () => {
   it('refuse une commande si le prix affiché était plus bas', async () => {
     await withZone();
     await expect(world.rides.order(order({ expectedPrice: 100 }), null)).rejects.toThrow('prix vient de changer');
+  });
+
+  it('suit la ville choisie, sans passer la frontière entre deux villes voisines', async () => {
+    await withZone();
+    await world.settings.saveZone(null, { ...ZONE, name: 'Kinshasa', country: 'CD', currency: 'CDF', depotLat: -4.325, depotLng: 15.322 });
+    const zoneId = (await world.settings.read()).zones.find((item) => item.name === 'Kinshasa')!.id;
+    const ngaliema = { lat: -4.335, lng: 15.245 };
+    const base = { size: 'SMALL' as const, express: false, zoneId };
+    expect(await world.rides.quote({ ...base, pickup: ngaliema, dropoff: { lat: -4.33, lng: 15.31 } })).toMatchObject({ zoneName: 'Kinshasa', currency: 'CDF' });
+    await expect(world.rides.quote({ ...base, pickup: ngaliema, dropoff: { lat: -4.2634, lng: 15.2429 } })).rejects.toThrow('ne passent pas la frontière');
+    await expect(world.rides.quote({ ...base, pickup: { lat: -11.66, lng: 27.48 }, dropoff: ngaliema })).rejects.toThrow('hors de nos zones');
   });
 
   it('refuse les adresses hors zone', async () => {
@@ -517,6 +531,92 @@ describe('Livraison à moto', () => {
     expect(view.money).toEqual([{ currency: 'XAF', fees: 2000, riders: 1400, service: 600, goods: 0, cash: 2000, closing: 0 }]);
     expect(view.days).toEqual([{ date: day, created: 3, delivered: 2 }]);
     expect(view.riders[0]).toMatchObject({ name: 'Moïse', delivered: 2, earned: 1400 });
+  });
+
+  describe('responsables par pays et par ville', () => {
+    const KIN: ZoneDto = { ...ZONE, name: 'Kinshasa', country: 'CD', currency: 'CDF', depotLat: -4.325, depotLng: 15.322 };
+    const LUBUM: ZoneDto = { ...KIN, name: 'Lubumbashi', depotLat: -11.66, depotLng: 27.48 };
+    const zoneNamed = async (name: string) => (await world.settings.read()).zones.find((zone) => zone.name === name)!.id;
+    const userRow = (id: string) => world.fake._dump('users').find((row) => row.id === id);
+    beforeEach(() => vi.stubEnv('MB_DATA_BACKEND', 'firestore'));
+    afterEach(() => vi.unstubAllEnvs());
+    const person = { fullName: 'Grâce Ilunga', email: 'Grace@Exemple.cd' };
+
+    it('confie un pays entier, villes à venir comprises', async () => {
+      await withZone();
+      await world.settings.saveZone(null, KIN);
+      const named = await world.managers.appoint({ ...person, countries: ['CD'], zoneIds: [] });
+      expect(named).toMatchObject({ name: 'Grâce Ilunga', email: 'grace@exemple.cd', role: 'MOTO_MANAGER', areas: { countries: ['CD'], zoneIds: [] } });
+      await world.settings.saveZone(null, LUBUM);
+      const { zones } = await world.settings.read();
+      expect(scopeOf({ role: 'MOTO_MANAGER', motoAreas: named.areas }, zones)).toEqual(new Set([await zoneNamed('Kinshasa'), await zoneNamed('Lubumbashi')]));
+    });
+
+    it('limite à la ville choisie, et la direction voit tout', async () => {
+      await world.settings.saveZone(null, KIN);
+      await world.settings.saveZone(null, LUBUM);
+      const kinshasa = await zoneNamed('Kinshasa');
+      const { zones } = await world.settings.read();
+      const motoAreas = { countries: [], zoneIds: [kinshasa] };
+      expect(scopeOf({ role: 'MANAGER', countries: ['CD'], motoAreas }, zones)).toEqual(new Set([kinshasa]));
+      expect(scopeOf({ role: 'ADMIN', countries: ['CD'] }, zones)).toBeNull();
+      expect(scopeOf({ role: 'COUNTRY_ADMIN', countries: [], country: 'CG' }, zones)).toEqual(new Set());
+      expect(scopeOf({ role: 'MANAGER', countries: [] }, zones)).toBeNull();
+      // Sans secteur, un responsable moto ne voit rien plutôt que tout.
+      expect(scopeOf({ role: 'MOTO_MANAGER', countries: [] }, zones)).toEqual(new Set());
+    });
+
+    it('prévient le responsable de la ville, pas celui d’à côté', async () => {
+      await withZone();
+      await world.settings.saveZone(null, KIN);
+      await world.managers.appoint({ ...person, countries: ['CD'], zoneIds: [] });
+      await world.managers.appoint({ fullName: 'Paul', email: 'paul@exemple.cg', countries: ['CG'], zoneIds: [] });
+      sent.mockClear();
+      await world.rides.order(order(), null);
+      await vi.waitFor(() => expect(sent).toHaveBeenCalledWith(expect.objectContaining({ to: 'paul@exemple.cg' })));
+      expect(sent).not.toHaveBeenCalledWith(expect.objectContaining({ to: 'grace@exemple.cd' }));
+      const concerned = toTeam.mock.calls.at(-1)![2] as (member: unknown) => boolean;
+      expect(concerned({ role: 'MOTO_MANAGER', motoAreas: { countries: ['CD'], zoneIds: [] } })).toBe(false);
+      expect(concerned({ role: 'MANAGER', countries: [] })).toBe(true);
+    });
+
+    it('nomme un collègue sans toucher à son métier, puis lui retire seulement la livraison', async () => {
+      await world.settings.saveZone(null, KIN);
+      await world.managers.appoint({ memberId: 'm1', countries: ['CD'], zoneIds: [] });
+      const row = () => userRow('m1') as Record<string, unknown>;
+      expect(row()).toMatchObject({ role: 'AGENT', permissions: ['moto.manage'], motoAreas: { countries: ['CD'], zoneIds: [] } });
+      expect((await world.managers.candidates()).map((member) => member.id)).not.toContain('m1');
+      await world.managers.withdraw('m1');
+      expect(row()).toMatchObject({ role: 'AGENT', permissions: [], motoAreas: null });
+      expect(row().isActive).not.toBe(false);
+      await expect(world.managers.withdraw('m1')).rejects.toThrow('n’est plus responsable');
+    });
+
+    it('ferme l’accès de qui n’était là que pour la livraison à moto', async () => {
+      await world.settings.saveZone(null, KIN);
+      const { id } = await world.managers.appoint({ ...person, countries: [], zoneIds: [await zoneNamed('Kinshasa')] });
+      await world.managers.withdraw(id);
+      expect(userRow(id)).toMatchObject({ isActive: false, countries: [], motoAreas: null });
+      expect(await world.managers.list()).toEqual([]);
+      // Renommée, la même personne retrouve son accès.
+      await world.managers.appoint({ memberId: id, countries: ['CD'], zoneIds: [] });
+      expect(userRow(id)).toMatchObject({ isActive: true, countries: ['CD'] });
+    });
+
+    it('refuse une nomination sans lieu, en double ou pour la direction', async () => {
+      await expect(world.managers.appoint({ ...person, countries: [], zoneIds: ['inconnue'] })).rejects.toThrow('au moins un pays');
+      await world.managers.appoint({ ...person, countries: ['CD'], zoneIds: [] });
+      await expect(world.managers.appoint({ ...person, countries: ['CG'], zoneIds: [] })).rejects.toThrow('déjà dans l’équipe');
+    });
+
+    it('annonce au site les pays déclarés, et les villes seulement quand elles ont un tarif', async () => {
+      await world.settings.saveZone(null, KIN);
+      await world.settings.update({ countries: [{ code: 'AO', phone: '+244923000000' }] });
+      expect(await world.settings.coverage()).toEqual([
+        { code: 'AO', phone: '+244923000000', whatsapp: null, cities: [] },
+        { code: 'CD', phone: null, whatsapp: null, cities: [{ id: await zoneNamed('Kinshasa'), name: 'Kinshasa', currency: 'CDF', from: 1000 }] },
+      ]);
+    });
   });
 
   it('efface une ville retirée des réglages', async () => {

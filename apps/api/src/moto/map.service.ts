@@ -86,12 +86,14 @@ export class MapService {
   }
 
   /** Adresses proches d'une ville. `null` : le service n'a pas répondu. */
-  async search(text: string, near: Point, radiusKm: number, locale: string): Promise<Place[] | null> {
+  async search(text: string, near: Point, radiusKm: number, locale: string, country?: string | null): Promise<Place[] | null> {
     const params = new URLSearchParams({ q: text, lat: String(near.lat), lon: String(near.lng), limit: '8' });
     if (locale === 'fr' || locale === 'en') params.set('lang', locale);
     const answer = await this.read<{ features?: Feature[] }>(`${this.geocoder}/api/?${params}`);
     if (!answer) return null;
-    const places = (answer.features ?? []).flatMap((feature) => this.place(feature) ?? []);
+    const places = (answer.features ?? [])
+      .filter(({ properties }) => !country || !properties?.countrycode || properties.countrycode === country)
+      .flatMap((feature) => this.place(feature) ?? []);
     const seen = new Set<string>();
     return places
       .filter((place) => straightKm(place, near) <= radiusKm)

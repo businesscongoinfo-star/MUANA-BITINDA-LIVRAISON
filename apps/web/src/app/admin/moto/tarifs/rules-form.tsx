@@ -10,7 +10,7 @@ const lines = (value: FormDataEntryValue | null) =>
   String(value ?? "").split(/[\n,;]+/).map((item) => item.trim()).filter(Boolean);
 
 /** Commission, alertes de l'équipe, code de remise et retraits. */
-export function RulesForm({ settings, editable }: { settings: MotoSettings; editable: boolean }) {
+export function RulesForm({ settings }: { settings: MotoSettings }) {
   const { t } = useMoto();
   const { busy, feedback, send } = useSend();
   const check = (name: "requireCode" | "smsCustomers" | "instantPayouts", label: string, hint: string) => (
@@ -40,7 +40,7 @@ export function RulesForm({ settings, editable }: { settings: MotoSettings; edit
         });
       }}
     >
-      <fieldset disabled={!editable} className="space-y-7">
+      <div className="space-y-7">
         <div>
           <h2 className="text-lg normal-case">{t("commission")}</h2>
           <div className="mt-3 max-w-xs">
@@ -76,9 +76,9 @@ export function RulesForm({ settings, editable }: { settings: MotoSettings; edit
             <Field name="instantLimit" type="number" label={t("instant-limit")} min={0} max={10_000_000} step={1} defaultValue={settings.instantLimit} />
           </div>
         </div>
-      </fieldset>
+      </div>
       {feedback && <div className="mt-5"><Message tone={feedback.tone}>{feedback.text}</Message></div>}
-      {editable && <button type="submit" disabled={busy} className={`${button} mt-6`}>{t("save-rules")}</button>}
+      <button type="submit" disabled={busy} className={`${button} mt-6`}>{t("save-rules")}</button>
     </form>
   );
 }

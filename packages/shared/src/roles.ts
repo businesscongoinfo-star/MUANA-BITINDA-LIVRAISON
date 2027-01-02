@@ -30,6 +30,7 @@ export type Role =
   | "IMPORT_EXPORT_MANAGER"
   | "WAREHOUSE_MANAGER"
   | "DELIVERY_MANAGER"
+  | "MOTO_MANAGER"
   | "FINANCE_MANAGER"
   | "SALES_MANAGER"
   // --- Opérations --------------------------------------------------------
@@ -54,6 +55,7 @@ export const ROLES: Role[] = [
   "IMPORT_EXPORT_MANAGER",
   "WAREHOUSE_MANAGER",
   "DELIVERY_MANAGER",
+  "MOTO_MANAGER",
   "FINANCE_MANAGER",
   "SALES_MANAGER",
   "AGENT",
@@ -76,6 +78,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   IMPORT_EXPORT_MANAGER: "Responsable import-export",
   WAREHOUSE_MANAGER: "Responsable entrepôt",
   DELIVERY_MANAGER: "Responsable des livraisons",
+  MOTO_MANAGER: "Responsable livraison moto",
   FINANCE_MANAGER: "Responsable financier",
   SALES_MANAGER: "Responsable commercial",
   AGENT: "Agent d'agence",
@@ -102,6 +105,7 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
     "Gère les dossiers d'importation et d'exportation, fournisseurs et douane.",
   WAREHOUSE_MANAGER: "Gère les entrepôts, les entrées/sorties et les inventaires.",
   DELIVERY_MANAGER: "Affecte les livreurs et suit les livraisons du jour.",
+  MOTO_MANAGER: "Dirige la livraison à moto de ses pays ou de ses villes : courses, motards, e-commerçants et caisse.",
   FINANCE_MANAGER: "Factures, encaissements, dépenses, devises et rapports.",
   SALES_MANAGER: "Clients, partenaires, tarifs négociés et devis.",
   AGENT: "Enregistre et fait avancer les colis de son agence.",
@@ -125,6 +129,7 @@ export const ROLE_KIND: Record<Role, "STAFF" | "PARTNER" | "CUSTOMER"> = {
   IMPORT_EXPORT_MANAGER: "STAFF",
   WAREHOUSE_MANAGER: "STAFF",
   DELIVERY_MANAGER: "STAFF",
+  MOTO_MANAGER: "STAFF",
   FINANCE_MANAGER: "STAFF",
   SALES_MANAGER: "STAFF",
   AGENT: "STAFF",
@@ -207,6 +212,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   IMPORT_EXPORT_MANAGER: [...OPS, "containers.manage", "pricing.manage", "documents.manage"],
   WAREHOUSE_MANAGER: [...OPS, "warehouse.manage", "documents.manage"],
   DELIVERY_MANAGER: [...OPS, "support.manage", "moto.manage"],
+  MOTO_MANAGER: ["moto.manage"],
   FINANCE_MANAGER: ["finance.manage", "documents.manage", "audit.read"],
   SALES_MANAGER: ["customers.manage", "partners.manage", "pricing.manage", "documents.manage"],
   AGENT: ["shipments.create", "shipments.status", "customers.manage"],

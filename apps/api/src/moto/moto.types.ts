@@ -43,6 +43,8 @@ export type Tier = { upToKm: number; price: number };
 export type Zone = {
   id: string;
   name: string;
+  /** Code ISO du pays ; absent des grilles antérieures aux pays. */
+  country?: string | null;
   currency: string;
   active: boolean;
   /** Dépôt ou agence : centre de la zone et départ des colis en stock. */
@@ -62,10 +64,14 @@ export type Zone = {
   roundTo: number;
 };
 
+/** Pays où le service existe, avec le numéro à appeler tant qu'on n'y commande pas en ligne. */
+export type ServiceCountry = { code: string; phone: string | null; whatsapp: string | null };
+
 export type MotoSettings = {
   /** Part du motard, en % du prix de la course. Le reste revient au service. */
   riderPercent: number;
   zones: Zone[];
+  countries: ServiceCountry[];
   notifyEmails: string[];
   notifyPhones: string[];
   /** Le motard saisit le code du client pour clore la livraison. */

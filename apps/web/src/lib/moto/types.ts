@@ -17,6 +17,7 @@ export type PriceLine = { kind: "DISTANCE" | "SIZE" | "EXPRESS" | "NIGHT" | "ROU
 export type OpenZone = {
   id: string;
   name: string;
+  country?: string | null;
   currency: string;
   center: Point;
   radiusKm: number;
@@ -31,9 +32,24 @@ export type OpenZone = {
 
 export type Zone = Omit<OpenZone, "center"> & { active: boolean; depot: Point & { address: string }; roundTo: number };
 
+/** Pays du service ; sans numéro, celui du site. */
+export type ServiceCountry = { code: string; phone: string | null; whatsapp: string | null };
+/** Ce que le site public dit d'un pays : les villes où l'on commande en ligne. */
+export type Coverage = ServiceCountry & { cities: { id: string; name: string; currency: string; from: number }[] };
+
+export type Areas = { countries: string[]; zoneIds: string[] };
+export type Manager = { id: string; name: string; email: string; phone: string | null; role: string; areas: Areas };
+export type Candidate = { id: string; name: string; email: string; role: string; active: boolean };
+/** Un pays vu par l'équipe ; `code` vide : villes enregistrées sans pays. */
+export type NetworkCountry = ServiceCountry & {
+  zones: { id: string; name: string; currency: string; active: boolean; riders: number; merchants: number; open: number; delivered: number }[];
+  managers: Manager[];
+};
+
 export type MotoSettings = {
   riderPercent: number;
   zones: Zone[];
+  countries: ServiceCountry[];
   notifyEmails: string[];
   notifyPhones: string[];
   requireCode: boolean;

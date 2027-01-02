@@ -49,6 +49,8 @@ export class QuoteDto {
   @IsDefined() @ValidateNested() @Type(() => PointDto) dropoff!: PointDto;
   @IsIn(SIZES) size!: Size;
   @IsBoolean() express!: boolean;
+  /** Ville choisie à l'écran : deux villes voisines se recouvrent. */
+  @IsOptional() @IsString() @MaxLength(80) zoneId?: string | null;
 }
 
 /** Prix d'une livraison en cours de saisie, par l'équipe ou un e-commerçant. */
@@ -74,6 +76,7 @@ class RideBaseDto {
 
 /** Commande passée depuis le site, sans compte. */
 export class OrderRideDto extends RideBaseDto {
+  @IsOptional() @IsString() @MaxLength(80) zoneId?: string | null;
   @IsDefined() @ValidateNested() @Type(() => StopDto) pickup!: StopDto;
   @IsString() @MinLength(2) @MaxLength(120) name!: string;
   @Matches(PHONE, { message: PHONE_MESSAGE }) phone!: string;
@@ -249,8 +252,31 @@ export class TierDto {
   @IsNumber() @Min(0) @Max(MAX_AMOUNT) price!: number;
 }
 
+const COUNTRY = /^[A-Z]{2}$/;
+
+/** Pays entiers ou villes précises confiés à un responsable. */
+export class ManagerAreasDto {
+  @IsArray() @ArrayMaxSize(60) @Matches(COUNTRY, { each: true }) countries!: string[];
+  @IsArray() @ArrayMaxSize(200) @IsString({ each: true }) @MaxLength(80, { each: true }) zoneIds!: string[];
+}
+
+/** Nomination : un membre déjà dans l'équipe, ou une nouvelle personne. */
+export class ManagerDto extends ManagerAreasDto {
+  @IsOptional() @IsString() @MaxLength(80) memberId?: string;
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(120) fullName?: string;
+  @IsOptional() @IsEmail({}, { message: 'Cette adresse e-mail n’est pas valable.' }) @MaxLength(160) email?: string;
+  @IsOptional() @Matches(PHONE, { message: PHONE_MESSAGE }) phone?: string;
+}
+
+export class ServiceCountryDto {
+  @Matches(COUNTRY) code!: string;
+  @IsOptional() @Matches(PHONE, { message: PHONE_MESSAGE }) phone?: string | null;
+  @IsOptional() @Matches(PHONE, { message: PHONE_MESSAGE }) whatsapp?: string | null;
+}
+
 export class ZoneDto {
   @IsString() @MinLength(2) @MaxLength(80) name!: string;
+  @Matches(COUNTRY, { message: 'Choisissez le pays de cette ville.' }) country!: string;
   @Matches(/^[A-Z]{3}$/) currency!: string;
   @IsBoolean() active!: boolean;
   @IsString() @MinLength(3) @MaxLength(240) depotAddress!: string;
@@ -269,6 +295,7 @@ export class ZoneDto {
 }
 
 export class MotoSettingsDto {
+  @IsOptional() @IsArray() @ArrayMaxSize(60) @ValidateNested({ each: true }) @Type(() => ServiceCountryDto) countries?: ServiceCountryDto[];
   @IsOptional() @IsNumber() @Min(0) @Max(100) riderPercent?: number;
   @IsOptional() @IsArray() @ArrayMaxSize(10) @IsEmail({}, { each: true, message: 'Une adresse e-mail n’est pas valable.' }) notifyEmails?: string[];
   @IsOptional() @IsArray() @ArrayMaxSize(10) @Matches(PHONE, { each: true, message: PHONE_MESSAGE }) notifyPhones?: string[];

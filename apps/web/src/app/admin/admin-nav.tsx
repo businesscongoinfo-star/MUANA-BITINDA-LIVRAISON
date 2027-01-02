@@ -83,7 +83,7 @@ const SECTION_ORDER: Section[] = [
 ];
 
 /** Livraison locale à moto : mêmes rôles que l'API (`moto.manage`). */
-const MOTO_ROLES = ["SUPER_ADMIN", "ADMIN", "COUNTRY_ADMIN", "MANAGER", "LOGISTICS_MANAGER", "DELIVERY_MANAGER"];
+const MOTO_ROLES = ["SUPER_ADMIN", "ADMIN", "COUNTRY_ADMIN", "MANAGER", "LOGISTICS_MANAGER", "DELIVERY_MANAGER", "MOTO_MANAGER"];
 
 const LINKS = [
   {
@@ -166,6 +166,13 @@ const LINKS = [
     roles: MOTO_ROLES,
   },
   {
+    href: "/admin/moto/pays",
+    section: "moto",
+    label: "motoAreas" as const,
+    icon: IconGlobe,
+    roles: MOTO_ROLES,
+  },
+  {
     href: "/admin/moto/caisse",
     section: "moto",
     label: "motoCash" as const,
@@ -187,7 +194,7 @@ const LINKS = [
     // d'une session de personnel.
     label: "messages" as const,
     icon: IconMail,
-    roles: STAFF_ROLES,
+    roles: [...STAFF_ROLES, "MOTO_MANAGER"],
     badge: true,
   },
   {
@@ -370,7 +377,7 @@ const LINKS = [
     section: "administration",
     label: "settings" as const,
     icon: IconShield,
-    roles: [...STAFF_ROLES],
+    roles: [...STAFF_ROLES, "MOTO_MANAGER"],
   },
 ];
 
@@ -404,6 +411,10 @@ const DENIED: Record<
     { pattern: /^\/admin\/abonnement/, screen: "subscription" as const },
     { pattern: /^\/admin\/newsletter/, screen: "newsletter" as const },
     { pattern: /^\/admin\/history/, screen: "history" as const },
+  ],
+  // Rien que la livraison à moto, la messagerie et son propre compte.
+  MOTO_MANAGER: [
+    { pattern: /^\/admin\/(?!moto|messages|settings|rapport)[^/]/, screen: "other" as const },
   ],
   COURIER: [
     { pattern: /^\/admin\/moto/, screen: "moto" as const },
@@ -453,6 +464,7 @@ export const ROLE_KEYS = [
   "IMPORT_EXPORT_MANAGER",
   "WAREHOUSE_MANAGER",
   "DELIVERY_MANAGER",
+  "MOTO_MANAGER",
   "FINANCE_MANAGER",
   "SALES_MANAGER",
   "AGENT",
@@ -580,7 +592,7 @@ export function AdminNav({
             ))}
           </nav>
 
-          {role !== "COURIER" && (
+          {role !== "COURIER" && role !== "MOTO_MANAGER" && (
             <Link
               href="/admin/shipments/new"
               className="mt-4 flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-brand/40 bg-brand/5 px-3 py-2.5 text-sm font-semibold text-brand-dark transition-colors hover:bg-brand/10"

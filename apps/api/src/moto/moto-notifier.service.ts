@@ -6,6 +6,7 @@ import { MailerService } from '../notifications/mailer.service.js';
 import type { PushAlert } from '../notifications/push-texts.js';
 import { PushService } from '../notifications/push.service.js';
 import { SmsService } from '../notifications/sms.service.js';
+import { MotoManagersService, scopeOf } from './moto-managers.service.js';
 import { MotoSettingsService } from './moto-settings.service.js';
 import type { Merchant, Product, Ride, Rider, Settlement } from './moto.types.js';
 
@@ -76,12 +77,14 @@ export class MotoNotifier {
     private readonly sms: SmsService,
     private readonly push: PushService,
     private readonly settings: MotoSettingsService,
+    private readonly managers: MotoManagersService,
   ) {}
 
-  /** Nouvelle demande : l'équipe doit l'accepter. */
+  /** Nouvelle demande : le responsable de la ville et l'équipe doivent l'accepter. */
   newRide(ride: Ride): void {
     this.run(async () => {
-      const { notifyEmails, notifyPhones } = await this.settings.read();
+      const [{ notifyEmails, notifyPhones, zones }, managers] = await Promise.all([this.settings.read(), this.managers.covering(ride.zoneId)]);
+      const emails = [...new Set([...notifyEmails, ...managers.flatMap(({ email }) => email?.toLowerCase() ?? [])])];
       const href = `${publicSiteUrl()}/admin/moto/courses/${ride.id}`;
       const mail = {
         ...composeMail({
@@ -108,8 +111,8 @@ export class MotoNotifier {
         replyTo: ride.customer.email ?? undefined,
       };
       await Promise.all([
-        ...(notifyEmails.length > 0
-          ? notifyEmails.map((to) => this.mailer.send({ ...mail, to }))
+        ...(emails.length > 0
+          ? emails.map((to) => this.mailer.send({ ...mail, to }))
           : [this.mailer.sendToTeam(mail)]),
         ...notifyPhones.map((to) =>
           this.sms.send(to, `Nouvelle course ${ride.reference} (${ride.zoneName}), ${this.price(ride)}. Client ${ride.customer.phone}. ${href}`),
@@ -122,7 +125,7 @@ export class MotoNotifier {
           ),
           url: `/admin/moto/courses/${ride.id}`,
           tag: `moto-${ride.reference}`,
-        }),
+        }, (member) => scopeOf(member, zones)?.has(ride.zoneId) ?? true),
       ]);
     });
   }

@@ -18,18 +18,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { Role } from '../common/enums.js';
-
-/** Permissions connues (miroir de packages/shared). */
-export const PERMISSIONS = [
-  'shipments.create',
-  'shipments.status',
-  'shipments.update',
-  'customers.manage',
-  'agencies.manage',
-  'users.manage',
-] as const;
-
-export type Permission = (typeof PERMISSIONS)[number];
+import { ALL_PERMISSIONS, type Permission } from '../common/permissions.js';
 
 export class CreateUserDto {
   @IsEmail()
@@ -78,7 +67,7 @@ export class CreateUserDto {
   /** Permissions supplémentaires accordées au membre. */
   @IsOptional()
   @IsArray()
-  @IsIn(PERMISSIONS as unknown as string[], { each: true })
+  @IsIn(ALL_PERMISSIONS as unknown as string[], { each: true })
   permissions?: Permission[];
 
   @IsOptional()
@@ -126,7 +115,7 @@ export class UpdateUserDto {
 
   @IsOptional()
   @IsArray()
-  @IsIn(PERMISSIONS as unknown as string[], { each: true })
+  @IsIn(ALL_PERMISSIONS as unknown as string[], { each: true })
   permissions?: Permission[];
 
   @IsOptional()

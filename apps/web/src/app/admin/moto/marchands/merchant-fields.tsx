@@ -41,6 +41,7 @@ function Fields({ merchant, zones }: { merchant?: Merchant; zones: City[] }) {
           <option value="">{t("all-cities")}</option>
           {zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
         </select>
+        <span className="mt-1 block text-sm text-muted">{t("no-city-hint")}</span>
       </label>
       <label className="block">
         <span className={fieldLabel}>{t("who-pays")}</span>

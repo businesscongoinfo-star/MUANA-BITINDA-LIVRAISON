@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { FeatureGate } from '../common/features.js';
 import { bearerToken, FirebaseAuthGuard, ManagerGuard, StaffOnlyGuard, type AuthenticatedRequest } from '../firebase/auth.guard.js';
 import { FirebaseAuthService } from '../firebase/auth.service.js';
@@ -10,13 +10,14 @@ import { MapService } from './map.service.js';
 import { MotoCashService } from './moto-cash.service.js';
 import { MotoLiveService } from './moto-live.service.js';
 import { followTag, trackingPath } from './moto-notifier.service.js';
+import { MotoManagersService, type Scope } from './moto-managers.service.js';
 import { MotoPeopleService } from './moto-people.service.js';
 import { MotoRidesService, type Actor } from './moto-rides.service.js';
 import { MotoSettingsService } from './moto-settings.service.js';
 import { MotoStockService } from './moto-stock.service.js';
 import { MotoWalletService } from './moto-wallet.service.js';
 import {
-  AssignDto, AvailableDto, CallDto, CancelDto, FollowRideDto, MerchantDto, MerchantEditDto, MotoSettingsDto, MoveDto,
+  AssignDto, AvailableDto, CallDto, CancelDto, FollowRideDto, ManagerAreasDto, ManagerDto, MerchantDto, MerchantEditDto, MotoSettingsDto, MoveDto,
   MovementDto, OrderRideDto, PositionDto, ProductDto, QuoteDto, RideDraftDto, RideEditDto, RiderDto, RiderEditDto, SettlementDto,
   TeamRideDto, TrackDto, TransferDto, ZoneDto,
 } from './moto.dto.js';
@@ -33,6 +34,9 @@ function period(from?: string, to?: string) {
   if (Date.parse(end) - Date.parse(start) > 370 * 86_400_000) throw new BadRequestException('Choisissez une période d’un an au plus.');
   return { from: start, to: end };
 }
+
+/** Une personne sans ville n'est visible que de la direction. */
+const within = (scope: Scope, person: { zoneId: string | null }) => !scope || scope.has(person.zoneId ?? '');
 
 /** Routes ouvertes : commander et suivre une course, sans compte. */
 @Controller('moto')
@@ -51,6 +55,12 @@ export class MotoPublicController {
     return this.settings.openZones();
   }
 
+  /** Pays du service, avec leurs villes ouvertes et leur numéro. */
+  @Get('coverage')
+  coverage() {
+    return this.settings.coverage();
+  }
+
   @Get('places')
   async places(
     @Query('zone') zoneId?: string,
@@ -62,9 +72,9 @@ export class MotoPublicController {
     const zone = await this.settings.zone(zoneId);
     const query = text?.trim().slice(0, 120) ?? '';
     // Ville pas encore créée : on cherche autour du point que montre la carte.
-    const near = zone ? { ...zone.depot, km: zone.radiusKm } : lat && lng ? { lat: Number(lat), lng: Number(lng), km: 60 } : null;
+    const near = zone ? { ...zone.depot, km: zone.radiusKm, country: zone.country } : lat && lng ? { lat: Number(lat), lng: Number(lng), km: 60 } : null;
     if (!near || query.length < 3 || !(Math.abs(near.lat) <= 90 && Math.abs(near.lng) <= 180)) return { places: [], available: true };
-    const places = await this.map.search(query, near, near.km, locale);
+    const places = await this.map.search(query, near, near.km, locale, 'country' in near ? near.country : null);
     return { places: places ?? [], available: places !== null };
   }
 
@@ -154,7 +164,13 @@ export class MotoPublicController {
   }
 }
 
-/** Écrans de l'équipe. */
+/**
+ * Écrans de l'équipe.
+ *
+ * Chaque route passe par le périmètre de l'appelant : un responsable nommé à
+ * Kinshasa ne lit ni ne modifie rien d'une autre ville, même en devinant une
+ * adresse. Hors périmètre, une fiche est « introuvable ».
+ */
 @Controller('moto/team')
 @UseGuards(FirebaseAuthGuard, StaffOnlyGuard, ManagerGuard('moto.manage'))
 export class MotoTeamController {
@@ -166,78 +182,127 @@ export class MotoTeamController {
     private readonly cash: MotoCashService,
     private readonly live: MotoLiveService,
     private readonly wallet: MotoWalletService,
+    private readonly managers: MotoManagersService,
     private readonly firestore: FirestoreService,
   ) {}
 
   private async actor(request: AuthenticatedRequest): Promise<Actor> {
     const user = request.user!;
-    return { name: user.fullName ?? user.email ?? null, superAdmin: await canManageStaff(user, this.firestore) };
+    const [superAdmin, scope] = await Promise.all([canManageStaff(user, this.firestore), this.managers.scope(user)]);
+    return { name: user.fullName ?? user.email ?? null, superAdmin, scope };
+  }
+
+  private scope(request: AuthenticatedRequest, country?: string): Promise<Scope> {
+    return this.managers.scope(request.user!, /^[A-Z]{2}$/.test(country ?? '') ? country : undefined);
+  }
+
+  private async rideOf(id: string, request: AuthenticatedRequest) {
+    const [ride, scope] = await Promise.all([this.rides.get(id), this.scope(request)]);
+    if (scope && !scope.has(ride.zoneId)) throw new NotFoundException('Cette course n’existe pas dans votre secteur.');
+    return ride;
+  }
+
+  private async merchantIn(id: string, request: AuthenticatedRequest) {
+    const [merchant, scope] = await Promise.all([this.people.merchant(id), this.scope(request)]);
+    if (!within(scope, merchant)) throw new NotFoundException('Cet e-commerçant n’existe pas dans votre secteur.');
+    return merchant;
+  }
+
+  private async productIn(id: string, request: AuthenticatedRequest) {
+    await this.merchantIn((await this.stock.product(id)).merchantId, request);
+  }
+
+  /** Motards et e-commerçants du secteur ; `null` : tout le monde. */
+  private async parties(scope: Scope): Promise<Set<string> | null> {
+    if (!scope) return null;
+    const [riders, merchants] = await Promise.all([this.people.riders(), this.people.merchants()]);
+    return new Set([...riders, ...merchants].filter((person) => within(scope, person)).map((person) => person.id));
+  }
+
+  private async assertParty(id: string, request: AuthenticatedRequest) {
+    const parties = await this.parties(await this.scope(request));
+    if (parties && !parties.has(id)) throw new NotFoundException('Cette personne ne travaille pas dans votre secteur.');
   }
 
   @Get('overview')
-  overview(@Query('from') from?: string, @Query('to') to?: string, @Query('rider') riderId?: string, @Query('merchant') merchantId?: string) {
-    return this.cash.overview({ ...period(from, to), riderId, merchantId });
+  async overview(
+    @Req() request: AuthenticatedRequest,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('rider') riderId?: string,
+    @Query('merchant') merchantId?: string,
+    @Query('country') country?: string,
+  ) {
+    return this.cash.overview({ ...period(from, to), riderId, merchantId, scope: await this.scope(request, country) });
   }
 
   // Courses
   @Get('rides')
   async list(
+    @Req() request: AuthenticatedRequest,
     @Query('from') from?: string,
     @Query('to') to?: string,
     @Query('open') open?: string,
     @Query('rider') riderId?: string,
     @Query('merchant') merchantId?: string,
+    @Query('country') country?: string,
   ) {
-    const rides = await this.rides.list({ ...period(from, to), open: open === '1', riderId, merchantId });
+    const rides = await this.rides.list({ ...period(from, to), open: open === '1', riderId, merchantId, scope: await this.scope(request, country) });
     // Une liste n'a pas besoin des tracés : ils pèsent plus que tout le reste.
     return rides.map((ride) => ({ ...teamRide(ride), path: [], trail: [] }));
   }
 
   @Post('quote')
   @HttpCode(200)
-  quote(@Body() dto: RideDraftDto) {
-    return this.rides.draft(dto);
+  async quote(@Body() dto: RideDraftDto, @Req() request: AuthenticatedRequest) {
+    if (dto.merchantId) await this.merchantIn(dto.merchantId, request);
+    return this.rides.draft(dto, undefined, await this.scope(request));
   }
 
   @Post('rides')
   async add(@Body() dto: TeamRideDto, @Req() request: AuthenticatedRequest) {
+    if (dto.merchantId) await this.merchantIn(dto.merchantId, request);
     return teamRide(await this.rides.add(dto, await this.actor(request)));
   }
 
   @Get('rides/:id')
-  async one(@Param('id') id: string) {
-    const { ride, live } = await this.rides.follow(await this.rides.get(id));
+  async one(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    const { ride, live } = await this.rides.follow(await this.rideOf(id, request));
     return teamRide(ride, live);
   }
 
   @Patch('rides/:id')
   async edit(@Param('id') id: string, @Body() dto: RideEditDto, @Req() request: AuthenticatedRequest) {
+    await this.rideOf(id, request);
     return teamRide(await this.rides.edit(id, dto, await this.actor(request)));
   }
 
   @Post('rides/:id/assign')
   @HttpCode(200)
   async assign(@Param('id') id: string, @Body() dto: AssignDto, @Req() request: AuthenticatedRequest) {
+    await this.rideOf(id, request);
     return teamRide(await this.rides.assign(id, dto.riderId ?? null, await this.actor(request)));
   }
 
   @Post('rides/:id/call')
   @HttpCode(200)
   async call(@Param('id') id: string, @Body() dto: CallDto, @Req() request: AuthenticatedRequest) {
+    await this.rideOf(id, request);
     return teamRide(await this.rides.call(id, dto, await this.actor(request)));
   }
 
   @Post('rides/:id/status')
   @HttpCode(200)
   async move(@Param('id') id: string, @Body() dto: MoveDto, @Req() request: AuthenticatedRequest) {
+    await this.rideOf(id, request);
     return teamRide(await this.rides.move(id, dto, await this.actor(request)));
   }
 
   // Motards
   @Get('riders')
-  async riders() {
-    const settings = await this.settings.read();
-    return (await this.people.riders()).map((rider) => ({
+  async riders(@Req() request: AuthenticatedRequest, @Query('country') country?: string) {
+    const [settings, scope] = await Promise.all([this.settings.read(), this.scope(request, country)]);
+    return (await this.people.riders()).filter((rider) => within(scope, rider)).map((rider) => ({
       ...rider,
       effectivePercent: percentFor(settings, rider),
       position: this.live.positionOf(rider),
@@ -272,8 +337,9 @@ export class MotoTeamController {
 
   // E-commerçants et stock
   @Get('merchants')
-  merchants() {
-    return this.people.merchants();
+  async merchants(@Req() request: AuthenticatedRequest, @Query('country') country?: string) {
+    const scope = await this.scope(request, country);
+    return (await this.people.merchants()).filter((merchant) => within(scope, merchant));
   }
 
   @Post('merchants')
@@ -283,8 +349,8 @@ export class MotoTeamController {
   }
 
   @Get('merchants/:id')
-  merchant(@Param('id') id: string) {
-    return this.people.merchant(id);
+  merchant(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    return this.merchantIn(id, request);
   }
 
   @Patch('merchants/:id')
@@ -308,50 +374,66 @@ export class MotoTeamController {
   }
 
   @Get('merchants/:id/products')
-  products(@Param('id') id: string) {
+  async products(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    await this.merchantIn(id, request);
     return this.stock.products(id);
   }
 
   @Post('merchants/:id/products')
   async addProduct(@Param('id') id: string, @Body() dto: ProductDto, @Req() request: AuthenticatedRequest) {
+    await this.merchantIn(id, request);
     return this.stock.addProduct(id, dto, (await this.actor(request)).name);
   }
 
   @Get('merchants/:id/movements')
-  movements(@Param('id') id: string, @Query('from') from?: string, @Query('to') to?: string) {
+  async movements(@Param('id') id: string, @Req() request: AuthenticatedRequest, @Query('from') from?: string, @Query('to') to?: string) {
+    await this.merchantIn(id, request);
     const range = period(from, to);
     return this.stock.movements(id, range.from, range.to);
   }
 
   @Patch('products/:id')
-  editProduct(@Param('id') id: string, @Body() dto: ProductDto) {
+  async editProduct(@Param('id') id: string, @Body() dto: ProductDto, @Req() request: AuthenticatedRequest) {
+    await this.productIn(id, request);
     return this.stock.editProduct(id, dto);
   }
 
   @Post('products/:id/movements')
   async moveStock(@Param('id') id: string, @Body() dto: MovementDto, @Req() request: AuthenticatedRequest) {
+    await this.productIn(id, request);
     return this.stock.move(id, dto, (await this.actor(request)).name);
   }
 
   // Caisse
   @Get('due')
-  async due() {
-    const [riders, merchants] = await Promise.all([this.cash.due('RIDER'), this.cash.due('MERCHANT')]);
+  async due(@Req() request: AuthenticatedRequest, @Query('country') country?: string) {
+    const parties = await this.parties(await this.scope(request, country));
+    const [riders, merchants] = await Promise.all([this.cash.due('RIDER', undefined, parties), this.cash.due('MERCHANT', undefined, parties)]);
     return { riders, merchants };
   }
 
   @Get('settlements')
-  settlements(@Query('from') from?: string, @Query('to') to?: string, @Query('party') partyId?: string) {
-    return this.cash.settlements({ ...period(from, to), partyId });
+  async settlements(
+    @Req() request: AuthenticatedRequest,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('party') partyId?: string,
+    @Query('country') country?: string,
+  ) {
+    const parties = await this.parties(await this.scope(request, country));
+    return (await this.cash.settlements({ ...period(from, to), partyId })).filter((row) => !parties || parties.has(row.partyId));
   }
 
   @Get('settlements/:id')
-  settlement(@Param('id') id: string) {
-    return this.cash.settlement(id);
+  async settlement(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    const settlement = await this.cash.settlement(id);
+    await this.assertParty(settlement.partyId, request);
+    return settlement;
   }
 
   @Post('settlements')
   async settle(@Body() dto: SettlementDto, @Req() request: AuthenticatedRequest) {
+    await this.assertParty(dto.partyId, request);
     return this.cash.settle(dto, await this.actor(request));
   }
 
@@ -370,14 +452,53 @@ export class MotoTeamController {
   }
 
   @Get('wallets/:id')
-  walletOf(@Param('id') id: string) {
+  async walletOf(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    await this.assertParty(id, request);
     return this.wallet.of(id);
   }
 
   // Réglages
   @Get('settings')
-  readSettings() {
-    return this.settings.read();
+  async readSettings(@Req() request: AuthenticatedRequest) {
+    const [settings, scope] = await Promise.all([this.settings.read(), this.scope(request)]);
+    return scope ? { ...settings, notifyEmails: [], notifyPhones: [], zones: settings.zones.filter((zone) => scope.has(zone.id)) } : settings;
+  }
+
+  // Pays et responsables
+  @Get('network')
+  async network(@Req() request: AuthenticatedRequest) {
+    return this.managers.network(await this.scope(request));
+  }
+
+  @Get('managers/candidates')
+  @UseGuards(SuperAdminGuard)
+  candidates() {
+    return this.managers.candidates();
+  }
+
+  @Post('managers')
+  @UseGuards(SuperAdminGuard)
+  appoint(@Body() dto: ManagerDto) {
+    return this.managers.appoint(dto);
+  }
+
+  @Patch('managers/:id')
+  @UseGuards(SuperAdminGuard)
+  changeManager(@Param('id') id: string, @Body() dto: ManagerAreasDto) {
+    return this.managers.change(id, dto);
+  }
+
+  @Post('managers/:id/access')
+  @HttpCode(200)
+  @UseGuards(SuperAdminGuard)
+  renewManager(@Param('id') id: string) {
+    return this.managers.renew(id);
+  }
+
+  @Delete('managers/:id')
+  @UseGuards(SuperAdminGuard)
+  withdrawManager(@Param('id') id: string) {
+    return this.managers.withdraw(id);
   }
 
   @Patch('settings')

@@ -28,6 +28,8 @@ export type RequestUser = {
   countries?: string[];
   /** Pays administré par la fiche (`country`), borne du périmètre. */
   adminCountry?: string | null;
+  /** Pays et villes confiés pour la livraison à moto. */
+  motoAreas?: { countries: string[]; zoneIds: string[] } | null;
   fullName?: string | null;
   /**
    * Vrai quand la session n'appartient pas au personnel : client de la
@@ -186,7 +188,11 @@ export class FirebaseAuthGuard implements CanActivate {
     }
 
     if (member.isActive === false) {
-      throw new ForbiddenException('Ce compte a été désactivé.');
+      throw new ForbiddenException({
+        statusCode: HttpStatus.FORBIDDEN,
+        code: 'ACCOUNT_DISABLED',
+        message: 'Ce compte a été désactivé.',
+      });
     }
 
     if (
@@ -210,6 +216,7 @@ export class FirebaseAuthGuard implements CanActivate {
       agencyId: member.agencyId ?? null,
       countries: member.countries ?? [],
       adminCountry: member.country ?? null,
+      motoAreas: member.motoAreas ?? null,
       fullName: member.fullName ?? null,
       authTime: typeof decoded.auth_time === 'number' ? decoded.auth_time : undefined,
     };

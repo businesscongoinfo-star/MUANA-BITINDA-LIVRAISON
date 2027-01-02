@@ -11,7 +11,8 @@ import { Zones } from "./zone-form";
 export const instant = false;
 
 /** Tarifs et commissions : la direction saisit, tout le reste se calcule. */
-export default async function MotoRatesPage() {
+export default async function MotoRatesPage({ searchParams }: PageProps<"/admin/moto/tarifs">) {
+  const { pays } = await searchParams;
   const { t } = motoTools(await currentLocale());
   const { data, problem } = await load(() => Promise.all([readMoto<MotoSettings>("team/settings"), isSuperAdmin()]));
   if (!data) return <ApiErrorPanel problem={problem} />;
@@ -19,8 +20,8 @@ export default async function MotoRatesPage() {
   return (
     <div className="space-y-8">
       <Heading title={t("rates-admin")} intro={t(superAdmin ? "rates-admin-text" : "only-super")} />
-      <Zones zones={settings.zones} editable={superAdmin} />
-      <RulesForm key={JSON.stringify({ ...settings, zones: 0 })} settings={settings} editable={superAdmin} />
+      <Zones zones={settings.zones} editable={superAdmin} country={typeof pays === "string" ? pays : undefined} />
+      {superAdmin && <RulesForm key={JSON.stringify({ ...settings, zones: 0 })} settings={settings} />}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { ApiError, callApi } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
-import type { OpenZone, Spaces } from "./types";
+import type { Coverage, OpenZone, Spaces } from "./types";
 
 /** Lecture côté serveur, avec la session du visiteur. */
 export async function readMoto<T>(path: string): Promise<T> {
@@ -11,6 +11,9 @@ export async function readMoto<T>(path: string): Promise<T> {
 
 /** Villes ouvertes ; une API muette n'en annonce aucune. */
 export const openZones = () => readMoto<OpenZone[]>("zones").catch(() => [] as OpenZone[]);
+
+/** Pays du service ; une API muette n'en annonce aucun. */
+export const coverage = () => readMoto<Coverage[]>("coverage").catch(() => [] as Coverage[]);
 
 export const SPACES_DOOR = "/espace-livraison";
 

@@ -19,6 +19,7 @@ export const adminEn: AdminDictionary = {
       motoClosing: "Closing",
       motoRiders: "Riders",
       motoMerchants: "Merchants",
+      motoAreas: "Countries and managers",
       motoCash: "Cash desk",
       motoRates: "Rates and commissions",
       platform: "Identity and modules",
@@ -62,6 +63,7 @@ export const adminEn: AdminDictionary = {
     accountSettings: "Account settings",
     courierHome: "My deliveries",
     deniedScreens: {
+      other: "This screen",
       moto: "Motorbike delivery",
       whatsapp: "WhatsApp",
       settings: "Settings",
@@ -152,6 +154,7 @@ export const adminEn: AdminDictionary = {
     IMPORT_EXPORT_MANAGER: "Import-export manager",
     WAREHOUSE_MANAGER: "Warehouse manager",
     DELIVERY_MANAGER: "Delivery manager",
+    MOTO_MANAGER: "Motorbike delivery manager",
     FINANCE_MANAGER: "Finance manager",
     SALES_MANAGER: "Sales manager",
     AGENT: "Agent",
@@ -183,6 +186,8 @@ export const adminEn: AdminDictionary = {
       "Manages warehouses, inbound/outbound flows and stock counts.",
     DELIVERY_MANAGER:
       "Assigns couriers and tracks the day's deliveries.",
+    MOTO_MANAGER:
+      "Runs motorbike delivery in their countries or cities: rides, riders, merchants and cash desk.",
     FINANCE_MANAGER:
       "Invoices, payments received, expenses, currencies and reports.",
     SALES_MANAGER:

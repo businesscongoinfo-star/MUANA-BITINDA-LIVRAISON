@@ -24,6 +24,7 @@ export const adminFr = {
       motoClosing: "Closing",
       motoRiders: "Motards",
       motoMerchants: "E-commerçants",
+      motoAreas: "Pays et responsables",
       motoCash: "Caisse",
       motoRates: "Tarifs et commissions",
       platform: "Identité et modules",
@@ -67,6 +68,7 @@ export const adminFr = {
     accountSettings: "Réglages du compte",
     courierHome: "Mes livraisons",
     deniedScreens: {
+      other: "Cet écran",
       moto: "Livraison à moto",
       whatsapp: "WhatsApp",
       settings: "Réglages",
@@ -107,6 +109,7 @@ export const adminFr = {
     IMPORT_EXPORT_MANAGER: "Resp. import-export",
     WAREHOUSE_MANAGER: "Resp. entrepôt",
     DELIVERY_MANAGER: "Resp. livraisons",
+    MOTO_MANAGER: "Resp. livraison moto",
     FINANCE_MANAGER: "Resp. financier",
     SALES_MANAGER: "Resp. commercial",
     AGENT: "Agent",
@@ -189,6 +192,8 @@ export const adminFr = {
       "Gère les entrepôts, les entrées/sorties et les inventaires.",
     DELIVERY_MANAGER:
       "Affecte les livreurs et suit les livraisons du jour.",
+    MOTO_MANAGER:
+      "Dirige la livraison à moto de ses pays ou de ses villes : courses, motards, e-commerçants et caisse.",
     FINANCE_MANAGER:
       "Factures, encaissements, dépenses, devises et rapports.",
     SALES_MANAGER:

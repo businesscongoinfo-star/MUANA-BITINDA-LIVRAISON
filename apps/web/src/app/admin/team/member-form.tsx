@@ -19,7 +19,8 @@ const initial: FormState = { error: null, ok: null };
 const inputClass =
   "mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15";
 
-const ROLES: Role[] = STAFF_ROLE_OPTIONS;
+/** Le responsable moto se nomme dans « Pays et responsables », avec son secteur. */
+const ROLES: Role[] = STAFF_ROLE_OPTIONS.filter((role) => role !== "MOTO_MANAGER");
 
 export function MemberForm({ agencies }: { agencies: Agency[] }) {
   const text = useAdminText();
