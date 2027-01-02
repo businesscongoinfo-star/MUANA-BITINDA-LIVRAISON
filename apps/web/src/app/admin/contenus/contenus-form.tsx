@@ -136,12 +136,12 @@ export function ContenusForm({
             {text("contenus/reinitialiser")}
           </button>
           {state.error && (
-            <p role="alert" className="text-xs font-medium text-accent-red" role="alert">
+            <p role="alert" className="text-xs font-medium text-accent-red">
               {state.error}
             </p>
           )}
           {state.ok && (
-            <p role="status" className="text-xs font-medium text-brand-dark" role="status">
+            <p role="status" className="text-xs font-medium text-brand-dark">
               {state.ok}
             </p>
           )}
