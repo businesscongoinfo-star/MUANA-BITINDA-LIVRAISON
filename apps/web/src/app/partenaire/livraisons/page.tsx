@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { button, ghost } from "@/app/fournisseur/styles";
 import { ApiErrorPanel, describeApiProblem } from "@/components/admin-api-error";
 import { MerchantRides } from "@/components/moto/merchant-rides";
@@ -13,6 +14,8 @@ import type { MerchantRide } from "@/lib/moto/types";
 export const instant = false;
 
 export default async function PartnerDeliveriesPage({ searchParams }: PageProps<"/partenaire/livraisons">) {
+  // La période part d'aujourd'hui : elle se calcule à la demande.
+  await connection();
   const params = (await searchParams) as RangeParams & { etat?: string };
   const range = rangeOf(params, "7");
   const open = params.etat === "ouvertes";

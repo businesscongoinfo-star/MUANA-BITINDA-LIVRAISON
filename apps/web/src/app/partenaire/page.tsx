@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { card, ghost } from "@/app/fournisseur/styles";
 import { ApiErrorPanel, describeApiProblem } from "@/components/admin-api-error";
 import { ActivityChart } from "@/components/dashboard/activity-chart";
@@ -19,6 +20,8 @@ export const instant = false;
 
 /** Tableau de bord de l'e-commerçant : ses ventes livrées, son argent, son stock. */
 export default async function PartnerPage({ searchParams }: PageProps<"/partenaire">) {
+  // La période part d'aujourd'hui : elle se calcule à la demande.
+  await connection();
   const range = rangeOf((await searchParams) as RangeParams, "30");
   const locale = await currentLocale();
   const tools = motoTools(locale);

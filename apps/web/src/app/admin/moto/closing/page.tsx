@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { card } from "@/app/fournisseur/styles";
 import { ApiErrorPanel } from "@/components/admin-api-error";
@@ -16,7 +17,8 @@ export const instant = false;
 
 /** Closing : appeler chaque client des e-commerçants avant d'envoyer une moto. */
 export default async function ClosingPage() {
-  // La langue d'abord : elle lit la requête, sans quoi la date serait figée à la construction.
+  // La période part d'aujourd'hui : elle se calcule à la demande.
+  await connection();
   const { t, money, moment } = motoTools(await currentLocale());
   const range = rangeOf({}, "7");
   const { data, problem } = await load(() => readMoto<TeamRide[]>(`team/rides?${rangeQuery(range)}&open=1`));

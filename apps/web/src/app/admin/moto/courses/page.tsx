@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { button, fieldLabel, ghost, input } from "@/app/fournisseur/styles";
 import { ApiErrorPanel } from "@/components/admin-api-error";
 import { PeriodPicker } from "@/components/moto/period-picker";
@@ -18,6 +19,8 @@ export const instant = false;
 
 const STATUSES: RideStatus[] = ["TO_CONFIRM", "NEW", "ACCEPTED", "ASSIGNED", "PICKED_UP", "DELIVERED", "FAILED", "CANCELLED"];
 export default async function MotoRidesPage({ searchParams }: PageProps<"/admin/moto/courses">) {
+  // La période part d'aujourd'hui : elle se calcule à la demande.
+  await connection();
   const params = (await searchParams) as RangeParams & RideFilters;
   const range = rangeOf(params, "7");
   const tools = motoTools(await currentLocale());
