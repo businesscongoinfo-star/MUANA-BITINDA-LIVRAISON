@@ -58,7 +58,7 @@ afterAll(async () => {
 
 describe('livraison à moto', () => {
   it('ferme les écrans de l’équipe à tous les autres', async () => {
-    for (const path of ['overview', 'rides', 'riders', 'merchants', 'due', 'settlements', 'settings']) {
+    for (const path of ['overview', 'rides', 'riders', 'fleet', 'merchants', 'due', 'settlements', 'settings']) {
       await http().get(`/api/moto/team/${path}`).expect(401);
       for (const uid of ['inconnu', 'motard', 'marchand', 'livreur']) {
         await http().get(`/api/moto/team/${path}`).set(as(uid)).expect(403);
@@ -98,6 +98,9 @@ describe('livraison à moto', () => {
     const { body: home } = await http().get('/api/moto/rider').set(as('motard')).expect(200);
     expect(home.inHand[0]).toMatchObject({ reference: placed.reference, earning: 750, toCollect: 1000, percent: 75 });
     await http().get('/api/moto/rider').set(as('marchand')).expect(403);
+    await http().get('/api/moto/merchant/fleet').set(as('motard')).expect(403);
+    // Aucun colis en route pour lui : aucun motard à lui montrer.
+    expect((await http().get('/api/moto/merchant/fleet').set(as('marchand')).expect(200)).body).toEqual([]);
     await http().post(`/api/moto/rider/rides/${id}/status`).set(as('motard')).send({ status: 'CANCELLED' }).expect(400);
     await http().post(`/api/moto/rider/rides/${id}/status`).set(as('motard')).send({ status: 'PICKED_UP' }).expect(200);
     await http().post('/api/moto/rider/position').set(as('motard')).send({ lat: -4.268, lng: 15.247 }).expect(200);
@@ -164,6 +167,7 @@ describe('livraison à moto', () => {
     // Le motard et l'e-commerçant de la maison n'ont pas de ville : la direction seule les voit.
     expect((await http().get(team('riders')).set(as('kinshasa')).expect(200)).body).toEqual([]);
     expect((await http().get(team('merchants')).set(as('kinshasa')).expect(200)).body).toEqual([]);
+    expect((await http().get(team('fleet')).set(as('kinshasa')).expect(200)).body).toEqual([]);
     for (const path of ['merchants/b1', 'merchants/b1/products', 'merchants/b1/movements', 'wallets/b1']) {
       await http().get(team(path)).set(as('kinshasa')).expect(404);
     }

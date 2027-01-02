@@ -950,7 +950,7 @@ html:not(.light) .moto-map .leaflet-tile-pane {
   color: inherit;
   text-decoration: underline;
 }
-.moto-map .leaflet-control-zoom a {
+.moto-map.leaflet-container .leaflet-control-zoom a {
   width: 44px;
   height: 44px;
   line-height: 42px;
@@ -995,6 +995,13 @@ html:not(.light) .moto-map .leaflet-tile-pane {
   background: #2fe084;
 }
 .moto-pin__rider--free::before {
+  animation: none;
+}
+.moto-pin__rider--lost {
+  background: #6b7a73;
+  color: #fff;
+}
+.moto-pin__rider--lost::before {
   animation: none;
 }
 .moto-pin__name {

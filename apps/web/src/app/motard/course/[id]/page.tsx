@@ -12,7 +12,6 @@ import { currentLocale } from "@/lib/i18n/server";
 import { readMoto } from "@/lib/moto/server";
 import { motoTools } from "@/lib/moto/text";
 import type { RiderRide, Stop } from "@/lib/moto/types";
-import { PositionSharing } from "../../position";
 import { RideActions } from "../../ride-actions";
 
 export const instant = false;
@@ -71,7 +70,6 @@ export default async function RiderRidePage({ params }: PageProps<"/motard/cours
             </div>
           </section>
         )}
-        <PositionSharing active={moving} />
         {moving && <RideActions key={ride.status} ride={ride} requireCode={Boolean(ride.requireCode)} />}
 
         <section className={`${card} p-5`}>

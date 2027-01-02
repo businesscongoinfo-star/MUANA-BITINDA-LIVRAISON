@@ -11,7 +11,6 @@ import { readMoto } from "@/lib/moto/server";
 import { motoTools, sumByCurrency } from "@/lib/moto/text";
 import type { RiderHome } from "@/lib/moto/types";
 import { Availability } from "./availability";
-import { PositionSharing } from "./position";
 
 export const instant = false;
 
@@ -47,7 +46,6 @@ export default async function RiderPage() {
           },
         ]}
       />
-      <PositionSharing active={inHand.length > 0 || rider.available} />
 
       <section>
         <h2 className="text-xl normal-case">{t("in-hand")}</h2>

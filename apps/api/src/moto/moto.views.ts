@@ -144,3 +144,24 @@ export const merchantProfile = (merchant: Merchant) => ({
 export const productView = ({ id, name, sku, price, quantity, alertAt, active }: Product) => ({
   id, name, sku, price, quantity, alertAt, active,
 });
+
+/** Un motard sur la carte en direct : son état, sa position, ce qu'il porte. */
+export function fleetRider({ rider, inHand, state, position, live }: Awaited<ReturnType<MotoLiveService['fleet']>>[number], zoneName: string | null) {
+  return {
+    id: rider.id,
+    name: rider.name,
+    phone: rider.phone,
+    plate: rider.plate,
+    zoneName,
+    state,
+    live,
+    position,
+    rides: inHand.map((ride) => ({
+      id: ride.id,
+      reference: ride.reference,
+      status: ride.status,
+      // Là où il va maintenant : chercher le colis, ou le remettre.
+      address: (ride.status === 'PICKED_UP' ? ride.dropoff : ride.pickup).address,
+    })),
+  };
+}

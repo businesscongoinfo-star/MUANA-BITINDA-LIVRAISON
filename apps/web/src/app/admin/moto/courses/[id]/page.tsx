@@ -22,7 +22,7 @@ const pointOf = ({ lat, lng }: Stop) => (lat !== null && lng !== null ? { lat, l
 
 export default async function TeamRidePage({ params }: PageProps<"/admin/moto/courses/[id]">) {
   const { id } = await params;
-  const { t, money, km, moment } = motoTools(await currentLocale());
+  const { t, money, km, moment, time } = motoTools(await currentLocale());
   const answer = await Promise.all([
     readMoto<TeamRide>(`team/rides/${encodeURIComponent(id)}`),
     readMoto<Rider[]>("team/riders"),
@@ -87,6 +87,7 @@ export default async function TeamRidePage({ params }: PageProps<"/admin/moto/co
                   {t(ride.status === "PICKED_UP" ? "eta-dropoff" : "eta-pickup", { min: ride.live.minutes, km: km(ride.live.km ?? 0) })}
                 </p>
               )}
+              {ride.live?.late && <p className="mb-4 font-semibold text-warn">{t("signal-lost", { at: time(ride.live.at) })}</p>}
               <Trip from={{ ...ride.pickup, extra: contact(ride.pickup) }} to={{ ...ride.dropoff, extra: contact(ride.dropoff) }} />
             </div>
           </section>
