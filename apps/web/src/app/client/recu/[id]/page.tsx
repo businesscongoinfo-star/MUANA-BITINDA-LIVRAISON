@@ -7,6 +7,7 @@ import { formatDate, formatMoney, getPublicReceipt, type PaymentStatus } from "@
 import { currentLocale } from "@/lib/i18n/server";
 import { dictionary } from "@/lib/i18n";
 import { PrintButton } from "./print-button";
+import { brand } from "@/lib/brand";
 
 export const instant = false;
 
@@ -48,7 +49,7 @@ export default async function ReceiptPage({
           <div className="flex items-center gap-3">
             <Logo size="md" />
             <div>
-              <p className="text-sm font-semibold">NATAPHIL GLOBAL LOGISTICS</p>
+              <p className="text-sm font-semibold">{brand().name}</p>
               <p className="text-xs text-muted">
                 Brazzaville &amp; Pointe-Noire
               </p>

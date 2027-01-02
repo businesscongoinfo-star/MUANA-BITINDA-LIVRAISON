@@ -77,6 +77,18 @@ export const statusesFr = {
     "customer.delete": "Compte client supprimé par son titulaire",
     "site.update": "Mise à jour des informations du site",
     "agency.delete": "Suppression d’une agence",
+    "site.logo": "Logo de la plateforme changé",
+    "site.features": "Partie du site ouverte ou fermée",
+    "gateway.update": "Passerelle réglée",
+    "newsletter.send": "Newsletter envoyée",
+    "vendor.update": "Boutique modifiée",
+    "vendor.delete": "Boutique supprimée",
+    "customer.remove": "Fiche client supprimée",
+    "user.delete": "Membre supprimé",
+    "payout.send": "Décaissement envoyé",
+    "payout.settle": "Virement enregistré",
+    "payout.refuse": "Décaissement refusé",
+    "fx.update": "Taux et frais modifiés",
   },
 };
 

@@ -15,6 +15,7 @@ import {
   ListQuotesQueryDto,
   UpdateQuoteDto,
 } from './quote.dto.js';
+import { FeatureGate } from '../common/features.js';
 
 /**
  * Demandes de devis.
@@ -29,6 +30,7 @@ export class QuotesController {
   constructor(private readonly quotes: QuotesService) {}
 
   @Post()
+  @UseGuards(FeatureGate('quotes'))
   create(@Body() dto: CreateQuoteDto) {
     return this.quotes.create(dto);
   }

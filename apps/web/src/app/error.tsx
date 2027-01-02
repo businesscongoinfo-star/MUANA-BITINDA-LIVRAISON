@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { dictionary, type Locale } from "@/lib/i18n";
+import { brand } from "@/lib/brand";
 
 /**
  * Filet de sécurité global.
@@ -54,7 +55,7 @@ export default function GlobalError({
   return (
     <main className="mx-auto flex min-h-[70vh] max-w-xl flex-col justify-center px-4 py-16">
       <p className="text-xs font-semibold text-muted">
-        NATAPHIL GLOBAL LOGISTICS
+        {brand().name}
       </p>
       <h1 className="mt-2 text-2xl font-semibold">{t.errorTitle}</h1>
       <p className="mt-3 text-sm leading-relaxed text-muted">{t.errorText}</p>

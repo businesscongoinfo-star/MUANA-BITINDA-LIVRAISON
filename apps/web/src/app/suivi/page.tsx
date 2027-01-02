@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { PageBanner } from "@/components/page-banner";
 import { PushAlerts } from "@/components/push-alerts";
 import { StatusBadge } from "@/components/status-badge";
 import { AssistantDock } from "@/components/assistant-panel";
@@ -52,50 +52,53 @@ export default async function TrackingPage({
     <>
       <SiteHeader active="suivi" />
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
-        <Link
-          href="/"
-          className="text-sm text-muted transition-colors hover:text-foreground"
-        >
-          {t.trackingPage.backHome}
-        </Link>
-
-        <h1 className="mt-5 text-2xl sm:text-3xl">{t.trackingPage.title}</h1>
-        <form
-          action="/suivi"
-          className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center"
-        >
-          <input
-            name="numero"
-            aria-label={t.trackingPage.trackingNumber}
-            defaultValue={numero}
-            required
-            placeholder="MB-2026-000001"
-            spellCheck={false}
-            className="h-12 min-h-12 flex-1 rounded-xl border border-line bg-surface px-4 font-mono text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
-          />
-          <button
-            type="submit"
-            className="h-12 rounded-xl bg-brand px-6 text-sm font-semibold transition-colors hover:bg-brand-dark"
-          >
-            {t.trackingPage.search}
-          </button>
-        </form>
+      <main className="flex-1">
+        <PageBanner title={t.trackingPage.title} intro={t.trackingPage.promptText} scene="colis">
+          <form action="/suivi" className="flex max-w-xl flex-col gap-2.5 sm:flex-row">
+            <input
+              name="numero"
+              aria-label={t.trackingPage.trackingNumber}
+              defaultValue={numero}
+              required
+              placeholder="MB-2026-000001"
+              spellCheck={false}
+              autoCapitalize="characters"
+              className="h-13 min-h-13 min-w-0 flex-1 rounded-lg border border-white/50 bg-[#0a2a1f] px-4 text-base font-medium tabular-nums text-white placeholder:text-white/70"
+            />
+            <button
+              type="submit"
+              className="h-13 min-h-13 rounded-lg bg-brand px-6 text-[15px] font-semibold hover:bg-brand-light"
+            >
+              {t.trackingPage.search}
+            </button>
+          </form>
+        </PageBanner>
 
         {!numero && (
-          <div className="mt-8 rounded-xl border border-dashed border-line bg-surface p-8 text-center">
-            <p className="text-sm font-medium">{t.trackingPage.prompt}</p>
-            <p className="mt-1 text-sm text-muted">{t.trackingPage.promptText}</p>
-          </div>
+          <section className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:py-16">
+            <h2 className="text-2xl normal-case">{t.steps.title}</h2>
+            <ol className="mt-7 grid gap-x-10 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
+              {t.steps.items.map((step, index) => (
+                <li key={step.title} className="border-t-2 border-brand pt-4">
+                  <h3 className="text-base font-semibold">
+                    {index + 1}. {step.title}
+                  </h3>
+                  <p className="mt-1.5 text-[15px] leading-relaxed text-muted">{step.text}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
         )}
 
+        <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 empty:hidden">
         {error && (
-          <div role="alert" className="mt-6 rounded-xl border border-rose-500/30 bg-rose-500/10 p-5 text-[15px] text-danger">
+          <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-5 text-[15px] text-danger">
             {error}
           </div>
         )}
 
         {shipment && <TrackingResult shipment={shipment} t={t} locale={locale} />}
+        </div>
       </main>
 
       <AssistantDock locale={locale} />

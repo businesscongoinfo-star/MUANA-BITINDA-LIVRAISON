@@ -19,6 +19,7 @@ import type {
   InternalMessageKind,
   ListColleaguesQueryDto,
 } from './team-messaging.dto.js';
+import { brandShort } from '../common/brand.js';
 
 /**
  * Messagerie interne de l'équipe.
@@ -392,7 +393,7 @@ export class TeamMessagingService {
   private alert(thread: StoredThread, authorId: string): void {
     void this.push?.toMembers(
       thread.participantIds.filter((id) => id !== authorId),
-      teamMessageAlert(thread.id, thread.lastAuthorName ?? 'NATAPHIL'),
+      teamMessageAlert(thread.id, thread.lastAuthorName ?? brandShort()),
     );
   }
 

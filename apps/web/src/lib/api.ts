@@ -1,5 +1,6 @@
 import type { CargoCategory, Role } from "@mb/shared";
 import type { MailFailureReason } from "./mail-failure";
+import { DEFAULT_BRAND } from "./brand";
 
 /**
  * Adresse de base de l'API.
@@ -528,7 +529,21 @@ export type Stats = {
   agencies: number;
   byStatus: Record<ShipmentStatus, number>;
   byCountry?: { code: string; count: number }[];
+  /** Trente derniers jours, jour par jour ; absent d'une API plus ancienne. */
+  daily?: { date: string; created: number; delivered: number }[];
+  recent?: StatsPeriod;
+  /** Les trente jours d'avant, pour comparer. */
+  previous?: StatsPeriod;
+  /** En route alors que la date annoncée est passée. */
+  late?: number;
   demo?: boolean;
+};
+
+export type StatsPeriod = {
+  created: number;
+  delivered: number;
+  /** Un montant par devise. */
+  revenues: Record<string, number>;
 };
 
 export type Paginated<T> = {
@@ -1858,6 +1873,18 @@ export const AUDIT_LABELS: Record<string, string> = {
   "customer.delete": "Compte client supprimé par son titulaire",
   "site.update": "Mise à jour des informations du site",
   "agency.delete": "Suppression d’une agence",
+  "site.logo": "Logo de la plateforme changé",
+  "site.features": "Partie du site ouverte ou fermée",
+  "gateway.update": "Passerelle réglée",
+  "newsletter.send": "Newsletter envoyée",
+  "vendor.update": "Boutique modifiée",
+  "vendor.delete": "Boutique supprimée",
+  "customer.remove": "Fiche client supprimée",
+  "user.delete": "Membre supprimé",
+  "payout.send": "Décaissement envoyé",
+  "payout.settle": "Virement enregistré",
+  "payout.refuse": "Décaissement refusé",
+  "fx.update": "Taux et frais modifiés",
 };
 
 /** Historique des modifications (admin et responsables). */
@@ -1896,48 +1923,92 @@ export type NewsletterAnnouncement = {
   createdAt: string | null;
 };
 
-/** Aperçu de l'audience : nombre de clients joignables. */
-export async function getNewsletterAudience(
-  ids: string[] = [],
-  session: ApiSession = NO_SESSION,
-): Promise<{ total: number; truncated: boolean }> {
-  const query = ids.length ? `?ids=${encodeURIComponent(ids.join(","))}` : "";
-  const response = await apiFetch(`${API_URL}/newsletter/audience${query}`, {
+/** Listes de diffusion. */
+export type NewsletterList = "customers" | "shops" | "subscribers";
+
+export type NewsletterInput = {
+  subject: string;
+  body: string;
+  audiences: NewsletterList[];
+  buttonLabel?: string;
+  buttonUrl?: string;
+  announce: boolean;
+};
+
+export type NewsletterCampaign = {
+  id: string;
+  subject: string;
+  body: string;
+  audience: number;
+  sent: number;
+  failed: number;
+  status: "sending" | "done";
+  announce: boolean;
+  createdAt: string | null;
+};
+
+const newsletterPost = async <T>(path: string, body: unknown, session: ApiSession) =>
+  parse<T>(
+    await apiFetch(`${API_URL}/newsletter/${path}`, { method: "POST", ...json(body, session) }),
+  );
+
+/** Nombre de personnes joignables dans chaque liste. */
+export async function getNewsletterGroups(
+  session: ApiSession,
+): Promise<Record<NewsletterList, number>> {
+  const response = await apiFetch(`${API_URL}/newsletter/audience`, {
     cache: "no-store",
     headers: authHeaders(session),
   });
-  return parse<{ total: number; truncated: boolean }>(response);
+  return (await parse<{ groups: Record<NewsletterList, number> }>(response)).groups;
 }
 
-/** Aperçu du message (HTML réellement envoyé), sans envoi. */
-export async function previewNewsletter(
-  input: { subject: string; body: string; recipientIds?: string[] },
-  session: ApiSession = NO_SESSION,
-): Promise<{ audience: number; subject: string; html: string; text: string }> {
-  const response = await apiFetch(`${API_URL}/newsletter/preview`, {
-    method: "POST",
-    ...json(input, session),
-  });
-  return parse<{ audience: number; subject: string; html: string; text: string }>(
-    response,
-  );
-}
+/** Le message tel qu'il partira, sans rien envoyer. */
+export const previewNewsletter = (input: NewsletterInput, session: ApiSession) =>
+  newsletterPost<{ audience: number; subject: string; html: string }>("preview", input, session);
+
+/** Le message réel, à une seule adresse. */
+export const testNewsletter = (
+  input: NewsletterInput & { to: string },
+  session: ApiSession,
+) =>
+  newsletterPost<{ sent: boolean; reason: MailFailureReason | null }>("test", input, session);
 
 /** Envoi réel (`send: false` = simulation chiffrée). */
-export async function sendNewsletter(
-  input: {
-    subject: string;
-    body: string;
-    recipientIds?: string[];
-    send: boolean;
-  },
-  session: ApiSession = NO_SESSION,
-): Promise<NewsletterResult> {
-  const response = await apiFetch(`${API_URL}/newsletter/send`, {
-    method: "POST",
-    ...json(input, session),
+export const sendNewsletter = (
+  input: NewsletterInput & { send: boolean },
+  session: ApiSession,
+) => newsletterPost<NewsletterResult>("send", input, session);
+
+/** Inscription d'un visiteur ; elle ne compte qu'une fois confirmée par e-mail. */
+export const subscribeNewsletter = (email: string) =>
+  newsletterPost<{ ok: true }>("subscribe", { email }, NO_SESSION);
+
+export const confirmNewsletter = (id: string, code: string) =>
+  newsletterPost<{ ok: true }>("confirm", { id, code }, NO_SESSION);
+
+export async function listCampaigns(session: ApiSession): Promise<NewsletterCampaign[]> {
+  const response = await apiFetch(`${API_URL}/newsletter/campaigns`, {
+    cache: "no-store",
+    headers: authHeaders(session),
   });
-  return parse<NewsletterResult>(response);
+  return parse<NewsletterCampaign[]>(response);
+}
+
+export async function announceCampaign(id: string, announce: boolean, session: ApiSession) {
+  const response = await apiFetch(`${API_URL}/newsletter/campaigns/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    ...json({ announce }, session),
+  });
+  return parse<{ announce: boolean }>(response);
+}
+
+export async function deleteCampaign(id: string, session: ApiSession) {
+  const response = await apiFetch(`${API_URL}/newsletter/campaigns/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: authHeaders(session),
+  });
+  return parse<{ deleted: true }>(response);
 }
 
 /** Annonce du site (publique) : dernière campagne réellement publiée. */
@@ -3127,8 +3198,32 @@ export type SiteContact = {
 };
 
 /** Informations publiques du site, modifiables depuis Réglages. */
+/** Modules du site que l'administration peut fermer et rouvrir. */
+export type SiteFeatures = {
+  shop: boolean;
+  vendorSignup: boolean;
+  clientSignup: boolean;
+  quotes: boolean;
+  support: boolean;
+  assistant: boolean;
+};
+
+export const ALL_FEATURES: SiteFeatures = {
+  shop: true,
+  vendorSignup: true,
+  clientSignup: true,
+  quotes: true,
+  support: true,
+  assistant: true,
+};
+
 export type SiteSettings = {
   brandName: string;
+  /** Nom court ; vide = premier mot du nom. */
+  shortName: string;
+  /** Empreinte du logo enregistré ; vide = logo d'origine. */
+  logoVersion: string;
+  features: SiteFeatures;
   tagline: string;
   email: string;
   supportEmail: string;
@@ -3150,7 +3245,10 @@ export type SiteSettings = {
 };
 
 export const FALLBACK_SITE: SiteSettings = {
-  brandName: "NATAPHIL GLOBAL LOGISTICS",
+  brandName: DEFAULT_BRAND.name,
+  shortName: DEFAULT_BRAND.short,
+  logoVersion: "",
+  features: ALL_FEATURES,
   tagline:
     "Fret aérien et routier vers le Congo et toute l’Afrique centrale.",
   email: "contact@muanabitinda.site",
@@ -3195,7 +3293,11 @@ export const FALLBACK_SITE: SiteSettings = {
  */
 export async function getSiteSettings(): Promise<SiteSettings> {
   try {
-    const response = await apiFetch(`${API_URL}/site`, { ...publicRead });
+    const response = await apiFetch(`${API_URL}/site`, {
+      // Une page en cours de lecture pendant un changement peut remettre l’ancienne
+      // valeur en cache : elle y reste 30 secondes au plus.
+      next: { revalidate: 30 },
+    });
     if (!response.ok) return FALLBACK_SITE;
     const data = (await response.json()) as Partial<SiteSettings>;
     const contacts = (Array.isArray(data.contacts) ? data.contacts : []).filter(
@@ -3207,6 +3309,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
     return {
       ...FALLBACK_SITE,
       ...data,
+      features: { ...ALL_FEATURES, ...data.features },
       contacts: contacts.length > 0 ? contacts : FALLBACK_SITE.contacts,
       phone:
         (contacts.length > 0 ? contacts[0].phone : data.phone) ||
@@ -3232,6 +3335,81 @@ export async function saveSiteSettings(
   return parse<SiteSettings>(response);
 }
 
+/** Remplace le logo de la plateforme (PNG, JPEG ou WebP, 400 Ko au plus). */
+export async function saveLogo(file: File, session: ApiSession): Promise<SiteSettings> {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await apiFetch(`${API_URL}/site/logo`, {
+    method: "PUT",
+    headers: authHeaders(session),
+    body: form,
+  });
+  return parse<SiteSettings>(response);
+}
+
+export async function removeLogo(session: ApiSession): Promise<SiteSettings> {
+  const response = await apiFetch(`${API_URL}/site/logo`, {
+    method: "DELETE",
+    headers: authHeaders(session),
+  });
+  return parse<SiteSettings>(response);
+}
+
+export async function saveFeatures(
+  input: Partial<SiteFeatures>,
+  session: ApiSession,
+): Promise<SiteSettings> {
+  const response = await apiFetch(`${API_URL}/site/features`, {
+    method: "PATCH",
+    ...json(input, session),
+  });
+  return parse<SiteSettings>(response);
+}
+
+/* ————————————————————— Passerelle de paiement ————————————————————— */
+
+/** État de la passerelle ; les clés ne sortent jamais de l'API. */
+export type GatewayStatus = {
+  provider: "monerails";
+  configured: boolean;
+  enabled: boolean;
+  live: boolean;
+  source: "settings" | "env" | null;
+  webhookSecretSet: boolean;
+};
+
+/** Réservé au super administrateur : 403 pour tous les autres. */
+export async function getGateway(session: ApiSession): Promise<GatewayStatus> {
+  const response = await apiFetch(`${API_URL}/payments/gateway`, {
+    cache: "no-store",
+    headers: authHeaders(session),
+  });
+  return parse<GatewayStatus>(response);
+}
+
+export async function saveGateway(
+  input: { enabled?: boolean; apiKey?: string; webhookSecret?: string; disconnect?: boolean },
+  session: ApiSession,
+): Promise<GatewayStatus> {
+  const response = await apiFetch(`${API_URL}/payments/gateway`, {
+    method: "PATCH",
+    ...json(input, session),
+  });
+  return parse<GatewayStatus>(response);
+}
+
+export async function testGateway(session: ApiSession): Promise<{
+  result: "ok" | "refused" | "unreachable";
+  /** En francs CFA. */
+  balance: number | null;
+}> {
+  const response = await apiFetch(`${API_URL}/payments/gateway/test`, {
+    method: "POST",
+    ...json({}, session),
+  });
+  return parse(response);
+}
+
 /* ————————————————————— Intégrations (clés API) ————————————————————— */
 
 /**
@@ -3247,8 +3425,11 @@ export type IntegrationsStatus = {
     from: string | null;
     sandbox: boolean;
     saved: {
-      provider: "brevo" | "resend" | null;
+      provider: "brevo" | "resend" | "smtp" | null;
       apiKeySet: boolean;
+      host: string;
+      port: number | null;
+      user: string;
       fromName: string;
       fromEmail: string;
       replyTo: string;
@@ -3292,7 +3473,6 @@ export async function saveIntegrationsApi(
       authToken?: string;
       from?: string;
     };
-    custom: { id?: string; name: string; url: string; key?: string }[];
   },
   session: ApiSession,
 ): Promise<IntegrationsStatus> {
@@ -3305,7 +3485,7 @@ export async function saveIntegrationsApi(
 
 /** Fournisseur d'e-mails ; une clé vide garde celle déjà enregistrée. */
 export async function saveMailSettings(
-  email: Record<string, string | boolean>,
+  email: Record<string, string | number | boolean>,
   session: ApiSession,
 ): Promise<IntegrationsStatus> {
   const response = await apiFetch(`${API_URL}/site/integrations`, {

@@ -1,7 +1,14 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  OnApplicationBootstrap,
+} from '@nestjs/common';
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsEmail,
   IsIn,
   IsOptional,
@@ -11,6 +18,14 @@ import {
 } from 'class-validator';
 import { FirestoreService } from '../firebase/firestore.service.js';
 import { COLLECTIONS } from '../firebase/firestore.helpers.js';
+import { DEFAULT_BRAND, setBrand, shortBrand } from '../common/brand.js';
+import {
+  ALL_FEATURES,
+  FEATURES,
+  readFeatures,
+  setFeatures,
+  type FeatureFlags,
+} from '../common/features.js';
 
 /**
  * Un point de contact public : un bureau, un numéro, un WhatsApp.
@@ -44,6 +59,8 @@ export class SiteContactDto {
  */
 export class SiteSettingsDto {
   @IsOptional() @IsString() @MaxLength(120) brandName?: string;
+  /** Nom court : en-tête, icône du téléphone, objet des messages. */
+  @IsOptional() @IsString() @MaxLength(24) shortName?: string;
   @IsOptional() @IsString() @MaxLength(400) tagline?: string;
   @IsOptional() @IsEmail() @MaxLength(160) email?: string;
   @IsOptional() @IsEmail() @MaxLength(160) supportEmail?: string;
@@ -86,8 +103,23 @@ export class SiteSettingsDto {
   @IsOptional() @IsIn(['fr', 'en', 'pt']) defaultLocale?: string;
 }
 
+/** Modules du site : un champ absent garde son état. */
+export class FeaturesDto implements Partial<FeatureFlags> {
+  @IsOptional() @IsBoolean() shop?: boolean;
+  @IsOptional() @IsBoolean() vendorSignup?: boolean;
+  @IsOptional() @IsBoolean() clientSignup?: boolean;
+  @IsOptional() @IsBoolean() quotes?: boolean;
+  @IsOptional() @IsBoolean() support?: boolean;
+  @IsOptional() @IsBoolean() assistant?: boolean;
+}
+
 export type SiteSettings = {
   brandName: string;
+  /** Jamais vide à la lecture : le premier mot du nom à défaut. */
+  shortName: string;
+  /** Change à chaque nouveau logo ; vide = logo d'origine. */
+  logoVersion: string;
+  features: FeatureFlags;
   tagline: string;
   email: string;
   supportEmail: string;
@@ -118,7 +150,10 @@ export type SiteContact = {
 };
 
 export const DEFAULT_SITE: SiteSettings = {
-  brandName: 'NATAPHIL GLOBAL LOGISTICS',
+  brandName: DEFAULT_BRAND,
+  shortName: '',
+  logoVersion: '',
+  features: ALL_FEATURES,
   tagline:
     'Fret aérien et routier vers le Congo et toute l’Afrique centrale, depuis la Chine, la Turquie, les Émirats, le Nigeria et le Cameroun.',
   email: 'contact@muanabitinda.site',
@@ -221,9 +256,21 @@ function legacyContacts(stored: Partial<SiteSettings>): SiteContact[] {
 
 const DOC = 'site';
 
+/** Le logo vit à part : `meta/site` est lu à chaque page, l'image non. */
+const LOGO_DOC = 'logo';
+/** Un document Firestore plafonne à 1 Mio, et le base64 ajoute un tiers. */
+export const MAX_LOGO_BYTES = 400_000;
+
+type StoredLogo = { data: string; contentType: string; version: string };
+
 @Injectable()
-export class SiteService {
+export class SiteService implements OnApplicationBootstrap {
   constructor(private readonly firestore: FirestoreService) {}
+
+  /** Les e-mails et les gardes ont besoin de l'identité avant la première visite. */
+  async onApplicationBootstrap(): Promise<void> {
+    await this.read();
+  }
 
   private get db() {
     return this.firestore.client;
@@ -232,6 +279,7 @@ export class SiteService {
   /** Réglages effectifs : Firestore, sinon valeurs par défaut. */
   async read(): Promise<SiteSettings> {
     let stored: Partial<SiteSettings> = {};
+    let known = true;
 
     if (this.firestore.ready) {
       try {
@@ -245,6 +293,7 @@ export class SiteService {
       } catch {
         // Base indisponible : on affiche les valeurs par défaut plutôt que
         // casser la page publique.
+        known = false;
       }
     }
 
@@ -256,7 +305,7 @@ export class SiteService {
       if (typeof value !== 'string') continue;
       // Une valeur vidée depuis Réglages doit rester vidée : sinon un lien
       // social supprimé réapparaîtrait à chaque lecture.
-      merged[key as Exclude<keyof SiteSettings, 'contacts'>] = value.trim();
+      merged[key as Exclude<keyof SiteSettings, 'contacts' | 'features'>] = value.trim();
     }
 
     // La liste de contacts fait foi : un document antérieur (trois champs
@@ -285,6 +334,18 @@ export class SiteService {
 
     // Une adresse de support vide vaut l'adresse de contact.
     if (!merged.supportEmail) merged.supportEmail = merged.email;
+
+    merged.features = readFeatures(stored.features);
+    merged.shortName = shortBrand(merged.brandName, merged.shortName);
+    // Une lecture manquée ne doit ni rouvrir un module coupé ni changer le nom.
+    if (known) {
+      setFeatures(merged.features);
+      setBrand({
+        name: merged.brandName,
+        short: merged.shortName,
+        logoVersion: merged.logoVersion,
+      });
+    }
     return merged;
   }
 
@@ -372,6 +433,70 @@ export class SiteService {
       .doc(DOC)
       .set({ ...patch, updatedAt: new Date() }, { merge: true });
 
+    return this.read();
+  }
+
+  // ------------------------------------------------------------------ logo
+
+  /** Image enregistrée ; 404 tant que le logo d'origine est en place. */
+  async readLogo(): Promise<{ buffer: Buffer; contentType: string }> {
+    const snapshot = this.firestore.ready
+      ? await this.db.collection(COLLECTIONS.meta).doc(LOGO_DOC).get()
+      : null;
+    const stored = snapshot?.exists ? (snapshot.data() as StoredLogo) : null;
+    if (!stored?.data) throw new NotFoundException('Aucun logo enregistré.');
+    return { buffer: Buffer.from(stored.data, 'base64'), contentType: stored.contentType };
+  }
+
+  /**
+   * Remplace le logo.
+   *
+   * L'image reste dans la base, pas dans le stockage de photos : le logo
+   * s'affiche partout, il ne peut pas dépendre d'un service facultatif.
+   */
+  async saveLogo(buffer: Buffer, contentType: string): Promise<SiteSettings> {
+    this.requireBase();
+    const version = createHash('sha256').update(buffer).digest('hex').slice(0, 12);
+    const logo: StoredLogo = { data: buffer.toString('base64'), contentType, version };
+    await this.db.collection(COLLECTIONS.meta).doc(LOGO_DOC).set(logo);
+    return this.patchDoc({ logoVersion: version });
+  }
+
+  /** Revient au logo d'origine. */
+  async removeLogo(): Promise<SiteSettings> {
+    this.requireBase();
+    const settings = await this.patchDoc({ logoVersion: '' });
+    await this.db.collection(COLLECTIONS.meta).doc(LOGO_DOC).delete();
+    return settings;
+  }
+
+  // --------------------------------------------------------------- modules
+
+  /** Allume ou coupe des modules ; ceux qui ne sont pas cités ne bougent pas. */
+  async updateFeatures(dto: FeaturesDto): Promise<SiteSettings> {
+    this.requireBase();
+    const { features } = await this.read();
+    const next = { ...features };
+    for (const feature of FEATURES) {
+      const value = dto[feature];
+      if (typeof value === 'boolean') next[feature] = value;
+    }
+    return this.patchDoc({ features: next });
+  }
+
+  private requireBase(): void {
+    if (!this.firestore.ready) {
+      throw new BadRequestException(
+        'Base de données indisponible : ce réglage ne peut pas être enregistré pour le moment.',
+      );
+    }
+  }
+
+  private async patchDoc(patch: Record<string, unknown>): Promise<SiteSettings> {
+    await this.db
+      .collection(COLLECTIONS.meta)
+      .doc(DOC)
+      .set({ ...patch, updatedAt: new Date() }, { merge: true });
     return this.read();
   }
 }

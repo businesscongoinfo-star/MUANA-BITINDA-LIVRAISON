@@ -62,7 +62,7 @@ export function RetryButton({ id }: { id: string }) {
         {pending ? "…" : "Relancer"}
       </button>
       {state.error && (
-        <p className="mt-1 text-xs text-red-600">{state.error}</p>
+        <p role="alert" className="mt-1 text-xs text-red-600">{state.error}</p>
       )}
     </form>
   );

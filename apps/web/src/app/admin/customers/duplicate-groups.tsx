@@ -42,12 +42,12 @@ export function DuplicateGroups({ groups }: { groups: DuplicateGroup[] }) {
       </div>
 
       {state.ok && (
-        <p className="mt-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-[13px] text-emerald-200">
+        <p role="status" className="mt-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-[13px] text-emerald-200">
           {state.ok}
         </p>
       )}
       {state.error && (
-        <p className="mt-2 rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-rose-300">
+        <p role="alert" className="mt-2 rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-rose-300">
           {state.error}
         </p>
       )}

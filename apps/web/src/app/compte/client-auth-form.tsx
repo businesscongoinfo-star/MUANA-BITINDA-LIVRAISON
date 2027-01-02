@@ -19,6 +19,7 @@ import {
 import { CountrySelect } from "@/components/country-select";
 import { dialCode, getCountry, type Locale } from "@mb/shared";
 import { dictionary } from "@/lib/i18n";
+import { useFeatures } from "@/lib/i18n/client";
 
 /**
  * Connexion et inscription du **client**.
@@ -51,8 +52,9 @@ export function ClientAuthForm({
   locale?: Locale;
 }) {
   const router = useRouter();
-  const t = dictionary(locale).clientAuth;
-  const [mode, setMode] = useState<Mode>(initialMode);
+  const { clientAuth: t, closed } = dictionary(locale);
+  const features = useFeatures();
+  const [mode, setMode] = useState<Mode>(features.clientSignup ? initialMode : "signin");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -165,7 +167,7 @@ export function ClientAuthForm({
 
       {mode !== "verify" && (
       <div className="flex gap-1 rounded-xl bg-black/[0.04] p-1">
-        {(["signin", "signup"] as const).map((item) => (
+        {(features.clientSignup ? (["signin", "signup"] as const) : (["signin"] as const)).map((item) => (
           <button
             key={item}
             type="button"
@@ -184,6 +186,10 @@ export function ClientAuthForm({
           </button>
         ))}
       </div>
+      )}
+
+      {!features.clientSignup && mode !== "verify" && (
+        <p className="mt-3 text-sm leading-relaxed text-muted">{closed.clientSignup}</p>
       )}
 
       {notice && (

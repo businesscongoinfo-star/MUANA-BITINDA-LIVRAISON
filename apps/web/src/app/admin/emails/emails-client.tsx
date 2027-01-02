@@ -1,154 +1,17 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { button, card, cardTitle, fieldLabel, ghost, input } from "@/app/fournisseur/styles";
-import { FilterTabs, Notice } from "@/app/fournisseur/ui";
+import { card, ghost, input } from "@/app/fournisseur/styles";
+import { FilterTabs } from "@/app/fournisseur/ui";
 import type { ActionState } from "@/lib/action-state";
-import type { IntegrationsStatus, MailEntry } from "@/lib/api";
+import type { MailEntry } from "@/lib/api";
 import { useLocale } from "@/lib/i18n/client";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { mailReason } from "@/lib/mail-failure";
-import { flushQueue, resend, saveMail, testMail } from "./actions";
+import { Feedback } from "../integrations/feedback";
+import { flushQueue, resend } from "./actions";
 
 const initial: ActionState = { error: null, ok: null };
-
-const PROVIDERS = {
-  brevo: { name: "Brevo", keys: "https://app.brevo.com/settings/keys/api" },
-  resend: { name: "Resend", keys: "https://resend.com/api-keys" },
-  smtp: { name: "SMTP", keys: "" },
-};
-
-function Feedback({ state }: { state: ActionState }) {
-  if (state.error) return <p role="alert" className="mt-3 text-sm text-danger">{state.error}</p>;
-  if (state.ok) return <p role="status" className="mt-3 text-sm text-ok">{state.ok}</p>;
-  return null;
-}
-
-/** Fournisseur, expéditeur, adresses, puis un envoi réel pour vérifier. */
-export function MailService({ status }: { status: IntegrationsStatus["email"] }) {
-  const text = useAdminText();
-  const { saved } = status;
-  const [provider, setProvider] = useState(saved.provider ?? "brevo");
-  const [state, save, saving] = useActionState(saveMail, initial);
-  const [tested, test, testing] = useActionState(testMail, initial);
-  const keySaved = saved.apiKeySet && provider === saved.provider;
-
-  return (
-    <section className="space-y-4">
-      {!status.configured && <Notice>{text("emails/etat-aucun")}</Notice>}
-      {status.configured && status.sandbox && <Notice>{text("emails/etat-test")}</Notice>}
-      {status.configured && !status.sandbox && (
-        <Notice tone="ok">
-          {text("emails/etat-pret")} {PROVIDERS[status.provider ?? "smtp"].name}, {status.from}
-        </Notice>
-      )}
-
-      <div className={`${card} p-5`}>
-        <h2 className={cardTitle}>{text("emails/service")}</h2>
-        <p className="mt-1 max-w-2xl text-sm text-muted">
-          {text(provider === "brevo" ? "emails/aide-brevo" : "emails/aide-resend")}{" "}
-          <a
-            href={PROVIDERS[provider].keys}
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-brand-dark underline"
-          >
-            {text("emails/creer-cle")}
-          </a>
-        </p>
-        <form action={save} className="mt-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label>
-              <span className={fieldLabel}>{text("integrations/fournisseur")}</span>
-              <select
-                name="provider"
-                value={provider}
-                onChange={(event) => setProvider(event.target.value as "brevo" | "resend")}
-                className={input}
-              >
-                <option value="brevo">Brevo</option>
-                <option value="resend">Resend</option>
-              </select>
-            </label>
-            <label key={provider}>
-              <span className={fieldLabel}>{text("integrations/cle-api")}</span>
-              <input
-                name="apiKey"
-                type="password"
-                autoComplete="new-password"
-                required={!keySaved}
-                placeholder={keySaved ? text("integrations/deja-enregistree") : ""}
-                className={input}
-              />
-            </label>
-            <label>
-              <span className={fieldLabel}>{text("emails/expediteur")}</span>
-              <input
-                name="fromEmail"
-                type="email"
-                required
-                defaultValue={saved.fromEmail}
-                className={input}
-              />
-              <span className="mt-1 block text-sm text-muted">{text("emails/expediteur-aide")}</span>
-            </label>
-            <label>
-              <span className={fieldLabel}>{text("emails/nom")}</span>
-              <input
-                name="fromName"
-                defaultValue={saved.fromName || "NATAPHIL GLOBAL LOGISTICS"}
-                maxLength={80}
-                className={input}
-              />
-            </label>
-            <label>
-              <span className={fieldLabel}>{text("emails/reponse")}</span>
-              <input name="replyTo" type="email" defaultValue={saved.replyTo} className={input} />
-              <span className="mt-1 block text-sm text-muted">{text("emails/reponse-aide")}</span>
-            </label>
-            <label>
-              <span className={fieldLabel}>{text("emails/equipe")}</span>
-              <input name="teamEmail" type="email" defaultValue={saved.teamEmail} className={input} />
-              <span className="mt-1 block text-sm text-muted">{text("emails/equipe-aide")}</span>
-            </label>
-          </div>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <button type="submit" disabled={saving} className={button}>
-              {saving ? "…" : text("emails/enregistrer")}
-            </button>
-            {saved.apiKeySet && (
-              <button
-                type="submit"
-                name="intent"
-                value="disconnect"
-                formNoValidate
-                disabled={saving}
-                className={ghost}
-              >
-                {text("emails/deconnecter")}
-              </button>
-            )}
-          </div>
-          <Feedback state={state} />
-        </form>
-
-        <form action={test} className="mt-6 border-t border-line pt-5">
-          <h3 className="text-[15px] font-semibold normal-case">{text("emails/test")}</h3>
-          <div className="mt-2 flex flex-wrap items-end gap-3">
-            <label className="min-w-52 flex-1">
-              <span className={fieldLabel}>{text("emails/test-adresse")}</span>
-              <input name="to" type="email" required className={input} />
-            </label>
-            <button type="submit" disabled={testing || !status.configured} className={ghost}>
-              {testing ? "…" : text("emails/test-envoyer")}
-            </button>
-          </div>
-          <Feedback state={tested} />
-        </form>
-      </div>
-    </section>
-  );
-}
 
 const GROUPS = {
   all: null,

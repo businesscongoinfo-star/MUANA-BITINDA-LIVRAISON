@@ -1042,7 +1042,7 @@ export class ShopVendorService {
   }> {
     const config = await this.readSubscriptionConfig();
     if (!config.active) throw new BadRequestException('Abonnement non configuré.');
-    if (!this.monerails?.configured) {
+    if (!this.monerails?.accepting) {
       throw new BadRequestException(
         'Paiement Mobile Money indisponible pour le moment : déposez la référence manuellement.',
       );
@@ -1423,6 +1423,11 @@ export class ShopVendorService {
       currency: dto.currency,
       open: dto.open,
     });
+  }
+
+  /** Efface la fiche. Les contrôles sont dans `ShopService.deleteVendor`. */
+  async remove(id: string): Promise<void> {
+    await this.vendors.remove(id);
   }
 
   /** Décision de la direction : valider, suspendre, remettre en attente. */

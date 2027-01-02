@@ -37,6 +37,7 @@ export const fr = {
     "Bonjour NATAPHIL GLOBAL LOGISTICS, je vous contacte depuis votre site.",
   whatsappLabel: "Écrire sur WhatsApp",
   nav: {
+    askQuote: 'Demander un devis',
     language: 'Langue',
     trackShort: 'Suivre',
     menuOpen: 'Ouvrir le menu',
@@ -61,6 +62,37 @@ export const fr = {
     quote: 'Devis',
     call: 'Appeler',
     publicSite: 'Site public',
+  },
+  /** Inscription à la newsletter, depuis le pied de page. */
+  newsletter: {
+    title: 'Recevoir nos nouvelles',
+    text: 'Nouvelles liaisons, départs et offres, quelques e-mails par mois.',
+    label: 'Votre adresse e-mail',
+    submit: 'S’inscrire',
+    pending: 'Inscription…',
+    done: 'Ouvrez l’e-mail que nous venons d’envoyer pour confirmer votre adresse.',
+    invalid: 'Cette adresse e-mail n’est pas valide.',
+    failed: 'L’inscription n’a pas abouti. Réessayez dans un instant.',
+    confirmTitle: 'Confirmer votre adresse',
+    confirmText: 'Un dernier clic, et vous recevrez nos nouvelles. Vous pourrez vous désinscrire depuis chaque e-mail.',
+    confirmButton: 'Confirmer mon inscription',
+    confirmed: 'Votre adresse est confirmée',
+    confirmedText: 'Vous recevrez notre prochain message. Un lien de désinscription figure en bas de chaque e-mail.',
+    expired: 'Ce lien ne fonctionne plus',
+    expiredText: 'Il a peut-être déjà servi ou expiré. Inscrivez-vous de nouveau depuis le bas de page du site.',
+    unsubscribed: 'Vous êtes désinscrit',
+    unsubscribedText: 'Votre adresse ne recevra plus nos nouvelles. Les messages concernant vos colis et vos commandes continuent normalement.',
+    unsubscribeFailed: 'La désinscription n’a pas abouti',
+    unsubscribeFailedText: 'Le service n’a pas répondu. Réessayez dans un instant ou écrivez-nous : nous vous retirerons de la liste.',
+    home: 'Retour au site',
+  },
+  /** Services que l'administration a fermés. */
+  closed: {
+    shop: { title: 'La boutique est fermée pour le moment', text: 'Les commandes reprendront bientôt. Les commandes déjà passées restent suivies.' },
+    vendorSignup: { title: 'L’ouverture de boutiques est suspendue', text: 'Aucune nouvelle boutique n’est acceptée pour le moment. Si vous avez déjà la vôtre, connectez-vous.' },
+    quotes: { title: 'Les demandes de devis sont suspendues', text: 'Appelez-nous : un conseiller vous donnera un prix directement.' },
+    clientSignup: 'La création de compte est suspendue. Si vous avez déjà un compte, connectez-vous.',
+    support: 'Les demandes en ligne sont suspendues. Appelez-nous, nous vous répondrons.',
   },
   offline: {
     title: 'Hors connexion',
@@ -388,7 +420,7 @@ export const fr = {
     resetHelp:
       'Saisissez l’adresse de votre compte : un lien de réinitialisation vous sera envoyé.',
     backToSite: 'retour au site',
-    trackWithoutAccount: 'Suivre un colis sans compte →',
+    trackWithoutAccount: 'Suivre un colis sans compte',
   },
   assistant: {
     title: 'Aide NATAPHIL',
@@ -415,7 +447,7 @@ export const fr = {
     placeholder: 'Écrivez votre question…',
     send: 'Envoyer',
     autoAnswers: 'Réponses automatiques sur la base du site.',
-    openTicket: 'Ouvrir un ticket sans attendre →',
+    openTicket: 'Ouvrir un ticket sans attendre',
     assistantDown:
       'L’assistant ne répond pas pour le moment. Vous pouvez ouvrir un ticket : l’équipe vous répondra.',
     backToChat: 'Revenir à la discussion',
@@ -524,7 +556,7 @@ export const fr = {
     staffIntro:
       'Accès réservé à l’équipe : agents, agences et administration. Les droits de chacun sont attribués depuis le tableau de bord.',
     backToSite: '← Retour au site',
-    staffLink: 'Accès équipe →',
+    staffLink: 'Accès équipe',
     helpTitle: 'Besoin d’aide avant de vous connecter ?',
     helpIntro:
       'L’assistant répond tout de suite (horaires, bureaux, délais, suivi, compte). S’il ne sait pas, il ouvre un ticket : vous recevez une référence',
@@ -709,7 +741,7 @@ export const fr = {
     sendLink: 'Envoyer le lien',
     forgot: 'Mot de passe oublié',
     haveAccount: 'J’ai déjà un compte',
-    trackWithoutAccount: 'Suivre sans compte →',
+    trackWithoutAccount: 'Suivre sans compte',
   },
   authErrors: {
     'invalid-email': 'Adresse e-mail invalide.',
@@ -805,7 +837,7 @@ export const fr = {
       spent: (amount: string) => `Total dépensé : ${amount}`,
       browse: 'Commander',
       empty: 'Aucune commande dans la boutique pour le moment.',
-      discover: 'Découvrir les articles →',
+      discover: 'Découvrir les articles',
       follow: 'Suivre ma commande',
       contact: 'Contacter la boutique',
     },

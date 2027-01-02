@@ -23,6 +23,7 @@ import {
 } from "@/lib/api";
 import { submitShipment, type FormState } from "./actions";
 import { quoteShipment, type RateQuote } from "./rate-quote";
+import { keepForm } from "@/lib/keep-form";
 
 const initial: FormState = { error: null };
 
@@ -192,7 +193,7 @@ function SenderFields({
               id="senderEmail"
               name="senderEmail"
               type="email"
-              placeholder="agent@nataphil.com"
+              placeholder="agent@exemple.com"
               className={inputClass}
             />
           </div>
@@ -428,7 +429,7 @@ export function ShipmentForm({
   const estimateCurrency = quote?.available ? quote.currency : undefined;
 
   return (
-    <form action={action} className="space-y-5">
+    <form action={action} onSubmit={keepForm(action)} className="space-y-5">
       {state.error && (
         <div className="rounded-xl border border-rose-500/30 bg-rose-500/15 p-3 text-sm text-rose-300">
           {state.error}

@@ -27,6 +27,7 @@ export const pt: Dictionary = {
     "Olá NATAPHIL GLOBAL LOGISTICS, contacto-vos a partir do vosso site.",
   whatsappLabel: "Escrever no WhatsApp",
   nav: {
+    askQuote: 'Pedir um orçamento',
     language: 'Idioma',
     trackShort: 'Seguir',
     menuOpen: 'Abrir o menu',
@@ -51,6 +52,37 @@ export const pt: Dictionary = {
     quote: 'Orçamento',
     call: 'Ligar',
     publicSite: 'Site público',
+  },
+  /** Inscription à la newsletter, depuis le pied de page. */
+  newsletter: {
+    title: 'Receber as nossas novidades',
+    text: 'Novas ligações, partidas e ofertas, alguns e-mails por mês.',
+    label: 'O seu endereço de e-mail',
+    submit: 'Inscrever-se',
+    pending: 'A inscrever…',
+    done: 'Abra o e-mail que acabámos de enviar para confirmar o seu endereço.',
+    invalid: 'Este endereço de e-mail não é válido.',
+    failed: 'A inscrição não foi concluída. Tente novamente daqui a pouco.',
+    confirmTitle: 'Confirmar o seu endereço',
+    confirmText: 'Um último clique e receberá as nossas novidades. Pode cancelar a partir de cada e-mail.',
+    confirmButton: 'Confirmar a minha inscrição',
+    confirmed: 'O seu endereço está confirmado',
+    confirmedText: 'Receberá a nossa próxima mensagem. Cada e-mail tem uma ligação para cancelar no fim.',
+    expired: 'Esta ligação já não funciona',
+    expiredText: 'Pode já ter sido usada ou ter expirado. Inscreva-se de novo no fundo do site.',
+    unsubscribed: 'A sua inscrição foi cancelada',
+    unsubscribedText: 'O seu endereço deixa de receber as nossas novidades. As mensagens sobre os seus envios e encomendas continuam normalmente.',
+    unsubscribeFailed: 'O cancelamento não foi concluído',
+    unsubscribeFailedText: 'O serviço não respondeu. Tente novamente daqui a pouco ou escreva-nos: retiramo-lo da lista.',
+    home: 'Voltar ao site',
+  },
+  /** Services que l'administration a fermés. */
+  closed: {
+    shop: { title: 'A loja está fechada de momento', text: 'As encomendas recomeçam em breve. As já feitas continuam a ser tratadas.' },
+    vendorSignup: { title: 'A abertura de lojas está suspensa', text: 'De momento não aceitamos novas lojas. Se já tem a sua, inicie sessão.' },
+    quotes: { title: 'Os pedidos de orçamento estão suspensos', text: 'Ligue-nos: um assistente dá-lhe um preço diretamente.' },
+    clientSignup: 'A criação de contas está suspensa. Se já tem conta, inicie sessão.',
+    support: 'Os pedidos em linha estão suspensos. Ligue-nos e ajudamos.',
   },
   offline: {
     title: 'Sem ligação',
@@ -378,7 +410,7 @@ export const pt: Dictionary = {
     resetHelp:
       'Indique o endereço da sua conta: será enviada uma ligação de recuperação.',
     backToSite: 'voltar ao site',
-    trackWithoutAccount: 'Acompanhar uma encomenda sem conta →',
+    trackWithoutAccount: 'Acompanhar uma encomenda sem conta',
   },
   assistant: {
     title: 'Ajuda NATAPHIL',
@@ -405,7 +437,7 @@ export const pt: Dictionary = {
     placeholder: 'Escreva a sua pergunta…',
     send: 'Enviar',
     autoAnswers: 'Respostas automáticas com base no site.',
-    openTicket: 'Abrir um ticket sem esperar →',
+    openTicket: 'Abrir um ticket sem esperar',
     assistantDown:
       'O assistente não está a responder de momento. Pode abrir um ticket: a equipa responderá.',
     backToChat: 'Voltar à conversa',
@@ -512,7 +544,7 @@ export const pt: Dictionary = {
     staffIntro:
       'Acesso reservado à equipa: agentes, agências e administração. As permissões de cada um são atribuídas no painel.',
     backToSite: '← Voltar ao site',
-    staffLink: 'Acesso da equipa →',
+    staffLink: 'Acesso da equipa',
     helpTitle: 'Precisa de ajuda antes de entrar?',
     helpIntro:
       'O assistente responde de imediato (horários, escritórios, prazos, rastreio, conta). Se não souber, abre um ticket: recebe uma referência',
@@ -696,7 +728,7 @@ export const pt: Dictionary = {
     sendLink: 'Enviar a ligação',
     forgot: 'Palavra-passe esquecida',
     haveAccount: 'Já tenho conta',
-    trackWithoutAccount: 'Acompanhar sem conta →',
+    trackWithoutAccount: 'Acompanhar sem conta',
   },
   authErrors: {
     'invalid-email': 'Endereço de e-mail inválido.',
@@ -791,7 +823,7 @@ export const pt: Dictionary = {
       spent: (amount: string) => `Total gasto: ${amount}`,
       browse: 'Comprar',
       empty: 'Ainda não há pedido na loja.',
-      discover: 'Ver os artigos →',
+      discover: 'Ver os artigos',
       follow: 'Acompanhar meu pedido',
       contact: 'Falar com a loja',
     },

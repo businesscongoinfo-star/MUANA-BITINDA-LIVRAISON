@@ -1,3 +1,6 @@
+import { PageBanner } from "@/components/page-banner";
+import { ClosedPage } from "@/components/closed-page";
+import { getSiteSettings } from "@/lib/api";
 import { Photo } from "@/components/photo";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -21,8 +24,21 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function BecomeVendorPage() {
+  const { features } = await getSiteSettings();
   const locale = await currentLocale();
   const t = dictionary(locale).shop;
+  if (!features.shop || !features.vendorSignup) {
+    return (
+      <ClosedPage service="vendorSignup">
+        <Link
+          href={SHOP_SIGN_IN}
+          className="inline-flex min-h-11 items-center rounded-lg border border-white/40 px-5 text-sm font-medium hover:border-white"
+        >
+          {t.bvCtaLogin}
+        </Link>
+      </ClosedPage>
+    );
+  }
 
   const steps = [
     { title: t.bvStep1, text: t.bvStep1T },
@@ -33,55 +49,56 @@ export default async function BecomeVendorPage() {
   return (
     <>
       <SiteHeader />
-      <main id="main" className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
-        <div className="grid items-center gap-6 md:grid-cols-[1fr_1fr] md:gap-10">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t.bvTitle}</h1>
-            <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">{t.bvIntro}</p>
-          </div>
-          <Photo
-            name="boutique-wax"
-            rounded="rounded-2xl"
-            priority
-            sizes="(min-width: 768px) 460px, 100vw"
-            className="aspect-3/2 w-full"
-          />
-        </div>
-
-        <ol className="mt-8 grid gap-4 sm:grid-cols-3">
-          {steps.map((step, i) => (
-            <li
-              key={step.title}
-              className="rounded-2xl border border-line bg-surface p-4"
-            >
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-soft text-sm font-bold text-brand">
-                {i + 1}
-              </span>
-              <h2 className="mt-3 text-base normal-case">{step.title}</h2>
-              <p className="mt-1 text-[15px] leading-relaxed text-muted">{step.text}</p>
-            </li>
-          ))}
-        </ol>
-
-        <div className="mt-8 rounded-2xl border border-brand/40 bg-brand-soft/40 p-5 sm:p-6">
-          <div className="flex flex-wrap items-center gap-3">
+      <main id="main" className="flex-1">
+        <PageBanner title={t.bvTitle} intro={t.bvIntro} scene="boutique">
+          <div className="flex flex-wrap gap-3">
             <Link
               href={SHOP_OPEN}
-              className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold hover:bg-brand-dark"
+              className="inline-flex min-h-12 items-center rounded-lg bg-brand px-6 text-[15px] font-semibold hover:bg-brand-light"
             >
               {t.bvCtaNew}
             </Link>
             <Link
               href={SHOP_SIGN_IN}
-              className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-semibold hover:border-brand/50"
+              className="inline-flex min-h-12 items-center rounded-lg border border-white/40 px-5 text-[15px] font-medium hover:border-white"
             >
               {t.bvCtaLogin}
             </Link>
-            <Link href="/boutique" className="text-[13px] font-medium text-brand hover:underline">
-              {t.allShops}
-            </Link>
           </div>
-          <p className="mt-3 text-[13px] text-muted">{t.bvNote}</p>
+        </PageBanner>
+
+        <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:py-16">
+          {/* Une vraie suite d'étapes : le trait relie ce qui s'enchaîne. */}
+          <ol>
+            {steps.map((step, index) => (
+              <li key={step.title} className="relative flex gap-5 pb-8 last:pb-0">
+                {index < steps.length - 1 && (
+                  <span aria-hidden className="absolute bottom-0 left-5 top-10 w-px bg-line" />
+                )}
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-base font-bold">
+                  {index + 1}
+                </span>
+                <div>
+                  <h2 className="pt-1.5 text-lg normal-case">{step.title}</h2>
+                  <p className="mt-1 text-[15px] leading-relaxed text-muted">{step.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <div>
+            <Photo
+              name="boutique-wax"
+              rounded="rounded-2xl"
+              sizes="(min-width: 1024px) 600px, 100vw"
+              className="aspect-3/2 w-full"
+            />
+            <p className="mt-4 text-sm leading-relaxed text-muted">
+              {t.bvNote}{" "}
+              <Link href="/boutique" className="text-foreground underline underline-offset-4">
+                {t.allShops}
+              </Link>
+            </p>
+          </div>
         </div>
       </main>
       <SiteFooter />

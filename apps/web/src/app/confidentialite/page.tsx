@@ -1,3 +1,4 @@
+import { PageBanner } from "@/components/page-banner";
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { getSiteSettings, postalAddress } from "@/lib/api";
@@ -29,16 +30,10 @@ export default async function PrivacyPage() {
     <>
       <SiteHeader />
 
-      <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
-        <p className="text-[13px] font-semibold text-brand">
-          {privacy.kicker}
-        </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-          {privacy.title}
-        </h1>
-        <p className="mt-2 text-sm text-muted">{privacy.updated}</p>
-
-        <div className="prose-sm mt-6 space-y-5 text-sm leading-relaxed text-muted [&_h2]:mt-6 [&_h2]:text-sm [&_h2]:font-semibold [&_h2]:text-foreground [&_li]:mt-1 [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5">
+      <main className="flex-1">
+        <PageBanner title={privacy.title} intro={privacy.updated} photo="reunion-travail" />
+        <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+        <div className="prose-sm space-y-5 text-[15px] leading-relaxed text-muted [&_h2]:mt-6 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-foreground [&_li]:mt-1 [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5">
           {privacy.sections.map((section) => (
             <section key={section.heading} id={section.id}>
               <h2>{section.heading}</h2>
@@ -64,6 +59,7 @@ export default async function PrivacyPage() {
             </section>
           ))}
         </div>
+      </div>
       </main>
 
       <SiteFooter />

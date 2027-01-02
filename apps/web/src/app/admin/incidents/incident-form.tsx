@@ -95,7 +95,7 @@ export function IncidentForm() {
             {pending ? "Enregistrement…" : text("incidents/declarer-l-incident")}
           </button>
           {state.error && (
-            <p className="mt-2 rounded-lg bg-red-50 px-2 py-1 text-[13px] text-red-700">
+            <p role="alert" className="mt-2 rounded-lg bg-red-50 px-2 py-1 text-[13px] text-red-700">
               {state.error}
             </p>
           )}

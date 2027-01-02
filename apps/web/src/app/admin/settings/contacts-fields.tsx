@@ -85,8 +85,7 @@ export function ContactsFields({ contacts }: { contacts: SiteContact[] }) {
                   htmlFor={`contact-${row.key}-label`}
                   className="text-xs font-medium text-muted"
                 >
-            {text("settings/nom-du-bureau")}
-                  Nom du bureau
+                  {text("settings/nom-du-bureau")}
                 </label>
                 <input
                   id={`contact-${row.key}-label`}
@@ -174,7 +173,7 @@ export function ContactsFields({ contacts }: { contacts: SiteContact[] }) {
         onClick={add}
         className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-dashed border-brand/40 bg-brand/5 px-3 py-2 text-xs font-semibold text-brand-dark transition hover:bg-brand/10"
       >
-        {text("settings/ajouter-un-bureau")} un bureau
+        {text("settings/ajouter-un-bureau")}
       </button>
     </fieldset>
   );

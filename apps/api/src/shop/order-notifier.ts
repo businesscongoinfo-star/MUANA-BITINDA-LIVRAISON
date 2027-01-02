@@ -21,6 +21,7 @@ import {
 import { buildInvoicePdf, invoiceNumber } from './shop-invoice-pdf.js';
 import type { ShopVendorService, VendorRecord } from './shop-vendor.service.js';
 import { deliveryOf, payableStatus, type OrderRecord, type ProductRecord } from './shop.service.js';
+import { brandName } from '../common/brand.js';
 
 /** En dessous, la boutique est prévenue de réassortir. */
 const LOW_STOCK = 3;
@@ -277,7 +278,7 @@ function invoiceOf(order: OrderRecord, vendor: VendorRecord | null): Buffer {
     number: invoiceNumber(order.reference),
     reference: order.reference,
     createdAt: order.createdAt,
-    vendorName: vendor?.name ?? 'NATAPHIL GLOBAL LOGISTICS',
+    vendorName: vendor?.name ?? brandName(),
     vendorCity: vendor?.city ?? null,
     vendorPhone: vendor?.phone ?? null,
     vendorEmail: vendor?.email ?? null,

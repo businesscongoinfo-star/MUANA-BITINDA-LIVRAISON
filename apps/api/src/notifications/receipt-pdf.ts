@@ -11,6 +11,7 @@
  */
 
 import { encodeQr } from './qr.js';
+import { brandName } from '../common/brand.js';
 
 export type ReceiptData = {
   trackingNumber: string;
@@ -37,7 +38,6 @@ export type ReceiptData = {
   contactAddress?: string | null;
 };
 
-const BRAND = 'NATAPHIL GLOBAL LOGISTICS';
 const TAGLINE = 'Stockage, préparation, livraison et distribution';
 
 /**
@@ -130,7 +130,7 @@ export function buildReceiptPdf(data: ReceiptData): Buffer {
   // paiement, conditions de retrait.
   const lines: Line[] = [
     // En-tête : marque et coordonnées réelles, alignées à droite de la barre.
-    { text: BRAND, x: 66, y: 785, size: 17, bold: true },
+    { text: brandName(), x: 66, y: 785, size: 17, bold: true },
     { text: TAGLINE, x: 66, y: 767, size: 8.5 },
     {
       text: data.contactAddress ?? 'Brazzaville & Pointe-Noire - Congo',
@@ -210,7 +210,7 @@ export function buildReceiptPdf(data: ReceiptData): Buffer {
       size: 9,
     },
     {
-      text: `Document généré automatiquement - ${BRAND} - ${data.contactEmail ?? ''}`,
+      text: `Document généré automatiquement - ${brandName()} - ${data.contactEmail ?? ''}`,
       x: 50,
       y: 90,
       size: 7,

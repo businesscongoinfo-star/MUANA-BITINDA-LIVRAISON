@@ -1,3 +1,5 @@
+import { ClosedPage } from "@/components/closed-page";
+import { getSiteSettings } from "@/lib/api";
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -48,6 +50,10 @@ export default async function VendorShopPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  if (!(await getSiteSettings()).features.shop) {
+    return <ClosedPage service="shop" active="boutique" />;
+  }
+
   const { slug } = await params;
   const locale = await currentLocale();
   const t = dictionary(locale).shop;

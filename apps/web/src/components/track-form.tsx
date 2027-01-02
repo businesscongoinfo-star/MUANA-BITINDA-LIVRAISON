@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { IconArrowRight, IconSearch } from "@/components/icons";
+import { IconSearch } from "@/components/icons";
 import type { Dictionary } from "@/lib/i18n";
 
 /**
@@ -55,10 +55,9 @@ export function TrackForm({
       </div>
       <button
         type="submit"
-        className="inline-flex h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-accent px-4 text-sm font-semibold text-[#08130c] transition-colors hover:brightness-105"
+        className="inline-flex h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-accent px-4 text-sm font-semibold text-[#08130c] transition-colors hover:brightness-105"
       >
         {t.submit}
-        <IconArrowRight className="size-4" />
       </button>
     </form>
   );

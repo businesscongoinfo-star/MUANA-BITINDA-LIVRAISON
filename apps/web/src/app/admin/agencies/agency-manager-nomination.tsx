@@ -78,8 +78,8 @@ export function AgencyManagerNomination({
             className="text-muted underline-offset-2 hover:text-red-700 hover:underline"
           >{text("agencies/retirer-fonction")}</button>
         </form>
-        {state.error && <p className="w-full text-red-700">{state.error}</p>}
-        {state.ok && <p className="w-full text-emerald-300">{state.ok}</p>}
+        {state.error && <p role="alert" className="w-full text-red-700">{state.error}</p>}
+        {state.ok && <p role="status" className="w-full text-emerald-300">{state.ok}</p>}
       </div>
     );
   }
@@ -193,10 +193,10 @@ export function AgencyManagerNomination({
         </button>
 
         {state.error && (
-          <p className="text-[13px] text-red-700">{state.error}</p>
+          <p role="alert" className="text-[13px] text-red-700">{state.error}</p>
         )}
         {state.ok && (
-          <p className="text-[13px] text-emerald-300">{state.ok}</p>
+          <p role="status" className="text-[13px] text-emerald-300">{state.ok}</p>
         )}
       </form>
     </div>

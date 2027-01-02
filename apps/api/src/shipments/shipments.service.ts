@@ -51,6 +51,7 @@ import {
   UpdateShipmentDto,
   UpdateShipmentStatusDto,
 } from './shipment.dto.js';
+import { shipmentActivity } from './shipment-activity.js';
 
 /** Copie immuable des coordonnées d'une partie, stockée sur le colis. */
 function contactCopy(customer: CustomerLite & { id: string }) {
@@ -1426,6 +1427,7 @@ export class ShipmentsService {
       agencies: agencies.length,
       byStatus,
       byCountry: this.countByCountry(scoped),
+      ...shipmentActivity(scoped),
     };
   }
 
@@ -2702,6 +2704,7 @@ export class ShipmentsService {
       agencies: db.agencies.length,
       byStatus,
       byCountry: this.countByCountry(scoped),
+      ...shipmentActivity(scoped),
       demo: true,
     };
   }

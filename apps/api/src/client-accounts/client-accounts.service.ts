@@ -33,6 +33,7 @@ import {
   UpdateDeliveryRequestDto,
   UpdateOwnAccountDto,
 } from './client-account.dto.js';
+import { brandShort } from '../common/brand.js';
 
 /**
  * Comptes clients et demandes de livraison.
@@ -470,7 +471,7 @@ export class ClientAccountsService {
     if (existing) return this.accountFor(uid, email);
 
     const now = new Date();
-    const fullName = email?.split('@')[0]?.trim() || 'Client NATAPHIL';
+    const fullName = email?.split('@')[0]?.trim() || `Client ${brandShort()}`;
 
     if (!this.firestore.ready) {
       if (!isDemoMode()) {

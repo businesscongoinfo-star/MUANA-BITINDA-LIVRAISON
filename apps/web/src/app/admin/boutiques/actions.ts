@@ -82,6 +82,15 @@ export async function reviewVendorShop(
   });
 }
 
+/** Refusé par l'API dès qu'une commande concerne la boutique. */
+export async function deleteVendorShop(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const id = String(formData.get("id") ?? "").trim();
+  return send(`/shop/vendors/${encodeURIComponent(id)}`, "DELETE");
+}
+
 export async function saveMarketplaceSettings(
   _state: ActionState,
   formData: FormData,

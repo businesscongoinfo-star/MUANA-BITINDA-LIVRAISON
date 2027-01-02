@@ -3,6 +3,8 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@mb/shared";
 import { dictionary, type Dictionary } from "./index";
+import { ALL_FEATURES, type SiteFeatures } from "../api";
+import { DEFAULT_BRAND, setBrand, type Brand } from "../brand";
 
 /**
  * Langue courante, disponible dans les composants clients.
@@ -16,16 +18,29 @@ import { dictionary, type Dictionary } from "./index";
  * Le repli est le français : un composant monté hors du fournisseur (test,
  * histoire isolée) affiche du texte plutôt que de planter.
  */
-const LocaleContext = createContext<Locale>(DEFAULT_LOCALE);
+const LocaleContext = createContext<{ locale: Locale; brand: Brand; features: SiteFeatures }>({
+  locale: DEFAULT_LOCALE,
+  brand: DEFAULT_BRAND,
+  features: ALL_FEATURES,
+});
 
 export function LocaleProvider({
   locale,
+  brand,
+  features,
   children,
 }: {
   locale: Locale;
+  brand: Brand;
+  features: SiteFeatures;
   children: ReactNode;
 }) {
-  const value = isLocale(locale) ? locale : DEFAULT_LOCALE;
+  // Posé avant le rendu des enfants : leurs textes lisent le nom directement.
+  setBrand(brand);
+  const value = useMemo(
+    () => ({ locale: isLocale(locale) ? locale : DEFAULT_LOCALE, brand, features }),
+    [locale, brand, features],
+  );
   return (
     <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>
   );
@@ -33,11 +48,22 @@ export function LocaleProvider({
 
 /** Langue active des composants clients. */
 export function useLocale(): Locale {
-  return useContext(LocaleContext);
+  return useContext(LocaleContext).locale;
+}
+
+/** Nom et logo de la plateforme, dans un composant client. */
+export function useBrand(): Brand {
+  return useContext(LocaleContext).brand;
+}
+
+/** Services ouverts par l'administration, dans un composant client. */
+export function useFeatures(): SiteFeatures {
+  return useContext(LocaleContext).features;
 }
 
 /** Langue + dictionnaire pour un composant client. */
 export function useDictionary(): { locale: Locale; t: Dictionary } {
   const locale = useLocale();
-  return useMemo(() => ({ locale, t: dictionary(locale) }), [locale]);
+  // `dictionary` garde déjà son résultat en mémoire, nom compris.
+  return { locale, t: dictionary(locale) };
 }

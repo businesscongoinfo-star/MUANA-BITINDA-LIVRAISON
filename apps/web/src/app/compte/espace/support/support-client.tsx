@@ -397,7 +397,7 @@ function ThreadForm({
       </div>
 
       {state.error && (
-        <p className="mt-3 rounded-lg bg-rose-500/15 p-2.5 text-xs text-rose-300">
+        <p role="alert" className="mt-3 rounded-lg bg-rose-500/15 p-2.5 text-xs text-rose-300">
           {state.error}
         </p>
       )}

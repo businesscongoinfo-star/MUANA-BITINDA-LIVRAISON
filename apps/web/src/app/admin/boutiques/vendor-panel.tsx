@@ -6,7 +6,8 @@ import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { useLocale } from "@/lib/i18n/client";
 import { shopMoney } from "@/lib/shop-format";
 import type { MarketplaceSettings, VendorRecord } from "@/lib/api";
-import { reviewVendorShop, saveMarketplaceSettings } from "./actions";
+import { ConfirmSubmit } from "@/components/confirm-submit";
+import { deleteVendorShop, reviewVendorShop, saveMarketplaceSettings } from "./actions";
 
 const input =
   "mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-xs outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
@@ -84,12 +85,12 @@ export function VendorReviewForm({ vendor }: { vendor: VendorRecord }) {
         {text("boutique/place-commission-aide")}
       </p>
       {state.error && (
-        <p className="sm:col-span-3 rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-rose-300">
+        <p role="alert" className="sm:col-span-3 rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="sm:col-span-3 rounded-lg bg-emerald-500/15 px-3 py-2 text-[13px] text-emerald-300">
+        <p role="status" className="sm:col-span-3 rounded-lg bg-emerald-500/15 px-3 py-2 text-[13px] text-emerald-300">
           {state.ok}
         </p>
       )}
@@ -99,6 +100,7 @@ export function VendorReviewForm({ vendor }: { vendor: VendorRecord }) {
 
 export function VendorCard({ vendor }: { vendor: VendorRecord }) {
   const text = useAdminText();
+  const [removed, remove, removing] = useActionState(deleteVendorShop, EMPTY_ACTION_STATE);
   const statusLabel =
     vendor.status === "ACTIVE"
       ? text("boutique/place-active")
@@ -151,6 +153,17 @@ export function VendorCard({ vendor }: { vendor: VendorRecord }) {
 
       <div className="mt-3 border-t border-line pt-3">
         <VendorReviewForm vendor={vendor} />
+        <form action={remove} className="mt-3">
+          <input type="hidden" name="id" value={vendor.id} />
+          <ConfirmSubmit
+            label={text("boutique/supprimer")}
+            question={text("boutique/supprimer-sur")}
+            busy={removing}
+          />
+          {removed.error && (
+            <p role="alert" className="mt-2 text-sm text-danger">{removed.error}</p>
+          )}
+        </form>
       </div>
 
       {vendor.reviewedAt && (
@@ -200,12 +213,12 @@ export function MarketplaceSettingsForm({ settings }: { settings: MarketplaceSet
       </div>
 
       {state.error && (
-        <p className="sm:col-span-2 rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-rose-300">
+        <p role="alert" className="sm:col-span-2 rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="sm:col-span-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-[13px] text-emerald-300">
+        <p role="status" className="sm:col-span-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-[13px] text-emerald-300">
           {state.ok}
         </p>
       )}

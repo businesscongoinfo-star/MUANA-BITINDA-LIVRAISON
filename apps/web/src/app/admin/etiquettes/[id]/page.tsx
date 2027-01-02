@@ -11,6 +11,7 @@ import {
   type AdminApiProblem,
 } from "@/components/admin-api-error";
 import { LabelToolbar } from "../format";
+import { brand, brandRest } from "@/lib/brand";
 
 export const instant = false;
 
@@ -145,9 +146,9 @@ function Label({
         <div className="flex items-center gap-2">
           <Logo size="sm" />
           <div className="text-[10px] font-semibold uppercase leading-tight tracking-wide">
-            NATAPHIL
+            {brand().short}
             <br />
-            GLOBAL LOGISTICS
+            {brandRest()}
           </div>
         </div>
         <div className="text-right text-[10px] leading-tight">

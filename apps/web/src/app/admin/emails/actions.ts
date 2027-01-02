@@ -18,6 +18,7 @@ async function run(work: (text: AdminTranslator) => Promise<ActionState>): Promi
     state = { error: cause instanceof ApiError ? cause.message : text("emails/panne"), ok: null };
   }
   revalidatePath("/admin/emails");
+  revalidatePath("/admin/integrations");
   return state;
 }
 
@@ -32,6 +33,9 @@ export async function saveMail(_state: ActionState, form: FormData): Promise<Act
         : {
             provider: field("provider"),
             apiKey: field("apiKey"),
+            ...(field("provider") === "smtp"
+              ? { host: field("host"), port: Number(field("port")), user: field("user") }
+              : {}),
             fromName: field("fromName"),
             fromEmail: field("fromEmail"),
             replyTo: field("replyTo"),

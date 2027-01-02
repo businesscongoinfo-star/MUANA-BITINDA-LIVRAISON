@@ -5,16 +5,14 @@ import { ClickSignal } from "@/components/click-signal";
 import { ServiceWorkerRegistrar } from "@/components/service-worker";
 import { AnnouncementBanner } from "@/components/announcement-banner";
 import { LaunchScreen } from "@/components/launch-screen";
+import { getSiteSettings } from "@/lib/api";
 import { currentDictionary } from "@/lib/i18n/server";
 import { siteUrl } from "@/lib/site-url";
 // Typographie de la charte (variable, 200–800) : importée avant les styles
 // pour que `--font-sans` trouve sa famille dès la première feuille.
 import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
-
-const SITE = "NATAPHIL GLOBAL LOGISTICS";
-/** Sigle : sert aux titres courts (manifeste, applications mobiles). */
-const SIGLE = "NTP";
+import { brand, logoUrl } from "@/lib/brand";
 
 /**
  * Titre et description du site, dans la langue du visiteur.
@@ -25,15 +23,17 @@ const SIGLE = "NTP";
  */
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await currentDictionary();
+  const { name, short } = brand();
+  const logo = logoUrl();
 
   return {
     metadataBase: new URL(siteUrl()),
     title: {
-      default: `${SITE} — ${t.layout.title}`,
-      template: `%s · ${SITE}`,
+      default: `${name} — ${t.layout.title}`,
+      template: `%s · ${name}`,
     },
     description: t.layout.description,
-    applicationName: SITE,
+    applicationName: name,
     alternates: { canonical: "/" },
     keywords: [
       "livraison au Congo",
@@ -50,23 +50,23 @@ export async function generateMetadata(): Promise<Metadata> {
     ],
     manifest: "/manifest.webmanifest",
     icons: {
-      icon: [
+      icon: logo ?? [
         { url: "/brand/icon-192.png", sizes: "192x192", type: "image/png" },
         { url: "/brand/icon-512.png", sizes: "512x512", type: "image/png" },
       ],
       // iOS : icône de l'écran d'accueil (« Ajouter à la page d'accueil »).
-      apple: [{ url: "/brand/icon-512.png", sizes: "512x512", type: "image/png" }],
+      apple: logo ?? [{ url: "/brand/icon-512.png", sizes: "512x512", type: "image/png" }],
     },
     appleWebApp: {
       capable: true,
-      title: SIGLE,
+      title: short,
       statusBarStyle: "default",
     },
     openGraph: {
       type: "website",
       locale: t.layout.ogLocale,
-      siteName: SITE,
-      title: `${SITE} (${SIGLE}) — ${t.layout.ogTitle}`,
+      siteName: name,
+      title: `${name} — ${t.layout.ogTitle}`,
       description: t.layout.ogDescription,
       images: [
         {
@@ -75,17 +75,11 @@ export async function generateMetadata(): Promise<Metadata> {
           height: 1124,
           alt: "Terminal à conteneurs vu du ciel",
         },
-        {
-          url: "/brand/logo-plaque.jpg",
-          width: 1024,
-          height: 1024,
-          alt: `${SITE} — logo officiel`,
-        },
       ],
     },
     twitter: {
       card: "summary_large_image",
-      title: `${SITE} (${SIGLE}) — ${t.layout.ogTitle}`,
+      title: `${name} — ${t.layout.ogTitle}`,
       images: ["/photos/terminal-conteneurs.jpg"],
     },
   };
@@ -100,6 +94,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   // clients (formulaires d'administration, entre autres) la reçoivent par
   // contexte au lieu de la redemander chacun.
   const { locale } = await currentDictionary();
+  const { features } = await getSiteSettings();
   return (
     // L'attribut `lang` est ici, statique : les pages ne peuvent pas le changer
     // elles-mêmes, donc la langue effective est posée par le sélecteur au
@@ -118,7 +113,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               "(function(){try{var m=localStorage.getItem('nataphil-theme');var l=m?m==='light':matchMedia('(prefers-color-scheme: light)').matches;document.documentElement.classList.toggle('light',l);}catch(e){}})();",
           }}
         />
-        <LocaleProvider locale={locale}>
+        <LocaleProvider locale={locale} brand={brand()} features={features}>
           {/* Ouverture « comme un programme » — voir `components/launch-screen.tsx`. */}
           <LaunchScreen />
           {/* Retour visuel à chaque clic — voir `components/click-signal.tsx`. */}

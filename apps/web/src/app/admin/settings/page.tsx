@@ -6,13 +6,11 @@ import {
   type AdminApiProblem,
 } from "@/components/admin-api-error";
 import {
-  getIntegrations,
   getProfile,
   getSettings,
   getSiteSettings,
   getTwoFactor,
   type IntegrationSettings,
-  type IntegrationsStatus,
   type Profile,
 } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
@@ -20,7 +18,7 @@ import { SettingsForms } from "./forms";
 import { StorageCard } from "./storage-card";
 import { TwoFactorCard } from "./two-factor-card";
 import { SiteForm } from "./site-form";
-import { IntegrationsForm } from "./integrations-form";
+import { card } from "@/app/fournisseur/styles";
 import { PushAlerts } from "@/components/push-alerts";
 import { dictionary } from "@/lib/i18n";
 import { adminText, type AdminTranslator } from "@/lib/i18n/screens";
@@ -35,14 +33,11 @@ export default async function SettingsPage() {
 
   let profile: Profile | null = null;
   let settings: IntegrationSettings | null = null;
-  let integrations: IntegrationsStatus | null = null;
   let problem: AdminApiProblem | null = null;
 
   // Chaque appel est isolé : une panne de `/auth/settings` ne doit pas rendre
   // toute la page inaccessible (profil, mot de passe et photo restent utiles).
-  // `getIntegrations` répond 403 aux rôles sans `settings.manage` : le résultat
-  // est simplement ignoré, le formulaire n'est pas affiché.
-  const [profileResult, settingsResult, integrationsResult, site, twoFactor] =
+  const [profileResult, settingsResult, site, twoFactor] =
     await Promise.all([
       getProfile(session).then(
         (value) => ({ ok: true as const, value }),
@@ -51,10 +46,6 @@ export default async function SettingsPage() {
       getSettings(session).then(
         (value) => ({ ok: true as const, value }),
         (reason: unknown) => ({ ok: false as const, reason }),
-      ),
-      getIntegrations(session).then(
-        (value) => ({ ok: true as const, value }),
-        () => ({ ok: false as const }),
       ),
       getSiteSettings(),
       getTwoFactor(session).catch(() => null),
@@ -66,7 +57,6 @@ export default async function SettingsPage() {
   } else {
     problem = await describeApiProblem(settingsResult.reason);
   }
-  if (integrationsResult.ok) integrations = integrationsResult.value;
 
   if (!profile && !profileResult.ok) {
     problem = problem ?? (await describeApiProblem(profileResult.reason));
@@ -93,6 +83,21 @@ export default async function SettingsPage() {
           <SettingsForms profile={profile} />
           <PushAlerts labels={dictionary(locale).push} locale={locale} intro="staff" />
           {twoFactor && <TwoFactorCard status={twoFactor} />}
+          {canManage && (
+            <nav className="grid gap-3 sm:grid-cols-2">
+              {(
+                [
+                  ["/admin/plateforme", "plateforme/titre", "plateforme/intro"],
+                  ["/admin/integrations", "passerelles/titre", "passerelles/intro"],
+                ] as const
+              ).map(([href, title, intro]) => (
+                <Link key={href} href={href} className={`${card} p-5 hover:border-foreground`}>
+                  <span className="block text-base font-semibold">{text(title)}</span>
+                  <span className="mt-1 block text-sm text-muted">{text(intro)}</span>
+                </Link>
+              ))}
+            </nav>
+          )}
           {/* Les réglages publics (nom, téléphone, adresse imprimés sur les
               reçus) sont réservés à l'administrateur : le responsable les voit
               en lecture, il ne peut pas les modifier. */}
@@ -103,16 +108,9 @@ export default async function SettingsPage() {
           )}
           {settings ? (
             <>
-              <IntegrationsCard text={text} settings={settings} canManage={canManage} />
               {canManage && <StorageCard />}
               <AccountCard text={text} profile={profile} settings={settings} />
             </>
-          ) : null}
-          {/* Clés d'API (SMS, services externes) : réservées au super
-              administrateur et à l'administrateur général — les deux rôles
-              qui détiennent `settings.manage` côté API. */}
-          {integrations && canManage ? (
-            <IntegrationsForm status={integrations} />
           ) : null}
         </div>
       ) : (
@@ -213,112 +211,6 @@ function SiteSettingsReadOnly({
         ))}
       </ul>
     </section>
-  );
-}
-
-/** État des intégrations : ce qui part vraiment, sans révéler de secret. */
-function IntegrationsCard({
-  text,
-  settings,
-  canManage,
-}: {
-  text: AdminTranslator;
-  canManage: boolean;
-  settings: IntegrationSettings;
-}) {
-  return (
-    <section className="rounded-xl border border-line bg-surface p-5">
-      <h2 className="text-sm font-semibold">
-        {text("settings/notifications-et-base-de-donnees")}
-      </h2>
-      <p className="mt-1 text-xs text-muted">
-        {text("settings/ces-reglages-se-pilotent-depuis-les-variable")}
-      </p>
-
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <StatusRow
-          title={text("settings/emails-transactionnels")}
-          active={settings.email.configured}
-          detail={
-            settings.email.configured
-              ? settings.email.from
-              : text("settings/non-configures-les-messages-sont-seulement-jou")
-          }
-          note={
-            settings.email.sandbox
-              ? text("settings/bac-a-sable-resend-tant-que-le-domaine-d-envoi")
-              : settings.email.defaultEnabled
-                ? text("settings/envoi-actif-par-defaut-a-l-enregistrement-d-un")
-                : text("settings/envoi-coupe-par-defaut-notify-email-0")
-          }
-        />
-        <StatusRow
-          title="SMS"
-          active={settings.sms.enabled}
-          detail={
-            settings.sms.enabled
-              ? `Activés${settings.sms.provider ? ` · ${settings.sms.provider}` : ""}`
-              : text("settings/desactives-aucun-cout-d-envoi")
-          }
-          note={text("settings/chaque-sms-est-facture-l-activation-reste-volo")}
-        />
-        <StatusRow
-          title={text("settings/base-de-donnees")}
-          active={settings.database === "firestore"}
-          detail={
-            settings.database === "firestore"
-              ? text("settings/firestore-connecte-les-donnees-sont-persistees")
-              : text("settings/mode-demonstration-les-donnees-ne-sont-pas-con")
-          }
-        />
-        <StatusRow
-          title={text("settings/site-public")}
-          active={Boolean(settings.site)}
-          detail={settings.site ?? text("settings/url-publique-non-definie")}
-          note={text("settings/utilisee-dans-les-e-mails-suivi-et-recu")}
-        />
-      </div>
-
-      {canManage && (
-        <Link
-          href="/admin/emails"
-          className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-line px-4 text-sm font-medium hover:border-foreground"
-        >
-          {text("emails/regler")}
-        </Link>
-      )}
-    </section>
-  );
-}
-
-function StatusRow({
-  title,
-  active,
-  detail,
-  note,
-}: {
-  title: string;
-  active: boolean;
-  detail: string;
-  note?: string;
-}) {
-  return (
-    <div className="rounded-lg border border-line/70 p-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold">{title}</p>
-        <span
-          className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-            active
-              ? "bg-brand-soft text-brand-dark"
-              : "bg-amber-500/15 text-amber-300"
-          }`}
-        >
-          {active ? "Actif" : "Inactif"}
-        </span>
-      </div>
-      <p className="mt-1 break-words text-[13px] text-muted">{detail}</p>
-      {note && <p className="mt-1 text-[13px] text-muted">{note}</p>}
-    </div>
   );
 }
 

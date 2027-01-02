@@ -14,6 +14,7 @@ import { FirebaseAuthService, type MemberRecord } from './auth.service.js';
 import { effectivePermissions } from '../common/permissions.js';
 import { FirestoreService } from './firestore.service.js';
 import { COLLECTIONS } from './firestore.helpers.js';
+import { brandShort } from '../common/brand.js';
 
 export type RequestUser = {
   uid: string;
@@ -64,7 +65,7 @@ export function assertStaff(request: AuthenticatedRequest): void {
   const user = request.user;
   if (!user) {
     throw new UnauthorizedException(
-      'Authentification requise : connectez-vous avec votre compte NATAPHIL.',
+      `Authentification requise : connectez-vous avec votre compte ${brandShort()}.`,
     );
   }
   if (user.external) {
@@ -120,7 +121,7 @@ export class FirebaseAuthGuard implements CanActivate {
 
     if (!token) {
       throw new UnauthorizedException(
-        'Authentification requise : connectez-vous avec votre compte NATAPHIL.',
+        `Authentification requise : connectez-vous avec votre compte ${brandShort()}.`,
       );
     }
 

@@ -6,6 +6,8 @@ import {
   type Locale,
 } from "@mb/shared";
 import { dictionary, type Dictionary } from "./index";
+import { getSiteSettings } from "../api";
+import { makeBrand, setBrand } from "../brand";
 
 /**
  * Cookie de langue choisi par le visiteur.
@@ -23,6 +25,8 @@ export const LOCALE_COOKIE = "mb_lang";
  * laisser une page sans texte.
  */
 export async function currentLocale(siteDefault?: string): Promise<Locale> {
+  // Le nom de la plateforme fait partie des textes : il se charge avec la langue.
+  setBrand(makeBrand(await getSiteSettings()));
   const store = await cookies();
   const preference = store.get(LOCALE_COOKIE)?.value;
 

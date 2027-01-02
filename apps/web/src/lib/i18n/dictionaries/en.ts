@@ -27,6 +27,7 @@ export const en: Dictionary = {
     "Hello NATAPHIL GLOBAL LOGISTICS, I am contacting you from your website.",
   whatsappLabel: "Message us on WhatsApp",
   nav: {
+    askQuote: 'Ask for a quote',
     language: 'Language',
     trackShort: 'Track',
     menuOpen: 'Open menu',
@@ -51,6 +52,37 @@ export const en: Dictionary = {
     quote: 'Get a quote',
     call: 'Call',
     publicSite: 'Public site',
+  },
+  /** Inscription à la newsletter, depuis le pied de page. */
+  newsletter: {
+    title: 'Get our news',
+    text: 'New routes, departures and offers, a few emails a month.',
+    label: 'Your email address',
+    submit: 'Sign up',
+    pending: 'Signing up…',
+    done: 'Open the email we have just sent to confirm your address.',
+    invalid: 'This email address is not valid.',
+    failed: 'The sign-up did not go through. Try again in a moment.',
+    confirmTitle: 'Confirm your address',
+    confirmText: 'One last click and you will get our news. You can unsubscribe from every email.',
+    confirmButton: 'Confirm my sign-up',
+    confirmed: 'Your address is confirmed',
+    confirmedText: 'You will receive our next message. Every email has an unsubscribe link at the bottom.',
+    expired: 'This link no longer works',
+    expiredText: 'It may have been used already or expired. Sign up again from the bottom of the site.',
+    unsubscribed: 'You are unsubscribed',
+    unsubscribedText: 'Your address will no longer receive our news. Messages about your parcels and orders continue as usual.',
+    unsubscribeFailed: 'The unsubscribe did not go through',
+    unsubscribeFailedText: 'The service did not answer. Try again in a moment or write to us and we will remove you from the list.',
+    home: 'Back to the site',
+  },
+  /** Services que l'administration a fermés. */
+  closed: {
+    shop: { title: 'The shop is closed for now', text: 'Orders will resume soon. Orders already placed are still being handled.' },
+    vendorSignup: { title: 'Opening a shop is paused', text: 'No new shops are being accepted for now. If you already have one, sign in.' },
+    quotes: { title: 'Quote requests are paused', text: 'Call us and an adviser will give you a price directly.' },
+    clientSignup: 'Creating an account is paused. If you already have an account, sign in.',
+    support: 'Online requests are paused. Call us and we will help you.',
   },
   offline: {
     title: 'You are offline',
@@ -377,7 +409,7 @@ export const en: Dictionary = {
     resetHelp:
       'Enter your account address: a reset link will be sent to you.',
     backToSite: 'back to the site',
-    trackWithoutAccount: 'Track a parcel without an account →',
+    trackWithoutAccount: 'Track a parcel without an account',
   },
   assistant: {
     title: 'NATAPHIL help',
@@ -404,7 +436,7 @@ export const en: Dictionary = {
     placeholder: 'Type your question…',
     send: 'Send',
     autoAnswers: 'Automatic answers based on the site content.',
-    openTicket: 'Open a ticket now →',
+    openTicket: 'Open a ticket now',
     assistantDown:
       'The assistant is not answering right now. You can open a ticket: the team will reply.',
     backToChat: 'Back to the conversation',
@@ -510,7 +542,7 @@ export const en: Dictionary = {
     staffIntro:
       'Access reserved for the team: agents, agencies and administration. Each person’s rights are assigned from the dashboard.',
     backToSite: '← Back to the site',
-    staffLink: 'Team access →',
+    staffLink: 'Team access',
     helpTitle: 'Need help before signing in?',
     helpIntro:
       'The assistant answers straight away (opening hours, offices, lead times, tracking, account). If it does not know, it opens a ticket: you receive a reference',
@@ -694,7 +726,7 @@ export const en: Dictionary = {
     sendLink: 'Send the link',
     forgot: 'Forgot password',
     haveAccount: 'I already have an account',
-    trackWithoutAccount: 'Track without an account →',
+    trackWithoutAccount: 'Track without an account',
   },
   authErrors: {
     'invalid-email': 'Invalid email address.',
@@ -788,7 +820,7 @@ export const en: Dictionary = {
       spent: (amount: string) => `Total spent: ${amount}`,
       browse: 'Order',
       empty: 'No shop order yet.',
-      discover: 'Browse the items →',
+      discover: 'Browse the items',
       follow: 'Track my order',
       contact: 'Contact the shop',
     },

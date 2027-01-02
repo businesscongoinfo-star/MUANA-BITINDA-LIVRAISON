@@ -2,6 +2,7 @@
 
 import type { QuoteMode } from "@/lib/api";
 import Link from "next/link";
+import { useFeatures } from "@/lib/i18n/client";
 
 /**
  * Événement émis par les cartes de service pour qualifier la demande de devis.
@@ -20,6 +21,7 @@ export function ServiceQuoteLink({
   description,
   label,
 }: QuotePreset & { label: string }) {
+  if (!useFeatures().quotes) return null;
   return (
     <Link
       href="/#devis"
@@ -34,21 +36,9 @@ export function ServiceQuoteLink({
           );
         }
       }}
-      className="group inline-flex items-center gap-1.5 self-start rounded-lg bg-brand px-3.5 py-2 text-[13px] font-semibold transition-colors hover:bg-brand-dark"
+      className="inline-flex min-h-11 items-center self-start rounded-lg bg-brand px-4 text-sm font-semibold hover:bg-brand-light"
     >
       {label}
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.7}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-        className="size-3.5 transition group-hover:translate-x-0.5"
-      >
-        <path d="M4 12h15M13 6l6 6-6 6" />
-      </svg>
     </Link>
   );
 }

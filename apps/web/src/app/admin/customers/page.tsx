@@ -192,7 +192,7 @@ export default async function AdminCustomers({
           </table>
           {result.data.length === 0 && (
             <p className="p-8 text-center text-sm text-muted">
-              {text("customers/aucun-client-ne-correspond")} ne correspond.
+              {text("customers/aucun-client-ne-correspond")}
             </p>
           )}
         </div>

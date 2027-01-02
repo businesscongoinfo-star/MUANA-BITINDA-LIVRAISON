@@ -10,6 +10,7 @@ import {
   Param,
   Query,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { ClientAccountsService } from '../client-accounts/client-accounts.service.js';
@@ -23,6 +24,7 @@ import { ShipmentsService } from '../shipments/shipments.service.js';
 import { buildReceiptPdf } from '../notifications/receipt-pdf.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { AgenciesService } from '../agencies/agencies.service.js';
+import { FeatureGate } from '../common/features.js';
 
 /**
  * Espace public (sans session).
@@ -53,6 +55,7 @@ export class PublicController {
    * deux.
    */
   @Post('register')
+  @UseGuards(FeatureGate('clientSignup'))
   @HttpCode(HttpStatus.CREATED)
   async register(@Body() dto: RegisterWithPasswordDto) {
     const account = await this.accounts.register(dto, dto.password);

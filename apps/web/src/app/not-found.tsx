@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import { IconArrowRight, IconSearch } from "@/components/icons";
+import { IconSearch } from "@/components/icons";
 import { currentDictionary } from "@/lib/i18n/server";
 
 /**
@@ -59,7 +59,6 @@ export default async function NotFound() {
             className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-5 py-3 text-sm font-semibold transition hover:border-brand"
           >
             {t.system.backHome}
-            <IconArrowRight className="size-4" />
           </Link>
         </div>
 

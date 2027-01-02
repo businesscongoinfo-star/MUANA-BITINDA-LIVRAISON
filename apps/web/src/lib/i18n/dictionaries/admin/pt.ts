@@ -13,6 +13,8 @@ export const adminPt: AdminDictionary = {
       administration: "Administração",
     },
     links: {
+      platform: "Identidade e módulos",
+      gateways: "Gateways",
       dashboard: "Painel",
       shipments: "Expedições",
       scan: "Ler uma encomenda",

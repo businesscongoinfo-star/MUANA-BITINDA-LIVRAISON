@@ -53,12 +53,12 @@ export function AgencyManager({ agency }: { agency: Agency }) {
         <input type="hidden" name="id" value={agency.id} />
 
         {state.error && (
-          <p className="rounded-lg bg-rose-500/15 p-2 text-[13px] text-rose-300">
+          <p role="alert" className="rounded-lg bg-rose-500/15 p-2 text-[13px] text-rose-300">
             {state.error}
           </p>
         )}
         {state.ok && (
-          <p className="rounded-lg bg-emerald-500/15 p-2 text-[13px] text-emerald-300">
+          <p role="status" className="rounded-lg bg-emerald-500/15 p-2 text-[13px] text-emerald-300">
             {state.ok}
           </p>
         )}

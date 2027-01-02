@@ -22,7 +22,9 @@ import { day, money } from "./format";
 import { Icon } from "./icons";
 import { SalesChart } from "./sales-chart";
 import { Notice, StatusPill } from "./ui";
-import { button, card, cardTitle } from "./styles";
+import { panelButton, panelGhost, ScenePanel } from "@/components/dashboard/scene-panel";
+import { TodoList } from "@/components/dashboard/todo-list";
+import { card, cardTitle } from "./styles";
 import { ShareShopLink } from "./share-link";
 import { loadVendor } from "./data";
 
@@ -74,7 +76,7 @@ export default async function VendorHome() {
       href: "/fournisseur/messages",
     },
     { label: text("vendeur/todo-stock"), count: low.length, href: "/fournisseur/produits" },
-  ].filter((item) => item.count > 0);
+  ];
 
   const steps = [
     { label: text("vendeur/etape-article"), done: catalogue.length > 0, href: "/fournisseur/produits" },
@@ -138,30 +140,31 @@ export default async function VendorHome() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl normal-case">
-            {text("vendeur/bonjour").replace("{name}", firstName || vendor.name)}
-          </h1>
-          {(!isOwner || (vendor.status === "ACTIVE" && vendor.open)) && (
-            <p className="mt-1 text-[15px] text-muted">
-              {isOwner
-                ? text("vendeur/en-ligne")
-                : text("vendeur/membre").replace("{shop}", vendor.name)}
-            </p>
-          )}
-        </div>
-        {can.products ? (
-          <Link href="/fournisseur/produits?nouveau=1" className={button}>
-            <Icon name="plus" />
-            {text("vendeur/ajouter")}
-          </Link>
-        ) : (
-          <Link href="/fournisseur/commandes" className={button}>
-            {text("vendeur/voir-commandes")}
-          </Link>
-        )}
-      </div>
+      <ScenePanel
+        scene="boutique"
+        title={text("vendeur/bonjour").replace("{name}", firstName || vendor.name)}
+        intro={
+          !isOwner
+            ? text("vendeur/membre").replace("{shop}", vendor.name)
+            : vendor.status === "ACTIVE" && vendor.open
+              ? text("vendeur/en-ligne")
+              : undefined
+        }
+        figures={tiles}
+        actions={
+          <>
+            {can.products && (
+              <Link href="/fournisseur/produits?nouveau=1" className={panelButton}>
+                <Icon name="plus" />
+                {text("vendeur/ajouter")}
+              </Link>
+            )}
+            <Link href="/fournisseur/commandes" className={can.products ? panelGhost : panelButton}>
+              {text("vendeur/voir-commandes")}
+            </Link>
+          </>
+        }
+      />
 
       {vendor.status === "PENDING" && <Notice>{text("vendeur/attente")}</Notice>}
       {vendor.status === "SUSPENDED" && (
@@ -206,17 +209,6 @@ export default async function VendorHome() {
         </section>
       )}
 
-      {/* Une seule bande de chiffres, séparée par des filets. */}
-      <dl className={"grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line lg:grid-cols-4"}>
-        {tiles.map((tile) => (
-          <div key={tile.label} className="flex flex-col bg-surface p-4 sm:p-5">
-            <dt className="text-sm text-muted">{tile.label}</dt>
-            <dd className="mt-1.5 text-xl font-bold tabular-nums sm:text-2xl">{tile.value}</dd>
-            {tile.hint && <dd className="mt-1 text-[13px] text-muted">{tile.hint}</dd>}
-          </div>
-        ))}
-      </dl>
-
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section className={`${card} p-5`}>
           <h2 className={cardTitle}>{text("vendeur/ventes-titre")}</h2>
@@ -226,27 +218,7 @@ export default async function VendorHome() {
 
         <section className={`${card} p-5`}>
           <h2 className={cardTitle}>{text("vendeur/a-faire")}</h2>
-          {todo.length === 0 ? (
-            <p className="mt-3 text-[15px] leading-relaxed text-muted">
-              {text("vendeur/rien-a-faire")}
-            </p>
-          ) : (
-            <ul className="mt-2 divide-y divide-line">
-              {todo.map((item) => (
-                <li key={item.label}>
-                  <Link
-                    href={item.href}
-                    className="flex min-h-13 items-center justify-between gap-3 py-2 text-[15px] underline-offset-4 hover:underline"
-                  >
-                    {item.label}
-                    <span className="min-w-8 rounded-md bg-amber-500/15 px-2 py-1 text-center text-sm font-bold tabular-nums text-warn">
-                      {item.count}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
+          <TodoList items={todo} empty={text("vendeur/rien-a-faire")} />
         </section>
 
         <section className={card}>

@@ -5,13 +5,14 @@ import { PartnersBand } from "@/components/partners-band";
 import { AssistantDock } from "@/components/assistant-panel";
 import { PHOTOS, Photo } from "@/components/photo";
 import { Logo } from "@/components/logo";
+import { QuoteLink } from "@/components/quote-link";
+import { SceneVideo } from "@/components/dashboard/scene-video";
 import { QuoteForm } from "@/components/quote-form";
 import { ServiceQuoteLink } from "@/components/service-quote-link";
 import { WorldNetworkMap } from "@/components/world-network-map";
 import { buildNetworkMap } from "@/lib/network-map-data";
 import { TrackForm } from "@/components/track-form";
 import {
-  IconArrowRight,
   IconCheck,
   IconClock,
   IconGlobe,
@@ -243,18 +244,15 @@ function TrackingPanel({
 
   return (
     <div
-      className={`rounded-2xl border border-line bg-surface p-4 sm:p-6 ${
+      className={`rounded-2xl bg-surface p-5 text-foreground shadow-[0_24px_60px_-24px_rgba(0,0,0,0.6)] sm:p-7 ${
         latest
           ? "grid gap-5 lg:grid-cols-[1.35fr_1fr] lg:items-center lg:gap-8"
           : ""
       }`}
     >
       <div>
-        <div className="flex items-center gap-2 text-brand-dark">
-          <IconPackage className="size-5" />
-          <p className="text-sm font-semibold">{t.track.title}</p>
-        </div>
-        <p className="mt-1 text-xs leading-relaxed text-muted">
+        <h2 className="text-xl normal-case sm:text-2xl">{t.track.title}</h2>
+        <p className="mt-1 text-[15px] leading-relaxed text-muted">
           {t.track.text}
         </p>
 
@@ -277,7 +275,7 @@ function TrackingPanel({
           </div>
           {origin && destination && (
             <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted">
-              {origin} <span aria-hidden>→</span> {destination}
+              {origin}, {destination}
             </p>
           )}
           <ol className="mt-3 flex items-center gap-1">
@@ -333,7 +331,7 @@ function ContactCard({
         {office.phone && (
           <a
             href={telHref(office.phone)}
-            className="inline-flex items-center gap-1 inline-flex min-h-10 items-center rounded-lg border border-line px-3 hover:border-brand"
+            className="inline-flex min-h-10 gap-1 items-center rounded-lg border border-line px-3 hover:border-brand"
           >
             <IconPhone className="size-3" /> {office.phone}
           </a>
@@ -341,7 +339,7 @@ function ContactCard({
         {office.email && (
           <a
             href={`mailto:${office.email}`}
-            className="inline-flex items-center gap-1 inline-flex min-h-10 items-center rounded-lg border border-line px-3 hover:border-brand"
+            className="inline-flex min-h-10 gap-1 items-center rounded-lg border border-line px-3 hover:border-brand"
           >
             <IconMail className="size-3" /> {write}
           </a>
@@ -455,7 +453,7 @@ export default async function Home() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "MovingCompany",
-    name: "NATAPHIL GLOBAL LOGISTICS",
+    name: site.brandName,
     description:
       t.meta.description,
     url: siteUrl(),
@@ -490,7 +488,7 @@ export default async function Home() {
         {/* ------------------------------------------------------------------ */}
         {/* Héros                                                              */}
         {/* ------------------------------------------------------------------ */}
-        <section className="relative isolate overflow-hidden bg-[#0e1113] text-white">
+        <section className="relative isolate overflow-hidden bg-[#0a2a1f] text-white">
           <Image
             src={PHOTOS["terminal-conteneurs"].src}
             alt={PHOTOS["terminal-conteneurs"].alt}
@@ -500,9 +498,9 @@ export default async function Home() {
             className="-z-20 object-cover object-[25%_50%] lg:object-center"
           />
           {/* Voile : le texte reste lisible quelle que soit la photo dessous. */}
-          <div className="absolute inset-0 -z-10 bg-[#0e1113]/60 lg:bg-transparent lg:bg-gradient-to-r lg:from-[#0e1113]/95 lg:via-[#0e1113]/75 lg:to-[#0e1113]/10" />
-          <div className="mx-auto w-full max-w-7xl px-4 pb-10 pt-14 sm:px-6 sm:pt-20 lg:pb-16 lg:pt-28">
-            <div className="rise max-w-2xl">
+          <div className="absolute inset-0 -z-10 bg-[#0a2a1f]/75 lg:bg-transparent lg:bg-gradient-to-r lg:from-[#0a2a1f] lg:via-[#0a2a1f]/75 lg:to-[#0a2a1f]/5" />
+          <div className="mx-auto w-full max-w-7xl px-4 pb-9 pt-12 sm:px-6 sm:pt-20 lg:pb-14 lg:pt-28">
+            <div className="rise max-w-3xl">
               {/* Le sur-titre d'origine répète la seconde ligne du titre : il ne
                   s'affiche que s'il a été réécrit depuis l'administration. */}
               {hero.eyebrow.trim().toLowerCase() !== hero.titleHighlight.trim().toLowerCase() && (
@@ -514,48 +512,30 @@ export default async function Home() {
                * est forcé (`block`) plutôt que laissé au hasard : sinon le
                * navigateur posait un « de » orphelin en fin de première ligne.
                */}
-              <h1 className="mt-4 text-[1.6rem] font-extrabold leading-[1.12] tracking-tight sm:text-[2rem] lg:text-[2.05rem] xl:text-[2.85rem]">
+              <h1 className="text-[2rem] font-extrabold leading-[1.1] tracking-tight sm:text-[2.6rem] lg:text-[3.2rem]">
                 <span className="block">{hero.titleTop}</span>
-                <span className="block text-accent">{hero.titleHighlight}</span>
+                <span className="block">{hero.titleHighlight}</span>
               </h1>
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/80 sm:text-[15px]">
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-white/90 sm:text-lg">
                 {hero.text}
               </p>
 
               <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
-                <Link
-                  href="/#devis"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-[#08130c] transition hover:brightness-105"
+                <QuoteLink
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-[#08130c] transition hover:brightness-105"
                 >
                   {hero.quote}
-                  <IconArrowRight className="size-4" />
-                </Link>
+                </QuoteLink>
                 <Link
                   href="/suivi"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-surface/5 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-surface/15"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/50 px-5 py-3 text-sm font-semibold text-white transition hover:border-white"
                 >
                   {hero.track}
                 </Link>
               </div>
-
-              <ul className="mt-7 hidden max-w-md grid-cols-1 gap-x-4 gap-y-2.5 text-[13px] text-white/85 sm:grid sm:grid-cols-2">
-                {[
-                  { icon: IconTruck, label: t.hero.badges.local },
-                  { icon: IconGlobe, label: t.hero.badges.international },
-                  { icon: IconWarehouse, label: t.hero.badges.warehouses },
-                  { icon: IconPackage, label: t.hero.badges.tracking },
-                ].map((item) => (
-                  <li key={item.label} className="flex items-center gap-2 whitespace-nowrap">
-                    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-surface/10 text-accent">
-                      <item.icon className="size-4" />
-                    </span>
-                    {item.label}
-                  </li>
-                ))}
-              </ul>
             </div>
           </div>
-          <div className="relative mx-auto w-full max-w-7xl px-4 pb-10 sm:px-6 lg:pb-12">
+          <div className="relative mx-auto w-full max-w-7xl px-4 pb-10 sm:px-6 lg:pb-14">
             <TrackingPanel latest={latest} t={t} locale={locale} />
           </div>
         </section>
@@ -667,34 +647,25 @@ export default async function Home() {
                 title={t.importExport.title}
                 intro={t.importExport.intro}
               />
-              <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl border border-line bg-background p-4">
-                  <p className="text-sm font-semibold text-brand">
-                    {t.importExport.toCongo}
-                  </p>
-                  <p className="mt-1.5 text-sm text-muted">
-                    {t.importExport.toCongoText}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-line bg-background p-4">
-                  <p className="text-sm font-semibold text-brand">
-                    {t.importExport.fromCongo}
-                  </p>
-                  <p className="mt-1.5 text-sm text-muted">
-                    {t.importExport.fromCongoText}
-                  </p>
-                </div>
-              </div>
-              <Link
-                href="/#devis"
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold transition hover:bg-brand-dark"
+              <dl className="mt-7 divide-y divide-line border-y border-line">
+                {[
+                  [t.importExport.toCongo, t.importExport.toCongoText],
+                  [t.importExport.fromCongo, t.importExport.fromCongoText],
+                ].map(([title, detail]) => (
+                  <div key={title} className="py-4">
+                    <dt className="text-lg font-semibold">{title}</dt>
+                    <dd className="mt-1 text-[15px] leading-relaxed text-muted">{detail}</dd>
+                  </div>
+                ))}
+              </dl>
+              <QuoteLink
+                className="mt-5 inline-flex items-center gap-2 rounded-lg bg-brand px-5 py-3 text-sm font-semibold transition hover:bg-brand-dark"
               >
                 {t.importExport.cta}
-                <IconArrowRight className="size-4" />
-              </Link>
+              </QuoteLink>
             </div>
 
-            <div className="overflow-hidden rounded-3xl border border-line">
+            <div className="overflow-hidden rounded-2xl">
               <Photo
                 name="route-conteneurs"
                 rounded="rounded-none"
@@ -710,7 +681,7 @@ export default async function Home() {
         {/* ------------------------------------------------------------------ */}
         <section id="livraison" className="mx-auto w-full max-w-7xl scroll-mt-20 px-4 py-14 sm:px-6 lg:py-20">
           <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
-            <div className="overflow-hidden rounded-3xl border border-line">
+            <div className="overflow-hidden rounded-2xl">
               <Photo
                 name="livraison-colis"
                 rounded="rounded-none"
@@ -740,7 +711,7 @@ export default async function Home() {
                 </Link>
                 <a
                   href={telHref(site.phone)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-[#08130c] hover:brightness-105"
+                  className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-[#08130c] hover:brightness-105"
                 >
                   <IconPhone className="size-4" /> {t.delivery.call}
                 </a>
@@ -752,29 +723,96 @@ export default async function Home() {
         {/* ------------------------------------------------------------------ */}
         {/* Comment ça marche                                                  */}
         {/* ------------------------------------------------------------------ */}
-        <section className="border-y border-line bg-surface">
-          <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
-            <SectionHead
-              align="center"
-              title={t.steps.title}
-              intro={t.steps.intro}
-            />
-            <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {steps(t).map((step, index) => (
-                <li
-                  key={step.title}
-                  className="relative rounded-2xl border border-line bg-background p-5"
-                >
-                  <span className="grid size-9 place-items-center rounded-xl bg-brand text-sm font-semibold">
+        <section className="bg-[#0a2a1f] text-white">
+          <div className="mx-auto grid w-full max-w-7xl items-center gap-x-12 gap-y-4 px-4 py-14 sm:px-6 lg:grid-cols-2 lg:py-16">
+            <div>
+              <SectionHead tone="dark" title={t.steps.title} intro={t.steps.intro} />
+              <SceneVideo name="colis" className="mt-4 h-64 w-full object-contain sm:h-96" />
+            </div>
+            <ol>
+              {steps(t).map((step, index, all) => (
+                <li key={step.title} className="relative flex gap-5 pb-8 last:pb-0">
+                  {index < all.length - 1 && (
+                    <span aria-hidden className="absolute bottom-0 left-5 top-10 w-px bg-white/25" />
+                  )}
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-base font-bold">
                     {index + 1}
                   </span>
-                  <h3 className="mt-3 text-base font-semibold">{step.title}</h3>
-                  <p className="mt-1.5 text-[15px] leading-relaxed text-muted">
-                    {step.text}
-                  </p>
+                  <div>
+                    <h3 className="pt-1.5 text-lg font-semibold">{step.title}</h3>
+                    <p className="mt-1 text-[15px] leading-relaxed text-white/80">{step.text}</p>
+                  </div>
                 </li>
               ))}
             </ol>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------------ */}
+        {/* Ouvrir sa boutique                                                 */}
+        {/* ------------------------------------------------------------------ */}
+        {site.features.shop && site.features.vendorSignup && (
+        <section
+          id="vendre"
+          className="scroll-mt-20 border-b border-line bg-surface"
+        >
+          <div className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:gap-14 lg:py-16">
+            <Photo
+              name="boutique-wax"
+              rounded="rounded-2xl"
+              sizes="(min-width: 1024px) 48vw, 100vw"
+              className="aspect-3/2 w-full lg:order-last"
+            />
+            <div>
+              <SectionHead title={t.shop.bvTitle} intro={t.shop.bvIntro} />
+              <ol className="mt-6 space-y-4">
+                {[
+                  [t.shop.bvStep1, t.shop.bvStep1T],
+                  [t.shop.bvStep2, t.shop.bvStep2T],
+                  [t.shop.bvStep3, t.shop.bvStep3T],
+                ].map(([title, detail], index) => (
+                  <li key={title} className="flex gap-4">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-sm font-bold text-brand-dark">
+                      {index + 1}
+                    </span>
+                    <div>
+                      <h3 className="text-base font-semibold normal-case">
+                        {title}
+                      </h3>
+                      <p className="mt-0.5 text-[15px] leading-relaxed text-muted">
+                        {detail}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <Link
+                href="/devenir-fournisseur"
+                className="mt-7 inline-flex min-h-12 items-center rounded-lg bg-brand px-6 text-[15px] font-semibold hover:bg-brand-dark"
+              >
+                {t.shop.bvCtaNew}
+              </Link>
+            </div>
+          </div>
+        </section>
+        )}
+
+        {/* ------------------------------------------------------------------ */}
+        {/* Engagements                                                        */}
+        {/* ------------------------------------------------------------------ */}
+        <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
+          <SectionHead
+            title={t.commitments.title}
+            intro={t.commitments.intro}
+          />
+          <div className="mt-9 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+            {engagements(t).map((item) => (
+              <div key={item.title} className="border-t-2 border-brand pt-5">
+                <item.icon className="size-7 text-brand-dark" />
+                <h3 className="mt-3 text-lg font-semibold">{item.title}</h3>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-muted">{item.text}</p>
+              </div>
+            ))}
           </div>
         </section>
 
@@ -815,13 +853,11 @@ export default async function Home() {
                         {t.destinations.notListedText}
                       </p>
                     </div>
-                    <Link
-                      href="/#devis"
+                    <QuoteLink
                       className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent"
                     >
                       {t.destinations.checkMine}
-                      <IconArrowRight className="size-3.5" />
-                    </Link>
+                    </QuoteLink>
                   </article>
                 </div>
               ) : (
@@ -830,13 +866,11 @@ export default async function Home() {
                     {t.destinations.networkUpdating}
                   </p>
                   <p className="mt-1.5">{t.destinations.networkUpdatingText}</p>
-                  <Link
-                    href="/#devis"
+                  <QuoteLink
                     className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-accent"
                   >
                     {t.destinations.requestCheck}
-                    <IconArrowRight className="size-4" />
-                  </Link>
+                  </QuoteLink>
                 </div>
               )}
 
@@ -850,91 +884,21 @@ export default async function Home() {
               <div className="mt-6 flex flex-wrap gap-2.5">
                 <Link
                   href="/destinations"
-                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-[#08130c] hover:brightness-105"
+                  className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-[#08130c] hover:brightness-105"
                 >
                   {t.destinations.seeAll}
-                  <IconArrowRight className="size-4" />
                 </Link>
-                <Link
-                  href="/#devis"
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-5 py-3 text-sm font-semibold text-white hover:bg-surface/10"
+                <QuoteLink
+                  className="inline-flex items-center gap-2 rounded-lg border border-white/50 px-5 py-3 text-sm font-semibold text-white hover:bg-surface/10"
                 >
                   {t.destinations.checkRoute}
-                </Link>
+                </QuoteLink>
               </div>
             </div>
 
             <div className="mx-auto w-full max-w-[560px]">
               <WorldNetworkMap data={networkMap} t={t} />
             </div>
-          </div>
-        </section>
-
-        {/* ------------------------------------------------------------------ */}
-        {/* Ouvrir sa boutique                                                 */}
-        {/* ------------------------------------------------------------------ */}
-        <section
-          id="vendre"
-          className="scroll-mt-20 border-b border-line bg-surface"
-        >
-          <div className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:gap-14 lg:py-16">
-            <Photo
-              name="boutique-wax"
-              rounded="rounded-2xl"
-              sizes="(min-width: 1024px) 48vw, 100vw"
-              className="aspect-3/2 w-full lg:order-last"
-            />
-            <div>
-              <SectionHead title={t.shop.bvTitle} intro={t.shop.bvIntro} />
-              <ol className="mt-6 space-y-4">
-                {[
-                  [t.shop.bvStep1, t.shop.bvStep1T],
-                  [t.shop.bvStep2, t.shop.bvStep2T],
-                  [t.shop.bvStep3, t.shop.bvStep3T],
-                ].map(([title, detail], index) => (
-                  <li key={title} className="flex gap-4">
-                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-sm font-bold text-brand-dark">
-                      {index + 1}
-                    </span>
-                    <div>
-                      <h3 className="text-base font-semibold normal-case">
-                        {title}
-                      </h3>
-                      <p className="mt-0.5 text-[15px] leading-relaxed text-muted">
-                        {detail}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-              <Link
-                href="/devenir-fournisseur"
-                className="mt-7 inline-flex min-h-12 items-center rounded-xl bg-brand px-6 text-[15px] font-semibold hover:bg-brand-dark"
-              >
-                {t.shop.bvCtaNew}
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        {/* ------------------------------------------------------------------ */}
-        {/* Engagements                                                        */}
-        {/* ------------------------------------------------------------------ */}
-        <section className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
-          <SectionHead
-            title={t.commitments.title}
-            intro={t.commitments.intro}
-          />
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {engagements(t).map((item) => (
-              <article key={item.title} className="rounded-2xl border border-line bg-surface p-5">
-                <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand-dark">
-                  <item.icon className="size-5" />
-                </span>
-                <h3 className="mt-3 text-base font-semibold">{item.title}</h3>
-                <p className="mt-1.5 text-[15px] leading-relaxed text-muted">{item.text}</p>
-              </article>
-            ))}
           </div>
         </section>
 
@@ -958,13 +922,12 @@ export default async function Home() {
               </ul>
               <Link
                 href="/#contact"
-                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold transition hover:bg-brand-dark"
+                className="mt-6 inline-flex items-center gap-2 rounded-lg bg-brand px-5 py-3 text-sm font-semibold transition hover:bg-brand-dark"
               >
                 {t.companies.cta}
-                <IconArrowRight className="size-4" />
               </Link>
             </div>
-            <div className="overflow-hidden rounded-3xl border border-line">
+            <div className="overflow-hidden rounded-2xl">
               <Photo
                 name="magasinier-cartons"
                 rounded="rounded-none"
@@ -1030,7 +993,14 @@ export default async function Home() {
               </div>
             </div>
 
-            <QuoteForm whatsapp={site.whatsapp} t={t.quote} />
+            {site.features.quotes ? (
+              <QuoteForm whatsapp={site.whatsapp} t={t.quote} />
+            ) : (
+              <div className="rounded-2xl bg-surface p-7">
+                <h3 className="text-xl font-bold">{t.closed.quotes.title}</h3>
+                <p className="mt-2 text-[15px] leading-relaxed text-muted">{t.closed.quotes.text}</p>
+              </div>
+            )}
           </div>
         </section>
 
@@ -1203,7 +1173,7 @@ export default async function Home() {
         {/* ------------------------------------------------------------------ */}
         <section id="apropos" className="scroll-mt-20 border-y border-line bg-surface">
           <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1fr] lg:items-center lg:py-20">
-            <div className="overflow-hidden rounded-3xl border border-line">
+            <div className="overflow-hidden rounded-2xl">
               <Photo
                 name="reunion-travail"
                 rounded="rounded-none"
@@ -1215,7 +1185,7 @@ export default async function Home() {
               <div className="mb-6 flex items-center gap-3">
                 <Logo size="md" />
                 <div>
-                  <p className="text-sm font-semibold">NATAPHIL GLOBAL LOGISTICS</p>
+                  <p className="text-sm font-semibold">{site.brandName}</p>
                   <p className="text-[13px] text-muted">
                     {t.about.intlLogistics}
                   </p>
@@ -1268,7 +1238,7 @@ export default async function Home() {
         {/* Appel à l'action                                                   */}
         {/* ------------------------------------------------------------------ */}
         <section className="px-4 py-14 sm:px-6">
-          <div className="relative isolate mx-auto w-full max-w-7xl overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f2e21] via-[#123a29] to-[#0e1113] px-6 py-10 text-white sm:px-10 sm:py-12">
+          <div className="relative isolate mx-auto w-full max-w-7xl overflow-hidden rounded-2xl bg-[#0a2a1f] px-6 py-10 text-white sm:px-10 sm:py-12">
             <div className="absolute inset-0 -z-10">
               <Image
                 src={PHOTOS["livraison-moto"].src}
@@ -1278,7 +1248,7 @@ export default async function Home() {
                 sizes="100vw"
                 className="object-cover object-center"
               />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#0b2419] via-[#0b2419]/90 to-[#0b2419]/50" />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#0a2a1f] via-[#0a2a1f]/85 to-[#0a2a1f]/25" />
             </div>
             <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
               <div className="max-w-xl">
@@ -1290,16 +1260,14 @@ export default async function Home() {
                 </p>
               </div>
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-                <Link
-                  href="/#devis"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-[#08130c] transition hover:brightness-105"
+                <QuoteLink
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-[#08130c] transition hover:brightness-105"
                 >
                   {t.cta.quote}
-                  <IconArrowRight className="size-4" />
-                </Link>
+                </QuoteLink>
                 <a
                   href={telHref(site.phone)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/30 px-5 py-3 text-sm font-semibold text-white transition hover:bg-surface/10"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/50 px-5 py-3 text-sm font-semibold text-white transition hover:bg-surface/10"
                 >
                   <IconPhone className="size-4" />
                   {site.phone}

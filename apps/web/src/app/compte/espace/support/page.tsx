@@ -3,11 +3,14 @@ import { redirect } from "next/navigation";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import {
   ApiError,
+  getSiteSettings,
   listClientShipments,
   listSupportThreads,
   type Shipment,
   type SupportThread,
 } from "@/lib/api";
+import { dictionary } from "@/lib/i18n";
+import { currentLocale } from "@/lib/i18n/server";
 import { readSession } from "@/lib/server-api";
 import { SupportPanel } from "./support-client";
 
@@ -24,6 +27,9 @@ export const metadata = { title: "Support et réclamations" };
 export default async function SupportPage() {
   const session = await readSession();
   if (!session.token) redirect("/compte?next=/compte/espace/support");
+
+  const { features } = await getSiteSettings();
+  const locale = await currentLocale();
 
   let threads: SupportThread[] = [];
   let shipments: Shipment[] = [];
@@ -75,6 +81,12 @@ export default async function SupportPage() {
         {error && (
           <p role="alert" className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/15 p-3 text-xs text-rose-300">
             {error}
+          </p>
+        )}
+
+        {!features.support && (
+          <p className="mt-4 rounded-xl bg-amber-500/15 p-4 text-[15px] text-warn">
+            {dictionary(locale).closed.support}
           </p>
         )}
 

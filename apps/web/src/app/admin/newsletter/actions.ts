@@ -1,80 +1,104 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { readSession } from "@/lib/server-api";
-import { sendNewsletter, type NewsletterResult } from "@/lib/api";
 import type { ActionState } from "@/lib/action-state";
+import {
+  announceCampaign,
+  ApiError,
+  deleteCampaign,
+  previewNewsletter,
+  sendNewsletter,
+  testNewsletter,
+  type ApiSession,
+  type NewsletterInput,
+  type NewsletterList,
+} from "@/lib/api";
+import { fill } from "@/lib/i18n";
+import { adminText, type AdminTranslator } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
+import { mailReason } from "@/lib/mail-failure";
+import { readSession } from "@/lib/server-api";
 
-/**
- * État du formulaire de campagne.
- *
- * `needsConfirmation` reste dans le module client : voir
- * `newsletter/newsletter-state.ts` (un fichier `"use server"` ne peut exporter
- * que des fonctions asynchrones).
- */
-export type NewsletterState = Pick<ActionState, "error"> & {
-  result: NewsletterResult | null;
-  /** `true` quand l'envoi a été simulé : l'agent doit confirmer. */
-  needsConfirmation: boolean;
+export type DraftState = ActionState & {
+  /** Message tel qu'il partira, affiché dans l'aperçu. */
+  html?: string;
+  /** Renseigné quand il ne reste qu'à confirmer : nombre de destinataires. */
+  ready?: number;
+  sent?: boolean;
 };
 
-/**
- * Envoi de la newsletter.
- *
- * Deux temps : le premier passage **simule** (aucun message ne part) et
- * annonce le nombre de destinataires ; le second, déclenché par le bouton
- * « Confirmer l'envoi », envoie réellement. Une campagne ne part donc jamais
- * d'un simple clic dans un formulaire rempli par erreur.
- */
-export async function submitNewsletter(
-  _previous: NewsletterState,
-  formData: FormData,
-): Promise<NewsletterState> {
-  const subject = String(formData.get("subject") ?? "").trim();
-  const body = String(formData.get("body") ?? "").trim();
-  const confirm = String(formData.get("confirm") ?? "") === "1";
-  const recipients = formData
-    .getAll("recipient")
-    .map((value) => String(value))
-    .filter(Boolean);
+const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 
-  if (subject.length < 3) {
-    return { error: "Indiquez un objet d'au moins 3 caractères.", result: null, needsConfirmation: false };
-  }
-  if (body.length < 10) {
-    return {
-      error: "Le message est trop court (10 caractères minimum).",
-      result: null,
-      needsConfirmation: false,
-    };
-  }
+const draft = (form: FormData): NewsletterInput => ({
+  subject: field(form, "subject"),
+  body: field(form, "body"),
+  audiences: form.getAll("audience").map(String) as NewsletterList[],
+  buttonLabel: field(form, "buttonLabel") || undefined,
+  buttonUrl: field(form, "buttonUrl") || undefined,
+  announce: form.get("announce") === "on",
+});
 
+async function run<T extends ActionState>(
+  work: (session: ApiSession, text: AdminTranslator) => Promise<T>,
+): Promise<T | ActionState> {
+  const text = adminText(await currentLocale());
   try {
-    const session = await readSession();
-    const result = await sendNewsletter(
-      {
-        subject,
-        body,
-        recipientIds: recipients.length ? recipients : undefined,
-        send: confirm,
-      },
-      session,
-    );
-
-    if (!confirm) {
-      return { error: null, result, needsConfirmation: true };
-    }
-
-    revalidatePath("/admin/newsletter");
-    return { error: null, result, needsConfirmation: false };
+    return await work(await readSession(), text);
   } catch (cause) {
-    return {
-      error:
-        cause instanceof Error
-          ? cause.message
-          : "L'envoi a échoué. Vérifiez la configuration e-mail dans les Réglages.",
-      result: null,
-      needsConfirmation: false,
-    };
+    return { error: cause instanceof ApiError ? cause.message : text("change/panne"), ok: null };
   }
+}
+
+/**
+ * Un seul formulaire, quatre gestes : aperçu, essai, préparation, envoi.
+ *
+ * « Préparer » compte les destinataires sans rien envoyer ; seul « Envoyer à
+ * N personnes » lance la campagne.
+ */
+export async function composeNewsletter(
+  _state: DraftState,
+  form: FormData,
+): Promise<DraftState> {
+  const input = draft(form);
+  const intent = field(form, "intent");
+  return run<DraftState>(async (session, text) => {
+    const refuse = (error: string): DraftState => ({ error, ok: null });
+    if (input.subject.length < 3) return refuse(text("newsletter/court-objet"));
+    if (input.body.length < 10) return refuse(text("newsletter/court-message"));
+    if (input.audiences.length === 0) return refuse(text("newsletter/aucune-liste"));
+
+    if (intent === "send") {
+      const result = await sendNewsletter({ ...input, send: true }, session);
+      revalidatePath("/admin/newsletter");
+      return {
+        error: null,
+        ok: fill(text("newsletter/partie"), { n: result.audience ?? 0 }),
+        sent: true,
+      };
+    }
+    const { html } = await previewNewsletter(input, session);
+    if (intent === "test") {
+      const to = field(form, "to");
+      const result = await testNewsletter({ ...input, to }, session);
+      return result.sent
+        ? { error: null, ok: `${text("newsletter/essai-ok")} ${to}.`, html }
+        : { error: mailReason(text, { reason: result.reason, error: null }), ok: null, html };
+    }
+    if (intent === "prepare") {
+      const { audience } = await sendNewsletter({ ...input, send: false }, session);
+      return { error: null, ok: text("newsletter/verifier"), html, ready: audience ?? 0 };
+    }
+    return { error: null, ok: null, html };
+  });
+}
+
+export async function changeCampaign(_state: ActionState, form: FormData): Promise<ActionState> {
+  const id = field(form, "id");
+  return run(async (session, text) => {
+    const remove = field(form, "intent") === "delete";
+    if (remove) await deleteCampaign(id, session);
+    else await announceCampaign(id, field(form, "announce") === "1", session);
+    revalidatePath("/", "layout");
+    return { error: null, ok: remove ? text("newsletter/supprimee") : null };
+  });
 }

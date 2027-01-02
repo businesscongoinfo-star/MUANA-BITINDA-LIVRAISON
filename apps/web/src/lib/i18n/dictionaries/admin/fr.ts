@@ -18,6 +18,8 @@ export const adminFr = {
       administration: "Administration",
     },
     links: {
+      platform: "Identité et modules",
+      gateways: "Passerelles",
       dashboard: "Tableau de bord",
       shipments: "Expéditions",
       scan: "Scanner un colis",

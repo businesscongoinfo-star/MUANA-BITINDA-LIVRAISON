@@ -13,6 +13,7 @@ import { CountryMultiSelect } from "@/components/country-select";
 import type { Agency, TeamMember } from "@/lib/api";
 import { saveMember, type FormState } from "../actions";
 import { RoleSelect } from "../role-select";
+import { keepForm } from "@/lib/keep-form";
 
 const initial: FormState = { error: null, ok: null };
 const ROLES: Role[] = STAFF_ROLE_OPTIONS;
@@ -37,7 +38,7 @@ export function MemberEditor({
 
   return (
     <form
-      action={action}
+      action={action} onSubmit={keepForm(action)}
       className="rounded-xl border border-line bg-surface p-5"
     >
       <input type="hidden" name="id" value={member.id} />
@@ -48,12 +49,12 @@ export function MemberEditor({
       </p>
 
       {state.error && (
-        <p className="mt-3 rounded-lg bg-rose-500/15 p-2 text-xs text-rose-300">
+        <p role="alert" className="mt-3 rounded-lg bg-rose-500/15 p-2 text-xs text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="mt-3 rounded-lg bg-emerald-500/15 p-2 text-xs text-emerald-300">
+        <p role="status" className="mt-3 rounded-lg bg-emerald-500/15 p-2 text-xs text-emerald-300">
           {state.ok}
         </p>
       )}

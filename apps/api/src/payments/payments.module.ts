@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { FxAdminController, PaymentsController } from './payments.controller.js';
+import { GatewayController } from './gateway.controller.js';
+import { SiteModule } from '../site/site.module.js';
 import { FxService } from './fx.service.js';
 import { MonerailsService } from './monerails.service.js';
 
@@ -11,7 +13,8 @@ import { MonerailsService } from './monerails.service.js';
  * besoin de `ShopService` pour appliquer les statuts).
  */
 @Module({
-  controllers: [PaymentsController, FxAdminController],
+  imports: [SiteModule],
+  controllers: [PaymentsController, FxAdminController, GatewayController],
   providers: [MonerailsService, FxService],
   exports: [MonerailsService, FxService],
 })

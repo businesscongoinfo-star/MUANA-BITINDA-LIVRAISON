@@ -135,12 +135,12 @@ export function CategoryFeeGrid({
       </div>
 
       {state.error && (
-        <p className="rounded-lg border border-rose-500/30 bg-rose-500/15 px-3 py-2 text-xs text-rose-300">
+        <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/15 px-3 py-2 text-xs text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-3 py-2 text-xs text-emerald-300">
+        <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-3 py-2 text-xs text-emerald-300">
           {state.ok}
         </p>
       )}

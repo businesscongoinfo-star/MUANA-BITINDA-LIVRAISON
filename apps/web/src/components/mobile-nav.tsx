@@ -33,7 +33,7 @@ export function MobileNav({
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="xl:hidden">
+    <div className="lg:hidden">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
@@ -49,7 +49,7 @@ export function MobileNav({
       </button>
 
       {open && (
-        <div className="fixed inset-x-0 top-14 z-40 max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b border-line bg-surface p-4 shadow-lg sm:top-16 sm:max-h-[calc(100dvh-4rem)]">
+        <div className="fixed inset-x-0 top-16 lg:top-[76px] z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-line bg-surface p-4 shadow-lg ">
           <ul className="space-y-1">
             {items.map((item) => (
               <li key={item.key}>
@@ -62,8 +62,8 @@ export function MobileNav({
                       : "text-foreground hover:bg-black/[0.04]"
                   }`}
                 >
-                  <span className="text-sm font-semibold">{item.label}</span>
-                  <span className="text-[13px] text-muted">{item.hint}</span>
+                  <span className="text-base font-semibold">{item.label}</span>
+                  <span className="line-clamp-1 text-sm text-muted">{item.hint}</span>
                 </Link>
               </li>
             ))}
@@ -88,7 +88,7 @@ export function MobileNav({
             href={`tel:${phone.replace(/[^\d+]/g, "")}`}
             className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-muted"
           >
-            {labels.call} · {phone}
+            {labels.call}, {phone}
           </a>
         </div>
       )}

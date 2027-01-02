@@ -47,6 +47,14 @@ const ACTION_LABELS: Record<string, string> = {
   'payout.settle': 'Virement enregistré',
   'fx.update': 'Taux et frais modifiés',
   'payout.refuse': 'Décaissement refusé',
+  'site.logo': 'Logo de la plateforme changé',
+  'site.features': 'Partie du site ouverte ou fermée',
+  'gateway.update': 'Passerelle réglée',
+  'newsletter.send': 'Newsletter envoyée',
+  'vendor.update': 'Boutique modifiée',
+  'vendor.delete': 'Boutique supprimée',
+  'customer.remove': 'Fiche client supprimée',
+  'user.delete': 'Membre supprimé',
 };
 
 export function auditActionLabel(action: string): string {

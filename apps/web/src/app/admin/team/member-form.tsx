@@ -13,6 +13,7 @@ import { CountryMultiSelect } from "@/components/country-select";
 import type { Agency } from "@/lib/api";
 import { submitMember, type FormState } from "./actions";
 import { RoleSelect } from "./role-select";
+import { keepForm } from "@/lib/keep-form";
 
 const initial: FormState = { error: null, ok: null };
 const inputClass =
@@ -26,10 +27,23 @@ export function MemberForm({ agencies }: { agencies: Agency[] }) {
   const [role, setRole] = useState<Role>("AGENT");
   const [countries, setCountries] = useState<string[]>([]);
   const [permissions, setPermissions] = useState<string[]>([]);
+  // Une création réussie repart d'un formulaire vide ; un refus garde la saisie.
+  const [seen, setSeen] = useState(state);
+  const [round, setRound] = useState(0);
+  if (seen !== state) {
+    setSeen(state);
+    if (state.ok) {
+      setRole("AGENT");
+      setCountries([]);
+      setPermissions([]);
+      setRound(round + 1);
+    }
+  }
 
   return (
     <form
-      action={action}
+      key={round}
+      action={action} onSubmit={keepForm(action)}
       className="rounded-xl border border-line bg-surface p-5"
     >
       <h2 className="text-sm font-semibold">{text("team/ajouter-un-membre")}</h2>
@@ -38,12 +52,12 @@ export function MemberForm({ agencies }: { agencies: Agency[] }) {
       </p>
 
       {state.error && (
-        <p className="mt-3 rounded-lg bg-rose-500/15 p-2 text-xs text-rose-300">
+        <p role="alert" className="mt-3 rounded-lg bg-rose-500/15 p-2 text-xs text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="mt-3 rounded-lg bg-emerald-500/15 p-2 text-xs text-emerald-300">
+        <p role="status" className="mt-3 rounded-lg bg-emerald-500/15 p-2 text-xs text-emerald-300">
           {state.ok}
         </p>
       )}

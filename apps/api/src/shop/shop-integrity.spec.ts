@@ -18,6 +18,7 @@ function build() {
   let calls = 0;
   const monerails = {
     configured: true,
+    accepting: true,
     createCollection: vi.fn(async () => ({
       id: `col-${(calls += 1)}`,
       status: 'pending',
@@ -370,5 +371,21 @@ describe('espace vendeur — cloisonnement et formulaires', () => {
     expect(await shop.vendorEarnings(vendor.id)).toEqual({ XAF: { available: 1_900, pending: 0 } });
     await shop.updateOrder(paid.id!, { status: 'CANCELLED' });
     expect(await shop.vendorEarnings(vendor.id)).toEqual({});
+  });
+});
+
+describe('boutique — suppression par la direction', () => {
+  it('efface une boutique sans commande avec ses articles, sinon demande de la suspendre', async () => {
+    const { shop, shopFor, article, vendors } = build();
+    const empty = await shopFor('vide');
+    await article({ vendorId: empty.id });
+    expect(await shop.deleteVendor(empty.id)).toEqual({ deleted: true, name: 'vide', products: 1 });
+    await expect(vendors.get(empty.id)).rejects.toThrow();
+
+    const busy = await shopFor('kongo');
+    const item = await article({ vendorId: busy.id });
+    await shop.createOrder({ ...client, clientKey: 'cle-suppr', lines: one(item.id, 1) } as never);
+    await expect(shop.deleteVendor(busy.id)).rejects.toThrow('Suspendez la boutique');
+    expect((await vendors.get(busy.id)).name).toBe('kongo');
   });
 });

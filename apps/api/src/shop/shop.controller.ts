@@ -32,6 +32,7 @@ import {
   UpdateShopStaffDto,
   type ShopChannel,
 } from './shop.dto.js';
+import { FeatureGate } from '../common/features.js';
 
 /**
  * Boutique publique.
@@ -82,6 +83,7 @@ export class PublicShopController {
 
   /** Dépôt d'une commande (rejouable avec `clientKey`). */
   @Post('orders')
+  @UseGuards(FeatureGate('shop'))
   createOrder(@Body() dto: CreateOrderDto, @Headers('origin') origin?: string) {
     return this.shop.createOrder(dto, returnSiteUrl(origin));
   }

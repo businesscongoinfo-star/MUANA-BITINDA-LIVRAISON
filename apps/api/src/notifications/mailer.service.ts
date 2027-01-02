@@ -13,6 +13,7 @@ import { newId } from '../firebase/firestore.utils.js';
 import { IntegrationsService, type MailConfig } from '../site/integrations.service.js';
 import { composeMail, escapeHtml, withContact } from './mail-layout.js';
 import { emailAddress, sendWith, type MailFailureReason } from './mail-transports.js';
+import { brandName } from '../common/brand.js';
 
 export { emailAddress, type MailFailureReason } from './mail-transports.js';
 
@@ -263,7 +264,7 @@ export class MailerService implements OnModuleInit {
       category: 'test',
       retry: false,
       ...composeMail({
-        subject: 'Test d’envoi — NATAPHIL GLOBAL LOGISTICS',
+        subject: `Test d’envoi — ${brandName()}`,
         title: 'Les e-mails fonctionnent',
         paragraphs: [
           'Ce message confirme que les notifications de la plateforme peuvent partir : commandes, colis, comptes et boutiques.',

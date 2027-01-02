@@ -31,18 +31,6 @@ export function SiteForm({ site }: { site: SiteSettings }) {
       <form action={action} className="mt-4 space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <label htmlFor="brandName" className="text-xs font-medium text-muted">
-              {text("settings/nom-de-la-marque")}
-            </label>
-            <input
-              id="brandName"
-              name="brandName"
-              defaultValue={site.brandName}
-              className={inputClass}
-            />
-          </div>
-
-          <div className="sm:col-span-2">
             <label htmlFor="tagline" className="text-xs font-medium text-muted">{text("settings/accroche-une-phrase")}</label>
             <input
               id="tagline"
@@ -202,12 +190,12 @@ export function SiteForm({ site }: { site: SiteSettings }) {
         </fieldset>
 
         {state.error && (
-          <p className="rounded-lg border border-rose-500/30 bg-rose-500/15 p-2.5 text-xs text-rose-300">
+          <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/15 p-2.5 text-xs text-rose-300">
             {state.error}
           </p>
         )}
         {state.ok && (
-          <p className="rounded-lg border border-brand/25 bg-brand/5 p-2.5 text-xs text-brand-dark">
+          <p role="status" className="rounded-lg border border-brand/25 bg-brand/5 p-2.5 text-xs text-brand-dark">
             {state.ok}
           </p>
         )}

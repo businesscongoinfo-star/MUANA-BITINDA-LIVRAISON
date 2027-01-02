@@ -1,4 +1,5 @@
 import { publicSiteUrl } from '../common/public-site.js';
+import { brandLogoPath, brandName } from '../common/brand.js';
 
 /**
  * Présentation commune à tous les e-mails.
@@ -36,7 +37,6 @@ type MailContent = {
   locale?: MailLocale;
 };
 
-export const BRAND = 'NATAPHIL GLOBAL LOGISTICS';
 const GREEN = '#024809';
 const FONT = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
 
@@ -143,7 +143,7 @@ function renderText(content: MailContent): string {
       .map((item) => `${item.label} : ${item.href}`)
       .join('\n'),
     content.footnote ?? '',
-    `${BRAND}\n${contactText(DEFAULT_CONTACT)}`,
+    `${brandName()}\n${contactText(DEFAULT_CONTACT)}`,
     content.unsubscribe ? `${words.leave} : ${content.unsubscribe}` : '',
   ];
   return blocks.filter(Boolean).join('\n\n');
@@ -232,8 +232,8 @@ function renderHtml(content: MailContent): string {
         <tr>
           <td style="padding:16px 28px;background:${GREEN};">
             <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-              <td style="padding-right:12px;"><img src="${site}/brand/icon-192.png" width="36" height="36" alt="" style="display:block;border:0;border-radius:8px;"></td>
-              <td style="${FONT}font-size:16px;font-weight:700;color:#ffffff;">${BRAND}</td>
+              <td style="padding-right:12px;"><img src="${site}${escapeHtml(brandLogoPath() ?? '/brand/icon-192.png')}" width="36" height="36" alt="" style="display:block;border:0;border-radius:8px;"></td>
+              <td style="${FONT}font-size:16px;font-weight:700;color:#ffffff;">${escapeHtml(brandName())}</td>
             </tr></table>
           </td>
         </tr>

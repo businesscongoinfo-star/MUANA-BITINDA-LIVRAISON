@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { currentLocale } from "@/lib/i18n/server";
 import { dictionary } from "@/lib/i18n";
+import { brand, brandRest } from "@/lib/brand";
 
 // Page rendue à la demande : elle lit la langue dans le cookie, donc elle ne
 // peut pas être figée au moment de la construction.
@@ -29,9 +30,9 @@ export default async function OfflinePage() {
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-6 py-16">
-      <p className="text-lg font-semibold tracking-tight">NATAPHIL</p>
+      <p className="text-lg font-semibold tracking-tight">{brand().short}</p>
       <p className="text-[13px] text-muted">
-        Global logistics
+        {brandRest()}
       </p>
 
       <p className="mt-8 text-xs font-semibold text-brand">
