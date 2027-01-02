@@ -90,6 +90,9 @@ export class MotoCashService {
       throw new ForbiddenException('Seul un super administrateur peut ajouter un montant à un virement.');
     }
 
+    // Courses à la charge de l'e-commerçant : ses frais peuvent se prendre sur ce qu'il a déjà.
+    const saved = dto.toWallet && !isRider ? await this.wallet.left(dto.partyId, dto.currency) : 0;
+
     const rides = await this.store.rides.transact(dto.rideIds, (docs) => {
       const found = [...docs.values()];
       if (found.length !== new Set(dto.rideIds).size || found.some((ride) => ride[field] !== dto.partyId || ride.currency !== dto.currency)) {
@@ -97,8 +100,14 @@ export class MotoCashService {
       }
       const sums = totalsOf(dto.kind, found, dto.currency);
       // Vérifié avant d'écrire : un refus ne doit laisser aucune livraison marquée réglée.
-      if (dto.toWallet && (isRider ? sums.earnings : sums.expected) + adjustment < 0) {
-        throw new BadRequestException('Cette personne doit de l’argent au service : réglez sans passer par son portefeuille.');
+      const credit = (isRider ? sums.earnings : sums.expected) + adjustment;
+      if (dto.toWallet && credit < 0) {
+        if (credit + saved < 0) {
+          throw new BadRequestException('Cette personne doit de l’argent au service, et son portefeuille ne suffit pas : réglez sans passer par son portefeuille.');
+        }
+        if (adjustment < 0 && !actor.superAdmin) {
+          throw new ForbiddenException('Seul un super administrateur peut ajouter une retenue sur un portefeuille.');
+        }
       }
       return {
         writes: new Map(found.map((ride) => [ride.id, { [field]: null, [mark]: id, updatedAt: now }])),

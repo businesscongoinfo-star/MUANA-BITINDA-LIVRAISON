@@ -27,6 +27,8 @@ export function AddressField({
   label,
   which,
   zoneId,
+  near,
+  details = true,
   value,
   active,
   locate = false,
@@ -37,6 +39,10 @@ export function AddressField({
   label: string;
   which: "pickup" | "dropoff";
   zoneId: string;
+  /** Ville pas encore créée : on cherche autour de ce point. */
+  near?: Point;
+  /** Propose le repère pour le motard. */
+  details?: boolean;
   value: Spot;
   /** La carte place cette adresse-ci. */
   active: boolean;
@@ -66,7 +72,7 @@ export function AddressField({
     }
     timer.current = setTimeout(async () => {
       const answer = await callMoto<{ places: Place[]; available: boolean }>(
-        `places?zone=${encodeURIComponent(zoneId)}&q=${encodeURIComponent(text)}&lang=${locale}`,
+        `places?zone=${encodeURIComponent(zoneId)}&q=${encodeURIComponent(text)}&lang=${locale}${near ? `&lat=${near.lat}&lng=${near.lng}` : ""}`,
       ).catch(() => ({ places: [], available: false }));
       // La réponse d'une frappe plus ancienne n'écrase pas la dernière.
       if (typed.current !== text) return;
@@ -191,7 +197,7 @@ export function AddressField({
       <p id={`${id}-state`} aria-live="polite" className={`mt-1 min-h-5 text-sm ${value.point ? "text-ok" : "text-muted"}`}>
         {value.point ? t("address-placed") : (note ?? (value.address ? t("address-place") : ""))}
       </p>
-      <label className="mt-1 block">
+      {details && <label className="mt-1 block">
         <span className="text-sm text-muted">{t("details")}</span>
         <input
           value={value.details}
@@ -200,7 +206,7 @@ export function AddressField({
           onChange={(event) => onChange({ ...value, details: event.target.value })}
           className={input}
         />
-      </label>
+      </label>}
     </div>
   );
 }

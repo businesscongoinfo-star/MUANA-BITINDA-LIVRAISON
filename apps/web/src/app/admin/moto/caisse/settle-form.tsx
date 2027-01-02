@@ -37,7 +37,9 @@ export function SettleForm({ due, since, superAdmin }: { due: Due; since: string
   // Vers le portefeuille, le motard remet tout l'encaissé et touche sa part à part.
   const expected = toWallet && isRider ? cash : net;
   const given = paid === null ? expected : Number(paid) || 0;
-  const blocked = toWallet && credit < 0;
+  // Les frais d'un e-commerçant peuvent se prendre sur son portefeuille ; l'API en vérifie le solde.
+  const taken = !isRider && credit < 0;
+  const blocked = toWallet && isRider && credit < 0;
 
   return (
     <div>
@@ -142,8 +144,8 @@ export function SettleForm({ due, since, superAdmin }: { due: Due; since: string
             <label className={`flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 ${toWallet ? "border-brand bg-brand-soft" : "border-line"}`}>
               <input type="checkbox" checked={toWallet} onChange={(event) => { setToWallet(event.target.checked); setPaid(null); }} className="mt-0.5 size-5 shrink-0 accent-[var(--brand)]" />
               <span className="text-[15px]">
-                <span className="block font-semibold">{t("to-wallet", { amount: money(Math.max(0, credit), due.currency) })}</span>
-                <span className="block text-sm text-muted">{t(isRider ? "to-wallet-rider" : "to-wallet-merchant")}</span>
+                <span className="block font-semibold">{taken ? t("from-wallet", { amount: money(-credit, due.currency) }) : t("to-wallet", { amount: money(Math.max(0, credit), due.currency) })}</span>
+                <span className="block text-sm text-muted">{t(taken ? "from-wallet-text" : isRider ? "to-wallet-rider" : "to-wallet-merchant")}</span>
               </span>
             </label>
             {(isRider || !toWallet) && (

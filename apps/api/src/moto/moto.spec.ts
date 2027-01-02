@@ -374,6 +374,84 @@ describe('Livraison à moto', () => {
     expect(await world.cash.due('MERCHANT', merchant.id)).toHaveLength(1);
   });
 
+  describe('demandes des e-commerçants', () => {
+    const from = { name: 'Mode Dakar' };
+    const home = stop(-4.2654, 15.2449, 'Fatou', '+242 06 777 88 99');
+    const send = (merchant: Awaited<ReturnType<typeof newMerchant>>, over: Partial<TeamRideDto> = {}) =>
+      world.rides.add(teamOrder({ goodsAmount: 20_000, ...over }), from, merchant);
+
+    it('chiffre pendant la saisie comme à l’enregistrement', async () => {
+      await withZone();
+      const merchant = await newMerchant();
+      const draft = { pickup: { lat: -4.2654, lng: 15.2449 }, dropoff: { lat: -4.2734, lng: 15.2529 }, size: 'MEDIUM' as const, express: true };
+      const view = await world.rides.draft(draft, merchant);
+      const ride = await send(merchant, { pickup: home, size: 'MEDIUM', express: true });
+      expect(view.price).toBe(ride.price);
+      expect(view.distanceKm).toBe(ride.distanceKm);
+      expect(ride.pickup.address).toBe(home.address);
+      expect(await world.rides.draft({ size: 'SMALL', express: false }, merchant)).toMatchObject({ price: null, distanceKm: null });
+      await expect(world.rides.draft({ ...draft, dropoff: { lat: -4.9, lng: 15.9 } }, merchant)).rejects.toThrow('trop loin');
+    });
+
+    it('applique le prix fixe sans attendre la destination', async () => {
+      await withZone();
+      const merchant = await newMerchant({ flatFee: 1500, closing: true, closingFee: 300 });
+      expect(await world.rides.draft({ size: 'SMALL', express: false }, merchant)).toMatchObject({ price: 1500, closingFee: 300 });
+    });
+
+    it('attend la destination de l’équipe, puis calcule le prix et prévient le partenaire', async () => {
+      await withZone();
+      const rider = await newRider();
+      const merchant = await newMerchant();
+      const ride = await send(merchant, { addressMissing: true });
+      expect(ride).toMatchObject({ addressMissing: true, price: null, payer: 'MERCHANT' });
+      await vi.waitFor(() => expect(sent.mock.calls.some(([mail]) => /Livraison demandée par Mode Dakar/.test(mail.subject))).toBe(true));
+      await expect(world.rides.assign(ride.id, rider.id, agent)).rejects.toThrow('destination');
+      const placed = await world.rides.edit(ride.id, { dropoff: stop(-4.2734, 15.2529, 'Cliente', '+242 05 444 55 66'), payer: 'RECIPIENT' }, agent);
+      expect(placed).toMatchObject({ addressMissing: false, payer: 'RECIPIENT' });
+      expect(placed.price).toBeGreaterThan(0);
+      await vi.waitFor(() => expect(sent.mock.calls.some(([mail]) => mail.to === 'fatou@exemple.sn' && mail.subject.startsWith(ride.reference))).toBe(true));
+      expect((await world.rides.assign(ride.id, rider.id, agent)).status).toBe('ASSIGNED');
+    });
+
+    it('ne fait partir du dépôt que les articles en dépôt', async () => {
+      await withZone();
+      const merchant = await newMerchant();
+      const product = await world.stock.addProduct(merchant.id, { name: 'Robe', quantity: 3 }, 'Agent');
+      await expect(send(merchant, { pickup: home, items: [{ productId: product.id, quantity: 1 }] })).rejects.toThrow('partent de notre dépôt');
+    });
+
+    it('ne déduit la course que si c’est le partenaire qui la paie', async () => {
+      await withZone();
+      const rider = await newRider();
+      const merchant = await newMerchant({ flatFee: 1500 });
+      const byClient = await send(merchant, { payer: 'RECIPIENT' });
+      const byPartner = await send(merchant, { payer: 'MERCHANT' });
+      expect((await deliver(byClient.id, rider.id)).cashCollected).toBe(21_500);
+      expect((await deliver(byPartner.id, rider.id)).cashCollected).toBe(20_000);
+      const [owed] = await world.cash.due('MERCHANT', merchant.id);
+      expect(owed).toMatchObject({ goods: 40_000, fees: 1500, expected: 38_500 });
+    });
+
+    it('prend les frais sur le portefeuille quand le client avait déjà tout payé', async () => {
+      await withZone();
+      const rider = await newRider();
+      const merchant = await newMerchant({ flatFee: 1500 });
+      const pay = (id: string, over = {}) =>
+        world.cash.settle({ kind: 'MERCHANT', partyId: merchant.id, currency: 'XAF', rideIds: [id], paid: 0, toWallet: true, ...over }, agent);
+      const prepaid = await send(merchant, { goodsAmount: 0 });
+      await deliver(prepaid.id, rider.id);
+      await expect(pay(prepaid.id)).rejects.toThrow('doit de l’argent');
+      const sold = await send(merchant);
+      await deliver(sold.id, rider.id);
+      await pay(sold.id);
+      await expect(pay(prepaid.id, { adjustment: -100, adjustmentLabel: 'Retenue' })).rejects.toThrow('super administrateur');
+      expect(await pay(prepaid.id)).toMatchObject({ walletCredit: -1500 });
+      expect((await world.wallet.of(merchant.id)).balances[0].available).toBe(17_000);
+      expect(await world.cash.due('MERCHANT', merchant.id)).toEqual([]);
+    });
+  });
+
   it('ouvre le suivi avec la clé ou 4 chiffres, et ne dit rien d’autre', async () => {
     await withZone();
     const ride = await world.rides.order(order(), null);

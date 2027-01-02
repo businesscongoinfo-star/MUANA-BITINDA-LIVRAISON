@@ -112,7 +112,7 @@ function receipt(tools: MotoTools, row: Settlement): ReportDoc {
       [row.adjustmentLabel ?? t("adjustment"), row.adjustment ? amount(row.adjustment) : null],
       [t(isRider ? "received-from-rider" : "paid-amount", { currency: row.currency }), isTransfer ? null : amount(row.paid)],
       [t("gap", { amount: "" }).replace(/\s*:\s*$/, ""), row.gap ? amount(row.gap) : null],
-      [t("wallet"), row.walletCredit > 0 ? amount(row.walletCredit) : null],
+      [t("wallet"), row.walletCredit !== 0 ? amount(row.walletCredit) : null],
       [t("method"), row.method === "WALLET" ? null : row.method],
       [t("payment-ref"), row.reference],
       [t("status"), row.cancelledAt ? t("cancelled-by", { name: row.cancelledBy ?? "—" }) : null],

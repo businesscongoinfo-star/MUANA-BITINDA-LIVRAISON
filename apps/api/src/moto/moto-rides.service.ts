@@ -7,7 +7,7 @@ import { MotoNotifier } from './moto-notifier.service.js';
 import { MotoPeopleService } from './moto-people.service.js';
 import { MotoSettingsService } from './moto-settings.service.js';
 import { MotoStockService } from './moto-stock.service.js';
-import type { CallDto, MoveDto, OrderRideDto, QuoteDto, RideEditDto, StopDto, TeamRideDto } from './moto.dto.js';
+import type { CallDto, MoveDto, OrderRideDto, QuoteDto, RideDraftDto, RideEditDto, StopDto, TeamRideDto } from './moto.dto.js';
 import { MotoStore } from './moto.store.js';
 import { CLOSED_STATUSES, type Merchant, type Point, type Ride, type Rider, type RideStatus, type Stop, type Zone } from './moto.types.js';
 import { hasRates, localDay, percentFor, priceRide, splitRide } from './pricing.js';
@@ -71,6 +71,48 @@ export class MotoRidesService {
     };
   }
 
+  /**
+   * Prix pendant la saisie, avec les mêmes règles qu'à l'enregistrement : prix
+   * fixe de l'e-commerçant, sinon grille. `price` est nul sans destination.
+   */
+  async draft(dto: RideDraftDto, from?: Merchant) {
+    const merchant = from ?? (dto.merchantId ? await this.people.merchant(dto.merchantId) : null);
+    const zone = await this.zoneFor(dto.zoneId, merchant, dto.pickup ?? null);
+    if (from) inReach(zone, dto.pickup ?? null, dto.dropoff ?? null);
+    const { route, price, breakdown } = await this.pricing({
+      zone,
+      merchant,
+      pickup: dto.pickup ?? (merchant ? zone.depot : null),
+      dropoff: dto.dropoff ?? null,
+      size: dto.size,
+      express: dto.express,
+      manualKm: dto.manualKm ?? null,
+    });
+    return {
+      zoneId: zone.id,
+      zoneName: zone.name,
+      currency: zone.currency,
+      distanceKm: route?.km ?? null,
+      durationMin: route?.minutes ?? null,
+      distanceSource: route?.source ?? null,
+      path: route?.path ?? [],
+      price,
+      breakdown,
+      closingFee: merchant?.closing ? merchant.closingFee : 0,
+    };
+  }
+
+  /** Ville choisie, sinon celle de l'e-commerçant, du départ, ou la seule ouverte. */
+  private async zoneFor(zoneId: string | null | undefined, merchant: Merchant | null, point: Point | null): Promise<Zone> {
+    const { zones } = await this.settings.read();
+    const zone =
+      zones.find((item) => item.id === (zoneId ?? merchant?.zoneId)) ??
+      (point ? await this.settings.zoneAt(point) : null) ??
+      (zones.filter(hasRates).length === 1 ? zones.find(hasRates) : null);
+    if (!zone) throw new BadRequestException('Choisissez la ville de livraison.');
+    return zone;
+  }
+
   private async measure(pickup: Point, dropoff: Point): Promise<{ zone: Zone; route: Route }> {
     const zone = await this.settings.zoneAt(pickup);
     if (!zone) {
@@ -123,21 +165,22 @@ export class MotoRidesService {
   /** Course saisie par l'équipe, ou demandée depuis l'espace d'un e-commerçant. */
   async add(dto: TeamRideDto, actor: Actor, from?: Merchant): Promise<Ride> {
     const merchant = from ?? (dto.merchantId ? await this.people.merchant(dto.merchantId) : null);
-    const { zones } = await this.settings.read();
-    const point = dto.pickup ? pointOf(stopOf(dto.pickup)) : null;
-    const zone =
-      zones.find((item) => item.id === (dto.zoneId ?? merchant?.zoneId)) ??
-      (point ? await this.settings.zoneAt(point) : null) ??
-      (zones.filter(hasRates).length === 1 ? zones.find(hasRates) : null);
-    if (!zone) throw new BadRequestException('Choisissez la ville de livraison.');
+    const zone = await this.zoneFor(dto.zoneId, merchant, dto.pickup ? pointOf(stopOf(dto.pickup)) : null);
     if (!dto.pickup && !merchant) throw new BadRequestException('Indiquez l’adresse de récupération.');
 
     const pickup = dto.pickup
       ? stopOf(dto.pickup)
       : { ...zone.depot, details: null, contactName: merchant!.name, contactPhone: merchant!.phone };
-    const dropoff = stopOf(dto.dropoff);
+    const addressMissing = Boolean(merchant && dto.addressMissing);
+    const dropoff = addressMissing
+      ? { ...stopOf(dto.dropoff), address: ADDRESS_MISSING, lat: null, lng: null }
+      : stopOf(dto.dropoff);
+    if (from) inReach(zone, pointOf(pickup), pointOf(dropoff));
+    if (dto.pickup && dto.items?.length) {
+      throw new BadRequestException('Les articles en stock partent de notre dépôt. Choisissez le départ du dépôt, ou retirez-les.');
+    }
     const items = merchant ? await this.itemsOf(merchant, dto) : [];
-    const pricing = await this.pricing({ zone, merchant, pickup, dropoff, size: dto.size, express: dto.express, manualKm: dto.manualKm ?? null });
+    const pricing = await this.pricing({ zone, merchant, pickup: pointOf(pickup), dropoff: pointOf(dropoff), size: dto.size, express: dto.express, manualKm: dto.manualKm ?? null });
     const imposed = !from && typeof dto.price === 'number';
     if (imposed && !actor.superAdmin) {
       throw new ForbiddenException('Seul un super administrateur peut imposer un prix.');
@@ -158,6 +201,7 @@ export class MotoRidesService {
       uid: null,
       pickup,
       dropoff,
+      addressMissing,
       dto,
       route: pricing.route,
       price: imposed ? dto.price! : pricing.price,
@@ -168,7 +212,7 @@ export class MotoRidesService {
       items,
       goodsAmount: merchant ? (dto.goodsAmount ?? 0) : 0,
     });
-    if (from) this.notifier.merchantRequest(ride);
+    if (from) this.notifier.newRide(ride);
     return ride;
   }
 
@@ -187,15 +231,14 @@ export class MotoRidesService {
   private async pricing(input: {
     zone: Zone;
     merchant: Merchant | null;
-    pickup: Stop;
-    dropoff: Stop;
+    pickup: Point | null;
+    dropoff: Point | null;
     size: Ride['size'];
     express: boolean;
     manualKm: number | null;
   }): Promise<Pick<Ride, 'price' | 'breakdown'> & { route: (Omit<Route, 'source'> & { source: Ride['distanceSource'] }) | null }> {
-    const from = pointOf(input.pickup);
-    const to = pointOf(input.dropoff);
-    const measured = from && to ? await this.map.route(from, to) : null;
+    const { pickup, dropoff } = input;
+    const measured = pickup && dropoff ? await this.map.route(pickup, dropoff) : null;
     const route =
       input.manualKm !== null
         ? { km: input.manualKm, minutes: Math.max(1, Math.round(input.manualKm * 2.5)), path: measured?.path ?? [], source: 'MANUAL' as const }
@@ -215,6 +258,7 @@ export class MotoRidesService {
     uid: string | null;
     pickup: Stop;
     dropoff: Stop;
+    addressMissing?: boolean;
     dto: Pick<TeamRideDto, 'description' | 'size' | 'express' | 'note' | 'wantedAt'>;
     route: (Omit<Route, 'source'> & { source: Ride['distanceSource'] }) | null;
     price: number | null;
@@ -244,6 +288,7 @@ export class MotoRidesService {
       uid: input.uid,
       pickup: input.pickup,
       dropoff: input.dropoff,
+      addressMissing: Boolean(input.addressMissing),
       description: input.dto.description.trim(),
       size: input.dto.size,
       express: input.dto.express,
@@ -383,6 +428,7 @@ export class MotoRidesService {
       if (!['NEW', 'ACCEPTED', 'ASSIGNED', 'PICKED_UP'].includes(found.status)) {
         throw new ConflictException('Cette course ne peut pas être confiée maintenant.');
       }
+      if (found.addressMissing) throw new BadRequestException('Mettez d’abord la destination : le motard ne saurait pas où livrer.');
       if (found.price === null) throw new BadRequestException('Fixez d’abord la distance ou le prix de la course.');
       previous = found.riderId;
       first = found.status === 'NEW';
@@ -497,8 +543,8 @@ export class MotoRidesService {
       const pricing = await this.pricing({
         zone,
         merchant: before.merchantId ? await this.store.merchants.get(before.merchantId) : null,
-        pickup,
-        dropoff,
+        pickup: pointOf(pickup),
+        dropoff: pointOf(dropoff),
         size: before.size,
         express: before.express,
         manualKm: dto.manualKm ?? null,
@@ -512,11 +558,12 @@ export class MotoRidesService {
         breakdown: pricing.breakdown,
       };
     }
-    return this.change(id, (found) => {
+    const ride = await this.change(id, (found) => {
       const next = {
         ...measured,
         pickup,
         dropoff,
+        ...(dto.dropoff ? { addressMissing: false } : {}),
         ...(dto.note !== undefined ? { note: dto.note?.trim() || null } : {}),
         ...(dto.goodsAmount !== undefined ? { goodsAmount: dto.goodsAmount } : {}),
         ...(dto.payer ? { payer: dto.payer } : {}),
@@ -528,6 +575,12 @@ export class MotoRidesService {
         ? { ...next, ...splitRide({ ...found, ...next }, dto.goodsAmount ?? found.goodsCollected) }
         : next;
     });
+    // Sa demande attendait une destination : il apprend le prix et sa part.
+    if (ride.merchantId && before.price === null && ride.price !== null && ride.open) {
+      const merchant = await this.store.merchants.get(ride.merchantId);
+      if (merchant) this.notifier.merchantPriced(ride, merchant);
+    }
+    return ride;
   }
 
   async follow(ride: Ride) {
@@ -543,6 +596,18 @@ export class MotoRidesService {
       const next = { ...ride, ...patch };
       return { writes: new Map([[id, pack(patch)]]), result: next };
     });
+  }
+}
+
+/** Écrit à la place d'une destination que l'équipe doit encore demander. */
+const ADDRESS_MISSING = 'Destination à demander au client';
+
+/** Un e-commerçant saisit seul : on lui dit tout de suite ce qu'on ne dessert pas. */
+function inReach(zone: Zone, pickup: Point | null, dropoff: Point | null): void {
+  for (const [point, label] of [[pickup, 'de récupération'], [dropoff, 'de livraison']] as const) {
+    if (point && straightKm(zone.depot, point) > zone.radiusKm) {
+      throw new BadRequestException(`L’adresse ${label} est trop loin : nous livrons dans un rayon de ${zone.radiusKm} km à ${zone.name}.`);
+    }
   }
 }
 

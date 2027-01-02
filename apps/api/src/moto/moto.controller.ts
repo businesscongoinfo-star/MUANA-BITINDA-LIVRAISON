@@ -17,7 +17,7 @@ import { MotoStockService } from './moto-stock.service.js';
 import { MotoWalletService } from './moto-wallet.service.js';
 import {
   AssignDto, AvailableDto, CallDto, CancelDto, FollowRideDto, MerchantDto, MerchantEditDto, MotoSettingsDto, MoveDto,
-  MovementDto, OrderRideDto, PositionDto, ProductDto, QuoteDto, RideEditDto, RiderDto, RiderEditDto, SettlementDto,
+  MovementDto, OrderRideDto, PositionDto, ProductDto, QuoteDto, RideDraftDto, RideEditDto, RiderDto, RiderEditDto, SettlementDto,
   TeamRideDto, TrackDto, TransferDto, ZoneDto,
 } from './moto.dto.js';
 import { customerRide, merchantProfile, merchantRide, productView, riderProfile, riderRide, teamRide } from './moto.views.js';
@@ -52,11 +52,19 @@ export class MotoPublicController {
   }
 
   @Get('places')
-  async places(@Query('zone') zoneId?: string, @Query('q') text?: string, @Query('lang') locale = 'fr') {
+  async places(
+    @Query('zone') zoneId?: string,
+    @Query('q') text?: string,
+    @Query('lang') locale = 'fr',
+    @Query('lat') lat?: string,
+    @Query('lng') lng?: string,
+  ) {
     const zone = await this.settings.zone(zoneId);
     const query = text?.trim().slice(0, 120) ?? '';
-    if (!zone || query.length < 3) return { places: [], available: true };
-    const places = await this.map.search(query, zone.depot, zone.radiusKm, locale);
+    // Ville pas encore créée : on cherche autour du point que montre la carte.
+    const near = zone ? { ...zone.depot, km: zone.radiusKm } : lat && lng ? { lat: Number(lat), lng: Number(lng), km: 60 } : null;
+    if (!near || query.length < 3 || !(Math.abs(near.lat) <= 90 && Math.abs(near.lng) <= 180)) return { places: [], available: true };
+    const places = await this.map.search(query, near, near.km, locale);
     return { places: places ?? [], available: places !== null };
   }
 
@@ -183,6 +191,12 @@ export class MotoTeamController {
     const rides = await this.rides.list({ ...period(from, to), open: open === '1', riderId, merchantId });
     // Une liste n'a pas besoin des tracés : ils pèsent plus que tout le reste.
     return rides.map((ride) => ({ ...teamRide(ride), path: [], trail: [] }));
+  }
+
+  @Post('quote')
+  @HttpCode(200)
+  quote(@Body() dto: RideDraftDto) {
+    return this.rides.draft(dto);
   }
 
   @Post('rides')
@@ -536,11 +550,18 @@ export class MotoMerchantController {
     return rides.map((ride) => ({ ...merchantRide(ride), path: [] }));
   }
 
+  /** Prix et part de l'e-commerçant, pendant qu'il remplit sa demande. */
+  @Post('quote')
+  @HttpCode(200)
+  async quote(@Body() dto: RideDraftDto, @Req() request: AuthenticatedRequest) {
+    return this.rides.draft({ ...dto, manualKm: null }, await this.merchant(request));
+  }
+
   /** L'e-commerçant dépose une commande à livrer ; l'équipe la traite. */
   @Post('rides')
   async add(@Body() dto: TeamRideDto, @Req() request: AuthenticatedRequest) {
     const merchant = await this.merchant(request);
-    const { price: _price, manualKm: _km, pickup: _pickup, merchantId: _id, ...order } = dto;
+    const { price: _price, manualKm: _km, merchantId: _id, ...order } = dto;
     return merchantRide(await this.rides.add(order, { name: merchant.name }, merchant));
   }
 

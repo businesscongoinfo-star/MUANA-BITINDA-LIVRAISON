@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { button, card, fieldLabel, input } from "@/app/fournisseur/styles";
 import { AddressField, EMPTY_SPOT, nameOf, type Spot } from "@/components/moto/address-field";
 import { Message } from "@/components/moto/bits";
 import { RideMap } from "@/components/moto/map";
+import { PriceView, useQuote } from "@/components/moto/price";
 import { ApiError } from "@/lib/api";
 import { callMoto, useMoto } from "@/lib/moto/client";
 import type { MotoKey } from "@/lib/moto/text";
@@ -35,7 +36,7 @@ export function OrderForm({
   /** Coordonnées du client connecté, déjà connues. */
   client: { name: string; phone: string; email: string } | null;
 }) {
-  const { t, money, locale, km } = useMoto();
+  const { t, money, locale } = useMoto();
   const router = useRouter();
   const [zoneId, setZoneId] = useState(zones[0].id);
   const zone = zones.find((item) => item.id === zoneId) ?? zones[0];
@@ -46,15 +47,13 @@ export function OrderForm({
   const [me, setMe] = useState<"sender" | "recipient">("sender");
   const [payer, setPayer] = useState<"SENDER" | "RECIPIENT">("SENDER");
   const [later, setLater] = useState(false);
-  const [quote, setQuote] = useState<Quote | null>(null);
-  const [pricing, setPricing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [round, setRound] = useState(0);
   const alert = useRef<HTMLDivElement>(null);
 
   const place = (which: "pickup" | "dropoff", spot: Spot) => {
     setSpots((current) => ({ ...current, [which]: spot }));
+    setProblem(null);
     // La première adresse placée, la carte attend la seconde.
     if (spot.point && which === "pickup" && !spots.dropoff.point) setActive("dropoff");
   };
@@ -74,29 +73,7 @@ export function OrderForm({
 
   // Prix : relu à chaque changement d'adresse, de taille ou d'urgence.
   const request = from && to && !outside ? JSON.stringify({ pickup: from, dropoff: to, size, express }) : "";
-  useEffect(() => {
-    if (!request) return;
-    let left = false;
-    const timer = setTimeout(async () => {
-      setPricing(true);
-      setProblem(null);
-      try {
-        const answer = await callMoto<Quote>("quote", JSON.parse(request));
-        if (!left) setQuote(answer);
-      } catch (cause) {
-        if (left) return;
-        setQuote(null);
-        setProblem(cause instanceof ApiError && cause.status === 400 ? cause.message : t("quote-failed"));
-      } finally {
-        if (!left) setPricing(false);
-      }
-    }, 250);
-    return () => {
-      left = true;
-      clearTimeout(timer);
-    };
-  }, [request, round, t]);
-  const shown = request ? quote : null;
+  const { quote: shown, problem: refused, pricing, again } = useQuote<Quote>("quote", request);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -106,7 +83,7 @@ export function OrderForm({
     };
     if (!from || !to) return fail(t("place-both"));
     if (outside) return fail(t("outside", { city: zone.name, km: zone.radiusKm }));
-    if (!shown) return fail(t("quote-failed"));
+    if (!shown) return fail(refused ?? t("quote-failed"));
 
     const form = new FormData(event.currentTarget);
     const read = (name: string) => String(form.get(name) ?? "").trim();
@@ -142,7 +119,7 @@ export function OrderForm({
     } catch (cause) {
       setSending(false);
       if (cause instanceof ApiError && cause.status === 409) {
-        setRound((value) => value + 1);
+        again();
         fail(t("price-changed"));
       } else fail(cause instanceof ApiError && cause.status < 500 ? cause.message : t("order-failed"));
     }
@@ -211,32 +188,7 @@ export function OrderForm({
           {t(active === "pickup" ? "map-pickup" : "map-dropoff")}
         </p>
         <div className="p-5">
-          <div aria-live="polite" aria-busy={pricing}>
-            {shown ? (
-              <div className={pricing ? "opacity-60" : ""}>
-                <p className="text-4xl font-bold tabular-nums tracking-tight">{money(shown.price, shown.currency)}</p>
-                <p className="mt-1 text-[15px] text-muted">
-                  {t("distance-time", { km: km(shown.distanceKm), min: shown.durationMin })}
-                </p>
-                {shown.breakdown.length > 1 && (
-                  <dl className="mt-4 space-y-1.5 border-t border-line pt-4 text-[15px]">
-                    {shown.breakdown.map((line) => (
-                      <div key={line.kind} className="flex justify-between gap-4">
-                        <dt className="text-muted">{t(`line-${line.kind}` as MotoKey)}</dt>
-                        <dd className="tabular-nums">{money(line.amount, shown.currency)}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-                {shown.distanceSource === "ESTIMATE" && <p className="mt-3 text-sm text-muted">{t("estimate")}</p>}
-              </div>
-            ) : (
-              <>
-                <p className="text-lg font-semibold">{pricing ? t("pricing") : t("price-empty")}</p>
-                {!pricing && <p className="mt-1 text-[15px] text-muted">{t("price-empty-text")}</p>}
-              </>
-            )}
-          </div>
+          <PriceView quote={shown} pricing={pricing} empty={{ title: t("price-empty"), text: t("price-empty-text") }} />
         </div>
       </aside>
 
@@ -375,7 +327,7 @@ export function OrderForm({
         <div className="space-y-4">
           <div ref={alert} className="empty:hidden">
             {outside && <Message tone="warn">{t("outside", { city: zone.name, km: zone.radiusKm })}</Message>}
-            {problem && !outside && <Message tone="danger">{problem}</Message>}
+            {(problem ?? refused) && !outside && <Message tone="danger">{problem ?? refused}</Message>}
           </div>
           <button type="submit" disabled={sending || pricing} className={`${button} min-h-13 w-full px-7 text-base sm:w-auto`}>
             {sending

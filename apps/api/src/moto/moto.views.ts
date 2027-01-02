@@ -14,6 +14,7 @@ const rideOf = (ride: Ride) => ({
   currency: ride.currency,
   pickup: ride.pickup,
   dropoff: ride.dropoff,
+  addressMissing: Boolean(ride.addressMissing),
   description: ride.description,
   size: ride.size,
   express: ride.express,
@@ -69,6 +70,7 @@ export function riderRide(ride: Ride) {
 export function merchantRide(ride: Ride) {
   const delivered = ride.status === 'DELIVERED';
   const fee = ride.payer === 'MERCHANT' ? (ride.price ?? 0) : 0;
+  const known = ride.open && (ride.price !== null || ride.payer !== 'MERCHANT');
   return {
     ...rideOf(ride),
     timeline: steps(ride),
@@ -76,6 +78,8 @@ export function merchantRide(ride: Ride) {
     closingFee: ride.closingFee,
     calls: ride.calls.map(({ at, outcome, note }) => ({ at, outcome, note })),
     net: delivered ? ride.goodsCollected - fee - ride.closingFee : null,
+    /** Ce qu'il recevra une fois livré ; `null` tant que le prix manque. */
+    expected: known ? ride.goodsAmount - fee - ride.closingFee : null,
     settled: Boolean(ride.merchantSettlementId),
   };
 }

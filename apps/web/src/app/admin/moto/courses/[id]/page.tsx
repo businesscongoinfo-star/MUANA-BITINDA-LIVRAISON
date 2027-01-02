@@ -36,6 +36,8 @@ export default async function TeamRidePage({ params }: PageProps<"/admin/moto/co
     return <ApiErrorPanel problem={await describeApiProblem(answer.cause)} />;
   }
   const { ride, riders, superAdmin } = answer;
+  // Sans destination ni distance, rien ne peut partir : c'est la première chose à faire.
+  const waiting = ["TO_CONFIRM", "NEW", "ACCEPTED"].includes(ride.status) && (ride.addressMissing || ride.price === null);
   const contact = (stop: Stop) => (
     <p className="text-sm text-muted">
       {stop.contactName}{" "}
@@ -123,6 +125,15 @@ export default async function TeamRidePage({ params }: PageProps<"/admin/moto/co
         </div>
 
         <div className="space-y-5">
+          {waiting && (
+            <section className={`${card} border-brand p-5`}>
+              <h2 className="text-lg normal-case">{t("set-destination")}</h2>
+              <p className="mt-1 text-[15px] leading-relaxed text-muted">
+                {t("set-destination-text", { name: ride.dropoff.contactName, phone: ride.dropoff.contactPhone })}
+              </p>
+              <CorrectRide key="first" ride={ride} superAdmin={superAdmin} first />
+            </section>
+          )}
           {ride.status === "TO_CONFIRM" && (
             <section className={`${card} p-5`}>
               <h2 className="text-lg normal-case">{t("call-customer")}</h2>
@@ -145,7 +156,7 @@ export default async function TeamRidePage({ params }: PageProps<"/admin/moto/co
                 [t("settlement"), ride.status === "DELIVERED" ? t(ride.settled ? "settled" : "not-settled") : null],
               ]}
             />
-            {!ride.settled && ride.status !== "CANCELLED" && <CorrectRide ride={ride} superAdmin={superAdmin} />}
+            {!waiting && !ride.settled && ride.status !== "CANCELLED" && <CorrectRide ride={ride} superAdmin={superAdmin} />}
           </section>
         </div>
       </div>
