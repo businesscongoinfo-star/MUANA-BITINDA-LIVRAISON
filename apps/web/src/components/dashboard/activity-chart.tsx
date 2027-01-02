@@ -69,7 +69,7 @@ export function ActivityChart({ days }: { days: Day[] }) {
             ))}
           </ul>
           <p className="mt-0.5 h-5 text-sm text-muted">
-            {shown ? date(shown.date, true) : text("tableau/30-jours")}
+            {shown ? date(shown.date, true) : null}
           </p>
         </div>
         <button
@@ -178,7 +178,7 @@ export function ActivityChart({ days }: { days: Day[] }) {
               )}
               {total("created") + total("delivered") === 0 && (
                 <p className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 text-center text-sm text-muted">
-                  {text("tableau/activite-vide")}
+                  <span className="bg-surface px-3 py-1">{text("tableau/activite-vide")}</span>
                 </p>
               )}
             </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { button, card, cardTitle, fieldLabel, ghost, input } from "@/app/fournisseur/styles";
 import { Notice } from "@/app/fournisseur/ui";
 import type { ActionState } from "@/lib/action-state";
@@ -8,6 +8,7 @@ import type { GatewayStatus } from "@/lib/api";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { checkGateway, saveGatewayKeys } from "./actions";
 import { Feedback } from "./feedback";
+import { keepForm } from "@/lib/keep-form";
 
 const initial: ActionState = { error: null, ok: null };
 
@@ -44,8 +45,8 @@ export function GatewayForm({ status, webhook }: { status: GatewayStatus; webhoo
           </a>
         </p>
 
-        <form action={save} className="mt-5">
-          <div className="grid gap-4 sm:grid-cols-2">
+        <form action={save} onSubmit={keepForm(save)} className="mt-5">
+          <div key={state.ok ?? ""} className="grid gap-4 sm:grid-cols-2">
             <label>
               <span className={fieldLabel}>{text("passerelles/cle-paiement")}</span>
               <input
@@ -120,7 +121,12 @@ export function GatewayForm({ status, webhook }: { status: GatewayStatus; webhoo
               {saving ? "…" : text("passerelles/enregistrer")}
             </button>
             {status.configured && (
-              <button type="submit" formAction={check} formNoValidate disabled={checking} className={ghost}>
+              <button
+                type="button"
+                onClick={() => startTransition(check)}
+                disabled={checking}
+                className={ghost}
+              >
                 {checking ? "…" : text("passerelles/verifier")}
               </button>
             )}

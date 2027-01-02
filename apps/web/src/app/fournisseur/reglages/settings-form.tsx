@@ -10,6 +10,7 @@ import { PasswordCard } from "../password-card";
 import { ShopBannerField, ShopLogoField } from "../shop-photo-field";
 import { LogoutButton } from "../logout-button";
 import type { Locale } from "@mb/shared";
+import { keepForm } from "@/lib/keep-form";
 
 export type ShopFields = {
   name: string;
@@ -50,7 +51,7 @@ export function SettingsForm({
     <div className="space-y-3">
       <form
         id="vendor-settings"
-        action={save}
+        action={save} onSubmit={keepForm(save)}
         className="grid gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2"
       >
         <label className="block sm:col-span-2">
@@ -127,8 +128,8 @@ export function SettingsForm({
             {saving ? text("vendeur/enregistrement") : text("fournisseur/enregistrer")}
           </button>
         </div>
-        {state.error && <p className="sm:col-span-2 text-[13px] text-rose-300">{state.error}</p>}
-        {state.ok && <p className="sm:col-span-2 text-[13px] text-emerald-300">{state.ok}</p>}
+        {state.error && <p role="alert" className="sm:col-span-2 text-[13px] text-rose-300">{state.error}</p>}
+        {state.ok && <p role="status" className="sm:col-span-2 text-[13px] text-emerald-300">{state.ok}</p>}
       </form>
 
       <div className="rounded-xl border border-line bg-surface">

@@ -620,7 +620,7 @@ ${entries}
    * dues au vendeur doivent rester lisibles. La suspension suffit alors, elle
    * retire la boutique et ses articles du site.
    */
-  async deleteVendor(id: string): Promise<{ deleted: true; products: number }> {
+  async deleteVendor(id: string): Promise<{ deleted: true; name: string; products: number }> {
     if (!this.vendors) throw new NotFoundException('Boutique introuvable.');
     const vendor = await this.vendors.get(id);
     const orders = (await this.orders.list()).filter((order) =>
@@ -635,7 +635,7 @@ ${entries}
     const products = (await this.products.list()).filter((item) => item.vendorId === id);
     for (const product of products) await this.products.remove(product.id);
     await this.vendors.remove(id);
-    return { deleted: true, products: products.length };
+    return { deleted: true, name: vendor.name, products: products.length };
   }
 
   // --------------------------------------------------------------- commandes

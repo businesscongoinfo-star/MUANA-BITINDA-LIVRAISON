@@ -90,12 +90,12 @@ export function FaqEditor({ entry }: { entry: PublicFaqEntry }) {
         <form action={save} className="mt-3 border-t border-line pt-3">
           <input type="hidden" name="id" value={stored ? entry.id : ""} />
           {state.error && (
-            <p className="mb-2 rounded-lg bg-rose-500/15 p-2 text-[13px] text-rose-300">
+            <p role="alert" className="mb-2 rounded-lg bg-rose-500/15 p-2 text-[13px] text-rose-300">
               {state.error}
             </p>
           )}
           {state.ok && (
-            <p className="mb-2 rounded-lg bg-emerald-500/15 p-2 text-[13px] text-emerald-300">
+            <p role="status" className="mb-2 rounded-lg bg-emerald-500/15 p-2 text-[13px] text-emerald-300">
               {state.ok}
             </p>
           )}
@@ -167,12 +167,12 @@ export function FaqCreate() {
       </p>
 
       {state.error && (
-        <p className="mt-2 rounded-lg bg-rose-500/15 p-2 text-[13px] text-rose-300">
+        <p role="alert" className="mt-2 rounded-lg bg-rose-500/15 p-2 text-[13px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="mt-2 rounded-lg bg-emerald-500/15 p-2 text-[13px] text-emerald-300">
+        <p role="status" className="mt-2 rounded-lg bg-emerald-500/15 p-2 text-[13px] text-emerald-300">
           {state.ok}
         </p>
       )}

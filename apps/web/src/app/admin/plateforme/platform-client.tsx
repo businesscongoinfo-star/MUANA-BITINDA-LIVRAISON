@@ -5,6 +5,7 @@ import { button, fieldLabel, ghost, input } from "@/app/fournisseur/styles";
 import type { ActionState } from "@/lib/action-state";
 import type { SiteFeatures } from "@/lib/api";
 import { logoUrl } from "@/lib/brand";
+import { keepForm } from "@/lib/keep-form";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { Feedback } from "../integrations/feedback";
 import { publishLogo, saveIdentity, toggleModule } from "./actions";
@@ -15,7 +16,7 @@ export function IdentityForm({ name, shortName }: { name: string; shortName: str
   const text = useAdminText();
   const [state, save, saving] = useActionState(saveIdentity, initial);
   return (
-    <form action={save}>
+    <form action={save} onSubmit={keepForm(save)}>
       <label className="block">
         <span className={fieldLabel}>{text("plateforme/nom")}</span>
         <input name="brandName" required maxLength={80} defaultValue={name} className={input} />

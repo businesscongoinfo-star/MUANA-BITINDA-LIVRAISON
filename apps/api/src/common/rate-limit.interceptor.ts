@@ -36,8 +36,10 @@ const QUOTAS: { pattern: RegExp; limit: number; windowMs: number; key: string }[
   { pattern: /^\/api\/auth\/bootstrap/, limit: 5, windowMs: 60_000, key: 'bootstrap' },
   // Chaque inscription envoie un e-mail à une adresse saisie par un inconnu.
   { pattern: /^\/api\/newsletter\/subscribe/, limit: 5, windowMs: 15 * 60_000, key: 'subscribe' },
-  // Écritures publiques (newsletter) : anti-spam basique.
-  { pattern: /^\/api\/newsletter/, limit: 20, windowMs: 60_000, key: 'newsletter' },
+  // Liens des e-mails (confirmation, désinscription) : un code ne se devine pas
+  // par essais. Les écrans de l'équipe et l'annonce du site, lus par le serveur
+  // web pour tout le monde, gardent le quota général.
+  { pattern: /^\/api\/newsletter\/(confirm|desinscription)/, limit: 20, windowMs: 60_000, key: 'newsletter' },
   // Demandes de devis : écriture publique, 5 par quart d'heure et par IP.
   // Un visiteur légitime en dépose une ; cinq laissent de la marge aux
   // agences partageant une connexion, sans permettre le pilonnage.

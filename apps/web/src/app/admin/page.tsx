@@ -39,6 +39,15 @@ const PIPELINE: ShipmentStatus[] = [
 /** Au-delà, la liste des pays n'apprend plus rien : le reste est regroupé. */
 const COUNTRIES_SHOWN = 6;
 
+/** Réglages que l'administrateur cherche le plus souvent. */
+const MANAGE = [
+  ["/admin/plateforme", "tableau/gerer-identite"],
+  ["/admin/integrations", "tableau/gerer-passerelles"],
+  ["/admin/newsletter", "tableau/gerer-newsletter"],
+  ["/admin/boutiques", "tableau/gerer-boutiques"],
+  ["/admin/team", "tableau/gerer-equipe"],
+] as const;
+
 export default async function AdminDashboard() {
   const locale = await currentLocale();
   const text = adminText(locale);
@@ -250,6 +259,26 @@ export default async function AdminDashboard() {
                       : []),
                   ]}
                 />
+              </section>
+            )}
+            {(role === "SUPER_ADMIN" || role === "ADMIN") && (
+              <section className={`${card} p-5`}>
+                <h2 className={cardTitle}>{text("tableau/gerer")}</h2>
+                <ul className="mt-2 divide-y divide-line">
+                  {MANAGE.filter(
+                    // Seul un super administrateur ajoute du personnel.
+                    ([href]) => href !== "/admin/team" || role === "SUPER_ADMIN",
+                  ).map(([href, key]) => (
+                    <li key={href}>
+                      <Link
+                        href={href}
+                        className="flex min-h-12 items-center text-[15px] underline-offset-4 hover:underline"
+                      >
+                        {text(key)}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
             </div>

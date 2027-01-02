@@ -107,7 +107,7 @@ export function ShopStaffPanel({
         </label>
 
         {state.error && (
-          <p className="sm:col-span-2 text-[13px] text-rose-300">{state.error}</p>
+          <p role="alert" className="sm:col-span-2 text-[13px] text-rose-300">{state.error}</p>
         )}
 
         <div className="sm:col-span-2">
@@ -227,7 +227,7 @@ function StaffRow({
         >
           {text("boutique/enregistrer")}
         </button>
-        {state.error && <p className="basis-full text-[13px] text-rose-300">{state.error}</p>}
+        {state.error && <p role="alert" className="basis-full text-[13px] text-rose-300">{state.error}</p>}
       </form>
 
       <form action={remove} className="mt-2">

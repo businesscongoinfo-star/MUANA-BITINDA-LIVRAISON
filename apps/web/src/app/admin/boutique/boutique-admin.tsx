@@ -382,12 +382,12 @@ function ProductForm({
       </label>
 
       {state.error && (
-        <p className="sm:col-span-2 rounded-lg bg-rose-500/15 px-3 py-2 text-sm text-rose-300">
+        <p role="alert" className="sm:col-span-2 rounded-lg bg-rose-500/15 px-3 py-2 text-sm text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="sm:col-span-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-sm text-emerald-300">
+        <p role="status" className="sm:col-span-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-sm text-emerald-300">
           {state.ok}
         </p>
       )}
@@ -525,7 +525,7 @@ function OrderCard({ order }: { order: ShopOrderRecord }) {
             {state.error}
           </p>
         )}
-        {state.ok && <p className="basis-full text-sm text-ok">{state.ok}</p>}
+        {state.ok && <p role="status" className="basis-full text-sm text-ok">{state.ok}</p>}
       </form>
     </li>
   );

@@ -379,7 +379,7 @@ describe('boutique — suppression par la direction', () => {
     const { shop, shopFor, article, vendors } = build();
     const empty = await shopFor('vide');
     await article({ vendorId: empty.id });
-    expect(await shop.deleteVendor(empty.id)).toEqual({ deleted: true, products: 1 });
+    expect(await shop.deleteVendor(empty.id)).toEqual({ deleted: true, name: 'vide', products: 1 });
     await expect(vendors.get(empty.id)).rejects.toThrow();
 
     const busy = await shopFor('kongo');

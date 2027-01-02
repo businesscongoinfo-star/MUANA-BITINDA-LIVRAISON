@@ -1873,6 +1873,18 @@ export const AUDIT_LABELS: Record<string, string> = {
   "customer.delete": "Compte client supprimé par son titulaire",
   "site.update": "Mise à jour des informations du site",
   "agency.delete": "Suppression d’une agence",
+  "site.logo": "Logo de la plateforme changé",
+  "site.features": "Partie du site ouverte ou fermée",
+  "gateway.update": "Passerelle réglée",
+  "newsletter.send": "Newsletter envoyée",
+  "vendor.update": "Boutique modifiée",
+  "vendor.delete": "Boutique supprimée",
+  "customer.remove": "Fiche client supprimée",
+  "user.delete": "Membre supprimé",
+  "payout.send": "Décaissement envoyé",
+  "payout.settle": "Virement enregistré",
+  "payout.refuse": "Décaissement refusé",
+  "fx.update": "Taux et frais modifiés",
 };
 
 /** Historique des modifications (admin et responsables). */
@@ -3281,7 +3293,11 @@ export const FALLBACK_SITE: SiteSettings = {
  */
 export async function getSiteSettings(): Promise<SiteSettings> {
   try {
-    const response = await apiFetch(`${API_URL}/site`, { ...publicRead });
+    const response = await apiFetch(`${API_URL}/site`, {
+      // Une page en cours de lecture pendant un changement peut remettre l’ancienne
+      // valeur en cache : elle y reste 30 secondes au plus.
+      next: { revalidate: 30 },
+    });
     if (!response.ok) return FALLBACK_SITE;
     const data = (await response.json()) as Partial<SiteSettings>;
     const contacts = (Array.isArray(data.contacts) ? data.contacts : []).filter(

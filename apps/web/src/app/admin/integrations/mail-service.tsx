@@ -9,6 +9,7 @@ import { brand } from "@/lib/brand";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { saveMail, testMail } from "../emails/actions";
 import { Feedback } from "./feedback";
+import { keepForm } from "@/lib/keep-form";
 
 const initial: ActionState = { error: null, ok: null };
 
@@ -53,7 +54,7 @@ export function MailService({ status }: { status: IntegrationsStatus["email"] })
             {text("emails/creer-cle")}
           </a>}
         </p>
-        <form action={save} className="mt-4">
+        <form action={save} onSubmit={keepForm(save)} className="mt-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <label>
               <span className={fieldLabel}>{text("integrations/fournisseur")}</span>
@@ -105,7 +106,7 @@ export function MailService({ status }: { status: IntegrationsStatus["email"] })
                 </label>
               </>
             )}
-            <label key={provider}>
+            <label key={`${provider}-${state.ok ?? ""}`}>
               <span className={fieldLabel}>
                 {text(provider === "smtp" ? "emails/smtp-mot-de-passe" : "integrations/cle-api")}
               </span>
@@ -169,7 +170,7 @@ export function MailService({ status }: { status: IntegrationsStatus["email"] })
           <Feedback state={state} />
         </form>
 
-        <form action={test} className="mt-6 border-t border-line pt-5">
+        <form action={test} onSubmit={keepForm(test)} className="mt-6 border-t border-line pt-5">
           <h3 className="text-[15px] font-semibold normal-case">{text("emails/test")}</h3>
           <div className="mt-2 flex flex-wrap items-end gap-3">
             <label className="min-w-52 flex-1">

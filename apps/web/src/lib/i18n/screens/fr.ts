@@ -2032,4 +2032,10 @@ export const screensFr: Record<string, string> = {
   "tableau/tout-voir": "Tout voir",
   "tableau/aucun-colis": "Aucun colis pour le moment. Enregistrez le premier pour lancer le suivi.",
   "tableau/panne": "Les chiffres ne se chargent pas. Rechargez la page dans un instant.",
+  "tableau/gerer": "Gérer la plateforme",
+  "tableau/gerer-identite": "Nom, logo et parties du site",
+  "tableau/gerer-passerelles": "Paiement, e-mail et SMS",
+  "tableau/gerer-newsletter": "Envoyer une newsletter",
+  "tableau/gerer-boutiques": "Valider ou suspendre une boutique",
+  "tableau/gerer-equipe": "Ajouter ou bloquer un membre",
 };

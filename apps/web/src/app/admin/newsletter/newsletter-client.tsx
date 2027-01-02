@@ -11,6 +11,7 @@ import { useLocale } from "@/lib/i18n/client";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { Feedback } from "../integrations/feedback";
 import { changeCampaign, composeNewsletter, type DraftState } from "./actions";
+import { keepForm } from "@/lib/keep-form";
 
 const LISTS = ["customers", "shops", "subscribers"] as const;
 const EMPTY = { subject: "", body: "", buttonLabel: "", buttonUrl: "" };
@@ -80,7 +81,7 @@ function Composer({
 
   return (
     <form
-      action={compose}
+      action={compose} onSubmit={keepForm(compose)}
       className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
     >
       <div className={`${card} p-5 sm:p-6`}>

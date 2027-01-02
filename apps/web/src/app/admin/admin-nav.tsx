@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { useDictionary } from "@/lib/i18n/client";
 import type { AdminDictionary } from "@/lib/i18n/dictionaries/admin/fr";
 import {
@@ -10,6 +11,8 @@ import {
   IconGlobe,
   IconGrid,
   IconMail,
+  IconMenu,
+  IconClose,
   IconPackage,
   IconReceipt,
   IconScan,
@@ -210,7 +213,7 @@ const LINKS = [
   },
   {
     href: "/admin/newsletter",
-    section: "site",
+    section: "communication",
     label: "newsletter" as const,
     icon: IconMail,
     roles: GOVERNANCE_ROLES,
@@ -448,6 +451,23 @@ export function AdminNav({
       : t.admin.nav.links[key];
   };
 
+  const current = links.find((link) => isActive(link.href, link.exact));
+  // Ouvert pour une page donnée : en changer referme le menu du téléphone.
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn === pathname;
+
+  // La liste dépasse l'écran : l'écran ouvert doit y être visible.
+  const aside = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const box = aside.current;
+    const link = box?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!box || !link) return;
+    const top = link.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    if (top < 0 || top > box.clientHeight - 48) {
+      box.scrollTop += top - box.clientHeight / 2;
+    }
+  }, [pathname]);
+
   return (
     /* `min-w-0` : sans lui, la rangée d'onglets mobile (`w-max`, volontairement
        large pour défiler) imposait sa largeur à toute la colonne, et la page
@@ -458,7 +478,7 @@ export function AdminNav({
           Elle reste en place pendant que le contenu défile, et défile seule
           quand la fenêtre est trop courte pour la montrer en entier : la lire
           ne fait plus perdre le fil du tableau de droite. */}
-      <aside className="sticky top-20 hidden max-h-[calc(100dvh-6rem)] w-56 shrink-0 self-start overflow-y-auto overscroll-contain pb-4 lg:block">
+      <aside ref={aside} className="sticky top-20 hidden max-h-[calc(100dvh-6rem)] w-56 shrink-0 self-start overflow-y-auto overscroll-contain pb-4 lg:block">
         <div>
           <nav className="mt-2 space-y-4">
             {groups.map((group) => (
@@ -572,35 +592,60 @@ export function AdminNav({
         </div>
       </aside>
 
-      {/* Mobile / tablette : onglets défilants */}
-      <div className="-mx-4 overflow-x-auto px-4 lg:hidden">
-        <nav className="flex w-max items-center gap-1.5 rounded-xl border border-line bg-surface p-1">
-          {links.map((link) => {
-            const active = isActive(link.href, link.exact);
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
-                  active
-                    ? "bg-brand"
-                    : "text-muted hover:text-foreground"
-                }`}
-              >
-                <link.icon className="size-4" />
-                {labelOf(link)}
-                {"badge" in link && unreadMessages > 0 && (
-                  <span
-                    className={`rounded-full px-1.5 text-xs font-semibold ${
-                      active ? "bg-surface/25" : "bg-brand/15 text-brand-dark"
-                    }`}
-                  >
-                    {unreadMessages}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
+      {/* Téléphone et tablette : un bouton, puis les mêmes familles. */}
+      <div className="lg:hidden">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="menu-equipe"
+          onClick={() => setOpenOn(open ? null : pathname)}
+          className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line bg-surface px-4 text-left text-[15px] font-semibold"
+        >
+          {current && <current.icon className="size-5 shrink-0 text-brand-dark" />}
+          <span className="min-w-0 flex-1 truncate">
+            {current ? labelOf(current) : t.nav.menuOpen}
+          </span>
+          {unreadMessages > 0 && !open && (
+            <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-semibold">
+              {unreadMessages}
+            </span>
+          )}
+          {open ? <IconClose className="size-5 shrink-0" /> : <IconMenu className="size-5 shrink-0" />}
+        </button>
+        <nav
+          id="menu-equipe"
+          hidden={!open}
+          className="mt-2 rounded-xl border border-line bg-surface p-3"
+        >
+          <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+            {groups.map((group) => (
+              <div key={group.section}>
+                <p className="px-2 pb-1 text-[13px] font-semibold text-muted">{group.label}</p>
+                {group.items.map((link) => {
+                  const active = isActive(link.href, link.exact);
+                  return (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => setOpenOn(null)}
+                      className={`flex min-h-11 items-center gap-3 rounded-lg px-2 text-[15px] ${
+                        active ? "bg-brand-soft font-semibold text-brand-dark" : ""
+                      }`}
+                    >
+                      <link.icon className="size-5 shrink-0" />
+                      {labelOf(link)}
+                      {"badge" in link && unreadMessages > 0 && (
+                        <span className="ml-auto rounded-full bg-brand px-2 py-0.5 text-xs font-semibold">
+                          {unreadMessages}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
         </nav>
       </div>
     </div>

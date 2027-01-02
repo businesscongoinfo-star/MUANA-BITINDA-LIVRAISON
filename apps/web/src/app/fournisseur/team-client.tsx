@@ -85,8 +85,8 @@ function TeamRow({ member }: { member: VendorTeamMember }) {
             {text("fournisseur/enregistrer")}
           </button>
         </div>
-        {state.error && <p className="text-[13px] text-danger sm:col-span-3">{state.error}</p>}
-        {state.ok && <p className="text-[13px] text-ok sm:col-span-3">{state.ok}</p>}
+        {state.error && <p role="alert" className="text-[13px] text-danger sm:col-span-3">{state.error}</p>}
+        {state.ok && <p role="status" className="text-[13px] text-ok sm:col-span-3">{state.ok}</p>}
       </form>
 
       <div className="mt-2 flex items-center gap-2">
@@ -185,7 +185,7 @@ function InviteCard({ invite }: { invite: VendorInvite }) {
           </button>
         </form>
       </div>
-      {state.error && <p className="w-full text-[13px] text-danger">{state.error}</p>}
+      {state.error && <p role="alert" className="w-full text-[13px] text-danger">{state.error}</p>}
     </li>
   );
 }
@@ -301,8 +301,8 @@ export function TeamClient({
           <p className="text-xs text-muted sm:col-span-2">
             {text("vendeur/eq-code-aide").replace("{page}", "/acces-boutique")}
           </p>
-          {state.error && <p className="text-[13px] text-danger sm:col-span-2">{state.error}</p>}
-          {state.ok && <p className="text-[13px] text-ok sm:col-span-2">{state.ok}</p>}
+          {state.error && <p role="alert" className="text-[13px] text-danger sm:col-span-2">{state.error}</p>}
+          {state.ok && <p role="status" className="text-[13px] text-ok sm:col-span-2">{state.ok}</p>}
         </form>
       )}
 

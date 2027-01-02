@@ -8,6 +8,7 @@ import type { ActionState } from "@/lib/action-state";
 import { testSms } from "./actions";
 import { Feedback } from "./feedback";
 import { brand } from "@/lib/brand";
+import { keepForm } from "@/lib/keep-form";
 
 const PROVIDERS = [
   { id: "africastalking", name: "Africa’s Talking" },
@@ -94,7 +95,7 @@ export function SmsTest() {
   const text = useAdminText();
   const [state, action, busy] = useActionState(testSms, initial);
   return (
-    <form action={action} className="mt-5 border-t border-line pt-5">
+    <form action={action} onSubmit={keepForm(action)} className="mt-5 border-t border-line pt-5">
       <h3 className="text-[15px] font-semibold normal-case">{text("integrations/test-titre")}</h3>
       <p className="mt-0.5 text-sm text-muted">{text("integrations/test-aide")}</p>
       <div className="mt-3 flex flex-wrap items-end gap-3">

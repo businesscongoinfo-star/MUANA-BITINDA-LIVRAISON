@@ -11,6 +11,7 @@ import {
   CONTENT_MULTILINE,
   type ContentLocale,
 } from "./content-keys";
+import { keepForm } from "@/lib/keep-form";
 
 const initial: ContentState = { error: null, ok: null };
 
@@ -73,7 +74,7 @@ export function ContenusForm({
 
       {/* `key` : les champs se remontent à la langue changeante pour reprendre
           les valeurs (et placeholders) de la nouvelle. */}
-      <form key={locale} action={action} className="mt-4 space-y-3">
+      <form key={locale} action={action} onSubmit={keepForm(action)} className="mt-4 space-y-3">
         <input type="hidden" name="locale" value={locale} />
 
         {CONTENT_KEYS.map((key) => {
@@ -135,12 +136,12 @@ export function ContenusForm({
             {text("contenus/reinitialiser")}
           </button>
           {state.error && (
-            <p className="text-xs font-medium text-accent-red" role="alert">
+            <p role="alert" className="text-xs font-medium text-accent-red" role="alert">
               {state.error}
             </p>
           )}
           {state.ok && (
-            <p className="text-xs font-medium text-brand-dark" role="status">
+            <p role="status" className="text-xs font-medium text-brand-dark" role="status">
               {state.ok}
             </p>
           )}

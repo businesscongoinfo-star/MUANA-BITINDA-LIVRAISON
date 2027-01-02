@@ -85,12 +85,12 @@ export function VendorReviewForm({ vendor }: { vendor: VendorRecord }) {
         {text("boutique/place-commission-aide")}
       </p>
       {state.error && (
-        <p className="sm:col-span-3 rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-rose-300">
+        <p role="alert" className="sm:col-span-3 rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="sm:col-span-3 rounded-lg bg-emerald-500/15 px-3 py-2 text-[13px] text-emerald-300">
+        <p role="status" className="sm:col-span-3 rounded-lg bg-emerald-500/15 px-3 py-2 text-[13px] text-emerald-300">
           {state.ok}
         </p>
       )}
@@ -213,12 +213,12 @@ export function MarketplaceSettingsForm({ settings }: { settings: MarketplaceSet
       </div>
 
       {state.error && (
-        <p className="sm:col-span-2 rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-rose-300">
+        <p role="alert" className="sm:col-span-2 rounded-lg bg-rose-500/15 px-3 py-2 text-[13px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="sm:col-span-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-[13px] text-emerald-300">
+        <p role="status" className="sm:col-span-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-[13px] text-emerald-300">
           {state.ok}
         </p>
       )}

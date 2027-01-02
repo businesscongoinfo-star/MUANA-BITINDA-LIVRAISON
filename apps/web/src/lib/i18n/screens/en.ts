@@ -2030,4 +2030,10 @@ export const screensEn: Record<string, string> = {
   "tableau/tout-voir": "See all",
   "tableau/aucun-colis": "No parcel yet. Register the first one to start tracking.",
   "tableau/panne": "The figures are not loading. Reload the page in a moment.",
+  "tableau/gerer": "Manage the platform",
+  "tableau/gerer-identite": "Name, logo and site sections",
+  "tableau/gerer-passerelles": "Payment, e-mail and SMS",
+  "tableau/gerer-newsletter": "Send a newsletter",
+  "tableau/gerer-boutiques": "Approve or suspend a shop",
+  "tableau/gerer-equipe": "Add or block a team member",
 };

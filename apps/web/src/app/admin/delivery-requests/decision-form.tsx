@@ -9,6 +9,7 @@ import {
   type DeliveryRequest,
 } from "@/lib/api";
 import { saveRequestDecision } from "./actions";
+import { keepForm } from "@/lib/keep-form";
 
 const inputClass =
   "mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
@@ -32,16 +33,16 @@ export function DecisionForm({ request }: { request: DeliveryRequest }) {
   const withQuote = status === "QUOTED" || status === "ACCEPTED";
 
   return (
-    <form action={action} className="mt-3 border-t border-line pt-3">
+    <form action={action} onSubmit={keepForm(action)} className="mt-3 border-t border-line pt-3">
       <input type="hidden" name="id" value={request.id} />
 
       {state.error && (
-        <p className="mb-2 rounded-lg bg-rose-500/15 p-2 text-[13px] text-rose-300">
+        <p role="alert" className="mb-2 rounded-lg bg-rose-500/15 p-2 text-[13px] text-rose-300">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p className="mb-2 rounded-lg bg-emerald-500/15 p-2 text-[13px] text-emerald-300">
+        <p role="status" className="mb-2 rounded-lg bg-emerald-500/15 p-2 text-[13px] text-emerald-300">
           {state.ok}
         </p>
       )}
