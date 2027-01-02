@@ -1,3 +1,5 @@
+import { button } from "@/app/fournisseur/styles";
+import { PrintLink } from "@/components/print-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -143,12 +145,12 @@ export default async function ShipmentDetail({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* Talons d'expédition : un par carton, au format du dépôt. */}
-          <Link
-            href={`/admin/etiquettes/${shipment.id}`}
-            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-brand-dark"
-          >
-            Imprimer les talons
-          </Link>
+          <PrintLink href={`/admin/etiquettes/${shipment.id}`} className={button}>
+            {text("impression/talons-lien")}
+          </PrintLink>
+          <PrintLink href="/admin/rapport/recu" params={{ id: shipment.id }}>
+            {text("impression/recu-lien")}
+          </PrintLink>
           <Link
             href={`/suivi?numero=${shipment.trackingNumber}`}
             className="rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold transition-colors hover:border-brand"

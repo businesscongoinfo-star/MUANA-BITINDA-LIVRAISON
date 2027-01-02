@@ -1,3 +1,4 @@
+import { PrintLink } from "@/components/print-link";
 import Link from "next/link";
 import { flag } from "@/lib/flag";
 import {
@@ -247,6 +248,20 @@ export default async function IncomingPage({
             {text("incoming/dossiers-transmis")}
           </p>
         </div>
+        <PrintLink
+          href="/admin/rapport/arrivages"
+          params={{
+            bucket,
+            search,
+            originCountry,
+            destinationCountry,
+            transportMode,
+            createdFrom,
+            etaFrom,
+          }}
+        >
+          {text("impression/imprimer")}
+        </PrintLink>
         {inbox && (
           <div className="rounded-xl border border-line bg-surface px-3 py-2 text-xs">
             <span className="font-semibold text-foreground">

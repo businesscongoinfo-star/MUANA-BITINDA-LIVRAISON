@@ -46,9 +46,9 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Sauf le relais de l'API : il sert aussi des PDF, que `object-src`
-        // empêcherait certains navigateurs d'afficher.
-        source: "/((?!api-proxy).*)",
+        // Sauf les PDF (relais de l'API, reçus, factures, talons, rapports) :
+        // `object-src` empêcherait certains navigateurs de les afficher.
+        source: "/((?!api-proxy|fournisseur/facture/|.*/pdf$).*)",
         headers: [{ key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY }],
       },
       {

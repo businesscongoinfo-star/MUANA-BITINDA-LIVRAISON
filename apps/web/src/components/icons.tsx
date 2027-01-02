@@ -24,6 +24,14 @@ export function IconPackage(props: IconProps) {
   );
 }
 
+export function IconPrinter(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M7 8.5V4h10v4.5M7 16.5H4v-8h16v8h-3M7 13.5h10V20H7z" />
+    </svg>
+  );
+}
+
 export function IconScan(props: IconProps) {
   return (
     <svg {...base} {...props}>

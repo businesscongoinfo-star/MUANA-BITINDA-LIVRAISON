@@ -135,7 +135,9 @@ export default async function VendorLayout({ children }: { children: React.React
   ];
 
   return (
-    <div className="min-h-screen bg-background lg:flex">
+    <div className="min-h-screen bg-background lg:flex print:block">
+      {/* Le menu ne s'imprime pas. */}
+      <div className="contents print:hidden">
       <ShopNav
         shopName={shopName}
         slug={slug}
@@ -144,9 +146,10 @@ export default async function VendorLayout({ children }: { children: React.React
         logoUrl={logoUrl}
         account={{ email: accountEmail, role, roleLabel }}
       />
+      </div>
       {/* Le bas de page laisse la place à la barre d'onglets du téléphone. */}
-      <main className="min-w-0 flex-1 px-4 py-5 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-10">
-        <div className="mx-auto w-full max-w-6xl">{children}</div>
+      <main className="min-w-0 flex-1 px-4 py-5 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-10 print:p-0">
+        <div className="mx-auto w-full max-w-6xl print:max-w-none">{children}</div>
       </main>
     </div>
   );

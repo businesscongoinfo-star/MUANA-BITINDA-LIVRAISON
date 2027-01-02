@@ -1,3 +1,4 @@
+import { PrintLink } from "@/components/print-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApiError, getVendorOrder, vendorInvoiceUrl } from "@/lib/api";
@@ -61,9 +62,14 @@ export default async function VendorOrderPage({ params }: { params: Promise<{ id
               {text("vendeur/recue-le").replace("{date}", day(order.createdAt, locale))}
             </p>
           </div>
-          <a href={vendorInvoiceUrl(order.id, true)} className={ghost}>
-            {text("vendeur/pdf")}
-          </a>
+          <div className="flex flex-wrap gap-2">
+            <PrintLink href="/fournisseur/rapport/commande" params={{ id: order.id }}>
+              {text("impression/bon-lien")}
+            </PrintLink>
+            <a href={vendorInvoiceUrl(order.id, true)} className={ghost}>
+              {text("vendeur/pdf")}
+            </a>
+          </div>
         </div>
       </div>
 

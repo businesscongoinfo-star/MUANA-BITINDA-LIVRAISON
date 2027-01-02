@@ -1,3 +1,4 @@
+import { PrintLink } from "@/components/print-link";
 import { getVendorWallet } from "@/lib/api";
 import { adminText } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
@@ -20,7 +21,15 @@ export default async function VendorWalletPage() {
 
   return (
     <>
-      <PageHeader title={text("portefeuille/titre")} description={text("portefeuille/intro")} />
+      <PageHeader
+        title={text("portefeuille/titre")}
+        description={text("portefeuille/intro")}
+        action={
+          wallet && (
+            <PrintLink href="/fournisseur/rapport/portefeuille">{text("impression/imprimer")}</PrintLink>
+          )
+        }
+      />
       {!context.isOwner ? (
         <Notice>{text("portefeuille/reserve")}</Notice>
       ) : !wallet ? (

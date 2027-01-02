@@ -1,5 +1,9 @@
 "use client";
 
+import { ghost } from "@/app/fournisseur/styles";
+import { PrintButton } from "@/components/print-button";
+import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
+
 /**
  * Mise en page d'impression des talons.
  *
@@ -22,46 +26,47 @@ export function LabelToolbar({
   format,
   count,
   current,
+  auto,
 }: {
   format: LabelFormat;
   count: number;
   current: string;
+  /** Lance l'impression dès l'arrivée sur la page. */
+  auto: boolean;
 }) {
+  const text = useAdminText();
+  const pdf = `${current}/pdf?format=${format}&copies=${count}`;
+  const formats = [
+    { id: "label", label: text("impression/talon-rouleau") },
+    { id: "a4", label: text("impression/talon-a4") },
+  ] as const;
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
-      <button
-        type="button"
-        onClick={() => window.print()}
-        className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-brand-dark"
-      >
-        Imprimer {count > 1 ? `les ${count} talons` : "le talon"}
-      </button>
+      <PrintButton
+        label={text("impression/talons-n").replace("{n}", String(count))}
+        pdf={pdf}
+        auto={auto}
+      />
+      <a href={pdf} className={ghost}>
+        {text("impression/pdf")}
+      </a>
 
-      <div className="flex overflow-hidden rounded-xl border border-line text-xs font-medium">
-        <a
-          href={`${current}?format=label`}
-          aria-current={format === "label" ? "page" : undefined}
-          className={`px-3 py-2 ${
-            format === "label" ? "bg-brand" : "bg-surface hover:bg-background"
-          }`}
-        >
-          Étiquette 100 × 150 mm
-        </a>
-        <a
-          href={`${current}?format=a4`}
-          aria-current={format === "a4" ? "page" : undefined}
-          className={`border-l border-line px-3 py-2 ${
-            format === "a4" ? "bg-brand" : "bg-surface hover:bg-background"
-          }`}
-        >
-          A4 — 4 par feuille
-        </a>
+      <div className="flex overflow-hidden rounded-lg border border-line text-sm font-medium">
+        {formats.map((item) => (
+          <a
+            key={item.id}
+            href={`${current}?format=${item.id}&copies=${count}`}
+            aria-current={format === item.id ? "page" : undefined}
+            className={`flex min-h-11 items-center px-3 ${
+              format === item.id ? "bg-brand text-[#06231a]" : "bg-surface hover:bg-background"
+            }`}
+          >
+            {item.label}
+          </a>
+        ))}
       </div>
 
-      <p className="text-[11px] text-muted">
-        Vérifiez que la case « en-têtes et pieds de page » est décochée dans la
-        boîte d’impression : le talon doit tenir dans la page.
-      </p>
+      <p className="basis-full text-sm text-muted">{text("impression/talon-aide")}</p>
     </div>
   );
 }

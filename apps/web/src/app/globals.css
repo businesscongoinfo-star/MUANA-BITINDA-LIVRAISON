@@ -216,10 +216,105 @@ p {
   }
 }
 
+/* Document imprimable : papier blanc et encre noire dans les deux thèmes. */
+.paper {
+  --muted: #4b544f;
+  --border: #cfd6d2;
+  background: #fff;
+  color: #10151a;
+  padding: clamp(16px, 4vw, 40px);
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+.paper h1,
+.paper h2 {
+  color: inherit;
+}
+.paper__quiet {
+  color: #4b544f;
+  font-size: 0.875rem;
+}
+.paper__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px 24px;
+  margin-top: 20px;
+}
+.paper__facts > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.paper table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+.paper th {
+  background: #0b2a20;
+  color: #fff;
+  font-weight: 600;
+  text-align: left;
+  vertical-align: bottom;
+}
+.paper th.text-right {
+  text-align: right;
+}
+.paper th,
+.paper td {
+  padding: 6px 8px;
+}
+.paper td {
+  border-bottom: 1px solid #cfd6d2;
+  vertical-align: top;
+}
+.paper__total td {
+  border-bottom: 2px solid #10151a;
+  font-weight: 700;
+}
+
 @media print {
+  /* Le thème sombre donnait du texte clair sur papier blanc. */
+  :root,
+  html.light {
+    color-scheme: light;
+    --background: #fff;
+    --foreground: #10151a;
+    --surface: #fff;
+    --surface-2: #f1f4f2;
+    --border: #cfd6d2;
+    --muted: #4b544f;
+  }
   body {
     background: #fff;
     color: #000;
+  }
+  .site-fab,
+  .click-signal-layer,
+  .click-signal-bar,
+  .launch-screen {
+    display: none !important;
+  }
+  .paper {
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .paper table {
+    font-size: 8.5pt;
+  }
+  /* L'en-tête revient sur chaque page, une ligne n'est jamais coupée. */
+  .paper thead {
+    display: table-header-group;
+  }
+  .paper tr {
+    break-inside: avoid;
+  }
+  .paper h2 {
+    break-after: avoid;
+  }
+  .paper th {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }
 

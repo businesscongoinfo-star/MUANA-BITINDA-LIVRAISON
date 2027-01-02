@@ -1,3 +1,4 @@
+import { PrintLink } from "@/components/print-link";
 import Link from "next/link";
 import {
   formatMoney,
@@ -12,16 +13,9 @@ import { readSession } from "@/lib/server-api";
 import { adminText, type AdminTranslator } from "@/lib/i18n/screens";
 import { currentLocale } from "@/lib/i18n/server";
 import { FINANCE_ROLES as EDIT_ROLES } from "./access";
+import { resolveRange, type SearchParams } from "./range";
 import { EntryForm, EntriesList, PaymentForm } from "./manual-forms";
 
-
-type SearchParams = {
-  period?: string;
-  from?: string;
-  to?: string;
-  agency?: string;
-  currency?: string;
-};
 
 /** Périodes prêtes à l'emploi : un clic, pas de calcul à la main. */
 const PERIODS = [
@@ -31,42 +25,6 @@ const PERIODS = [
   { id: "year", labelKey: "finance/periode-annee" },
   { id: "all", labelKey: "finance/periode-tout" },
 ] as const;
-
-const iso = (date: Date): string => {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-};
-
-/**
- * Bornes `from`/`to` (jours inclus) selon la période choisie.
- *
- * Une saisie manuelle des deux dates prime sur le raccourci.
- */
-function resolveRange(params: SearchParams): { from?: string; to?: string } {
-  if (params.from || params.to) {
-    return { from: params.from || undefined, to: params.to || undefined };
-  }
-  const today = new Date();
-  // Le filtre affiché par défaut est « 30 jours » : les montants le suivent.
-  switch (params.period ?? "30") {
-    case "today":
-      return { from: iso(today), to: iso(today) };
-    case "7": {
-      const start = new Date(today);
-      start.setDate(start.getDate() - 6);
-      return { from: iso(start), to: iso(today) };
-    }
-    case "30": {
-      const start = new Date(today);
-      start.setDate(start.getDate() - 29);
-      return { from: iso(start), to: iso(today) };
-    }
-    case "year":
-      return { from: `${today.getFullYear()}-01-01`, to: iso(today) };
-    default:
-      return {};
-  }
-}
 
 /** Lien de filtre qui conserve les autres paramètres. */
 function filterHref(params: SearchParams, patch: Partial<SearchParams>): string {
@@ -238,13 +196,18 @@ export default async function FinancePage({
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-          {text("finance/titre")}
-        </h1>
-        <p className="mt-1 text-sm text-muted">
-          {text("finance/sous-titre")}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            {text("finance/titre")}
+          </h1>
+          <p className="mt-1 text-sm text-muted">{text("finance/sous-titre")}</p>
+        </div>
+        {finance && (
+          <PrintLink href="/admin/rapport/finance" params={params}>
+            {text("impression/imprimer")}
+          </PrintLink>
+        )}
       </div>
 
       {!finance && (

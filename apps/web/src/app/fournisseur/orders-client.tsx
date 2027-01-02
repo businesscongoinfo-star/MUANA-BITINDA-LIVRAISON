@@ -1,5 +1,6 @@
 "use client";
 
+import { PrintLink } from "@/components/print-link";
 import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 import { vendorInvoiceUrl, type ShopOrderStatus, type VendorOrder } from "@/lib/api";
@@ -154,9 +155,12 @@ export function OrdersClient({
         title={text("fournisseur/nav-commandes")}
         description={text("vendeur/cmd-texte")}
         action={
-          <button type="button" onClick={download} disabled={visible.length === 0} className={ghost}>
-            {text("vendeur/exporter")}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <PrintLink href="/fournisseur/rapport/commandes">{text("impression/imprimer")}</PrintLink>
+            <button type="button" onClick={download} disabled={visible.length === 0} className={ghost}>
+              {text("vendeur/exporter")}
+            </button>
+          </div>
         }
       />
       {readOnly && (
@@ -244,6 +248,9 @@ export function OrdersClient({
                 >
                   {text("fournisseur/voir-facture")}
                 </a>
+                <PrintLink href="/fournisseur/rapport/commande" params={{ id: order.id }}>
+                  {text("impression/bon-lien")}
+                </PrintLink>
               </div>
             </li>
           ))}

@@ -1,5 +1,6 @@
 "use client";
 
+import { PrintLink } from "@/components/print-link";
 import type { VendorProduct, CategoryFee } from "@/lib/api";
 import type { CargoCategory } from "@mb/shared";
 import { startTransition, useActionState, useMemo, useState } from "react";
@@ -495,11 +496,16 @@ export function ProductsClient({
         title={text("fournisseur/nav-articles")}
         description={text("vendeur/art-texte")}
         action={
-          readOnly || adding ? undefined : (
-            <button type="button" onClick={() => setAdding(true)} className={button}>
-              <Icon name="plus" />
-              {text("vendeur/ajouter")}
-            </button>
+          adding ? undefined : (
+            <div className="flex flex-wrap gap-2">
+              <PrintLink href="/fournisseur/rapport/produits">{text("impression/imprimer")}</PrintLink>
+              {!readOnly && (
+                <button type="button" onClick={() => setAdding(true)} className={button}>
+                  <Icon name="plus" />
+                  {text("vendeur/ajouter")}
+                </button>
+              )}
+            </div>
           )
         }
       />
