@@ -1,3 +1,4 @@
+import { PrintLink } from "@/components/print-link";
 import Link from "next/link";
 import {
   ApiError,
@@ -42,7 +43,8 @@ export default async function ContainersPage() {
 
   return (
     <div className="space-y-4">
-      <header>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
         <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
           Conteneurs et groupages
         </h1>
@@ -50,6 +52,10 @@ export default async function ContainersPage() {
           Regroupez les colis d&apos;un même départ : chaque client ne voit que
           ses marchandises, le bureau voit le manifeste.
         </p>
+        </div>
+        {containers.length > 0 && (
+          <PrintLink href="/admin/rapport/conteneurs">{text("impression/imprimer")}</PrintLink>
+        )}
       </header>
 
       {error && (
@@ -102,6 +108,11 @@ export default async function ContainersPage() {
                 ? ` · départ ${formatDate(container.departureAt)}`
                 : ""}
             </p>
+            <div className="mt-3">
+              <PrintLink href="/admin/rapport/conteneur" params={{ id: container.id }}>
+                {text("impression/manifeste-lien")}
+              </PrintLink>
+            </div>
           </li>
         ))}
       </ul>

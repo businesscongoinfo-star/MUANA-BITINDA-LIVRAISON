@@ -1,3 +1,4 @@
+import { PrintLink } from "@/components/print-link";
 import Link from "next/link";
 import { getCountry } from "@mb/shared";
 import { listCustomerDuplicates, listCustomers } from "@/lib/api";
@@ -69,7 +70,11 @@ export default async function AdminCustomers({
             enregistré{result.meta.total > 1 ? "s" : ""}.
           </p>
         </div>
-        <form action="/admin/customers" className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+        <PrintLink href="/admin/rapport/clients" params={{ search, type }}>
+          {text("impression/imprimer")}
+        </PrintLink>
+        <form action="/admin/customers" className="flex flex-1 gap-2">
           <input
             name="search"
             defaultValue={search}
@@ -84,6 +89,7 @@ export default async function AdminCustomers({
             Chercher
           </button>
         </form>
+        </div>
       </div>
 
       <div className="mt-4 flex gap-2 overflow-x-auto pb-1">

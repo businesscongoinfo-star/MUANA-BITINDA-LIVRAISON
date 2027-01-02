@@ -1,3 +1,4 @@
+import { PrintLink } from "@/components/print-link";
 import {
   formatDate,
   formatMoney,
@@ -110,6 +111,9 @@ export default async function AdminQuotes({
             confirmation par e-mail au client.
           </p>
         </div>
+        <PrintLink href="/admin/rapport/devis" params={{ status }}>
+          {text("impression/imprimer")}
+        </PrintLink>
         <div className="flex flex-wrap gap-1.5 text-[13px]">
           <a
             href="/admin/quotes"

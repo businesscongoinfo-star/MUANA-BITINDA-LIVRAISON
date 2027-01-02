@@ -10,6 +10,8 @@ import {
   describeApiProblem,
   type AdminApiProblem,
 } from "@/components/admin-api-error";
+import { adminText } from "@/lib/i18n/screens";
+import { currentLocale } from "@/lib/i18n/server";
 import { LabelToolbar } from "../format";
 import { brand, brandRest } from "@/lib/brand";
 
@@ -33,8 +35,9 @@ export default async function LabelPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ format?: string; copies?: string }>;
+  searchParams: Promise<{ format?: string; copies?: string; imprimer?: string }>;
 }) {
+  const text = adminText(await currentLocale());
   const session = await readSession();
   if (!session.token) notFound();
 
@@ -89,7 +92,7 @@ export default async function LabelPage({
           href={`/admin/shipments/${shipment.id}`}
           className="text-sm text-muted hover:text-foreground"
         >
-          ← Retour au colis {shipment.trackingNumber}
+          {text("impression/retour-colis").replace("{n}", shipment.trackingNumber)}
         </Link>
       </div>
 
@@ -97,6 +100,7 @@ export default async function LabelPage({
         format={format}
         count={copies.length}
         current={`/admin/etiquettes/${shipment.id}`}
+        auto={Boolean(query.imprimer)}
       />
 
       <div

@@ -1,3 +1,4 @@
+import { PrintLink } from "@/components/print-link";
 import Link from "next/link";
 import { getAuditLog, type AuditEntry } from "@/lib/api";
 import { currentDictionary } from "@/lib/i18n/server";
@@ -53,12 +54,17 @@ export default async function AdminHistory({
             {text("history/qui-a-modifie-quoi-corrections-dexpeditions-ch")}
           </p>
         </div>
+        <div className="flex flex-wrap gap-2">
+          <PrintLink href="/admin/rapport/historique" params={{ search }}>
+            {text("impression/imprimer")}
+          </PrintLink>
         <Link
           href="/admin/shipments"
           className="rounded-xl border border-line bg-surface px-4 py-2.5 text-center text-sm font-semibold"
         >
           {text("history/expeditions")}
         </Link>
+        </div>
       </div>
 
       <form

@@ -1,3 +1,4 @@
+import { PrintLink } from "@/components/print-link";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -162,6 +163,9 @@ export default async function VendorHome() {
             <Link href="/fournisseur/commandes" className={can.products ? panelGhost : panelButton}>
               {text("vendeur/voir-commandes")}
             </Link>
+            <PrintLink href="/fournisseur/rapport/activite" className={panelGhost}>
+              {text("impression/imprimer")}
+            </PrintLink>
           </>
         }
       />

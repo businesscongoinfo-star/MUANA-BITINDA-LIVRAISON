@@ -1,3 +1,4 @@
+import { PrintLink } from "@/components/print-link";
 import Link from "next/link";
 import { countryName, getCountry } from "@mb/shared";
 import { flag } from "@/lib/flag";
@@ -101,6 +102,9 @@ export default async function AdminShipments({
           <IconScan className="size-5" />
           {text("scan/titre")}
         </Link>
+        <PrintLink href="/admin/rapport/colis" params={{ status, search, agency, country }}>
+          {text("impression/imprimer")}
+        </PrintLink>
         {canCreate && (
           <Link
             href="/admin/shipments/new"

@@ -1,5 +1,6 @@
 "use client";
 
+import { PrintLink } from "@/components/print-link";
 import { startTransition, useActionState, useMemo, useState } from "react";
 import { EMPTY_ACTION_STATE } from "@/lib/action-state";
 import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
@@ -495,6 +496,11 @@ function OrderCard({ order }: { order: ShopOrderRecord }) {
       {order.note && (
         <p className="mt-3 rounded-lg bg-amber-500/12 px-3 py-2 text-sm">{order.note}</p>
       )}
+      <div className="mt-3">
+        <PrintLink href="/admin/rapport/commande" params={{ id: order.id }}>
+          {text("impression/bon-lien")}
+        </PrintLink>
+      </div>
 
       <form
         // Le statut enregistré ailleurs (vendeur, paiement) remet le champ à jour.

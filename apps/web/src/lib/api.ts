@@ -629,6 +629,7 @@ export async function listShipments(
     customerId?: string;
     courierId?: string;
     agencyId?: string;
+    containerId?: string;
     page?: number;
     pageSize?: number;
   },
@@ -645,6 +646,7 @@ export async function listShipments(
   if (params.customerId) query.set("customerId", params.customerId);
   if (params.courierId) query.set("courierId", params.courierId);
   if (params.agencyId) query.set("agencyId", params.agencyId);
+  if (params.containerId) query.set("containerId", params.containerId);
   if (params.page) query.set("page", String(params.page));
   query.set("pageSize", String(params.pageSize ?? 20));
 

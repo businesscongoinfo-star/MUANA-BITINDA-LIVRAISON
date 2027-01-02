@@ -1,3 +1,4 @@
+import { PrintLink } from "@/components/print-link";
 import { currentLocale } from "@/lib/i18n/server";
 import { adminText } from "@/lib/i18n/screens";
 import { listVendorClients } from "@/lib/api";
@@ -44,6 +45,7 @@ export default async function VendorClientsPage() {
       <PageHeader
         title={text("fournisseur/nav-clients")}
         description={text("vendeur/clients-texte")}
+        action={<PrintLink href="/fournisseur/rapport/clients">{text("impression/imprimer")}</PrintLink>}
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

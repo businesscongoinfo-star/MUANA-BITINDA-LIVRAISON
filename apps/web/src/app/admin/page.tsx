@@ -1,3 +1,4 @@
+import { PrintLink } from "@/components/print-link";
 import Link from "next/link";
 import { StatusBadge } from "@/components/status-badge";
 import { ActivityChart } from "@/components/dashboard/activity-chart";
@@ -175,6 +176,9 @@ export default async function AdminDashboard() {
             <Link href="/admin/shipments" className={panelGhost}>
               {text("./expeditions")}
             </Link>
+            <PrintLink href="/admin/rapport/activite" className={panelGhost}>
+              {text("impression/activite")}
+            </PrintLink>
           </>
         }
       />

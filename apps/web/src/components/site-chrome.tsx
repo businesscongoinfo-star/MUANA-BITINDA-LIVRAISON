@@ -91,7 +91,7 @@ export async function SiteHeader({
   // barre latérale et « Site public » ramène à l'accueil.
   if (active === "admin") {
     return (
-      <header className="sticky top-0 z-30 border-b border-line bg-surface">
+      <header className="print:hidden sticky top-0 z-30 border-b border-line bg-surface">
         <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4 sm:px-6">
           <Link href="/" className="flex shrink-0 items-center" aria-label={`${brand().name}, ${t.nav.home}`}>
             <LogoLockup size="sm" priority />
@@ -139,7 +139,7 @@ export async function SiteHeader({
         </div>
       </div>
 
-      <header className="sticky top-0 z-30 border-b border-line bg-surface">
+      <header className="print:hidden sticky top-0 z-30 border-b border-line bg-surface">
         {/* Sous 400 px (iPhone SE, petits Android) la barre est pleine : marges
             et écarts se resserrent pour que le bouton de menu ne soit jamais
             rogné par le bord droit. */}
@@ -329,7 +329,7 @@ export async function SiteFooter({
 
   if (compact) {
     return (
-      <footer className="mt-auto border-t border-line bg-surface">
+      <footer className="print:hidden mt-auto border-t border-line bg-surface">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-1.5 px-4 py-4 text-[13px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>
             © {new Date().getFullYear()} {brand().name}, {t.common.internalWorkspace}
@@ -391,7 +391,7 @@ export async function SiteFooter({
   const link = "inline-block py-1 text-white/80 hover:text-white hover:underline hover:underline-offset-4";
 
   return (
-    <footer className="mt-auto bg-[#0a2a1f] text-white">
+    <footer className="print:hidden mt-auto bg-[#0a2a1f] text-white">
       <div className="border-b border-white/10">
         <div className="mx-auto grid w-full max-w-7xl gap-5 px-4 py-9 sm:px-6 lg:grid-cols-2 lg:items-center lg:gap-14">
           <div>

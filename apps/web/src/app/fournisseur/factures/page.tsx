@@ -1,3 +1,4 @@
+import { PrintLink } from "@/components/print-link";
 import Link from "next/link";
 import { listVendorOrders, vendorInvoiceUrl } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
@@ -45,6 +46,7 @@ export default async function VendorInvoicesPage() {
       <PageHeader
         title={text("fournisseur/factures-titre")}
         description={text("fournisseur/factures-desc")}
+        action={<PrintLink href="/fournisseur/rapport/factures">{text("impression/imprimer")}</PrintLink>}
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

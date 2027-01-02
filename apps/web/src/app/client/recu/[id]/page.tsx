@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { PdfDownloadForm } from "@/components/pdf-download-form";
+import { ghost } from "@/app/fournisseur/styles";
+import { PrintButton } from "@/components/print-button";
+import { adminText } from "@/lib/i18n/screens";
 import { notFound, redirect } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { StatusBadge } from "@/components/status-badge";
 import { formatDate, formatMoney, getPublicReceipt, type PaymentStatus } from "@/lib/api";
 import { currentLocale } from "@/lib/i18n/server";
 import { dictionary } from "@/lib/i18n";
-import { PrintButton } from "./print-button";
 import { brand } from "@/lib/brand";
 
 export const instant = false;
@@ -28,6 +29,7 @@ export default async function ReceiptPage({
 
   const shipment = await getPublicReceipt(id, tel);
   if (!shipment) notFound();
+  const pdf = `/client/recu/${shipment.id}/pdf?tel=${encodeURIComponent(tel)}`;
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-5 sm:py-10">
@@ -38,9 +40,14 @@ export default async function ReceiptPage({
         >
           {t.back}
         </Link>
-        <div className="flex items-center gap-2">
-          <PdfDownloadForm shipmentId={shipment.id} tel={tel} />
-          <PrintButton label={t.print} />
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Un lien simple : les navigateurs intégrés ne savent pas
+              enregistrer le fichier renvoyé par un formulaire. Le numéro est
+              déjà dans l'adresse de cette page. */}
+          <a href={pdf} className={ghost}>
+            {adminText(locale)("impression/pdf")}
+          </a>
+          <PrintButton label={t.print} pdf={pdf} />
         </div>
       </div>
 
@@ -104,13 +111,16 @@ export default async function ReceiptPage({
           </Block>
           <Block title={t.route}>
             <p className="text-sm font-medium">
-              {shipment.originAgency?.city ?? "—"} →{" "}
-              {shipment.destinationAgency?.city ?? "—"}
+              {shipment.originAgency?.city ?? shipment.originCity ?? "—"} →{" "}
+              {shipment.destinationAgency?.city ?? shipment.destinationCity ?? "—"}
             </p>
-            <p className="text-xs text-muted">
-              {shipment.originAgency?.name ?? ""} →{" "}
-              {shipment.destinationAgency?.name ?? ""}
-            </p>
+            {(shipment.originAgency || shipment.destinationAgency) && (
+              <p className="text-xs text-muted">
+                {[shipment.originAgency?.name, shipment.destinationAgency?.name]
+                  .filter(Boolean)
+                  .join(" → ")}
+              </p>
+            )}
           </Block>
           <Block title={t.parcel}>
             <p className="text-sm font-medium">{shipment.description ?? "—"}</p>

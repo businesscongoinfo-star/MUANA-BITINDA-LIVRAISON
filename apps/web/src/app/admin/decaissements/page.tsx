@@ -1,3 +1,4 @@
+import { PrintLink } from "@/components/print-link";
 import { ApiErrorPanel, describeApiProblem, type AdminApiProblem } from "@/components/admin-api-error";
 import { getProfile, listPayouts, type PayoutsView } from "@/lib/api";
 import { adminText } from "@/lib/i18n/screens";
@@ -35,6 +36,11 @@ export default async function PayoutsPage() {
         {text("decaissement/titre")}
       </h1>
       <p className="mt-1 max-w-2xl text-sm text-muted">{text("decaissement/intro")}</p>
+      {view && (
+        <div className="mt-4">
+          <PrintLink href="/admin/rapport/decaissements">{text("impression/imprimer")}</PrintLink>
+        </div>
+      )}
       {!allowed && (
         <p className="mt-5 max-w-lg rounded-xl border border-line bg-surface p-5 text-sm">
           {text("decaissement/reserve")}

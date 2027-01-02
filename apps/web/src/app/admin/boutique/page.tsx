@@ -1,3 +1,4 @@
+import { PrintLink } from "@/components/print-link";
 import {
   getPaymentMethods,
   listShopChannels,
@@ -75,11 +76,14 @@ export default async function AdminBoutique() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-          {text("boutique/titre")}
-        </h1>
-        <p className="mt-1 text-sm text-muted">{text("boutique/sous-titre")}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            {text("boutique/titre")}
+          </h1>
+          <p className="mt-1 text-sm text-muted">{text("boutique/sous-titre")}</p>
+        </div>
+        <PrintLink href="/admin/rapport/commandes">{text("impression/commandes")}</PrintLink>
       </div>
 
       {problem ? (
