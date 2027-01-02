@@ -71,10 +71,31 @@ export function brandRest({ name, short }: Brand = current): string {
 
 const isDefault = () => current.name === DEFAULT_NAME && current.short === DEFAULT_SHORT;
 
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+let pattern: { version: number; regex: RegExp } | null = null;
+
+/**
+ * Noms à reconnaître, le plus long d'abord. Le nom choisi en fait partie : un
+ * texte déjà traité, ou un nom proche de celui d'origine, reste tel quel.
+ */
+function names(): RegExp {
+  if (pattern?.version !== version) {
+    const list = [DEFAULT_NAME, DEFAULT_SHORT, current.name, current.short]
+      .sort((a, b) => b.length - a.length)
+      .map(escape)
+      .join("|");
+    pattern = { version, regex: new RegExp(`(?<![\\p{L}\\p{N}])(?:${list})(?![\\p{L}\\p{N}])`, "gu") };
+  }
+  return pattern.regex;
+}
+
 /** Remplace le nom d'origine dans un texte du site. */
 export function branded(text: string): string {
   if (isDefault() || !text.includes(DEFAULT_SHORT)) return text;
-  return text.replaceAll(DEFAULT_NAME, () => current.name).replaceAll(DEFAULT_SHORT, () => current.short);
+  return text.replace(names(), (found) =>
+    found === DEFAULT_NAME ? current.name : found === DEFAULT_SHORT ? current.short : found,
+  );
 }
 
 const cache = new WeakMap<object, { version: number; value: unknown }>();
