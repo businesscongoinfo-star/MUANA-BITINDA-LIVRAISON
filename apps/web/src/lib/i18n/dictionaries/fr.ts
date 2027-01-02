@@ -87,9 +87,11 @@ export const fr = {
     home: 'Retour au site',
   },
   /** Services que l'administration a fermés. */
+  moto: { nav: 'Course à moto', text: 'Un colis à faire porter en ville ? Le prix s’affiche selon la distance et vous suivez le motard.', order: 'Commander une course' },
   closed: {
     shop: { title: 'La boutique est fermée pour le moment', text: 'Les commandes reprendront bientôt. Les commandes déjà passées restent suivies.' },
     vendorSignup: { title: 'L’ouverture de boutiques est suspendue', text: 'Aucune nouvelle boutique n’est acceptée pour le moment. Si vous avez déjà la vôtre, connectez-vous.' },
+    moto: { title: 'La course à moto est suspendue', text: 'Aucune nouvelle course en ligne pour le moment. Les courses déjà commandées restent suivies.' },
     quotes: { title: 'Les demandes de devis sont suspendues', text: 'Appelez-nous : un conseiller vous donnera un prix directement.' },
     clientSignup: 'La création de compte est suspendue. Si vous avez déjà un compte, connectez-vous.',
     support: 'Les demandes en ligne sont suspendues. Appelez-nous, nous vous répondrons.',

@@ -2,13 +2,14 @@
 
 import { useEffect, useRef } from "react";
 
-export type SceneName = "port" | "boutique" | "colis";
+export type SceneName = "port" | "boutique" | "colis" | "moto";
 
 /** Tailles des rendus Blender : elles réservent la place avant le chargement. */
 const SIZES: Record<SceneName, [number, number]> = {
   port: [960, 720],
   boutique: [720, 576],
   colis: [720, 600],
+  moto: [720, 600],
 };
 
 /**

@@ -24,6 +24,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/", priority: 1, changeFrequency: "weekly" },
     { path: "/destinations", priority: 0.9, changeFrequency: "weekly" },
     { path: "/boutique", priority: 0.9, changeFrequency: "daily" },
+    { path: "/course-moto", priority: 0.9, changeFrequency: "weekly" },
     { path: "/suivi", priority: 0.8, changeFrequency: "daily" },
     { path: "/tarifs", priority: 0.7, changeFrequency: "monthly" },
     { path: "/devenir-fournisseur", priority: 0.6, changeFrequency: "monthly" },

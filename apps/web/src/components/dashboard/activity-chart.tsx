@@ -6,10 +6,6 @@ import { useAdminText } from "@/lib/i18n/screens/use-admin-text";
 import { localeTag } from "@/lib/shop-format";
 
 type Day = { date: string; created: number; delivered: number };
-const SERIES = [
-  { key: "created", label: "tableau/enregistres", color: "var(--chart)" },
-  { key: "delivered", label: "tableau/livres", color: "var(--chart-2)" },
-] as const;
 
 /** Graduations entières : on ne compte pas un demi-colis. */
 function ceiling(value: number): number {
@@ -25,8 +21,19 @@ function ceiling(value: number): number {
  * Les traits sont en SVG étiré, les textes en HTML : rien ne se déforme. Le
  * survol, le doigt et les flèches du clavier lisent le même point.
  */
-export function ActivityChart({ days }: { days: Day[] }) {
+export function ActivityChart({
+  days,
+  labels,
+}: {
+  days: Day[];
+  /** Noms des deux courbes ; par défaut, ceux des colis. */
+  labels?: [created: string, delivered: string];
+}) {
   const text = useAdminText();
+  const series = [
+    { key: "created", label: labels?.[0] ?? text("tableau/enregistres"), color: "var(--chart)" },
+    { key: "delivered", label: labels?.[1] ?? text("tableau/livres"), color: "var(--chart-2)" },
+  ] as const;
   const tag = localeTag(useLocale());
   const [active, setActive] = useState<number | null>(null);
   const [table, setTable] = useState(false);
@@ -45,7 +52,7 @@ export function ActivityChart({ days }: { days: Day[] }) {
     });
   const shown = active === null ? null : days[active];
   const describe = (day: Day) =>
-    `${date(day.date, true)} : ${SERIES.map((item) => `${text(item.label)} ${day[item.key]}`).join(", ")}`;
+    `${date(day.date, true)} : ${series.map((item) => `${item.label} ${day[item.key]}`).join(", ")}`;
 
   const follow = (event: React.PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -58,10 +65,10 @@ export function ActivityChart({ days }: { days: Day[] }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <ul className="flex flex-wrap gap-x-6 gap-y-1">
-            {SERIES.map((item) => (
+            {series.map((item) => (
               <li key={item.key} className="flex items-center gap-2 text-sm text-muted">
                 <span aria-hidden className="h-0.5 w-4 rounded" style={{ background: item.color }} />
-                {text(item.label)}
+                {item.label}
                 <span className="text-lg font-bold tabular-nums text-foreground">
                   {shown ? shown[item.key] : total(item.key)}
                 </span>
@@ -87,8 +94,8 @@ export function ActivityChart({ days }: { days: Day[] }) {
             <thead className="sticky top-0 bg-surface text-muted">
               <tr>
                 <th className="py-2 font-medium">{text("vendeur/date")}</th>
-                {SERIES.map((item) => (
-                  <th key={item.key} className="py-2 text-right font-medium">{text(item.label)}</th>
+                {series.map((item) => (
+                  <th key={item.key} className="py-2 text-right font-medium">{item.label}</th>
                 ))}
               </tr>
             </thead>
@@ -142,7 +149,7 @@ export function ActivityChart({ days }: { days: Day[] }) {
                 preserveAspectRatio="none"
                 className="chart-reveal absolute inset-0 size-full overflow-visible"
               >
-                {SERIES.map((item) => (
+                {series.map((item) => (
                   <polyline
                     key={item.key}
                     points={days.map((day, index) => `${x(index)},${y(day[item.key])}`).join(" ")}
@@ -162,7 +169,7 @@ export function ActivityChart({ days }: { days: Day[] }) {
                     className="absolute inset-y-0 w-px bg-muted"
                     style={{ left: `${x(active)}%` }}
                   />
-                  {SERIES.map((item) => (
+                  {series.map((item) => (
                     <span
                       key={item.key}
                       aria-hidden

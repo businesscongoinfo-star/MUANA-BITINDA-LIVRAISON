@@ -95,6 +95,11 @@ export class MotoCashService {
       if (found.length !== new Set(dto.rideIds).size || found.some((ride) => ride[field] !== dto.partyId || ride.currency !== dto.currency)) {
         throw new ConflictException('Une de ces livraisons vient d’être réglée ou corrigée. Rechargez la page.');
       }
+      const sums = totalsOf(dto.kind, found, dto.currency);
+      // Vérifié avant d'écrire : un refus ne doit laisser aucune livraison marquée réglée.
+      if (dto.toWallet && (isRider ? sums.earnings : sums.expected) + adjustment < 0) {
+        throw new BadRequestException('Cette personne doit de l’argent au service : réglez sans passer par son portefeuille.');
+      }
       return {
         writes: new Map(found.map((ride) => [ride.id, { [field]: null, [mark]: id, updatedAt: now }])),
         result: found,

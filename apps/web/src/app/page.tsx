@@ -703,6 +703,14 @@ export default async function Home() {
                 ))}
               </ul>
               <div className="mt-6 flex flex-wrap gap-2.5">
+                {site.features.moto && (
+                  <Link
+                    href="/course-moto"
+                    className="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 text-sm font-semibold hover:bg-brand-light"
+                  >
+                    {t.moto.order}
+                  </Link>
+                )}
                 <Link
                   href="/suivi"
                   className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold hover:border-brand"

@@ -28,6 +28,8 @@ export class MotoLiveService {
   private readonly plans = new Map<string, Plan>();
   private readonly trails = new Map<string, Path>();
   private readonly rides = new Map<string, { at: number; list: Ride[] }>();
+  /** Lecture en route : une course modifiée entre-temps la rend caduque. */
+  private readonly reading = new Map<string, symbol>();
 
   constructor(
     private readonly store: MotoStore,
@@ -90,7 +92,9 @@ export class MotoLiveService {
 
   /** La course change de mains ou d'état : ses courses sont à relire. */
   changed(riderId: string | null): void {
-    if (riderId) this.rides.delete(riderId);
+    if (!riderId) return;
+    this.rides.delete(riderId);
+    this.reading.delete(riderId);
   }
 
   /** Trajet réellement parcouru, rendu une fois à la clôture. */
@@ -104,8 +108,10 @@ export class MotoLiveService {
   private async inHand(riderId: string): Promise<Ride[]> {
     const known = this.rides.get(riderId);
     if (known && Date.now() - known.at < RIDES_MS) return known.list;
+    const mine = Symbol(riderId);
+    this.reading.set(riderId, mine);
     const list = await this.store.rides.where('riderOpen', ['==', riderId]);
-    this.rides.set(riderId, { at: Date.now(), list });
+    if (this.reading.get(riderId) === mine) this.rides.set(riderId, { at: Date.now(), list });
     return list;
   }
 }

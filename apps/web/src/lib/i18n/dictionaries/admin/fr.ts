@@ -11,6 +11,7 @@ export const adminFr = {
     sections: {
       dashboard: "Pilotage",
       operations: "Opérations",
+      moto: "Livraison à moto",
       clients: "Clients et demandes",
       communication: "Communication",
       network: "Réseau et équipe",
@@ -18,6 +19,13 @@ export const adminFr = {
       administration: "Administration",
     },
     links: {
+      motoBoard: "Centre moto",
+      motoRides: "Courses",
+      motoClosing: "Closing",
+      motoRiders: "Motards",
+      motoMerchants: "E-commerçants",
+      motoCash: "Caisse",
+      motoRates: "Tarifs et commissions",
       platform: "Identité et modules",
       gateways: "Passerelles",
       dashboard: "Tableau de bord",
@@ -59,6 +67,7 @@ export const adminFr = {
     accountSettings: "Réglages du compte",
     courierHome: "Mes livraisons",
     deniedScreens: {
+      moto: "Livraison à moto",
       whatsapp: "WhatsApp",
       settings: "Réglages",
       contents: "Contenus du site",

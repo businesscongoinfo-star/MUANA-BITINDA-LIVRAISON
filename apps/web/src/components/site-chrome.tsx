@@ -33,6 +33,7 @@ export type Section =
   | "contact"
   | "devis"
   | "boutique"
+  | "moto"
   | "devenir"
   | "tarifs"
   | "aide";
@@ -50,6 +51,7 @@ function navItems(
     { href: "/#services", label: t.nav.services, key: "services", hint: t.services.intro },
     { href: "/destinations", label: t.nav.destinations, key: "destinations", hint: t.destinations.openCorridors },
     { href: "/tarifs", label: t.nav.rates, key: "tarifs", hint: t.nav.ratesHint },
+    { href: "/course-moto", label: t.moto.nav, key: "moto", hint: t.moto.text, open: features.moto },
     { href: "/boutique", label: t.nav.shop, key: "boutique", hint: t.shop.intro, open: features.shop },
     { href: "/devenir-fournisseur", label: t.shop.becomeVendor, key: "devenir", hint: t.shop.bvIntro, open: features.shop && features.vendorSignup },
     { href: "/#devis", label: t.nav.askQuote, key: "devis", hint: t.quote.intro, open: features.quotes },
@@ -60,7 +62,7 @@ function navItems(
 }
 
 /** La barre d'ordinateur garde l'essentiel ; l'aide attend les écrans larges. */
-const BAR: Section[] = ["services", "destinations", "tarifs", "boutique", "aide"];
+const BAR: Section[] = ["services", "destinations", "tarifs", "moto", "boutique", "aide"];
 
 /**
  * Coordonnées publiées depuis Réglages.
@@ -365,6 +367,7 @@ export async function SiteFooter({
     {
       title: t.common.services,
       links: [
+        ...(contact.features.moto ? [["/course-moto", t.moto.nav] as [string, string]] : []),
         ["/#livraison", t.common.localDelivery],
         ["/#import-export", t.nav.importExport],
         ["/#services", t.common.freight],

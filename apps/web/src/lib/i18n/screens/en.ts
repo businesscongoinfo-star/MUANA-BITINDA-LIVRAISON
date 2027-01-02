@@ -2178,4 +2178,6 @@ export const screensEn: Record<string, string> = {
   "impression/tel-dest": "Recipient phone:",
   "impression/scanner": "Scan this code to track the shipment.",
   "impression/colis-minuscule": "package(s)",
+  "plateforme/module-moto": "Local motorbike delivery",
+  "plateforme/module-moto-aide": "Ordering rides on the site. The team, riders and partners keep their spaces.",
 };

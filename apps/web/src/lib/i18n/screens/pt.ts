@@ -2178,4 +2178,6 @@ export const screensPt: Record<string, string> = {
   "impression/tel-dest": "Tel. do destinatário:",
   "impression/scanner": "Escaneie este código para acompanhar a remessa.",
   "impression/colis-minuscule": "volume(s)",
+  "plateforme/module-moto": "Entrega local de mota",
+  "plateforme/module-moto-aide": "Pedido de entregas no site. A equipa, os estafetas e os parceiros mantêm os seus espaços.",
 };

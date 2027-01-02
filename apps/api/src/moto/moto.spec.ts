@@ -339,6 +339,41 @@ describe('Livraison à moto', () => {
     expect((await world.rides.get(ride.id)).trail).toEqual([[-4.2654, 15.2449], [-4.2694, 15.2489]]);
   });
 
+  it('garde le trajet quand le colis est pris pendant l’envoi d’une position', async () => {
+    await withZone();
+    const rider = await newRider();
+    const ride = await world.rides.order(order(), null);
+    await world.rides.assign(ride.id, rider.id, agent);
+    // La lecture des courses part avant la prise en charge et revient après.
+    const where = world.store.rides.where.bind(world.store.rides);
+    let free = () => {};
+    const gate = new Promise<void>((resolve) => { free = resolve; });
+    world.store.rides.where = async (...args) => {
+      const list = await where(...args);
+      await gate;
+      return list;
+    };
+    const early = world.live.report(rider, { lat: -4.2654, lng: 15.2449 });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    world.store.rides.where = where;
+    await world.rides.move(ride.id, { status: 'PICKED_UP' }, agent);
+    free();
+    await early;
+    await world.live.report(rider, { lat: -4.2694, lng: 15.2489 });
+    expect((await world.rides.move(ride.id, { status: 'DELIVERED' }, agent)).trail).toEqual([[-4.2694, 15.2489]]);
+  });
+
+  it('refuse sans rien marquer un portefeuille qui deviendrait négatif', async () => {
+    await withZone();
+    const rider = await newRider();
+    const merchant = await newMerchant();
+    const ride = await world.rides.add(teamOrder({ merchantId: merchant.id, goodsAmount: 0 }), agent);
+    if (ride.status === 'TO_CONFIRM') await world.rides.call(ride.id, { outcome: 'CONFIRMED' }, agent);
+    await deliver(ride.id, rider.id);
+    await expect(world.cash.settle({ kind: 'MERCHANT', partyId: merchant.id, currency: 'XAF', rideIds: [ride.id], paid: 0, toWallet: true }, agent)).rejects.toThrow('doit de l’argent');
+    expect(await world.cash.due('MERCHANT', merchant.id)).toHaveLength(1);
+  });
+
   it('ouvre le suivi avec la clé ou 4 chiffres, et ne dit rien d’autre', async () => {
     await withZone();
     const ride = await world.rides.order(order(), null);

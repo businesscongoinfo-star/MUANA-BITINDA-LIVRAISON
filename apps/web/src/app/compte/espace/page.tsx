@@ -25,6 +25,7 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { CancelButton, ProfileForm, RequestForm } from "./forms";
 import { ClientShopConversations } from "@/components/shop-contact";
 import { DeleteAccount } from "./delete-account";
+import { MyMotoRides } from "./moto-rides";
 import { ClaimOrderForm } from "./claim-order";
 import { panelButton, panelGhost, ScenePanel } from "@/components/dashboard/scene-panel";
 import { LogoutButton } from "./logout-button";
@@ -409,6 +410,8 @@ export default async function ClientDashboard() {
             )}
           </div>
         </section>
+
+        <MyMotoRides />
 
         {/* --- Commandes boutique ------------------------------------------ */}
         <section id="commandes-boutique" className="mt-8 scroll-mt-20">

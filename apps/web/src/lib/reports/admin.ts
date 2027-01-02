@@ -17,6 +17,7 @@ import {
 } from "@/lib/api";
 import type { ScreenKey } from "@/lib/i18n/screens";
 import { readSession } from "@/lib/server-api";
+import { isMotoReport, motoAdminReport } from "./moto";
 import { orderDoc, ordersTable } from "./orders";
 import { allPages, reportTools, route, shipmentTable, type Query, type Tools } from "./tools";
 import type { ReportDoc } from "./types";
@@ -522,6 +523,7 @@ const QUOTE_STATUS: Record<string, ScreenKey> = {
 };
 
 export async function adminReport(kind: string, query: Query): Promise<ReportDoc | null> {
+  if (isMotoReport(kind)) return motoAdminReport(kind, query);
   if (!Object.hasOwn(BUILDERS, kind)) return null;
   return BUILDERS[kind](await reportTools(), query, await readSession());
 }

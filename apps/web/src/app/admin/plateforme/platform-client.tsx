@@ -138,7 +138,7 @@ export function LogoForm({ version }: { version: string }) {
   );
 }
 
-const MODULES = ["shop", "vendorSignup", "clientSignup", "quotes", "support", "assistant"] as const;
+const MODULES = ["shop", "vendorSignup", "moto", "clientSignup", "quotes", "support", "assistant"] as const;
 
 export function ModuleSwitches({ features }: { features: SiteFeatures }) {
   return (

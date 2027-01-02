@@ -601,6 +601,28 @@ async function parse<T>(response: Response): Promise<T> {
   return body as T;
 }
 
+/** Appel générique d'une route : corps en JSON, erreur lisible en `ApiError`. */
+export async function callApi<T>(
+  path: string,
+  session: ApiSession = NO_SESSION,
+  init: { method?: string; body?: unknown; timeoutMs?: number } = {},
+): Promise<T> {
+  const response = await apiFetch(
+    `${API_URL}${path}`,
+    {
+      method: init.method ?? (init.body === undefined ? "GET" : "POST"),
+      cache: "no-store",
+      headers: {
+        ...(init.body === undefined ? {} : { "content-type": "application/json" }),
+        ...authHeaders(session),
+      },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    },
+    init.timeoutMs,
+  );
+  return parse<T>(response);
+}
+
 const json = (body: unknown, session: ApiSession) => ({
   headers: { "content-type": "application/json", ...authHeaders(session) },
   body: JSON.stringify(body),
@@ -1883,6 +1905,12 @@ export const AUDIT_LABELS: Record<string, string> = {
   "vendor.delete": "Boutique supprimée",
   "customer.remove": "Fiche client supprimée",
   "user.delete": "Membre supprimé",
+  "moto.settings": "Réglages moto modifiés",
+  "moto.rates": "Grille de tarifs moto modifiée",
+  "moto.rider": "Motard modifié",
+  "moto.merchant": "E-commerçant modifié",
+  "moto.ride": "Course à moto modifiée",
+  "moto.cash": "Caisse moto : règlement ou virement",
   "payout.send": "Décaissement envoyé",
   "payout.settle": "Virement enregistré",
   "payout.refuse": "Décaissement refusé",
@@ -3208,6 +3236,8 @@ export type SiteFeatures = {
   quotes: boolean;
   support: boolean;
   assistant: boolean;
+  /** Courses à moto commandées depuis le site. */
+  moto: boolean;
 };
 
 export const ALL_FEATURES: SiteFeatures = {
@@ -3217,6 +3247,7 @@ export const ALL_FEATURES: SiteFeatures = {
   quotes: true,
   support: true,
   assistant: true,
+  moto: true,
 };
 
 export type SiteSettings = {

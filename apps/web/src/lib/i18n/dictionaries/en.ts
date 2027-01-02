@@ -77,9 +77,11 @@ export const en: Dictionary = {
     home: 'Back to the site',
   },
   /** Services que l'administration a fermés. */
+  moto: { nav: 'Motorbike delivery', text: 'A parcel to send across town? The price shows by distance and you follow the rider.', order: 'Order a ride' },
   closed: {
     shop: { title: 'The shop is closed for now', text: 'Orders will resume soon. Orders already placed are still being handled.' },
     vendorSignup: { title: 'Opening a shop is paused', text: 'No new shops are being accepted for now. If you already have one, sign in.' },
+    moto: { title: 'Motorbike delivery is paused', text: 'No new online rides for now. Rides already ordered are still being handled.' },
     quotes: { title: 'Quote requests are paused', text: 'Call us and an adviser will give you a price directly.' },
     clientSignup: 'Creating an account is paused. If you already have an account, sign in.',
     support: 'Online requests are paused. Call us and we will help you.',

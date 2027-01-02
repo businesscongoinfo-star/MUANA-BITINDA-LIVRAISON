@@ -14,6 +14,7 @@ import {
   IconMenu,
   IconClose,
   IconPackage,
+  IconPhone,
   IconReceipt,
   IconScan,
   IconTruck,
@@ -73,12 +74,16 @@ type Section = keyof AdminDictionary["nav"]["sections"];
 const SECTION_ORDER: Section[] = [
   "dashboard",
   "operations",
+  "moto",
   "clients",
   "communication",
   "network",
   "site",
   "administration",
 ];
+
+/** Livraison locale à moto : mêmes rôles que l'API (`moto.manage`). */
+const MOTO_ROLES = ["SUPER_ADMIN", "ADMIN", "COUNTRY_ADMIN", "MANAGER", "LOGISTICS_MANAGER", "DELIVERY_MANAGER"];
 
 const LINKS = [
   {
@@ -123,6 +128,56 @@ const LINKS = [
     label: "incidents" as const,
     icon: IconShield,
     roles: [...GOVERNANCE_ROLES, "AGENT", "CUSTOMER_SERVICE", "TRACKING_AGENT"],
+  },
+  {
+    href: "/admin/moto",
+    section: "moto",
+    label: "motoBoard" as const,
+    icon: IconTruck,
+    exact: true,
+    roles: MOTO_ROLES,
+  },
+  {
+    href: "/admin/moto/courses",
+    section: "moto",
+    label: "motoRides" as const,
+    icon: IconPackage,
+    roles: MOTO_ROLES,
+  },
+  {
+    href: "/admin/moto/closing",
+    section: "moto",
+    label: "motoClosing" as const,
+    icon: IconPhone,
+    roles: MOTO_ROLES,
+  },
+  {
+    href: "/admin/moto/motards",
+    section: "moto",
+    label: "motoRiders" as const,
+    icon: IconUsers,
+    roles: MOTO_ROLES,
+  },
+  {
+    href: "/admin/moto/marchands",
+    section: "moto",
+    label: "motoMerchants" as const,
+    icon: IconWarehouse,
+    roles: MOTO_ROLES,
+  },
+  {
+    href: "/admin/moto/caisse",
+    section: "moto",
+    label: "motoCash" as const,
+    icon: IconReceipt,
+    roles: MOTO_ROLES,
+  },
+  {
+    href: "/admin/moto/tarifs",
+    section: "moto",
+    label: "motoRates" as const,
+    icon: IconGrid,
+    roles: MOTO_ROLES,
   },
   {
     href: "/admin/messages",
@@ -339,6 +394,7 @@ const DENIED: Record<
     { pattern: /^\/admin\/finance/, screen: "finance" as const },
   ],
   AGENT: [
+    { pattern: /^\/admin\/moto/, screen: "moto" as const },
     { pattern: /^\/admin\/whatsapp/, screen: "whatsapp" as const },
     { pattern: /^\/admin\/contenus/, screen: "contents" as const },
     { pattern: /^\/admin\/finance/, screen: "finance" as const },
@@ -350,6 +406,7 @@ const DENIED: Record<
     { pattern: /^\/admin\/history/, screen: "history" as const },
   ],
   COURIER: [
+    { pattern: /^\/admin\/moto/, screen: "moto" as const },
     { pattern: /^\/admin\/contenus/, screen: "contents" as const },
     { pattern: /^\/admin\/finance/, screen: "finance" as const },
     { pattern: /^\/admin\/delivery-requests/, screen: "deliveryRequests" as const },

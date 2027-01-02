@@ -6,6 +6,7 @@ export const adminPt: AdminDictionary = {
     sections: {
       dashboard: "Gestão",
       operations: "Operações",
+      moto: "Entrega de mota",
       clients: "Clientes e pedidos",
       communication: "Comunicação",
       network: "Rede e equipa",
@@ -13,6 +14,13 @@ export const adminPt: AdminDictionary = {
       administration: "Administração",
     },
     links: {
+      motoBoard: "Centro de motas",
+      motoRides: "Entregas",
+      motoClosing: "Closing",
+      motoRiders: "Estafetas",
+      motoMerchants: "Comerciantes",
+      motoCash: "Caixa",
+      motoRates: "Tarifas e comissões",
       platform: "Identidade e módulos",
       gateways: "Gateways",
       dashboard: "Painel",
@@ -54,6 +62,7 @@ export const adminPt: AdminDictionary = {
     accountSettings: "Configurações da conta",
     courierHome: "As minhas entregas",
     deniedScreens: {
+      moto: "Entrega de mota",
       whatsapp: "WhatsApp",
       settings: "Configurações",
       contents: "Conteúdos do site",

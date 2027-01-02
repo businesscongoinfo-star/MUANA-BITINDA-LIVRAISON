@@ -2180,4 +2180,6 @@ export const screensFr: Record<string, string> = {
   "impression/tel-dest": "Tél. destinataire :",
   "impression/scanner": "Scannez ce code pour suivre le colis.",
   "impression/colis-minuscule": "colis",
+  "plateforme/module-moto": "Livraison locale à moto",
+  "plateforme/module-moto-aide": "Commande de courses sur le site. L’équipe, les motards et les partenaires gardent leurs espaces.",
 };

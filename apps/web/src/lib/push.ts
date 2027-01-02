@@ -1,6 +1,6 @@
 "use client";
 
-import { API_URL, apiFetch } from "@/lib/api";
+import { API_URL, apiFetch, callApi } from "@/lib/api";
 import { currentIdToken } from "@/lib/auth-token";
 
 /** Un colis suivi sans compte, ou le compte connecté. */
@@ -70,7 +70,8 @@ function madeWith(subscription: PushSubscription, key: Uint8Array): boolean {
 
 export type PushResult = "sent" | "late" | "dismissed" | "denied";
 
-export async function enablePush(target: PushTarget, locale: string): Promise<PushResult> {
+/** Demande l'accord puis abonne cet appareil, ou rend son refus. */
+async function subscribeDevice(): Promise<PushSubscription | "dismissed" | "denied"> {
   // En premier : Safari n'affiche la question que juste après un toucher.
   const permission = await Notification.requestPermission();
   if (permission !== "granted") return permission === "denied" ? "denied" : "dismissed";
@@ -84,7 +85,32 @@ export async function enablePush(target: PushTarget, locale: string): Promise<Pu
     await subscription.unsubscribe();
     subscription = null;
   }
-  subscription ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  return subscription ?? pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+}
+
+/** Alertes d'une course à moto : le lien de suivi sert d'identité. */
+export async function followRide(
+  ride: { reference: string; key: string },
+  locale: string,
+): Promise<PushResult> {
+  const subscription = await subscribeDevice();
+  if (typeof subscription === "string") return subscription;
+  const { endpoint, keys } = subscription.toJSON();
+  const { active, delivered } = await callApi<{ active: boolean; delivered: boolean }>(
+    "/moto/track/follow",
+    undefined,
+    { body: { ...ride, subscription: { endpoint, keys }, locale } },
+  );
+  if (!active) {
+    await subscription.unsubscribe();
+    throw new Error("push : adresse expirée");
+  }
+  return delivered ? "sent" : "late";
+}
+
+export async function enablePush(target: PushTarget, locale: string): Promise<PushResult> {
+  const subscription = await subscribeDevice();
+  if (typeof subscription === "string") return subscription;
 
   const { endpoint, keys } = subscription.toJSON();
   const { active, delivered } = await call<{ active: boolean; delivered: boolean }>(route(target), {
