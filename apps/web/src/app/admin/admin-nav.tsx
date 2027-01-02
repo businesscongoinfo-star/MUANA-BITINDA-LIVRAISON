@@ -15,6 +15,7 @@ import {
   IconClose,
   IconPackage,
   IconPhone,
+  IconPin,
   IconReceipt,
   IconScan,
   IconTruck,
@@ -135,6 +136,13 @@ const LINKS = [
     label: "motoBoard" as const,
     icon: IconTruck,
     exact: true,
+    roles: MOTO_ROLES,
+  },
+  {
+    href: "/admin/moto/carte",
+    section: "moto",
+    label: "motoLive" as const,
+    icon: IconPin,
     roles: MOTO_ROLES,
   },
   {

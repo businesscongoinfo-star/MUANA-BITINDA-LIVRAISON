@@ -15,6 +15,7 @@ export const adminEn: AdminDictionary = {
     },
     links: {
       motoBoard: "Motorbike centre",
+      motoLive: "Live map",
       motoRides: "Rides",
       motoClosing: "Closing",
       motoRiders: "Riders",

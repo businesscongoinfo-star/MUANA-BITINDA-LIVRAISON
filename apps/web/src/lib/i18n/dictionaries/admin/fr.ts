@@ -20,6 +20,7 @@ export const adminFr = {
     },
     links: {
       motoBoard: "Centre moto",
+      motoLive: "Carte en direct",
       motoRides: "Courses",
       motoClosing: "Closing",
       motoRiders: "Motards",

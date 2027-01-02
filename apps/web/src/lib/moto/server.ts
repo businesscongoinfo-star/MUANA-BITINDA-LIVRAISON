@@ -1,13 +1,15 @@
 import "server-only";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { ApiError, callApi } from "@/lib/api";
 import { readSession } from "@/lib/server-api";
 import type { Coverage, OpenZone, Spaces } from "./types";
 
+/** Coquille et page relisent souvent la même chose : une seule lecture par affichage. */
+const read = cache(async (path: string): Promise<unknown> => callApi(`/moto/${path}`, await readSession()));
+
 /** Lecture côté serveur, avec la session du visiteur. */
-export async function readMoto<T>(path: string): Promise<T> {
-  return callApi<T>(`/moto/${path}`, await readSession());
-}
+export const readMoto = <T,>(path: string) => read(path) as Promise<T>;
 
 /** Villes ouvertes ; une API muette n'en annonce aucune. */
 export const openZones = () => readMoto<OpenZone[]>("zones").catch(() => [] as OpenZone[]);

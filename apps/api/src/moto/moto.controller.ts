@@ -21,7 +21,7 @@ import {
   MovementDto, OrderRideDto, PositionDto, ProductDto, QuoteDto, RideDraftDto, RideEditDto, RiderDto, RiderEditDto, SettlementDto,
   TeamRideDto, TrackDto, TransferDto, ZoneDto,
 } from './moto.dto.js';
-import { customerRide, merchantProfile, merchantRide, productView, riderProfile, riderRide, teamRide } from './moto.views.js';
+import { customerRide, fleetRider, merchantProfile, merchantRide, productView, riderProfile, riderRide, teamRide } from './moto.views.js';
 import { localDay, percentFor } from './pricing.js';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -307,6 +307,15 @@ export class MotoTeamController {
       effectivePercent: percentFor(settings, rider),
       position: this.live.positionOf(rider),
     }));
+  }
+
+  /** Carte en direct : qui roule, qui attend, et où. */
+  @Get('fleet')
+  async fleet(@Req() request: AuthenticatedRequest, @Query('country') country?: string) {
+    const [settings, scope, fleet] = await Promise.all([this.settings.read(), this.scope(request, country), this.live.fleet()]);
+    return fleet
+      .filter(({ rider }) => within(scope, rider))
+      .map((row) => fleetRider(row, settings.zones.find((zone) => zone.id === row.rider.zoneId)?.name ?? null));
   }
 
   @Post('riders')
@@ -616,6 +625,7 @@ export class MotoRiderController {
   async available(@Body() dto: AvailableDto, @Req() request: AuthenticatedRequest) {
     const rider = await this.rider(request);
     await this.people.setAvailable(rider.id, dto.available);
+    this.live.changed(rider.id);
     return { available: dto.available };
   }
 }
@@ -629,6 +639,7 @@ export class MotoMerchantController {
     private readonly rides: MotoRidesService,
     private readonly stock: MotoStockService,
     private readonly cash: MotoCashService,
+    private readonly live: MotoLiveService,
     private readonly wallet: MotoWalletService,
   ) {}
 
@@ -662,6 +673,16 @@ export class MotoMerchantController {
       open: rides.filter((ride) => ride.open).map((ride) => ({ ...merchantRide(ride), path: [] })),
       products: products.map(productView),
     };
+  }
+
+  /** Motards qui portent ses colis, et seulement pour ses colis. */
+  @Get('fleet')
+  async fleet(@Req() request: AuthenticatedRequest) {
+    const merchant = await this.merchant(request);
+    return (await this.live.fleet())
+      .map((row) => ({ ...row, inHand: row.inHand.filter((ride) => ride.merchantId === merchant.id) }))
+      .filter((row) => row.inHand.length > 0)
+      .map((row) => fleetRider(row, null));
   }
 
   @Get('rides')

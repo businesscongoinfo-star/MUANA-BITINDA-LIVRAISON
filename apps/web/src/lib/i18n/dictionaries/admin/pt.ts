@@ -15,6 +15,7 @@ export const adminPt: AdminDictionary = {
     },
     links: {
       motoBoard: "Centro de motas",
+      motoLive: "Mapa em direto",
       motoRides: "Entregas",
       motoClosing: "Closing",
       motoRiders: "Estafetas",

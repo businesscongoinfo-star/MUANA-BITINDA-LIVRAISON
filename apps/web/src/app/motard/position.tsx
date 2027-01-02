@@ -8,6 +8,7 @@ import { callMoto, useMoto } from "@/lib/moto/client";
  *
  * Un envoi toutes les douze secondes au plus, toujours avec le dernier relevé ;
  * à l'arrêt, un rappel par minute, sans quoi le client croirait le signal perdu.
+ * Monté dans la coquille : l'envoi continue d'un écran à l'autre.
  * L'écran reste allumé : un téléphone verrouillé ne dit plus où il est.
  */
 const EVERY_MS = 12_000;
@@ -50,6 +51,8 @@ export function PositionSharing({ active }: { active: boolean }) {
     };
     const watch = navigator.geolocation?.watchPosition(
       ({ coords }) => {
+        // Un relevé par antenne, à des centaines de mètres près, ne remplace pas un point GPS récent.
+        if (fix && coords.accuracy > 300 && coords.accuracy > fix.accuracy && Date.now() - fixedAt < IDLE_MS) return;
         fix = coords;
         fixedAt = Date.now();
         fresh = true;
@@ -80,10 +83,13 @@ export function PositionSharing({ active }: { active: boolean }) {
     denied: "bg-rose-500/12 text-danger",
   }[state];
   return (
-    <p role="status" className={`flex items-center gap-3 rounded-xl px-4 py-3 text-[15px] ${tone}`}>
+    <div className={`mb-5 flex items-center gap-3 rounded-xl px-4 py-3 text-[15px] print:hidden ${tone}`}>
       <span aria-hidden className={`size-2.5 shrink-0 rounded-full bg-current ${state === "sharing" ? "animate-pulse" : ""}`} />
-      {t(`position-${state}`)}
+      <div className="min-w-0">
+        <p role="status">{t(`position-${state}`)}</p>
+        {state === "sharing" && <p className="text-sm text-muted">{t("position-keep")}</p>}
+      </div>
       {state === "sharing" && sentAt && <span className="ml-auto shrink-0 text-sm tabular-nums">{time(sentAt)}</span>}
-    </p>
+    </div>
   );
 }

@@ -346,11 +346,35 @@ describe('Livraison à moto', () => {
     expect(live).toMatchObject({ lat: -4.2694, lng: 15.2489 });
     expect(live!.km).toBeGreaterThan(0);
     vi.useFakeTimers({ now: Date.now() + 10 * 60_000, toFake: ['Date'] });
+    // Signal perdu : le dernier point connu, dit comme tel, sans heure d'arrivée inventée.
+    expect(await world.live.of(open)).toMatchObject({ lat: -4.2694, late: true, minutes: null, km: null });
+    vi.setSystemTime(Date.now() + 30 * 60_000);
     expect(await world.live.of(open)).toBeNull();
     vi.useRealTimers();
     const done = await world.rides.move(ride.id, { status: 'DELIVERED' }, agent);
     expect(done.trail).toHaveLength(2);
     expect((await world.rides.get(ride.id)).trail).toEqual([[-4.2654, 15.2449], [-4.2694, 15.2489]]);
+  });
+
+  it('place les motards au travail sur la carte, jamais ceux en pause', async () => {
+    await withZone();
+    const rider = await newRider();
+    const row = async () => (await world.live.fleet()).find((item) => item.rider.id === rider.id)!;
+    const available = async (value: boolean) => {
+      await world.people.setAvailable(rider.id, value);
+      world.live.changed(rider.id);
+    };
+    await available(true);
+    await world.live.report(rider, { lat: -4.2654, lng: 15.2449 });
+    expect(await row()).toMatchObject({ state: 'FREE', live: true, position: { lat: -4.2654 } });
+    await available(false);
+    expect(await row()).toMatchObject({ state: 'OFF', live: false, position: null });
+    const ride = await world.rides.order(order(), null);
+    await world.rides.assign(ride.id, rider.id, agent);
+    expect(await row()).toMatchObject({ state: 'RIDING', inHand: [{ reference: ride.reference }] });
+    vi.useFakeTimers({ now: Date.now() + 60 * 60_000, toFake: ['Date'] });
+    expect(await row()).toMatchObject({ live: false, position: { lat: -4.2654 } });
+    vi.useRealTimers();
   });
 
   it('garde le trajet quand le colis est pris pendant l’envoi d’une position', async () => {

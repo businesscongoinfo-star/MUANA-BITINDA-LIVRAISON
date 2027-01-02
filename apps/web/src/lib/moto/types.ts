@@ -84,7 +84,7 @@ export type Stop = {
   contactPhone: string;
 };
 export type Step = { status: RideStatus; at: string };
-export type Live = Point & { at: string; km: number | null; minutes: number | null; path: Path };
+export type Live = Point & { at: string; km: number | null; minutes: number | null; path: Path; late: boolean };
 
 /** Ce que tous les espaces connaissent d'une course. */
 export type RideCore = {
@@ -316,6 +316,20 @@ export type Overview = {
   riders: Ranked[];
   merchants: Ranked[];
   fleet: { id: string; name: string; phone: string; available: boolean; position: (Point & { at: string }) | null; inHand: number }[];
+};
+
+/** Un motard sur la carte en direct. */
+export type FleetRider = {
+  id: string;
+  name: string;
+  phone: string;
+  plate: string | null;
+  zoneName: string | null;
+  state: "RIDING" | "FREE" | "OFF";
+  /** Position de moins de trois minutes. */
+  live: boolean;
+  position: (Point & { at: string }) | null;
+  rides: { id: string; reference: string; status: RideStatus; address: string }[];
 };
 
 export type RiderHome = {

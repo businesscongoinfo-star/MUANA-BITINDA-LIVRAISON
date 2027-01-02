@@ -197,7 +197,7 @@ export function Tracking({ reference, accessKey, isNew }: { reference: string; a
         />
         {moving && (
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-5 py-3 text-sm text-muted">
-            {live ? t("seen", { at: time(live.at) }) : t("no-position")}
+            {live ? t(live.late ? "signal-lost" : "seen", { at: time(live.at) }) : t("no-position")}
           </p>
         )}
       </div>

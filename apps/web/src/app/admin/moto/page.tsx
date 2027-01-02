@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { card } from "@/app/fournisseur/styles";
+import { card, ghost } from "@/app/fournisseur/styles";
 import { ApiErrorPanel } from "@/components/admin-api-error";
 import { ActivityChart } from "@/components/dashboard/activity-chart";
 import { BarList } from "@/components/dashboard/bar-list";
@@ -112,7 +112,10 @@ export default async function MotoDashboard({ searchParams }: PageProps<"/admin/
             )}
           </section>
           <section className={`${card} overflow-hidden`}>
-            <h2 className="px-5 pt-5 text-lg normal-case">{t("fleet")}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
+              <h2 className="text-lg normal-case">{t("fleet")}</h2>
+              <Link href={`/admin/moto/carte${pays ? `?pays=${pays}` : ""}`} className={ghost}>{t("live-map")}</Link>
+            </div>
             <p className="px-5 pb-4 pt-1 text-sm text-muted">
               {t("fleet-text", { a: fleet.filter((rider) => rider.available).length, b: placed.length })}
             </p>

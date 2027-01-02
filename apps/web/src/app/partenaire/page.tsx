@@ -5,6 +5,7 @@ import { ApiErrorPanel, describeApiProblem } from "@/components/admin-api-error"
 import { ActivityChart } from "@/components/dashboard/activity-chart";
 import { panelButton, panelGhost, ScenePanel } from "@/components/dashboard/scene-panel";
 import { TodoList } from "@/components/dashboard/todo-list";
+import { LiveFleet } from "@/components/moto/live-fleet";
 import { PeriodPicker } from "@/components/moto/period-picker";
 import { AutoRefresh } from "@/components/moto/refresh";
 import { MerchantRides } from "@/components/moto/merchant-rides";
@@ -14,7 +15,7 @@ import { currentLocale } from "@/lib/i18n/server";
 import { rangeOf, rangeQuery, type RangeParams } from "@/lib/moto/range";
 import { readMoto } from "@/lib/moto/server";
 import { motoTools } from "@/lib/moto/text";
-import type { MerchantHome, PartnerWallet } from "@/lib/moto/types";
+import type { FleetRider, MerchantHome, PartnerWallet } from "@/lib/moto/types";
 
 export const instant = false;
 
@@ -29,9 +30,10 @@ export default async function PartnerPage({ searchParams }: PageProps<"/partenai
   const answer = await Promise.all([
     readMoto<MerchantHome>(`merchant?${rangeQuery(range)}`),
     readMoto<PartnerWallet>("merchant/wallet").catch(() => null),
+    readMoto<FleetRider[]>("merchant/fleet").catch(() => []),
   ]).then(
-    ([home, wallet]) => ({ home, wallet, cause: null }),
-    (cause: unknown) => ({ home: null, wallet: null, cause }),
+    ([home, wallet, fleet]) => ({ home, wallet, fleet, cause: null }),
+    (cause: unknown) => ({ home: null, wallet: null, fleet: [], cause }),
   );
   if (!answer.home) return <ApiErrorPanel problem={await describeApiProblem(answer.cause)} />;
   const { merchant, counts, days, money: totals, due, open, products } = answer.home;
@@ -95,6 +97,13 @@ export default async function PartnerPage({ searchParams }: PageProps<"/partenai
           />
         </section>
       </div>
+
+      {answer.fleet.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-xl normal-case">{t("partner-map")}</h2>
+          <LiveFleet initial={answer.fleet} source="merchant/fleet" />
+        </section>
+      )}
 
       <section>
         <div className="flex flex-wrap items-center justify-between gap-3">
